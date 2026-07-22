@@ -1,5 +1,4 @@
 {
-  "$schema": "./source/schema.json",
   "family_name": "Maple Mono",
   "use_hinted": true,
   "pool_size": 4,
@@ -18,7 +17,7 @@
     "bold": 700,
     "extrabold": 800
   },
-  "line_height": 1.0,
+  "line_height": 1,
   "width": "default",
   "feature_freeze": {
     "cv01": "ignore",
@@ -35,16 +34,16 @@
     "cv31": "ignore",
     "cv32": "ignore",
     "cv33": "ignore",
-    "cv34": "ignore",
-    "cv35": "ignore",
-    "cv36": "ignore",
-    "cv37": "ignore",
+    "cv34": "enable",
+    "cv35": "enable",
+    "cv36": "enable",
+    "cv37": "enable",
     "cv38": "ignore",
     "cv39": "ignore",
     "cv40": "ignore",
     "cv41": "ignore",
     "cv42": "ignore",
-    "cv43": "ignore",
+    "cv43": "enable",
     "cv44": "ignore",
     "cv61": "ignore",
     "cv62": "ignore",
@@ -64,9 +63,9 @@
     "ss06": "ignore",
     "ss07": "ignore",
     "ss08": "ignore",
-    "ss09": "ignore",
-    "ss10": "ignore",
-    "ss11": "ignore",
+    "ss09": "enable",
+    "ss10": "enable",
+    "ss11": "enable",
     "zero": "ignore"
   },
   "nerd_font": {
@@ -81,7 +80,7 @@
     "extra_args": []
   },
   "cn": {
-    "enable": false,
+    "enable": true,
     "with_nerd_font": true,
     "fix_meta_table": true,
     "clean_cache": false,
