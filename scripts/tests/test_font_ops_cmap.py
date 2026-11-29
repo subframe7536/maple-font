@@ -1,15 +1,14 @@
 from __future__ import annotations
 
 import unittest
-from typing import TYPE_CHECKING, cast
+from io import BytesIO
+from typing import cast
 
-from fontTools.fontBuilder import FontBuilder
+from fontTools.fontBuilder import FontBuilder, buildCmapSubTable
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
+from scripts.font_ops.fonttools import TTFont
 from scripts.font_ops.merge import merge_cmap_entries
-
-if TYPE_CHECKING:
-    from scripts.font_ops.fonttools import TTFont
 
 
 def build_cmap_font(cmap: dict[int, str]) -> TTFont:
@@ -51,6 +50,42 @@ class FontOpsCmapTest(unittest.TestCase):
         self.assertEqual(format_4.cmap[0x42], "new-bmp")
         self.assertNotIn(0x10000, format_4.cmap)
         self.assertEqual(format_12.cmap[0x10000], "new-supp")
+
+    def test_new_format_12_preserves_mappings_from_all_unicode_bmp_tables(self) -> None:
+        preferred = {0x41: "preferred"}
+        fallback = {0x41: "alternate", 0x42: "fallback", 0x43: "protected"}
+        symbol = {0xF041: "symbol"}
+        incoming = {0x43: "replacement", 0x44: "new-bmp", 0x20021: "new-supp"}
+        glyph_names = (
+            *preferred.values(),
+            *fallback.values(),
+            *symbol.values(),
+            *incoming.values(),
+        )
+        base = build_cmap_font(dict(enumerate(glyph_names, start=0x41)))
+        base["cmap"].tables = [
+            buildCmapSubTable(fallback.copy(), 4, 0, 3),
+            buildCmapSubTable(symbol.copy(), 4, 3, 0),
+            buildCmapSubTable(preferred.copy(), 4, 3, 1),
+        ]
+        extra = build_cmap_font(incoming)
+
+        merged = merge_cmap_entries(base, extra, incoming.values())
+
+        with BytesIO() as output:
+            base.save(output)
+            output.seek(0)
+            with TTFont(output) as final:
+                self.assertEqual(
+                    final.getBestCmap(),
+                    fallback | preferred | {0x44: "new-bmp", 0x20021: "new-supp"},
+                )
+                unicode_bmp = final["cmap"].getcmap(0, 3)
+                windows_bmp = final["cmap"].getcmap(3, 1)
+                assert unicode_bmp is not None and windows_bmp is not None
+                self.assertEqual(unicode_bmp.cmap, fallback | {0x44: "new-bmp"})
+                self.assertEqual(windows_bmp.cmap, preferred | {0x44: "new-bmp"})
+        self.assertEqual(merged, {0x44, 0x20021})
 
 
 if __name__ == "__main__":
