@@ -42,8 +42,23 @@ def merge_cmap_entries(
         table.isUnicode() and _supports_codepoint(table.format, 0x10000)
         for table in tables
     ):
-        # The new full-repertoire subtable takes precedence over the old BMP cmap.
-        tables.append(buildCmapSubTable(base_cmap.copy(), 12, 3, 10))
+        # The new full cmap takes precedence, so retain fallback-only BMP mappings.
+        full_cmap = base_cmap.copy()
+        for table in tables:
+            if (
+                not table.isUnicode()
+                or table.isSymbol()
+                or table.format not in (0, 2, 4, 6)
+            ):
+                continue
+            for codepoint, glyph_name in table.cmap.items():
+                full_cmap.setdefault(codepoint, glyph_name)
+        entries = {
+            codepoint: glyph_name
+            for codepoint, glyph_name in entries.items()
+            if codepoint not in full_cmap
+        }
+        tables.append(buildCmapSubTable(full_cmap, 12, 3, 10))
 
     merged_codepoints: set[int] = set()
     for table in tables:
