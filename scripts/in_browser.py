@@ -2,6 +2,8 @@ import io
 import json
 from zipfile import ZipFile
 
+from fontTools.pens.recordingPen import DecomposingRecordingPen
+from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 
 MOVING_RULES = ["ss03", "ss07", "ss08", "ss09", "ss10", "ss11"]
@@ -15,6 +17,22 @@ def get_freeze_config_str(config):
         if (v == "0" and k == "calt") or v == "-1":
             result += f"-{k};"
     return result
+
+
+def get_frozen_glyph(font, old_key, new_key):
+    glyph = font["glyf"][new_key]
+    if not glyph.isComposite() or all(
+        component.glyphName != old_key for component in glyph.components
+    ):
+        return glyph
+    # Copying a composite that references the glyph it replaces (z.cv10 -> z)
+    # would make that glyph reference itself, so decompose it first.
+    glyph_set = font.getGlyphSet()
+    recording_pen = DecomposingRecordingPen(glyph_set)
+    glyph_set[new_key].draw(recording_pen)
+    tt_pen = TTGlyphPen(None)
+    recording_pen.replay(tt_pen)
+    return tt_pen.glyph()
 
 
 def freeze_feature(font, moving_rules, config):
@@ -67,7 +85,7 @@ def freeze_feature(font, moving_rules, config):
                         and new_key in glyph_dict
                         and new_key in hmtx_dict
                     ):
-                        glyph_dict[old_key] = glyph_dict[new_key]
+                        glyph_dict[old_key] = get_frozen_glyph(font, old_key, new_key)
                         hmtx_dict[old_key] = hmtx_dict[new_key]
 
     # Remove features's lookup list index in reverse order to maintain correct indices
