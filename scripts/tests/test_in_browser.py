@@ -29,7 +29,7 @@ def _build_font() -> bytes:
     _box(z_pen, 50, 0, 550, 500)
     bar_pen = TTGlyphPen(None)
     _box(bar_pen, 100, 200, 500, 260)
-    cv10_pen = TTGlyphPen({"z", "bar"})
+    cv10_pen = TTGlyphPen(dict.fromkeys(("z", "bar")))
     cv10_pen.addComponent("z", (1, 0, 0, 1, 0, 0))
     cv10_pen.addComponent("bar", (1, 0, 0, 1, 0, 0))
 
