@@ -128,6 +128,24 @@ class FontMetadataTest(unittest.TestCase):
             finally:
                 font.close()
 
+    def test_cjk_meta_table_can_separate_design_and_supported_languages(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            font = build_test_font(Path(tmp) / "Fixture.ttf")
+            try:
+                apply_cjk_meta_table(
+                    font,
+                    "Latn, Hans",
+                    1 << 18,
+                    "Latn, Hans, ja",
+                )
+
+                self.assertEqual(
+                    cast("MetaTable", font["meta"]).data,
+                    {"dlng": "Latn, Hans", "slng": "Latn, Hans, ja"},
+                )
+            finally:
+                font.close()
+
     def test_is_ribbi_bold_only_matches_bold_and_bold_italic(self) -> None:
         for style, expected in (
             ("Regular", False),
