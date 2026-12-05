@@ -49,10 +49,13 @@ def _cjk_locale_name(font_config: ResolvedConfig, locale_suffix: str) -> str:
 
 
 def apply_cjk_meta_table(
-    font: TTFont, language_tag: str, code_page_range1: int
+    font: TTFont,
+    language_tag: str,
+    code_page_range1: int,
+    supported_language_tag: str | None = None,
 ) -> None:
     font.table("OS/2").ulCodePageRange1 = code_page_range1
-    set_meta_table(font, language_tag, language_tag)
+    set_meta_table(font, language_tag, supported_language_tag or language_tag)
 
 
 def apply_cjk_names(
@@ -256,6 +259,7 @@ def postprocess_cjk_extended_static_font(
             font,
             entry.preset_spec.meta_languages,
             entry.preset_spec.code_page_range1,
+            entry.preset_spec.supported_languages,
         )
     apply_cjk_metrics(font, font_config, runtime_context)
     apply_binary_features(

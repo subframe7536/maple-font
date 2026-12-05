@@ -20,6 +20,7 @@ class CJKPresetSpec:
     config_path: Path
     meta_languages: str
     code_page_range1: int
+    supported_languages: str | None = None
 
 
 _PRESETS: dict[CJKPresetId, CJKPresetSpec] = {
@@ -29,6 +30,7 @@ _PRESETS: dict[CJKPresetId, CJKPresetSpec] = {
         DEFAULT_PRESET_ROOT / "cn" / "config-cn.json",
         "Latn, Hans",
         1 << 0 | 1 << 18,
+        "Latn, Hans, ja",
     ),
     "jp": CJKPresetSpec(
         "jp",

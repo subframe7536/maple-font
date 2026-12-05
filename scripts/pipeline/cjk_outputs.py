@@ -303,6 +303,7 @@ def _update_cjk_variable_names(
             merged_font,
             entry.preset_spec.meta_languages,
             entry.preset_spec.code_page_range1,
+            entry.preset_spec.supported_languages,
         )
     return postscript_prefix
 

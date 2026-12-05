@@ -366,6 +366,12 @@ class CJKConfigSurfaceTest(unittest.TestCase):
         )
         self.assertNotIn("download_url", source_schema["properties"])
 
+    def test_cn_meta_table_declares_japanese_language_support(self) -> None:
+        preset = get_preset("cn")
+
+        self.assertEqual(preset.meta_languages, "Latn, Hans")
+        self.assertEqual(preset.supported_languages, "Latn, Hans, ja")
+
     def test_builtin_jp_download_selects_fixed_archive_member(self) -> None:
         config = config_from_json("sources/cjk/jp/config-jp.json")
 
