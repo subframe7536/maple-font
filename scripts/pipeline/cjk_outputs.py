@@ -16,6 +16,7 @@ from scripts.cjk.static import (
     get_core_static_font_styles,
     get_static_style_name,
     postprocess_cjk_extended_static_font,
+    resolve_cjk_meta_params,
 )
 from scripts.cjk.variable import (
     drop_font_tables,
@@ -298,12 +299,9 @@ def _update_cjk_variable_names(
         variable=True,
     )
     add_weight_axis_values_to_stat(merged_font, italic=is_italic)
-    if entry.is_builtin and entry.common_options.fix_meta_table and entry.preset_spec:
-        apply_cjk_meta_table(
-            merged_font,
-            entry.preset_spec.meta_languages,
-            entry.preset_spec.code_page_range1,
-        )
+    language_tag, code_page_range1 = resolve_cjk_meta_params(entry)
+    if language_tag or code_page_range1 is not None:
+        apply_cjk_meta_table(merged_font, language_tag, code_page_range1)
     return postscript_prefix
 
 
