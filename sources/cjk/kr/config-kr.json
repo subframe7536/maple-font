@@ -1,6 +1,20 @@
 {
   "$schema": "../cjk_schema.json",
   "locale_name": "KR",
+  "language": "Latn, Hang",
+  "narrowed_glyph_width_config": [
+    {
+      "width": 900,
+      "ranges": [
+        "0x1100-0x11FF",
+        "0x3131-0x3164",
+        "0x318D",
+        "0xA960-0xA97F",
+        "0xAC00-0xD7A3",
+        "0xD7B0-0xD7FF"
+      ]
+    }
+  ],
   "source": {
     "path": "../variable-source/ChironGoRoundTCVF.ttf",
     "download": {

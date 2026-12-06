@@ -1,6 +1,7 @@
 {
   "$schema": "../cjk_schema.json",
   "locale_name": "JP",
+  "language": "Latn, Jpan",
   "source": {
     "path": "../variable-source/ResourceHanRoundedJP-VF.otf",
     "download": {

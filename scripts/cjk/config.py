@@ -147,6 +147,14 @@ UNICODE_PRESETS: dict[UnicodePreset, CJKUnicodeConfig] = {
 
 
 @dataclass(frozen=True)
+class CJKNarrowedGlyphWidthRule:
+    """Target advance width applied to a set of Unicode ranges in narrow mode."""
+
+    width: int
+    ranges: tuple[tuple[int, int], ...]
+
+
+@dataclass(frozen=True)
 class CJKTransformConfig:
     """Width and outline normalization applied to added CJK glyphs."""
 
@@ -187,7 +195,9 @@ class CJKBuildConfig:
 
     source: CJKSourceConfig
     locale_name: str = "CJK"
+    language: str | None = None
     freeze_feature: str | None = None
+    narrowed_glyph_width_config: tuple[CJKNarrowedGlyphWidthRule, ...] = ()
     feature_font_path: Path = DEFAULT_FEATURE_FONT_PATH
     output: CJKOutputConfig = field(default_factory=CJKOutputConfig)
     naming: CJKNamingConfig = field(default_factory=CJKNamingConfig)
@@ -387,6 +397,38 @@ def _transform_config_from_data(transform_data: dict[str, Any]) -> CJKTransformC
     )
 
 
+def _narrowed_glyph_width_config_from_data(
+    raw_rules: Any,
+) -> tuple[CJKNarrowedGlyphWidthRule, ...]:
+    from scripts.cjk.masters import parse_range, validate_ranges
+
+    if raw_rules is None:
+        return ()
+    if not isinstance(raw_rules, list):
+        raise ValueError("narrowed_glyph_width_config must be a list")
+
+    allowed_rule_keys = {"width", "ranges"}
+    rules: list[CJKNarrowedGlyphWidthRule] = []
+    for index, item in enumerate(raw_rules):
+        field_prefix = f"narrowed_glyph_width_config[{index}]"
+        rule_data = _require_object(item, field_prefix)
+        unknown_rule_keys = sorted(set(rule_data) - allowed_rule_keys)
+        if unknown_rule_keys:
+            raise ValueError(
+                f"Unsupported {field_prefix} field(s): "
+                + ", ".join(unknown_rule_keys)
+            )
+        width = _integer(rule_data.get("width"), f"{field_prefix}.width")
+        if width <= 0:
+            raise ValueError(f"{field_prefix}.width must be greater than zero")
+        ranges_data = rule_data.get("ranges")
+        if not isinstance(ranges_data, list) or not ranges_data:
+            raise ValueError(f"{field_prefix}.ranges must be a non-empty list")
+        parsed_ranges = validate_ranges(parse_range(entry) for entry in ranges_data)
+        rules.append(CJKNarrowedGlyphWidthRule(width=width, ranges=parsed_ranges))
+    return tuple(rules)
+
+
 def config_from_data(
     data: dict[str, Any], base_dir: str | Path = "."
 ) -> CJKBuildConfig:
@@ -403,7 +445,9 @@ def config_from_data(
     allowed_keys = {
         "$schema",
         "locale_name",
+        "language",
         "freeze_feature",
+        "narrowed_glyph_width_config",
         "source",
         "unicode",
         "transform",
@@ -419,6 +463,12 @@ def config_from_data(
 
     source_data = _require_object(data.get("source", {}), "source")
     locale_name = validate_locale_name(data.get("locale_name"))
+    raw_language = data.get("language")
+    if raw_language is not None and (
+        not isinstance(raw_language, str) or not raw_language.strip()
+    ):
+        raise ValueError("language must be a non-empty string or null")
+    language = raw_language.strip() if isinstance(raw_language, str) else None
     freeze_feature = data.get("freeze_feature")
     if freeze_feature is not None and (
         not isinstance(freeze_feature, str)
@@ -430,10 +480,16 @@ def config_from_data(
     unicode_data = _require_object(data.get("unicode", {}), "unicode")
     transform_data = _require_object(data.get("transform", {}), "transform")
 
+    narrowed_glyph_width_config = _narrowed_glyph_width_config_from_data(
+        data.get("narrowed_glyph_width_config", [])
+    )
+
     return CJKBuildConfig(
         source=_source_config_from_data(source_data, config_base_dir),
         locale_name=locale_name,
+        language=language,
         freeze_feature=freeze_feature,
+        narrowed_glyph_width_config=narrowed_glyph_width_config,
         output=output_config_from_locale(locale_name),
         naming=naming_config_from_locale(locale_name),
         unicode=_unicode_config_from_data(unicode_data),
@@ -481,6 +537,16 @@ def serialize_cjk_build_config(config: CJKBuildConfig) -> dict[str, Any]:
             "italic_angle": config.transform.italic_angle,
         },
     }
+    if config.language is not None:
+        result["language"] = config.language
     if config.freeze_feature is not None:
         result["freeze_feature"] = config.freeze_feature
+    if config.narrowed_glyph_width_config:
+        result["narrowed_glyph_width_config"] = [
+            {
+                "width": rule.width,
+                "ranges": [list(range_pair) for range_pair in rule.ranges],
+            }
+            for rule in config.narrowed_glyph_width_config
+        ]
     return result

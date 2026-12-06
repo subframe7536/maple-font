@@ -15,11 +15,26 @@
       "$ref": "#/$defs/localeName",
       "description": "Short label used in generated family names, file names, and output directories, for example CN, JP, TC, KR, or HK. You do not need to configure PostScript or family names separately."
     },
+    "language": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "default": null,
+      "examples": ["Latn, Hans", "Latn, Hant", "Latn, Jpan", "Latn, Hang"],
+      "description": "Optional OpenType meta table ScriptLangTags string written to both slng and dlng, for example 'Latn, Hans'."
+    },
     "freeze_feature": {
       "type": ["string", "null"],
       "pattern": "^(cv[0-9]{2}|ss[0-9]{2}|zero)$",
       "default": null,
       "description": "Optional feature tag to enable in generated static CJK fonts, for example cv99."
+    },
+    "narrowed_glyph_width_config": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/narrowedGlyphWidthRule"
+      },
+      "description": "Optional per-range target advance widths used in narrow (non-widened) CJK builds. Unmatched full-width CJK glyphs fall back to the default narrow width (1000)."
     },
     "source": {
       "type": "object",
@@ -210,6 +225,26 @@
           "maxItems": 2
         }
       ]
+    },
+    "narrowedGlyphWidthRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "ranges"],
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Target advance width in font units for glyphs in ranges when building narrowed CJK fonts, for example 900 for Hangul or 1000 for Hanzi."
+        },
+        "ranges": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/unicodeRange"
+          },
+          "description": "Unicode ranges or single codepoints that use this narrowed advance width."
+        }
+      }
     }
   }
 }
