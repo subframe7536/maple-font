@@ -163,6 +163,16 @@ class FontMetadataTest(unittest.TestCase):
             finally:
                 font.close()
 
+            override_entry = make_custom_entry("HK")
+            override_entry.common_options = CJKCommonBuildOptions(
+                fix_meta_table=True,
+                language="Latn, Jpan",
+            )
+            override_entry.build_config = custom_entry.build_config
+            self.assertEqual(
+                resolve_cjk_meta_params(override_entry), ("Latn, Jpan", None)
+            )
+
             disabled_entry = make_custom_entry("HK")
             disabled_entry.common_options = CJKCommonBuildOptions(fix_meta_table=False)
             disabled_entry.build_config = custom_entry.build_config
