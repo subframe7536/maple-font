@@ -3,7 +3,7 @@ from scripts.feature.base.clazz import cls_digit, cls_question
 from scripts.feature.calt._infinite_utils import InfiniteOptions, infinite_rules
 
 
-# Inspirde by Fira Code, source:
+# Inspired by Fira Code, source:
 # https://github.com/tonsky/FiraCode/blob/master/features/calt/hyphen_arrows.fea
 def infinite_hyphens(cls_var: ast.Clazz, options: InfiniteOptions):
     if not options.enabled:
