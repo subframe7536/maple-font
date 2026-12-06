@@ -11,13 +11,20 @@ from unittest.mock import patch
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
-from scripts.cjk.config import CJKBuildConfig, CJKSourceConfig
+from scripts.cjk.config import (
+    CJKBuildConfig,
+    CJKNarrowedGlyphWidthRule,
+    CJKSourceConfig,
+)
 from scripts.cjk.postprocess import finalize_static_font_instance
 from scripts.cjk.static import (
     apply_cjk_meta_table,
+    apply_cjk_width_transform,
     postprocess_cjk_extended_static_font,
+    resolve_cjk_meta_params,
 )
 from scripts.cjk.variable import update_italic_metadata
+from scripts.config.base import CJKCommonBuildOptions, ResolvedConfig
 from scripts.font_ops.fonttools import MetaTable, TTFont, load_font
 from scripts.font_ops.metadata import (
     OBLIQUE_BIT,
@@ -127,6 +134,108 @@ class FontMetadataTest(unittest.TestCase):
                 )
             finally:
                 font.close()
+
+    def test_resolve_cjk_meta_params_supports_custom_language_and_disable(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            custom_entry = make_custom_entry("HK")
+            custom_entry.common_options = CJKCommonBuildOptions(fix_meta_table=True)
+            custom_entry.build_config = CJKBuildConfig(
+                source=custom_entry.build_config.source,
+                locale_name="HK",
+                language="Latn, Hant",
+            )
+            self.assertEqual(resolve_cjk_meta_params(custom_entry), ("Latn, Hant", None))
+
+            font = build_test_font(Path(tmp) / "Custom.ttf")
+            try:
+                original_code_page = font.table("OS/2").ulCodePageRange1
+                language_tag, code_page_range1 = resolve_cjk_meta_params(custom_entry)
+                apply_cjk_meta_table(font, language_tag, code_page_range1)
+                self.assertEqual(font.table("OS/2").ulCodePageRange1, original_code_page)
+                self.assertEqual(
+                    cast("MetaTable", font["meta"]).data,
+                    {"dlng": "Latn, Hant", "slng": "Latn, Hant"},
+                )
+            finally:
+                font.close()
+
+            disabled_entry = make_custom_entry("HK")
+            disabled_entry.common_options = CJKCommonBuildOptions(fix_meta_table=False)
+            disabled_entry.build_config = custom_entry.build_config
+            self.assertEqual(resolve_cjk_meta_params(disabled_entry), (None, None))
+
+    def test_apply_cjk_width_transform_applies_per_range_narrowed_widths(self) -> None:
+        def build_cjk_width_font(path: Path) -> TTFont:
+            glyph_order = [".notdef", "A", "uni4E00", "uniAC00"]
+            builder = FontBuilder(1000, isTTF=True)
+            builder.setupGlyphOrder(glyph_order)
+            builder.setupCharacterMap({0x41: "A", 0x4E00: "uni4E00", 0xAC00: "uniAC00"})
+
+            def rect_glyph(x0: int, x1: int):
+                pen = TTGlyphPen(None)
+                pen.moveTo((x0, 0))
+                pen.lineTo((x1, 0))
+                pen.lineTo((x1, 700))
+                pen.lineTo((x0, 700))
+                pen.closePath()
+                return pen.glyph()
+
+            builder.setupGlyf(
+                {
+                    ".notdef": rect_glyph(50, 550),
+                    "A": rect_glyph(50, 550),
+                    "uni4E00": rect_glyph(100, 1100),
+                    "uniAC00": rect_glyph(150, 1050),
+                }
+            )
+            builder.setupHorizontalMetrics(
+                {
+                    ".notdef": (600, 50),
+                    "A": (600, 50),
+                    "uni4E00": (1200, 100),
+                    "uniAC00": (1200, 150),
+                }
+            )
+            builder.setupHorizontalHeader(ascent=900, descent=-200)
+            builder.setupNameTable({"familyName": "Maple Test", "styleName": "Regular"})
+            builder.setupOS2()
+            builder.setupPost()
+            builder.save(path)
+            return load_font(path)
+
+        rules = (CJKNarrowedGlyphWidthRule(width=900, ranges=((0xAC00, 0xD7A3),)),)
+        font_config = ResolvedConfig()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            narrow_font = build_cjk_width_font(Path(tmp) / "Narrow.ttf")
+            try:
+                apply_cjk_width_transform(
+                    narrow_font,
+                    font_config,
+                    CJKCommonBuildOptions(narrow=True),
+                    rules,
+                )
+                hmtx = narrow_font["hmtx"]
+                self.assertEqual(hmtx["A"][0], 600)
+                self.assertEqual(hmtx["uni4E00"][0], 1000)
+                self.assertEqual(hmtx["uniAC00"][0], 900)
+                self.assertEqual(narrow_font.table("hhea").advanceWidthMax, 1000)
+            finally:
+                narrow_font.close()
+
+            wide_font = build_cjk_width_font(Path(tmp) / "Wide.ttf")
+            try:
+                apply_cjk_width_transform(
+                    wide_font,
+                    font_config,
+                    CJKCommonBuildOptions(narrow=False),
+                    rules,
+                )
+                hmtx = wide_font["hmtx"]
+                self.assertEqual(hmtx["uni4E00"][0], 1200)
+                self.assertEqual(hmtx["uniAC00"][0], 1200)
+            finally:
+                wide_font.close()
 
     def test_is_ribbi_bold_only_matches_bold_and_bold_italic(self) -> None:
         for style, expected in (
