@@ -296,6 +296,7 @@ class NerdFontBuildConfig:
 class CJKCommonBuildOptions:
     with_nerd_font: bool = True
     fix_meta_table: bool = True
+    language: str | None = None
     clean_cache: bool = False
     narrow: bool = False
     use_hinted: bool = False

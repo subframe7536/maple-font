@@ -522,6 +522,12 @@ class BuildConfigResolver:
 
         if args.cjk_narrow:
             config.cjk.common_options.narrow = True
+        cjk_lang = getattr(args, "cjk_lang", None)
+        if cjk_lang is not None:
+            normalized_lang = cjk_lang.strip()
+            if not normalized_lang:
+                raise ValueError("--cjk-lang must be a non-empty string")
+            config.cjk.common_options.language = normalized_lang
         if args.cjk_scale_factor is not None:
             config.cjk.common_options.scale_factor = args.cjk_scale_factor
         if args.cjk_scale_punctuation_factor is not None:

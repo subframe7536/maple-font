@@ -48,6 +48,7 @@ BUILD_OPTION_CONTRACT = {
     ("--cjk",),
     ("--cjk-variable",),
     ("--cjk-narrow",),
+    ("--cjk-lang",),
     ("--cjk-scale-factor",),
     ("--cjk-scale-punctuation-factor",),
     ("--cjk-hinted",),
@@ -93,6 +94,7 @@ VALID_BUILD_OPTION_CASES = (
     (["--cjk", "cn,jp", "--cjk", "kr"], "cjk", ["cn,jp", "kr"]),
     (["--cjk-variable"], "cjk_variable", True),
     (["--cjk-narrow"], "cjk_narrow", True),
+    (["--cjk-lang", "Latn, Hans"], "cjk_lang", "Latn, Hans"),
     (["--cjk-scale-factor", "1.1,0.9"], "cjk_scale_factor", (1.1, 0.9)),
     (
         ["--cjk-scale-punctuation-factor", "1.0,0.95"],

@@ -75,7 +75,7 @@ flowchart LR
 | `source.py`               | Source validation, subsetting, outline/metric transforms, CFF2 conversion, and source-master preparation.                             |
 | `instances.py`            | Variable, master, italic, and static instance jobs; worker font cache; and weight-instance mapping.                                    |
 | `postprocess.py`          | Variable/static naming, table cleanup, metric finalization, and Name ID management.                                                    |
-| `builder.py`              | Standalone CJK build orchestration, executor lifecycle, output hashes, and archives.                                                   |
+| `builder.py`              | Standalone CJK build orchestration, executor lifecycle, output hashes, and archives.                                                  |
 | `assets.py`               | Verified local/remote static and variable base archive installation.                                                                   |
 | `resolver.py`             | Main-build fallback order: cached static base, installed archive, variable base, then source rebuild.                                  |
 | `outlines.py`             | Glyph command replay, compatibility checks, and CFF/CFF2-to-glyf conversion.                                                          |
@@ -83,7 +83,7 @@ flowchart LR
 | `cache.py`                | Static-directory and variable-file digest creation, archive validation, and cache checks for standalone CJK assets.                 |
 | `static.py`               | Main-build CJK static naming, metrics, metadata, feature application, and width processing.                                           |
 | `pipeline/cjk_outputs.py` | Merge CJK bases with Maple and Nerd Font outputs and publish final stages.                                                            |
-| `config/runtime.py`       | Resolved paths, immutable runtime choices, and mutable upstream-output flags for the main build.                               |
+| `config/runtime.py`       | Resolved paths, immutable runtime choices, and mutable upstream-output flags for the main build.                                      |
 | `task/cjk.py`             | Register `task.py cjk` and dispatch preset, JSON, or direct-CLI builds.                                                               |
 
 ## Generated layout
@@ -106,13 +106,25 @@ These are generated artifacts. Edit the JSON config or generator, then rebuild; 
 
 ## Configuration and source phases
 
-The public JSON surface is intentionally small: `locale_name`, `freeze_feature`, `sources`, `unicode`, and `transform`. `freeze_feature` optionally enables one OpenType feature in generated static CJK fonts; output layout, naming, feature font, temporary paths, and outline mode are derived or fixed by the builder.
+The public JSON surface is intentionally small: `locale_name`, `language`, `freeze_feature`, `narrowed_glyph_width_config`, `source`, `unicode`, and `transform`.
+
+- `language` optionally sets the OpenType `meta` table ScriptLangTag string written to both `slng` and `dlng` when `cjk.fix_meta_table` is enabled (can be overridden by `--cjk-lang` in `build.py`).
+- `freeze_feature` optionally enables one OpenType feature in generated static CJK fonts.
+- `narrowed_glyph_width_config` optionally overrides the default `1000` narrowed advance width per Unicode range during static `--cjk-narrow` builds (for example, `900` for Hangul in `config-kr.json`).
+- Output layout, naming, feature font, temporary paths, and outline mode are derived or fixed by the builder.
 
 ```json
 {
   "$schema": "./cjk_schema.json",
   "locale_name": "HK",
+  "language": "Latn, Hant",
   "freeze_feature": "cv99",
+  "narrowed_glyph_width_config": [
+    {
+      "width": 900,
+      "ranges": ["0xAC00-0xD7A3"]
+    }
+  ],
   "source": {
     "path": "MyCJK-VF.ttf",
     "masters": {
