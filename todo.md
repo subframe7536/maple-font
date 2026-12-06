@@ -38,7 +38,7 @@
 - [x] `🄯` (copyleft)
 - [x] validate u+229e and other math symbols
 - [x] U+21B5 #771
-- [x] more mathmatical glyphs #852
+- [x] more mathematical glyphs #852
   - [x] high-usage symbols (first):
     - [x] long arrows: U+27F9, U+27F8, U+27FA, U+27FC, U+290F, U+290E (single 600-unit cell, same as U+27F6)
     - [x] floor / ceiling: U+230A, U+230B, U+2308, U+2309

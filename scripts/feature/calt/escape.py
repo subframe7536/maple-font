@@ -29,7 +29,7 @@ def get_lookup():
     )
     escape_liga = ast.gly("\\", ".liga")
     return [
-        # Thin backslash (\\) to better distingish escape chars
+        # Thin backslash (\\) to better distinguish escape chars
         ast.Lookup(
             "escape",
             "\\\\ \\' \\.",
