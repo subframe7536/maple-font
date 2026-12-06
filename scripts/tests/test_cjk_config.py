@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from dataclasses import fields
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from scripts.cjk.cli import (
     add_cjk_arguments,
@@ -20,6 +20,9 @@ from scripts.cjk.config import (
     serialize_cjk_build_config,
 )
 from scripts.cjk.presets import build_preset_config, get_preset
+
+if TYPE_CHECKING:
+    from scripts.cjk.presets import CJKPresetId
 
 
 def custom_config_data() -> dict[str, Any]:
@@ -491,7 +494,7 @@ class CJKConfigSurfaceTest(unittest.TestCase):
                 config_from_data(payload)
 
     def test_builtin_presets_define_language_and_kr_narrowed_widths(self) -> None:
-        expected_languages = {
+        expected_languages: dict[CJKPresetId, str] = {
             "cn": "Latn, Hans",
             "tc": "Latn, Hant",
             "jp": "Latn, Jpan",

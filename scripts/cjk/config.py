@@ -519,7 +519,7 @@ def serialize_cjk_build_config(config: CJKBuildConfig) -> dict[str, Any]:
             source["download"]["path_in_archive"] = (
                 config.source.download.path_in_archive
             )
-    result = {
+    result: dict[str, Any] = {
         "locale_name": config.locale_name,
         "source": source,
         "unicode": {
