@@ -11,7 +11,7 @@ usage: build.py [-h] [-v] [-d] [--debug] [-n] [--standard-zero]
                 [--format FORMATS] [--least-styles] [--cache] [--archive]
                 [--nf | --no-nf] [--nf-mono] [--nf-propo] [--nf-variable]
                 [--font-patcher] [--cjk CJK] [--cjk-variable] [--cjk-narrow]
-                [--cjk-scale-factor CJK_SCALE_FACTOR]
+                [--cjk-lang CJK_LANG] [--cjk-scale-factor CJK_SCALE_FACTOR]
                 [--cjk-scale-punctuation-factor CJK_SCALE_PUNCTUATION_FACTOR]
                 [--cjk-both] [--cjk-hinted | --no-cjk-hinted] [--cn | --no-cn]
                 [--cn-narrow] [--cn-scale-factor CN_SCALE_FACTOR] [--cn-both]
@@ -80,6 +80,8 @@ CJK Options:
                         jp, tc, kr. Repeat or use comma-separated values.
   --cjk-variable        Persist CJK-extended output as merged variable fonts.
   --cjk-narrow          Apply narrow CJK spacing to the selected locales.
+  --cjk-lang CJK_LANG   Override OpenType meta table slng/dlng tags for
+                        selected CJK locales.
   --cjk-scale-factor CJK_SCALE_FACTOR
                         Scale factor for selected CJK locales. Format:
                         <factor> or <width_factor>,<height_factor>.

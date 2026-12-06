@@ -33,11 +33,19 @@ Final static CJK fonts are not auto-hinted by default. Pass `--cjk-hinted` (or s
 
 ## Narrow CJK Spacing
 
-If only the CJK characters have **too much** spacing while Latin characters look correct, use the `cjk.narrow` build option or the `--cjk-narrow` command-line argument. This prevents the font from being recognized as strictly monospace.
+If only the CJK characters have **too much** spacing while Latin characters look correct, use the `cjk.narrow` build option or the `--cjk-narrow` command-line argument. This applies to static CJK builds and prevents the font from being recognized as strictly monospace.
+
+By default, narrowed full-width CJK glyphs use an advance width of `1000`. Individual locale configs can override widths per Unicode range via `narrowed_glyph_width_config` (for example, [`sources/cjk/kr/config-kr.json`](../sources/cjk/kr/config-kr.json) sets Hangul ranges to `900`).
 
 See [#249](https://github.com/subframe7536/maple-font/issues/249#issuecomment-2871260476) for a preview and discussion.
 
 - To change Latin character width as well, use the [`--width` option](./build-options.md#character-width).
+
+## Language Metadata (`meta` Table)
+
+When `cjk.fix_meta_table` is enabled (the default), Maple Mono writes identical OpenType `meta` table `slng` and `dlng` ScriptLangTag values to both static and variable CJK outputs. Each locale's CJK config defines its default value via `language` (for example, `"Latn, Hans"` for CN or `"Latn, Hang"` for KR), which also works for custom CJK entries.
+
+To override `slng`/`dlng` from the command line for all selected CJK locales, pass `--cjk-lang`, for example `python build.py --cjk cn --cjk-lang "Latn, Hans"`.
 
 ## Scale Factor
 
