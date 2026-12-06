@@ -56,8 +56,10 @@ def resolve_cjk_meta_params(
 ) -> tuple[str | None, int | None]:
     if not entry.common_options.fix_meta_table:
         return None, None
-    language_tag = entry.build_config.language or (
-        entry.preset_spec.meta_languages if entry.preset_spec else None
+    language_tag = (
+        entry.common_options.language
+        or entry.build_config.language
+        or (entry.preset_spec.meta_languages if entry.preset_spec else None)
     )
     code_page_range1 = (
         entry.preset_spec.code_page_range1
