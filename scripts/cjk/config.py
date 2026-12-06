@@ -415,8 +415,7 @@ def _narrowed_glyph_width_config_from_data(
         unknown_rule_keys = sorted(set(rule_data) - allowed_rule_keys)
         if unknown_rule_keys:
             raise ValueError(
-                f"Unsupported {field_prefix} field(s): "
-                + ", ".join(unknown_rule_keys)
+                f"Unsupported {field_prefix} field(s): {', '.join(unknown_rule_keys)}"
             )
         width = _integer(rule_data.get("width"), f"{field_prefix}.width")
         if width <= 0:

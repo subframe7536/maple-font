@@ -144,14 +144,18 @@ class FontMetadataTest(unittest.TestCase):
                 locale_name="HK",
                 language="Latn, Hant",
             )
-            self.assertEqual(resolve_cjk_meta_params(custom_entry), ("Latn, Hant", None))
+            self.assertEqual(
+                resolve_cjk_meta_params(custom_entry), ("Latn, Hant", None)
+            )
 
             font = build_test_font(Path(tmp) / "Custom.ttf")
             try:
                 original_code_page = font.table("OS/2").ulCodePageRange1
                 language_tag, code_page_range1 = resolve_cjk_meta_params(custom_entry)
                 apply_cjk_meta_table(font, language_tag, code_page_range1)
-                self.assertEqual(font.table("OS/2").ulCodePageRange1, original_code_page)
+                self.assertEqual(
+                    font.table("OS/2").ulCodePageRange1, original_code_page
+                )
                 self.assertEqual(
                     cast("MetaTable", font["meta"]).data,
                     {"dlng": "Latn, Hant", "slng": "Latn, Hant"},
