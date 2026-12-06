@@ -384,6 +384,8 @@ class BuildConfigResolverJsonTest(unittest.TestCase):
                 "jp",
                 "--cjk-variable",
                 "--cjk-narrow",
+                "--cjk-lang",
+                "Latn, Hans",
                 "--cjk-scale-factor",
                 "1.2",
                 "--cjk-hinted",
@@ -414,9 +416,14 @@ class BuildConfigResolverJsonTest(unittest.TestCase):
         self.assertEqual(font_config.cjk_output_format, "variable")
         self.assertEqual(font_config.cjk.locales.builtin_enabled_locales(), ["jp"])
         self.assertTrue(font_config.cjk.common_options.narrow)
+        self.assertEqual(font_config.cjk.common_options.language, "Latn, Hans")
         self.assertEqual(font_config.cjk.common_options.scale_factor, (1.2, 1.2))
         self.assertTrue(font_config.cjk.common_options.use_hinted)
         self.assertTrue(font_config.use_cjk_both)
+
+    def test_cjk_lang_cli_rejects_blank_value(self) -> None:
+        with self.assertRaisesRegex(ValueError, "--cjk-lang"):
+            self._resolve_with_config({}, ["--cjk", "cn", "--cjk-lang", "   "])
 
     def test_schema_constrained_config_values_are_rejected_during_resolution(
         self,
