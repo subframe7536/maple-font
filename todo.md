@@ -79,6 +79,7 @@
 - [ ] use `document.fonts.ready` to detect font loaded in web page
 - [ ] add cn/tc/jp/kr locale support in web page
 - [ ] try to migrate to https://jsdmirror.com for fonttools load
+- [ ] guide reference: https://github.com/joshpuckett/allo
 - [ ] extend build in browser support:
   - [ ] support loading fea file, or maybe also python script?
   - [ ] cjk variable font instantiate?
