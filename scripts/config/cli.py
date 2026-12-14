@@ -221,6 +221,12 @@ def _add_cjk_arguments(parser: argparse.ArgumentParser) -> None:
         help="Apply narrow CJK spacing to the selected locales.",
     )
     cjk_group.add_argument(
+        "--cjk-lang",
+        type=str,
+        default=None,
+        help="Override OpenType meta table slng/dlng tags for selected CJK locales.",
+    )
+    cjk_group.add_argument(
         "--cjk-scale-factor",
         type=parse_scale_factor,
         help="Scale factor for selected CJK locales. Format: <factor> or <width_factor>,<height_factor>.",

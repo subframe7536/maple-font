@@ -15,11 +15,27 @@
       "$ref": "#/$defs/localeName",
       "description": "Short label used in generated family names, file names, and output directories, for example CN, JP, TC, KR, or HK. You do not need to configure PostScript or family names separately."
     },
+    "language": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "pattern": "^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*(?:\\s*,\\s*[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*)*$",
+      "default": null,
+      "examples": ["Latn, Hans", "Latn, Hant", "Latn, Jpan", "Latn, Hang"],
+      "description": "Optional OpenType meta table ScriptLangTags string written to both slng and dlng, for example 'Latn, Hans'."
+    },
     "freeze_feature": {
       "type": ["string", "null"],
       "pattern": "^(cv[0-9]{2}|ss[0-9]{2}|zero)$",
       "default": null,
       "description": "Optional feature tag to enable in generated static CJK fonts, for example cv99."
+    },
+    "narrowed_glyph_width_config": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/narrowedGlyphWidthRule"
+      },
+      "description": "Optional per-range target advance widths used in static narrow CJK builds. Unmatched full-width CJK glyphs fall back to the default narrow width (1000). Later rules override earlier rules when Unicode ranges overlap or multiple codepoints map to the same glyph; unmapped single-substitution GSUB alternates (LookupType 1 / Extension wrapping Type 1, such as cv99, locl, cpct) inherit their source glyph's target width; other GSUB lookup types are not propagated."
     },
     "source": {
       "type": "object",
@@ -210,6 +226,26 @@
           "maxItems": 2
         }
       ]
+    },
+    "narrowedGlyphWidthRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "ranges"],
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Target narrowed advance width in font units (1 to full CJK advance width, 1200 by default; validated against the build width at runtime), for example 900 for Hangul or 1000 for Hanzi."
+        },
+        "ranges": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/unicodeRange"
+          },
+          "description": "Unicode ranges or single codepoints that use this narrowed advance width."
+        }
+      }
     }
   }
 }

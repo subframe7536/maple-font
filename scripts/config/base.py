@@ -296,6 +296,8 @@ class NerdFontBuildConfig:
 class CJKCommonBuildOptions:
     with_nerd_font: bool = True
     fix_meta_table: bool = True
+    # CLI-only override (--cjk-lang); not read from project config.json.
+    language: str | None = None
     clean_cache: bool = False
     narrow: bool = False
     use_hinted: bool = False
@@ -304,6 +306,8 @@ class CJKCommonBuildOptions:
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
+        if self.language is None:
+            data.pop("language", None)
         data["scale_factor"] = list(self.scale_factor)
         data["scale_punctuation_factor"] = (
             list(self.scale_punctuation_factor)
@@ -595,25 +599,20 @@ class ResolvedConfig:
             extra_args=self.nerd_font.extra_args,
         )
 
+    def get_cell_width(self) -> int:
+        return self.get_target_width() if self.get_width_name() else self.glyph_width
+
     def get_valid_glyph_width_list(
         self,
         is_cjk: bool = False,
         cjk_narrow: bool = False,
     ) -> list[int]:
-        result = [0]
-        width_name = self.get_width_name()
-        if width_name:
-            width = self.get_target_width()
-            result.append(width)
-            if is_cjk:
-                result.append(width * 2)
-            return result
-
-        result.append(self.glyph_width)
+        cell_width = self.get_cell_width()
+        result = [0, cell_width]
         if is_cjk:
-            result.append(
-                self.glyph_width_cn_narrow if cjk_narrow else 2 * self.glyph_width
-            )
+            cjk_width = self.glyph_width_cn_narrow if cjk_narrow else 2 * cell_width
+            if cjk_width not in result:
+                result.append(cjk_width)
         return result
 
     def to_dict(self) -> dict[str, Any]:

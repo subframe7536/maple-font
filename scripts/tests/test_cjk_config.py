@@ -6,19 +6,23 @@ import tempfile
 import unittest
 from dataclasses import fields
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from scripts.cjk.cli import (
     add_cjk_arguments,
     apply_cli_overrides,
 )
 from scripts.cjk.config import (
+    CJKNarrowedGlyphWidthRule,
     CJKSourceConfig,
     config_from_data,
     config_from_json,
     serialize_cjk_build_config,
 )
 from scripts.cjk.presets import build_preset_config, get_preset
+
+if TYPE_CHECKING:
+    from scripts.cjk.presets import CJKPresetId
 
 
 def custom_config_data() -> dict[str, Any]:
@@ -398,6 +402,206 @@ class CJKConfigSurfaceTest(unittest.TestCase):
         self.assertEqual(
             custom_item["allOf"][1]["properties"]["enable"]["type"], "boolean"
         )
+
+    def test_language_and_narrowed_glyph_width_config_round_trip(self) -> None:
+        config = config_from_data(
+            {
+                "locale_name": "KR",
+                "language": "Latn, Hang",
+                "narrowed_glyph_width_config": [
+                    {
+                        "width": 900,
+                        "ranges": ["0x1100-0x11FF", "0xAC00-0xD7A3"],
+                    },
+                    {
+                        "width": 1000,
+                        "ranges": ["0x4E00-0x9FFF"],
+                    },
+                ],
+                "source": {
+                    "path": "sources/cjk/variable-source/Source.ttf",
+                    "masters": {
+                        "100": {"wght": 200},
+                        "400": {"wght": 400},
+                        "800": {"wght": 800},
+                    },
+                },
+            }
+        )
+
+        self.assertEqual(config.language, "Latn, Hang")
+        self.assertEqual(
+            config.narrowed_glyph_width_config,
+            (
+                CJKNarrowedGlyphWidthRule(
+                    width=900,
+                    ranges=((0x1100, 0x11FF), (0xAC00, 0xD7A3)),
+                ),
+                CJKNarrowedGlyphWidthRule(
+                    width=1000,
+                    ranges=((0x4E00, 0x9FFF),),
+                ),
+            ),
+        )
+        serialized = serialize_cjk_build_config(config)
+        self.assertEqual(serialized["language"], "Latn, Hang")
+        self.assertEqual(
+            serialized["narrowed_glyph_width_config"],
+            [
+                {"width": 900, "ranges": [[0x1100, 0x11FF], [0xAC00, 0xD7A3]]},
+                {"width": 1000, "ranges": [[0x4E00, 0x9FFF]]},
+            ],
+        )
+
+    def test_rejects_invalid_language_and_narrowed_glyph_width_config(self) -> None:
+        base_source = {
+            "path": "sources/cjk/variable-source/Source.ttf",
+            "masters": {
+                "100": {"wght": 200},
+                "400": {"wght": 400},
+                "800": {"wght": 800},
+            },
+        }
+        invalid_payloads = [
+            {"locale_name": "CN", "language": "", "source": base_source},
+            {"locale_name": "CN", "language": "   ", "source": base_source},
+            {"locale_name": "CN", "language": 123, "source": base_source},
+            {"locale_name": "CN", "language": "Latn, ", "source": base_source},
+            {"locale_name": "CN", "language": ", Latn", "source": base_source},
+            {"locale_name": "CN", "language": "Latn Hans", "source": base_source},
+            {"locale_name": "CN", "language": "Latn; Hans", "source": base_source},
+            {"locale_name": "CN", "language": "中文", "source": base_source},
+            {
+                "locale_name": "KR",
+                "narrowed_glyph_width_config": None,
+                "source": base_source,
+            },
+            {
+                "locale_name": "KR",
+                "narrowed_glyph_width_config": "invalid",
+                "source": base_source,
+            },
+            {
+                "locale_name": "KR",
+                "narrowed_glyph_width_config": [{"width": 0, "ranges": ["0xAC00"]}],
+                "source": base_source,
+            },
+            {
+                "locale_name": "KR",
+                "narrowed_glyph_width_config": [{"width": -10, "ranges": ["0xAC00"]}],
+                "source": base_source,
+            },
+            {
+                "locale_name": "KR",
+                "narrowed_glyph_width_config": [{"width": 1201, "ranges": ["0xAC00"]}],
+                "source": base_source,
+            },
+            {
+                "locale_name": "KR",
+                "narrowed_glyph_width_config": [{"width": 65535, "ranges": ["0xAC00"]}],
+                "source": base_source,
+            },
+            {
+                "locale_name": "KR",
+                "transform": {"target_advance_width": 1000},
+                "narrowed_glyph_width_config": [{"width": 1001, "ranges": ["0xAC00"]}],
+                "source": base_source,
+            },
+            {
+                "locale_name": "KR",
+                "narrowed_glyph_width_config": [{"width": 900, "ranges": []}],
+                "source": base_source,
+            },
+            {
+                "locale_name": "KR",
+                "narrowed_glyph_width_config": [
+                    {"width": 900, "ranges": ["0xAC00"], "extra": True}
+                ],
+                "source": base_source,
+            },
+        ]
+        for payload in invalid_payloads:
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                config_from_data(payload)
+
+    def test_builtin_presets_define_language_and_kr_narrowed_widths(self) -> None:
+        expected_languages: dict[CJKPresetId, str] = {
+            "cn": "Latn, Hans",
+            "tc": "Latn, Hant",
+            "jp": "Latn, Jpan",
+            "kr": "Latn, Hang",
+        }
+        for preset_id, expected_language in expected_languages.items():
+            config = config_from_json(get_preset(preset_id).config_path)
+            self.assertEqual(config.language, expected_language)
+            if preset_id == "kr":
+                self.assertEqual(len(config.narrowed_glyph_width_config), 1)
+                self.assertEqual(config.narrowed_glyph_width_config[0].width, 900)
+                self.assertEqual(
+                    config.narrowed_glyph_width_config[0].ranges,
+                    (
+                        (0x1100, 0x11FF),
+                        (0x3131, 0x3164),
+                        (0x318D, 0x318D),
+                        (0xAC00, 0xD7A3),
+                    ),
+                )
+            else:
+                self.assertEqual(config.narrowed_glyph_width_config, ())
+
+    def test_cjk_schema_exposes_language_and_narrowed_glyph_width_config(self) -> None:
+        schema = json.loads(
+            Path("sources/cjk/cjk_schema.json").read_text(encoding="utf-8")
+        )
+        self.assertIn("language", schema["properties"])
+        self.assertIn("narrowed_glyph_width_config", schema["properties"])
+        self.assertEqual(
+            schema["$defs"]["narrowedGlyphWidthRule"]["required"],
+            ["width", "ranges"],
+        )
+        width_schema = schema["$defs"]["narrowedGlyphWidthRule"]["properties"]["width"]
+        self.assertEqual(width_schema["minimum"], 1)
+        self.assertNotIn("maximum", width_schema)
+        self.assertIn("pattern", schema["properties"]["language"])
+
+    def test_accepts_width_boundaries_and_valid_script_lang_tags(self) -> None:
+        base_source = {
+            "path": "sources/cjk/variable-source/Source.ttf",
+            "masters": {
+                "100": {"wght": 200},
+                "400": {"wght": 400},
+                "800": {"wght": 800},
+            },
+        }
+        for language in ("Latn", "Latn, Hans", "zh-Hans, en-Latn-US", "es-419"):
+            with self.subTest(language=language):
+                cfg = config_from_data(
+                    {
+                        "locale_name": "HK",
+                        "language": language,
+                        "narrowed_glyph_width_config": [
+                            {"width": 1, "ranges": ["0xAC00"]},
+                            {"width": 1200, "ranges": ["0xAC01"]},
+                        ],
+                        "source": base_source,
+                    }
+                )
+                self.assertEqual(cfg.language, language)
+                self.assertEqual(
+                    [rule.width for rule in cfg.narrowed_glyph_width_config],
+                    [1, 1200],
+                )
+
+        # Custom transform.target_advance_width raises the dynamic upper bound.
+        custom_cfg = config_from_data(
+            {
+                "locale_name": "HK",
+                "transform": {"target_advance_width": 1400},
+                "narrowed_glyph_width_config": [{"width": 1300, "ranges": ["0xAC00"]}],
+                "source": base_source,
+            }
+        )
+        self.assertEqual(custom_cfg.narrowed_glyph_width_config[0].width, 1300)
 
 
 if __name__ == "__main__":

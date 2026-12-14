@@ -40,7 +40,7 @@
         },
         "fix_meta_table": {
           "type": "boolean",
-          "description": "Fix design language and supported languages in META table for built-in CJK presets",
+          "description": "Fix design language and supported languages in META table for selected CJK entries (and OS/2 code page bits for built-in presets)",
           "default": true
         },
         "clean_cache": {

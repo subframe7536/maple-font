@@ -492,7 +492,7 @@ def prepare_designspace_features(
     return prepared
 
 
-def _apply_ttfont_substitutions(
+def apply_ttfont_substitutions(
     font: TTFont,
     substitutions: tuple[FeatureSubstitution, ...],
     outline_tags: frozenset[str],
@@ -511,7 +511,7 @@ def _apply_ttfont_substitutions(
             or substitution.target not in metrics
         ):
             continue
-        glyphs[substitution.source] = glyphs[substitution.target]
+        glyphs[substitution.source] = deepcopy(glyphs[substitution.target])
         metrics[substitution.source] = metrics[substitution.target]
 
 
@@ -524,7 +524,7 @@ def apply_binary_features(
     is_cn: bool,
     fea_path: str,
     outline_tags: frozenset[str] = frozenset(),
-) -> None:
+) -> tuple[FeatureSubstitution, ...]:
     """Apply prepared tables and optionally freeze late-available binary glyphs."""
     prepared = prepare_feature_source(
         config,
@@ -536,4 +536,5 @@ def apply_binary_features(
     )
     if prepared.source:
         addOpenTypeFeaturesFromString(font, prepared.source)
-    _apply_ttfont_substitutions(font, prepared.substitutions, outline_tags)
+    apply_ttfont_substitutions(font, prepared.substitutions, outline_tags)
+    return prepared.substitutions

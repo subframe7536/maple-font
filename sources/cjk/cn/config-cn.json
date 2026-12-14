@@ -1,6 +1,7 @@
 {
   "$schema": "../cjk_schema.json",
   "locale_name": "CN",
+  "language": "Latn, Hans",
   "source": {
     "path": "../variable-source/WenYuanRoundedSCVF.ttf",
     "download": {

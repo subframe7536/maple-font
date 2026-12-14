@@ -384,6 +384,8 @@ class BuildConfigResolverJsonTest(unittest.TestCase):
                 "jp",
                 "--cjk-variable",
                 "--cjk-narrow",
+                "--cjk-lang",
+                "Latn, Hans",
                 "--cjk-scale-factor",
                 "1.2",
                 "--cjk-hinted",
@@ -414,9 +416,29 @@ class BuildConfigResolverJsonTest(unittest.TestCase):
         self.assertEqual(font_config.cjk_output_format, "variable")
         self.assertEqual(font_config.cjk.locales.builtin_enabled_locales(), ["jp"])
         self.assertTrue(font_config.cjk.common_options.narrow)
+        self.assertEqual(font_config.cjk.common_options.language, "Latn, Hans")
         self.assertEqual(font_config.cjk.common_options.scale_factor, (1.2, 1.2))
         self.assertTrue(font_config.cjk.common_options.use_hinted)
         self.assertTrue(font_config.use_cjk_both)
+
+    def test_cjk_lang_cli_validation_and_cli_only_serialization(self) -> None:
+        for invalid in ("", "   ", "Latn, ", "Latn Hans", "中文"):
+            with (
+                self.subTest(invalid=invalid),
+                self.assertRaisesRegex(ValueError, "--cjk-lang"),
+            ):
+                self._resolve_with_config({}, ["--cjk", "cn", "--cjk-lang", invalid])
+
+        default_config = self._resolve_with_config({}, ["--cjk", "cn"])
+        self.assertIsNone(default_config.cjk.common_options.language)
+        self.assertNotIn("language", default_config.cjk.to_dict())
+        self.assertNotIn("language", default_config.to_build_record()["cjk"])
+
+        overridden = self._resolve_with_config(
+            {}, ["--cjk", "cn", "--cjk-lang", "zh-Hans, Latn"]
+        )
+        self.assertEqual(overridden.cjk.common_options.language, "zh-Hans, Latn")
+        self.assertEqual(overridden.cjk.to_dict()["language"], "zh-Hans, Latn")
 
     def test_schema_constrained_config_values_are_rejected_during_resolution(
         self,
@@ -866,6 +888,36 @@ class NerdFontDependencyTest(unittest.TestCase):
 
         with self.assertRaisesRegex(BuildDependencyError, "FontForge bin"):
             ensure_font_patcher_available(font_config, runtime_context)
+
+    def test_resolver_rejects_narrowed_width_exceeding_build_cjk_width(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config_data = {
+                "cjk": {
+                    "locales": {
+                        "custom": [
+                            {
+                                "locale_name": "HK",
+                                "transform": {"target_advance_width": 1400},
+                                "narrowed_glyph_width_config": [
+                                    {"width": 1300, "ranges": ["0xAC00"]}
+                                ],
+                                "source": {
+                                    "path": "sources/cjk/variable-source/Source.ttf",
+                                    "masters": {
+                                        "100": {"wght": 200},
+                                        "400": {"wght": 400},
+                                        "800": {"wght": 800},
+                                    },
+                                },
+                            }
+                        ]
+                    }
+                }
+            }
+            (root / "config.json").write_text(json.dumps(config_data), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "1200"):
+                BuildConfigResolver(project_root=root).resolve_project_config()
 
 
 if __name__ == "__main__":

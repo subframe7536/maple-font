@@ -18,7 +18,6 @@ class CJKPresetSpec:
     preset_id: CJKPresetId
     label: str
     config_path: Path
-    meta_languages: str
     code_page_range1: int
 
 
@@ -27,28 +26,24 @@ _PRESETS: dict[CJKPresetId, CJKPresetSpec] = {
         "cn",
         "Simplified Chinese",
         DEFAULT_PRESET_ROOT / "cn" / "config-cn.json",
-        "Latn, Hans",
         1 << 0 | 1 << 18,
     ),
     "jp": CJKPresetSpec(
         "jp",
         "Japanese",
         DEFAULT_PRESET_ROOT / "jp" / "config-jp.json",
-        "Latn, Jpan",
         1 << 0 | 1 << 17,
     ),
     "tc": CJKPresetSpec(
         "tc",
         "Traditional Chinese",
         DEFAULT_PRESET_ROOT / "tc" / "config-tc.json",
-        "Latn, Hant",
         1 << 0 | 1 << 20,
     ),
     "kr": CJKPresetSpec(
         "kr",
         "Korean",
         DEFAULT_PRESET_ROOT / "kr" / "config-kr.json",
-        "Latn, Hang",
         1 << 0 | 1 << 19,
     ),
 }
