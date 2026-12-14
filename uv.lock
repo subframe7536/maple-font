@@ -1457,6 +1457,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "fontbakery", extra = ["googlefonts"] },
+    { name = "freetype-py" },
     { name = "gftools" },
     { name = "pyrefly" },
     { name = "questionary" },
@@ -1476,6 +1477,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "fontbakery", extras = ["googlefonts"], specifier = "==1.1.0" },
+    { name = "freetype-py", specifier = ">=2.3.0" },
     { name = "gftools", specifier = "==0.9.97" },
     { name = "pyrefly", specifier = "~=1.1" },
     { name = "questionary", specifier = "~=2.1" },

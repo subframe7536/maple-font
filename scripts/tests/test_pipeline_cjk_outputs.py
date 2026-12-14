@@ -15,7 +15,6 @@ from scripts.pipeline.cache import (
 )
 from scripts.pipeline.cjk_outputs import (
     CJKStaticMergeJob,
-    _merge_cjk_variable_font,
     cjk_static_base_profiles,
     merge_cached_cjk_static_font_job,
 )
@@ -27,41 +26,9 @@ from scripts.tests.pipeline_fixtures import (
     make_runtime_context,
     write_test_font,
 )
-from scripts.utils.errors import BuildDependencyError
 
 
 class PipelineCJKOutputsTest(unittest.TestCase):
-    def test_vf_autohint_failure_does_not_publish_font(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            core, extra = root / "core.ttf", root / "cjk.ttf"
-            core.touch()
-            extra.touch()
-            entry = make_custom_entry("CN")
-            entry.common_options.variable_autohint = True
-            with (
-                patch("scripts.pipeline.cjk_outputs.load_font"),
-                patch(
-                    "scripts.pipeline.cjk_outputs.merge_vf",
-                    return_value=(MagicMock(), [], 0),
-                ),
-                patch("scripts.pipeline.cjk_outputs._postprocess_cjk_variable_font"),
-                patch(
-                    "scripts.pipeline.cjk_outputs._update_cjk_variable_names",
-                    return_value="MapleMono-CN",
-                ),
-                patch(
-                    "scripts.pipeline.cjk_outputs.autohint_variable_han",
-                    side_effect=BuildDependencyError("invalid hint output"),
-                ),
-                patch("scripts.pipeline.cjk_outputs.save_font_atomic") as publish,
-                self.assertRaisesRegex(BuildDependencyError, "invalid hint output"),
-            ):
-                _merge_cjk_variable_font(
-                    entry, make_font_config(), core, extra, root, False, "CN", None
-                )
-            publish.assert_not_called()
-
     def test_cached_static_merge_removes_extra_overlaps(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             entry = make_custom_entry("JP")
@@ -281,7 +248,10 @@ class PipelineCJKOutputsTest(unittest.TestCase):
         from fontTools.fontBuilder import FontBuilder
         from fontTools.pens.ttGlyphPen import TTGlyphPen
 
-        from scripts.font_ops.hinting import autohint_static_fonts
+        from scripts.font_ops.hinting import (
+            autohint_static_fonts,
+            has_ttfautohint_composite_bookkeeping,
+        )
         from scripts.pipeline.base_fonts import build_mono_autohint
 
         def make_base_font(path: Path) -> None:
@@ -290,6 +260,7 @@ class PipelineCJKOutputsTest(unittest.TestCase):
             for name, pts in {
                 "o": [(70, 0), (70, 500), (520, 500), (520, 0)],
                 "A": [(65, 0), (65, 720), (530, 720), (530, 0)],
+                "acute": [(200, 760), (200, 860), (320, 860), (320, 760)],
             }.items():
                 pen = TTGlyphPen(None)
                 pen.moveTo(pts[0])
@@ -299,10 +270,16 @@ class PipelineCJKOutputsTest(unittest.TestCase):
                 glyphs[name] = pen.glyph()
             comp_pen = TTGlyphPen(glyphs)
             comp_pen.addComponent("A", (1, 0, 0, 1, 0, 0))
-            glyphs["A.comp"] = comp_pen.glyph()
+            comp_pen.addComponent("acute", (1, 0, 0, 1, 0, 0))
+            glyphs["Aacute"] = comp_pen.glyph()
             builder.setupGlyphOrder(list(glyphs))
             builder.setupCharacterMap(
-                {ord("o"): "o", ord("A"): "A", ord("B"): "A.comp"}
+                {
+                    ord("o"): "o",
+                    ord("A"): "A",
+                    0x0301: "acute",
+                    0x00C1: "Aacute",
+                }
             )
             builder.setupGlyf(glyphs)
             builder.setupHorizontalMetrics(
@@ -310,7 +287,8 @@ class PipelineCJKOutputsTest(unittest.TestCase):
                     ".notdef": (600, 0),
                     "o": (600, 70),
                     "A": (600, 65),
-                    "A.comp": (600, 65),
+                    "acute": (0, 200),
+                    "Aacute": (600, 65),
                 }
             )
             builder.setupHorizontalHeader(ascent=1020, descent=-300)
@@ -327,11 +305,27 @@ class PipelineCJKOutputsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             raw_core = root / "core_raw.ttf"
-            hinted_core = root / "core_hinted.ttf"
+            ordinary_hinted_core = root / "core_hinted.ttf"
+            composite_hinted_core = root / "core_composite_hinted.ttf"
             cjk_path = root / "cjk.ttf"
             make_base_font(raw_core)
-            base_cfg = make_font_config()
-            build_mono_autohint(raw_core, raw_core, hinted_core, base_cfg)
+
+            build_mono_autohint(
+                raw_core, raw_core, ordinary_hinted_core, make_font_config()
+            )
+
+            comp_cfg = make_font_config()
+            comp_cfg.metrics.ttfautohint_param = {"hint_composites": True}
+            build_mono_autohint(raw_core, raw_core, composite_hinted_core, comp_cfg)
+
+            # Verify the composite-hinted base fixture actually contains ttfautohint
+            # composite bookkeeping (.ttfautohint + composite glyph program).
+            with load_font(composite_hinted_core) as comp_font:
+                self.assertIn(".ttfautohint", comp_font.getGlyphOrder())
+                comp_glyf = comp_font.table("glyf")
+                self.assertTrue(comp_glyf["Aacute"].program.getBytecode())
+                self.assertTrue(comp_glyf[".ttfautohint"].program.getBytecode())
+
             with build_test_font(
                 cjk_path, glyph_order=[".notdef", "cjk"], cjk_width=950
             ):
@@ -343,21 +337,55 @@ class PipelineCJKOutputsTest(unittest.TestCase):
                 | freetype.FT_LOAD_FLAGS["FT_LOAD_NO_AUTOHINT"]
                 | freetype.FT_LOAD_FLAGS["FT_LOAD_PEDANTIC"]
             )
-            cases = [
-                (False, False, {}),
-                (True, False, {}),
-                (False, True, {}),
-                (True, True, {}),
-                (True, True, {"hint_composites": True}),
+            core_paths = {
+                "raw": raw_core,
+                "ordinary": ordinary_hinted_core,
+                "composite": composite_hinted_core,
+            }
+            # (base_kind, final_hint_params | None, scale_factor, expected_error_regex)
+            cases: list[
+                tuple[str, dict[str, object] | None, tuple[float, float], str | None]
+            ] = [
+                ("raw", None, (1.0, 1.0), None),
+                ("ordinary", None, (1.0, 1.0), None),
+                ("raw", {}, (1.0, 1.0), None),
+                ("ordinary", {}, (1.0, 1.0), None),
+                ("raw", {"hint_composites": True}, (0.8, 0.8), None),
+                ("composite", None, (1.0, 1.0), None),
+                (
+                    "composite",
+                    None,
+                    (0.8, 0.8),
+                    r"Cannot modify composite glyph 'Aacute'.*\.ttfautohint",
+                ),
+                (
+                    "composite",
+                    {},
+                    (1.0, 1.0),
+                    r"Cannot re-hint a font.*\.ttfautohint",
+                ),
+                (
+                    "composite",
+                    {"hint_composites": True},
+                    (1.0, 1.0),
+                    r"Cannot re-hint a font.*\.ttfautohint",
+                ),
             ]
-            for idx, (base_hinted, final_hinted, params) in enumerate(cases):
+            for idx, (
+                base_kind,
+                final_params,
+                scale_factor,
+                expected_error,
+            ) in enumerate(cases):
                 with self.subTest(
-                    base_hinted=base_hinted, final_hinted=final_hinted, params=params
+                    base_kind=base_kind,
+                    final_params=final_params,
+                    scale_factor=scale_factor,
                 ):
                     case_dir = root / f"case_{idx}"
                     case_dir.mkdir()
                     config = make_font_config()
-                    config.feature.hinted = base_hinted
+                    config.feature.hinted = base_kind != "raw"
                     config.behavior.apply_fea_file = True
                     runtime_context = make_runtime_context(case_dir)
                     runtime_context.src_dir = str(case_dir)
@@ -367,58 +395,63 @@ class PipelineCJKOutputsTest(unittest.TestCase):
                         "languagesystem DFLT dflt;\n", encoding="utf-8"
                     )
                     entry = make_custom_entry("CN")
-                    merge_cached_cjk_static_font_job(
-                        CJKStaticMergeJob(
-                            entry=entry,
-                            style_compact="Regular",
-                            core_path=str(hinted_core if base_hinted else raw_core),
-                            cjk_base_path=str(cjk_path),
-                            output_dir=str(case_dir),
-                            font_config=config,
-                            runtime_context=runtime_context,
-                            locale_suffix="NF-CN",
-                        )
+                    entry.common_options.scale_factor = scale_factor
+                    job = CJKStaticMergeJob(
+                        entry=entry,
+                        style_compact="Regular",
+                        core_path=str(core_paths[base_kind]),
+                        cjk_base_path=str(cjk_path),
+                        output_dir=str(case_dir),
+                        font_config=config,
+                        runtime_context=runtime_context,
+                        locale_suffix="NF-CN",
                     )
                     out_path = case_dir / "MapleMono-NF-CN-Regular.ttf"
-                    if final_hinted:
-                        autohint_static_fonts(out_path, params)
+
+                    if expected_error is not None:
+                        with self.assertRaisesRegex(ValueError, expected_error):
+                            merge_cached_cjk_static_font_job(job)
+                            if final_params is not None:
+                                autohint_static_fonts(out_path, final_params)
+                        continue
+
+                    merge_cached_cjk_static_font_job(job)
+                    if final_params is not None:
+                        autohint_static_fonts(out_path, final_params)
 
                     with load_font(out_path) as out_font:
                         cmap = out_font.getBestCmap() or {}
                         glyf = out_font.table("glyf")
-                        if base_hinted or final_hinted:
+                        if base_kind != "raw" or final_params is not None:
                             self.assertTrue(glyf[cmap[ord("o")]].program.getBytecode())
                         else:
                             self.assertFalse(glyf[cmap[ord("o")]].program.getBytecode())
+                        if base_kind == "composite" or (
+                            final_params and final_params.get("hint_composites")
+                        ):
+                            self.assertTrue(has_ttfautohint_composite_bookkeeping(glyf))
+                            self.assertTrue(glyf[cmap[0x00C1]].program.getBytecode())
 
                     face = freetype.Face(str(out_path))
                     face.set_pixel_sizes(12, 12)
-                    for cp in (ord("o"), ord("A"), ord("B"), 0x4E00):
+                    for cp in (ord("o"), ord("A"), 0x0301, 0x00C1, 0x4E00):
                         face.load_char(chr(cp), flags)
 
     def test_hinting_cache_invalidation_is_stage_local(self) -> None:
-        from scripts.pipeline import cache as cache_mod
         from scripts.pipeline.cache import StageCacheTracker
         from scripts.pipeline.orchestrator import BuildPlan
 
-        def make_tracker(
-            root: Path,
-            *,
-            cjk_mode: str,
-            use_hinted: bool = False,
-            variable_autohint: bool = False,
-        ):
+        def make_tracker(root: Path, *, use_hinted: bool):
             config = make_font_config()
             config.feature.hinted = use_hinted
             entry = make_custom_entry("CN")
-            entry.common_options.variable_autohint = variable_autohint
             plan = BuildPlan(
                 target_styles=None,
                 required_base_formats=("variable", "ttf"),
                 build_woff2=False,
                 build_nerd_font=False,
                 build_nerd_font_variable=False,
-                cjk_mode="variable" if cjk_mode == "variable" else "static",
+                cjk_mode="static",
                 cleanup_base_static=False,
                 archive=False,
             )
@@ -433,53 +466,19 @@ class PipelineCJKOutputsTest(unittest.TestCase):
             ),
         ):
             root = Path(tmp)
-            # 1. Static hinted CJK depends on ttf-autohint (which carries fallback_scaling_default).
-            static_hinted, s_targets = make_tracker(
-                root, cjk_mode="static", use_hinted=True
-            )
-            static_unhinted, u_targets = make_tracker(
-                root, cjk_mode="static", use_hinted=False
-            )
-            self.assertEqual(
-                static_hinted.stage_cache_identity("ttf"),
-                static_unhinted.stage_cache_identity("ttf"),
-            )
+            # Static hinted CJK depends on ttf-autohint (which carries fallback_scaling_default)
+            # while leaving unrelated base stages (variable, ttf) unchanged.
+            static_hinted, s_targets = make_tracker(root, use_hinted=True)
+            static_unhinted, u_targets = make_tracker(root, use_hinted=False)
+            for base_stage in ("variable", "ttf"):
+                self.assertEqual(
+                    static_hinted.stage_cache_identity(base_stage),
+                    static_unhinted.stage_cache_identity(base_stage),
+                )
             self.assertNotEqual(
                 static_hinted.stage_cache_identity("cn", s_targets),
                 static_unhinted.stage_cache_identity("cn", u_targets),
             )
-
-            # 2. Toggling variable_autohint invalidates only variable CJK, reusing base stages.
-            vf_off, off_targets = make_tracker(
-                root, cjk_mode="variable", variable_autohint=False
-            )
-            vf_on, on_targets = make_tracker(
-                root, cjk_mode="variable", variable_autohint=True
-            )
-            for base_stage in ("variable", "ttf", "ttf-autohint"):
-                self.assertEqual(
-                    vf_off.stage_cache_identity(base_stage),
-                    vf_on.stage_cache_identity(base_stage),
-                )
-            self.assertNotEqual(
-                vf_off.stage_cache_identity("cn", off_targets),
-                vf_on.stage_cache_identity("cn", on_targets),
-            )
-
-            # 3. Changing VARIABLE_HINTING_REVISION invalidates only opt-in variable CJK.
-            before_on = vf_on.stage_cache_identity("cn", on_targets)
-            before_off = vf_off.stage_cache_identity("cn", off_targets)
-            before_var = vf_on.stage_cache_identity("variable")
-            with patch.object(cache_mod, "VARIABLE_HINTING_REVISION", 999):
-                self.assertNotEqual(
-                    vf_on.stage_cache_identity("cn", on_targets),
-                    before_on,
-                )
-                self.assertEqual(
-                    vf_off.stage_cache_identity("cn", off_targets),
-                    before_off,
-                )
-                self.assertEqual(vf_on.stage_cache_identity("variable"), before_var)
 
 
 if __name__ == "__main__":

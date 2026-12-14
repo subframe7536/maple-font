@@ -82,23 +82,20 @@ def reduce_glyph_side_bearings(
         advance, lsb = hmtx.metrics[glyph_name]
         shift_x = round((target_width - advance) / 2)
 
-        if shift_x != 0:
-            if glyph.isComposite():
-                for component in glyph.components:
-                    if component.glyphName in target_widths:
-                        continue
-                    if not hasattr(component, "x"):
-                        raise ValueError(
-                            "Cannot adjust point-aligned composite side bearings: "
-                            f"{glyph_name}"
-                        )
-                    component.x += shift_x
-                _clear_glyph_program(glyph)
-            elif glyph.numberOfContours > 0:
-                glyph.coordinates.translate((shift_x, 0))
-                glyph.coordinates.toInt()
-                glyph.recalcBounds(glyf)
-                _clear_glyph_program(glyph)
+        if glyph.isComposite():
+            for component in glyph.components:
+                if component.glyphName in target_widths:
+                    continue
+                if not hasattr(component, "x"):
+                    raise ValueError(
+                        "Cannot adjust point-aligned composite side bearings: "
+                        f"{glyph_name}"
+                    )
+                component.x += shift_x
+        elif glyph.numberOfContours > 0:
+            glyph.coordinates.translate((shift_x, 0))
+            glyph.coordinates.toInt()
+            glyph.recalcBounds(glyf)
 
         hmtx.metrics[glyph_name] = (target_width, lsb + shift_x)
 
@@ -128,6 +125,21 @@ def _clear_glyph_program(glyph: Glyph) -> None:
     program = getattr(glyph, "program", None)
     if program is not None and program.getBytecode():
         glyph.program = ttProgram.Program()
+
+
+def _reject_ttfautohint_composite_mutation(
+    glyf: Any, glyph_name: str | None = None
+) -> None:
+    from scripts.font_ops.hinting import has_ttfautohint_composite_bookkeeping
+
+    if has_ttfautohint_composite_bookkeeping(glyf):
+        target = f" {glyph_name!r}" if glyph_name else ""
+        raise ValueError(
+            f"Cannot modify composite glyph{target} after ttfautohint composite "
+            "hinting (.ttfautohint present); use an unhinted base font before CJK "
+            "geometry transforms and apply final hinting afterward, or disable "
+            "ttfautohint_param.hint_composites."
+        )
 
 
 def _recalculate_composite_metrics(
@@ -168,6 +180,7 @@ def _recalculate_composite_metrics(
         glyph = glyf[glyph_name]
         if not glyph.isComposite() or not is_affected(glyph_name, set()):
             continue
+        _reject_ttfautohint_composite_mutation(glyf, glyph_name)
         _clear_glyph_program(glyph)
         glyph.recalcBounds(glyf, boundsDone=bounds_done)
         bounds_done.add(glyph_name)
@@ -292,6 +305,7 @@ def _process_glyph_geometry(
             if hasattr(component, "y"):
                 component.y = round(component.y * scale_y)
 
+        _reject_ttfautohint_composite_mutation(glyf_table)
         _clear_glyph_program(glyph)
         # Composites need bounds recalc after component shift
         glyph.recalcBounds(glyf_table)
@@ -755,6 +769,7 @@ def change_glyph_width_or_scale(
             continue
         if _scale_simple_cjk_glyph(
             glyph,
+            glyf,
             hmtx,
             glyph_name,
             active_scale_factor,
@@ -827,6 +842,7 @@ def _scale_zero_width_cjk_glyph(
 
 def _scale_simple_cjk_glyph(
     glyph: Glyph,
+    glyf: Any,
     hmtx: Any,
     glyph_name: str,
     scale_factor: tuple[float, float],
@@ -847,6 +863,7 @@ def _scale_simple_cjk_glyph(
                 component.x = round(component.x * scale_w + component_delta)
             if hasattr(component, "y"):
                 component.y = round(component.y * scale_h)
+        _reject_ttfautohint_composite_mutation(glyf, glyph_name)
         _clear_glyph_program(glyph)
         hmtx[glyph_name] = (target_width, lsb)
         return True
