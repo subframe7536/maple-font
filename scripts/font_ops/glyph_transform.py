@@ -512,78 +512,6 @@ def _has_unsafe_cjk_component(glyph: Glyph) -> bool:
     return False
 
 
-def _effective_cjk_glyph_scale(
-    glyph_name: str,
-    hmtx: Any,
-    match_width: int,
-    scale_factor: tuple[float, float],
-    punctuation_factor: tuple[float, float],
-    punctuation_glyphs: set[str],
-) -> tuple[float, float]:
-    if glyph_name not in hmtx.metrics:
-        return (1.0, 1.0)
-    width, _ = hmtx.metrics[glyph_name]
-    if width not in (0, match_width):
-        return (1.0, 1.0)
-    return punctuation_factor if glyph_name in punctuation_glyphs else scale_factor
-
-
-def _needs_cjk_composite_decomposition(
-    glyph_name: str,
-    glyph_width: int,
-    target_scale: tuple[float, float],
-    target_width: int,
-    glyf: Any,
-    hmtx: Any,
-    match_width: int,
-    default_target_width: int,
-    glyph_target_widths: Mapping[str, int] | None,
-    scale_factor: tuple[float, float],
-    punctuation_factor: tuple[float, float],
-    punctuation_glyphs: set[str],
-    special_names: set[str],
-) -> bool:
-    glyph = glyf[glyph_name]
-    if _has_unsafe_cjk_component(glyph):
-        return True
-    stack = [comp.glyphName for comp in glyph.components]
-    visited: set[str] = {glyph_name}
-    while stack:
-        base_name = stack.pop()
-        if base_name in visited or base_name not in glyf:
-            continue
-        visited.add(base_name)
-        if base_name in special_names:
-            return True
-        base_scale = _effective_cjk_glyph_scale(
-            glyph_name=base_name,
-            hmtx=hmtx,
-            match_width=match_width,
-            scale_factor=scale_factor,
-            punctuation_factor=punctuation_factor,
-            punctuation_glyphs=punctuation_glyphs,
-        )
-        if base_scale != target_scale:
-            return True
-        if base_name in hmtx.metrics:
-            base_width, _ = hmtx.metrics[base_name]
-            if base_width == match_width:
-                base_target_width = (
-                    glyph_target_widths.get(base_name, default_target_width)
-                    if glyph_target_widths
-                    else default_target_width
-                )
-                if glyph_width == 0:
-                    if base_target_width != match_width:
-                        return True
-                elif base_target_width != target_width:
-                    return True
-        base_glyph = glyf[base_name]
-        if base_glyph.isComposite():
-            stack.extend(comp.glyphName for comp in base_glyph.components)
-    return False
-
-
 def _decompose_glyf_composite(glyf: Any, glyph_name: str) -> Glyph:
     coords, end_pts, flags = glyf[glyph_name].getCoordinates(glyf)
     decomposed = Glyph()
@@ -608,6 +536,48 @@ def _decompose_mismatched_cjk_composites(
     punctuation_glyphs: set[str],
     special_names: set[str],
 ) -> set[str]:
+    metrics = hmtx.metrics
+
+    def glyph_transform(name: str) -> tuple[tuple[float, float], float, int | None]:
+        if name not in metrics:
+            return (1.0, 1.0), 0.0, None
+        width, _ = metrics[name]
+        if width not in (0, match_width):
+            return (1.0, 1.0), 0.0, width
+        scale = punctuation_factor if name in punctuation_glyphs else scale_factor
+        if width == 0:
+            return scale, 0.0, 0
+        target_w = (
+            glyph_target_widths.get(name, default_target_width)
+            if glyph_target_widths
+            else default_target_width
+        )
+        return scale, (target_w - round(width * scale[0])) / 2, width
+
+    def needs_decomposition(glyph_name: str) -> bool:
+        glyph = glyf[glyph_name]
+        if _has_unsafe_cjk_component(glyph):
+            return True
+        target_scale, target_delta, _ = glyph_transform(glyph_name)
+        stack = [comp.glyphName for comp in glyph.components]
+        visited: set[str] = {glyph_name}
+        while stack:
+            base_name = stack.pop()
+            if base_name in visited or base_name not in glyf:
+                continue
+            visited.add(base_name)
+            if base_name in special_names:
+                return True
+            base_scale, base_delta, base_width = glyph_transform(base_name)
+            if base_scale != target_scale:
+                return True
+            if base_width == match_width and base_delta != target_delta:
+                return True
+            base_glyph = glyf[base_name]
+            if base_glyph.isComposite():
+                stack.extend(comp.glyphName for comp in base_glyph.components)
+        return False
+
     decomposed_glyphs: dict[str, Glyph] = {}
     for glyph_name in glyph_order:
         if glyph_name not in glyf:
@@ -618,31 +588,8 @@ def _decompose_mismatched_cjk_composites(
         width, _ = hmtx[glyph_name]
         if width not in (0, match_width):
             continue
-        if glyph_name not in special_names:
-            target_scale = (
-                punctuation_factor if glyph_name in punctuation_glyphs else scale_factor
-            )
-            active_target_width = (
-                glyph_target_widths.get(glyph_name, default_target_width)
-                if glyph_target_widths
-                else default_target_width
-            )
-            if not _needs_cjk_composite_decomposition(
-                glyph_name=glyph_name,
-                glyph_width=width,
-                target_scale=target_scale,
-                target_width=active_target_width,
-                glyf=glyf,
-                hmtx=hmtx,
-                match_width=match_width,
-                default_target_width=default_target_width,
-                glyph_target_widths=glyph_target_widths,
-                scale_factor=scale_factor,
-                punctuation_factor=punctuation_factor,
-                punctuation_glyphs=punctuation_glyphs,
-                special_names=special_names,
-            ):
-                continue
+        if glyph_name not in special_names and not needs_decomposition(glyph_name):
+            continue
         decomposed_glyphs[glyph_name] = _decompose_glyf_composite(glyf, glyph_name)
 
     for glyph_name, decomposed in decomposed_glyphs.items():

@@ -5,13 +5,11 @@ from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
-
 from scripts.cjk.config import validate_narrowed_glyph_width_rules
 from scripts.feature.apply import (
     FeatureSubstitution,
+    apply_binary_features,
     apply_ttfont_substitutions,
-    prepare_feature_source,
 )
 from scripts.feature.compiler import CJK_FEATURES
 from scripts.font_ops.glyph_transform import (
@@ -125,10 +123,26 @@ def apply_cjk_metrics(
 
 def _collect_single_substitutions(
     font: TTFont,
-    extra_substitutions: Sequence[FeatureSubstitution] = (),
+    extra_substitutions: Sequence[FeatureSubstitution],
+    hmtx_metrics: Mapping[str, tuple[int, int]],
+    match_width: int,
 ) -> dict[str, set[str]]:
-    """Collect single-substitution edges (source -> targets) from GSUB and frozen rules."""
+    """Collect full-width GSUB Type 1 (and Extension->Type 1) single-sub edges."""
     edges: dict[str, set[str]] = {}
+
+    def add_edge(source: str, target: str) -> None:
+        if source == target:
+            return
+        src_metric = hmtx_metrics.get(source)
+        dst_metric = hmtx_metrics.get(target)
+        if (
+            src_metric is not None
+            and dst_metric is not None
+            and src_metric[0] == match_width
+            and dst_metric[0] == match_width
+        ):
+            edges.setdefault(source, set()).add(target)
+
     if "GSUB" in font:
         gsub = font["GSUB"].table
         if gsub.LookupList is not None:
@@ -147,75 +161,88 @@ def _collect_single_substitutions(
                     if not mapping:
                         continue
                     for source, target in mapping.items():
-                        if source != target:
-                            edges.setdefault(source, set()).add(target)
+                        add_edge(source, target)
     for substitution in extra_substitutions:
-        if substitution.source != substitution.target:
-            edges.setdefault(substitution.source, set()).add(substitution.target)
+        add_edge(substitution.source, substitution.target)
     return edges
 
 
-def _resolve_narrowed_glyph_widths(
+def resolve_narrowed_glyph_widths(
     font: TTFont,
+    font_config: ResolvedConfig,
+    common_options: CJKCommonBuildOptions,
     rules: Sequence[CJKNarrowedGlyphWidthRule],
     *,
-    default_target_width: int | None = None,
-    match_width: int | None = None,
     substitutions: Sequence[FeatureSubstitution] = (),
 ) -> dict[str, int]:
-    """Map glyph names (and GSUB single-sub alternates) to custom narrowed widths."""
-    if not rules:
+    """Resolve per-glyph custom narrowed widths for full-width CJK glyphs and alternates."""
+    if not common_options.narrow or not rules:
+        return {}
+    match_width = 2 * font_config.glyph_width
+    validate_narrowed_glyph_width_rules(rules, match_width)
+    if "hmtx" not in font:
         return {}
     cmap = font.getBestCmap() or {}
     if not cmap:
         return {}
-    glyph_widths: dict[str, int] = {}
+
+    hmtx_metrics = font["hmtx"].metrics
+    cmap_glyphs = set(cmap.values())
+    explicit_widths: dict[str, int] = {}
     for rule in rules:
         for codepoint, glyph_name in cmap.items():
+            metric = hmtx_metrics.get(glyph_name)
+            if metric is None or metric[0] != match_width:
+                continue
             if any(start <= codepoint <= end for start, end in rule.ranges):
-                glyph_widths[glyph_name] = rule.width
-    if not glyph_widths:
+                explicit_widths[glyph_name] = rule.width
+    if not explicit_widths:
         return {}
 
-    edges = _collect_single_substitutions(font, substitutions)
+    edges = _collect_single_substitutions(
+        font, substitutions, hmtx_metrics, match_width
+    )
     if not edges:
-        return glyph_widths
+        return explicit_widths
 
-    reverse_edges: dict[str, set[str]] = {}
-    for source, targets in edges.items():
-        for target in targets:
-            reverse_edges.setdefault(target, set()).add(source)
-
-    hmtx_metrics = font["hmtx"].metrics if "hmtx" in font else {}
-    queue = deque(glyph_widths)
+    default_target_width = font_config.glyph_width_cn_narrow
+    alt_widths: dict[str, set[int]] = {}
+    from_explicit: set[str] = set()
+    queue: deque[tuple[str, int, bool]] = deque(
+        (
+            source,
+            explicit_widths.get(source, default_target_width),
+            source in explicit_widths,
+        )
+        for source in edges
+        if source in cmap_glyphs
+    )
     while queue:
-        source = queue.popleft()
-        width = glyph_widths[source]
+        source, width, is_explicit = queue.popleft()
         for target in edges.get(source, ()):
-            existing = glyph_widths.get(target)
-            if existing is not None:
-                if existing != width:
-                    raise ValueError(
-                        f"Conflicting narrowed widths for alternate glyph '{target}': "
-                        f"{existing} vs {width} (from '{source}')"
-                    )
+            if target in cmap_glyphs:
                 continue
-            if default_target_width is not None and width != default_target_width:
-                for peer in reverse_edges.get(target, ()):
-                    if peer == source or peer in glyph_widths:
-                        continue
-                    if match_width is None or (
-                        peer in hmtx_metrics and hmtx_metrics[peer][0] == match_width
-                    ):
-                        raise ValueError(
-                            f"Conflicting narrowed widths for shared alternate glyph "
-                            f"'{target}': '{source}' requires {width}, while '{peer}' "
-                            f"uses default width {default_target_width}"
-                        )
-            glyph_widths[target] = width
-            queue.append(target)
+            widths = alt_widths.setdefault(target, set())
+            added_width = width not in widths
+            if added_width:
+                widths.add(width)
+            added_explicit = is_explicit and target not in from_explicit
+            if added_explicit:
+                from_explicit.add(target)
+            if added_width or added_explicit:
+                queue.append((target, width, is_explicit))
 
-    return glyph_widths
+    resolved = dict(explicit_widths)
+    for target in sorted(alt_widths):
+        widths = alt_widths[target]
+        if len(widths) > 1:
+            width_list = ", ".join(str(w) for w in sorted(widths))
+            raise ValueError(
+                f"Conflicting narrowed widths for alternate glyph '{target}': {width_list}"
+            )
+        if target in from_explicit:
+            resolved[target] = next(iter(widths))
+    return resolved
 
 
 def _is_font_proportional(
@@ -297,10 +324,9 @@ def apply_cjk_width_transform(
     font: TTFont,
     font_config: ResolvedConfig,
     common_options: CJKCommonBuildOptions,
-    narrowed_glyph_width_config: Sequence[CJKNarrowedGlyphWidthRule] = (),
+    glyph_target_widths: Mapping[str, int] | None = None,
     *,
-    substitutions: Sequence[FeatureSubstitution] = (),
-    expected_custom_widths: dict[str, int] | None = None,
+    finalize_metadata: bool = True,
 ) -> bool:
     width_name = font_config.get_width_name()
     match_width = 2 * font_config.glyph_width
@@ -308,19 +334,6 @@ def apply_cjk_width_transform(
         font_config.glyph_width_cn_narrow
         if common_options.narrow
         else 2 * font_config.get_cell_width()
-    )
-    if common_options.narrow and narrowed_glyph_width_config:
-        validate_narrowed_glyph_width_rules(narrowed_glyph_width_config, match_width)
-    glyph_target_widths = (
-        _resolve_narrowed_glyph_widths(
-            font,
-            narrowed_glyph_width_config,
-            default_target_width=target_width,
-            match_width=match_width,
-            substitutions=substitutions,
-        )
-        if common_options.narrow and narrowed_glyph_width_config
-        else None
     )
     scale_factor: tuple[float, float] | None = (
         common_options.scale_factor
@@ -341,25 +354,13 @@ def apply_cjk_width_transform(
     ]
 
     is_nf_propo = font_config.get_nf_variant().suffix == "Propo"
-    hmtx_metrics = font["hmtx"].metrics if (width_name or glyph_target_widths) else None
-    if expected_custom_widths is not None:
-        expected_custom_widths.clear()
-        if glyph_target_widths and hmtx_metrics is not None:
-            expected_custom_widths.update(
-                {
-                    glyph_name: custom_width
-                    for glyph_name, custom_width in glyph_target_widths.items()
-                    if glyph_name in hmtx_metrics
-                    and hmtx_metrics[glyph_name][0] == match_width
-                }
-            )
     latin_glyphs = (
         frozenset(
             glyph_name
-            for glyph_name, (width, _) in hmtx_metrics.items()
+            for glyph_name, (width, _) in font["hmtx"].metrics.items()
             if width == font_config.glyph_width
         )
-        if width_name and hmtx_metrics is not None
+        if width_name
         else None
     )
 
@@ -388,7 +389,8 @@ def apply_cjk_width_transform(
             target_glyphs=latin_glyphs,
         )
 
-    _finalize_cjk_width_metadata(font, font_config, is_nf_propo=is_nf_propo)
+    if finalize_metadata:
+        _finalize_cjk_width_metadata(font, font_config, is_nf_propo=is_nf_propo)
     return is_nf_propo
 
 
@@ -398,26 +400,12 @@ def verify_cjk_widths(
     file_name: str,
     skip_verify: bool,
     cjk_narrow: bool,
-    narrowed_glyph_width_config: Sequence[CJKNarrowedGlyphWidthRule] = (),
-    *,
     expected_custom_widths: Mapping[str, int] | None = None,
 ) -> None:
-    custom_widths: Mapping[str, int]
-    if expected_custom_widths is not None:
-        custom_widths = expected_custom_widths
-    elif cjk_narrow and narrowed_glyph_width_config:
-        custom_widths = _resolve_narrowed_glyph_widths(
-            font,
-            narrowed_glyph_width_config,
-            default_target_width=font_config.glyph_width_cn_narrow,
-        )
-    else:
-        custom_widths = {}
-
-    if skip_verify and not custom_widths:
+    if skip_verify and not expected_custom_widths:
         return
 
-    if not skip_verify and not custom_widths:
+    if not skip_verify and not expected_custom_widths:
         verify_glyph_width(
             font=font,
             expect_widths=font_config.get_valid_glyph_width_list(True, cjk_narrow),
@@ -428,11 +416,12 @@ def verify_cjk_widths(
     hmtx_metrics = font["hmtx"].metrics
     unexpected: list[tuple[str, int, tuple[int, ...]]] = []
     if skip_verify:
-        for name, target_width in custom_widths.items():
+        for name, target_width in (expected_custom_widths or {}).items():
             if name in hmtx_metrics and hmtx_metrics[name][0] != target_width:
                 unexpected.append((name, hmtx_metrics[name][0], (target_width,)))
     else:
         base_expected = tuple(font_config.get_valid_glyph_width_list(True, cjk_narrow))
+        custom_widths = expected_custom_widths or {}
         for name in font.getGlyphNames():
             width, _ = hmtx_metrics[name]
             custom_width = custom_widths.get(name)
@@ -484,56 +473,51 @@ def postprocess_cjk_extended_static_font(
         is_italic=style_compact.endswith("Italic"),
     )
     is_italic = "Italic" in style_compact
-    prepared_features = prepare_feature_source(
-        font_config,
-        glyph_names=tuple(font.getGlyphOrder()),
+    substitutions = apply_binary_features(
+        config=font_config,
+        font=font,
         issue_fea_dir=runtime_context.output_dir,
         is_italic=is_italic,
         is_cn=True,
         fea_path=runtime_context.feature_file_path(is_italic, True),
+        outline_tags=frozenset(),
     )
-    if prepared_features.source:
-        addOpenTypeFeaturesFromString(font, prepared_features.source)
-    expected_custom_widths: dict[str, int] = {}
-    skip_verify = apply_cjk_width_transform(
+    expected_custom_widths = resolve_narrowed_glyph_widths(
         font,
         font_config,
         entry.common_options,
         entry.build_config.narrowed_glyph_width_config,
-        substitutions=prepared_features.substitutions,
-        expected_custom_widths=expected_custom_widths,
+        substitutions=substitutions,
+    )
+    skip_verify = apply_cjk_width_transform(
+        font,
+        font_config,
+        entry.common_options,
+        glyph_target_widths=expected_custom_widths or None,
+        finalize_metadata=False,
     )
     language_tag, code_page_range1 = resolve_cjk_meta_params(entry)
     if language_tag or code_page_range1 is not None:
         apply_cjk_meta_table(font, language_tag, code_page_range1)
     apply_cjk_metrics(font, font_config, runtime_context)
-    applied_substitutions = apply_ttfont_substitutions(
+    apply_ttfont_substitutions(
         font,
-        prepared_features.substitutions,
+        substitutions,
         frozenset(feature.tag for feature in CJK_FEATURES),
     )
-    if applied_substitutions:
-        for substitution in applied_substitutions:
-            if substitution.target in expected_custom_widths:
-                expected_custom_widths[substitution.source] = expected_custom_widths[
-                    substitution.target
-                ]
-            else:
-                expected_custom_widths.pop(substitution.source, None)
-        _finalize_cjk_width_metadata(
-            font,
-            font_config,
-            is_nf_propo=skip_verify,
-            refresh_advance_width_max=True,
-        )
+    _finalize_cjk_width_metadata(
+        font,
+        font_config,
+        is_nf_propo=skip_verify,
+        refresh_advance_width_max=True,
+    )
     verify_cjk_widths(
         font,
         font_config,
         postscript_name,
         skip_verify,
         entry.common_options.narrow,
-        narrowed_glyph_width_config=entry.build_config.narrowed_glyph_width_config,
-        expected_custom_widths=expected_custom_widths,
+        expected_custom_widths=expected_custom_widths or None,
     )
     return postscript_name
 

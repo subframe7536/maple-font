@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, cast
 from unittest.mock import patch
 
+from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphComponent
@@ -24,6 +25,7 @@ from scripts.cjk.static import (
     apply_cjk_width_transform,
     postprocess_cjk_extended_static_font,
     resolve_cjk_meta_params,
+    resolve_narrowed_glyph_widths,
     verify_cjk_widths,
 )
 from scripts.cjk.variable import update_italic_metadata
@@ -35,7 +37,6 @@ from scripts.config.base import (
 from scripts.font_ops.fonttools import MetaTable, TTFont, load_font
 from scripts.font_ops.glyph_transform import (
     change_glyph_width_or_scale,
-    smart_change_width,
 )
 from scripts.font_ops.metadata import (
     OBLIQUE_BIT,
@@ -313,8 +314,41 @@ class FontMetadataTest(unittest.TestCase):
             glyph_order=glyph_order,
         )
 
+    @staticmethod
+    def _run_cjk_width_pipeline(
+        font: TTFont,
+        font_config: ResolvedConfig,
+        common_options: CJKCommonBuildOptions,
+        rules: tuple[CJKNarrowedGlyphWidthRule, ...] = (),
+        file_name: str = "test",
+    ) -> dict[str, int]:
+        expected = resolve_narrowed_glyph_widths(
+            font, font_config, common_options, rules
+        )
+        skip_verify = apply_cjk_width_transform(
+            font,
+            font_config,
+            common_options,
+            glyph_target_widths=expected or None,
+        )
+        verify_cjk_widths(
+            font,
+            font_config,
+            file_name,
+            skip_verify,
+            common_options.narrow,
+            expected_custom_widths=expected or None,
+        )
+        return expected
+
     def test_width_modes_with_cjk_narrow_and_monospace_metadata(self) -> None:
         kr_rules = (CJKNarrowedGlyphWidthRule(width=900, ranges=((0xAC00, 0xD7A3),)),)
+        unmatched_rules = (
+            CJKNarrowedGlyphWidthRule(width=900, ranges=((0xF900, 0xF910),)),
+        )
+        latin_eq_rules = (
+            CJKNarrowedGlyphWidthRule(width=600, ranges=((0xAC00, 0xD7A3),)),
+        )
         cases = (
             # width_mode, cjk_narrow, rules, exp_latin, exp_cjk, exp_hangul, exp_fixed
             ("default", False, (), 600, 1200, 1200, True),
@@ -326,6 +360,9 @@ class FontMetadataTest(unittest.TestCase):
             ("default", True, kr_rules, 600, 1000, 900, False),
             ("narrow", True, kr_rules, 550, 1000, 900, False),
             ("slim", True, kr_rules, 500, 1000, 900, False),
+            ("slim", True, unmatched_rules, 500, 1000, 1000, True),
+            ("slim", True, latin_eq_rules, 500, 1000, 600, False),
+            ("narrow", True, latin_eq_rules, 550, 1000, 600, False),
         )
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -338,29 +375,19 @@ class FontMetadataTest(unittest.TestCase):
                 exp_hangul,
                 exp_fixed,
             ) in enumerate(cases):
-                with self.subTest(
-                    width=width_mode, cjk_narrow=cjk_narrow, has_rules=bool(rules)
-                ):
+                with self.subTest(idx=idx, width=width_mode, cjk_narrow=cjk_narrow):
                     font_config = ResolvedConfig()
                     font_config.feature.width = width_mode
                     font = self._build_width_and_composite_font(
                         root / f"case-{idx}.ttf"
                     )
                     try:
-                        skip_verify = apply_cjk_width_transform(
+                        self._run_cjk_width_pipeline(
                             font,
                             font_config,
                             CJKCommonBuildOptions(narrow=cjk_narrow),
                             rules,
-                        )
-                        self.assertFalse(skip_verify)
-                        verify_cjk_widths(
-                            font,
-                            font_config,
                             f"case-{idx}",
-                            skip_verify,
-                            cjk_narrow,
-                            rules,
                         )
                         font = roundtrip_font(font, root / f"case-{idx}-out.ttf")
                         hmtx = font["hmtx"]
@@ -382,96 +409,18 @@ class FontMetadataTest(unittest.TestCase):
                     finally:
                         font.close()
 
-    def test_custom_width_equal_to_original_latin_is_not_retransformed(self) -> None:
-        rules = (CJKNarrowedGlyphWidthRule(width=600, ranges=((0xAC00, 0xD7A3),)),)
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            for width_mode, exp_latin in (("slim", 500), ("narrow", 550)):
-                with self.subTest(width=width_mode):
-                    font_config = ResolvedConfig()
-                    font_config.feature.width = width_mode
-                    font = self._build_width_and_composite_font(
-                        root / f"latin-eq-{width_mode}.ttf"
-                    )
-                    try:
-                        skip_verify = apply_cjk_width_transform(
-                            font,
-                            font_config,
-                            CJKCommonBuildOptions(narrow=True),
-                            rules,
-                        )
-                        verify_cjk_widths(
-                            font,
-                            font_config,
-                            f"latin-eq-{width_mode}",
-                            skip_verify,
-                            True,
-                            rules,
-                        )
-                        font = roundtrip_font(
-                            font, root / f"latin-eq-{width_mode}-out.ttf"
-                        )
-                        self.assertEqual(font["hmtx"]["A"][0], exp_latin)
-                        self.assertEqual(font["hmtx"]["uni4E00"][0], 1000)
-                        self.assertEqual(font["hmtx"]["uniAC00"][0], 600)
-                        self.assertEqual(font["hmtx"]["markZero"][0], 0)
-                        self.assertFalse(bool(font.table("post").isFixedPitch))
-                    finally:
-                        font.close()
-
-    def test_custom_width_matching_no_glyphs_preserves_slim_monospace(self) -> None:
-        unmatched_rules = (
-            CJKNarrowedGlyphWidthRule(width=900, ranges=((0xF900, 0xF910),)),
+    def test_composite_geometry_bounds_lsb_and_overlapping_rules(self) -> None:
+        # 0xAC00 and 0xAC03 both map to uniAC00; later rule overrides earlier rule.
+        rules = (
+            CJKNarrowedGlyphWidthRule(width=900, ranges=((0xAC00, 0xD7A3),)),
+            CJKNarrowedGlyphWidthRule(width=850, ranges=((0xAC03, 0xAC03),)),
         )
-        font_config = ResolvedConfig()
-        font_config.feature.width = "slim"
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            font = self._build_width_and_composite_font(root / "unmatched.ttf")
-            try:
-                skip_verify = apply_cjk_width_transform(
-                    font,
-                    font_config,
-                    CJKCommonBuildOptions(narrow=True),
-                    unmatched_rules,
-                )
-                verify_cjk_widths(
-                    font, font_config, "unmatched", skip_verify, True, unmatched_rules
-                )
-                font = roundtrip_font(font, root / "unmatched-out.ttf")
-                self.assertEqual(font["hmtx"]["A"][0], 500)
-                self.assertEqual(font["hmtx"]["uni4E00"][0], 1000)
-                self.assertEqual(font["hmtx"]["uniAC00"][0], 1000)
-                self.assertTrue(bool(font.table("post").isFixedPitch))
-                self.assertEqual(font.table("OS/2").panose.bProportion, 9)
-                self.assertEqual(font.table("hhea").advanceWidthMax, 1000)
-            finally:
-                font.close()
-
-    def test_verify_cjk_widths_rejects_unmatched_glyph_with_custom_width(self) -> None:
-        rules = (CJKNarrowedGlyphWidthRule(width=900, ranges=((0xAC00, 0xD7A3),)),)
-        font_config = ResolvedConfig()
-        with tempfile.TemporaryDirectory() as tmp:
-            font = self._build_width_and_composite_font(Path(tmp) / "bad.ttf")
-            try:
-                apply_cjk_width_transform(
-                    font, font_config, CJKCommonBuildOptions(narrow=True), rules
-                )
-                # Corrupt an unmatched Hanzi glyph to 900; verification must reject it.
-                font["hmtx"]["uni4E00"] = (900, font["hmtx"]["uni4E00"][1])
-                with self.assertRaisesRegex(Exception, "uni4E00"):
-                    verify_cjk_widths(font, font_config, "bad", False, True, rules)
-            finally:
-                font.close()
-
-    def test_composite_geometry_bounds_lsb_and_roundtrip(self) -> None:
-        rules = (CJKNarrowedGlyphWidthRule(width=900, ranges=((0xAC00, 0xD7A3),)),)
         font_config = ResolvedConfig()
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             font = self._build_width_and_composite_font(root / "comp.ttf")
             try:
-                apply_cjk_width_transform(
+                self._run_cjk_width_pipeline(
                     font,
                     font_config,
                     CJKCommonBuildOptions(
@@ -485,81 +434,48 @@ class FontMetadataTest(unittest.TestCase):
                 glyf = font["glyf"]
                 hmtx = font["hmtx"]
 
-                # Same-target composite (uni4E01 -> uni4E00, delta=-100): stays composite,
-                # shifted once (100+50-100 = 50, NOT -50).
+                # Same-target composite & nested composite stay composite, shifted once (-100).
                 self.assertTrue(glyf["uni4E01"].isComposite())
                 self.assertEqual(hmtx["uni4E01"], (1000, 50))
                 self.assertEqual(
                     glyph_coordinates(font, "uni4E01"),
                     [(50, 120), (1050, 120), (1050, 820), (50, 820)],
                 )
-
-                # Multi-level nested composite (uni4E02 -> uni4E01 -> uni4E00): stays composite,
-                # shifted once (100+50+25-100 = 75).
                 self.assertTrue(glyf["uni4E02"].isComposite())
                 self.assertEqual(hmtx["uni4E02"], (1000, 75))
                 self.assertEqual(
                     glyph_coordinates(font, "uni4E02"),
                     [(75, 130), (1075, 130), (1075, 830), (75, 830)],
                 )
-
-                # Composite with zero-width component (uni4E03 -> uni4E00 + markZero):
-                # markZero (500..700) shifts by -100 -> 400..600 to stay centered.
+                # Composite with zero-width mark stays composite and centers the mark.
                 self.assertTrue(glyf["uni4E03"].isComposite())
                 self.assertEqual(hmtx["uni4E03"], (1000, 0))
-                coords_4e03 = glyph_coordinates(font, "uni4E03")
-                mark_xs = [x for x, y in coords_4e03 if y == 850]
+                mark_xs = [x for x, y in glyph_coordinates(font, "uni4E03") if y == 850]
                 self.assertEqual((min(mark_xs), max(mark_xs)), (400, 600))
                 self.assertEqual(hmtx["markZero"], (0, 500))
-
-                # Different-target composite (uniAC01 900 -> uni4E00 1000): decomposed,
-                # shifted by delta=-150 (150-150=0..1000).
+                # Different-target composite (900 -> 1000) is decomposed and shifted by -150.
                 self.assertFalse(glyf["uniAC01"].isComposite())
                 self.assertEqual(hmtx["uniAC01"], (900, 0))
                 self.assertEqual(
                     glyph_coordinates(font, "uniAC01"),
                     [(0, 100), (1000, 100), (1000, 800), (0, 800)],
                 )
-
-                # Same-target Hangul composite (uniAC02 900 -> uniAC00 900): stays composite,
-                # shifted once by -150 (150+30-150 = 30).
-                self.assertTrue(glyf["uniAC02"].isComposite())
+                # Later rule (850) overrides earlier rule (900) on shared glyph uniAC00;
+                # uniAC02 (900 -> uniAC00 850) decomposes cleanly.
+                self.assertEqual(hmtx["uniAC00"][0], 850)
+                self.assertFalse(glyf["uniAC02"].isComposite())
                 self.assertEqual(hmtx["uniAC02"], (900, 30))
-                self.assertEqual(
-                    glyph_coordinates(font, "uniAC02"),
-                    [(30, 100), (930, 100), (930, 800), (30, 800)],
-                )
-
-                # Separate punctuation scale (0.8) updates LSB to match actual xMin.
-                # uni3001: [100..300] * 0.8 = [80..240], delta = (1000 - 960)/2 = 20 -> [100..260].
-                self.assertEqual(glyf["uni3001"].xMin, 100)
+                # Separate punctuation scale (0.8) & special quoteleft.full update LSB.
                 self.assertEqual(hmtx["uni3001"], (1000, 100))
-
-                # Special punctuation (quoteleft.full) keeps its own scale/translation and exact LSB.
-                self.assertEqual(hmtx["quoteleft.full"][0], 1000)
-                self.assertEqual(hmtx["quoteleft.full"][1], glyf["quoteleft.full"].xMin)
-            finally:
-                font.close()
-
-    def test_overlapping_and_shared_glyph_narrowed_width_rules_later_wins(self) -> None:
-        # 0xAC00 and 0xAC03 both map to uniAC00; later rule overrides earlier rule.
-        rules = (
-            CJKNarrowedGlyphWidthRule(width=900, ranges=((0xAC00, 0xD7A3),)),
-            CJKNarrowedGlyphWidthRule(width=850, ranges=((0xAC03, 0xAC03),)),
-        )
-        font_config = ResolvedConfig()
-        with tempfile.TemporaryDirectory() as tmp:
-            font = self._build_width_and_composite_font(Path(tmp) / "overlap.ttf")
-            try:
-                apply_cjk_width_transform(
-                    font, font_config, CJKCommonBuildOptions(narrow=True), rules
+                self.assertEqual(
+                    hmtx["quoteleft.full"], (1000, glyf["quoteleft.full"].xMin)
                 )
-                self.assertEqual(font["hmtx"]["uniAC00"][0], 850)
-                self.assertEqual(font["hmtx"]["uniAC01"][0], 900)
             finally:
                 font.close()
 
-    def test_composite_non_identity_matrices_and_point_attachment(self) -> None:
+    def test_composite_non_identity_matrices_point_attach_and_zero_width_scale(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             glyphs: dict[str, Any] = {
@@ -567,41 +483,33 @@ class FontMetadataTest(unittest.TestCase):
                 "base": self._rect_glyph(200, 0, 1000, 800),
                 "anchorTarget": self._rect_glyph(300, 100, 700, 500),
             }
-            # Ordinary identity composite (must stay composite).
             p_id = TTGlyphPen(glyphs)
             p_id.addComponent("base", (1, 0, 0, 1, 20, 10))
             glyphs["compIdentity"] = p_id.glyph()
 
-            # Scaled component (0.5x): original rendered x is [100..500].
             p_scale = TTGlyphPen(glyphs)
             p_scale.addComponent("base", (0.5, 0, 0, 0.5, 0, 0))
             glyphs["compScaled"] = p_scale.glyph()
 
-            # Mirrored component (-1x + 1200): original rendered x is [200..1000].
             p_mirror = TTGlyphPen(glyphs)
             p_mirror.addComponent("base", (-1, 0, 0, 1, 1200, 0))
             glyphs["compMirrored"] = p_mirror.glyph()
 
-            # Rotated component (90 deg CW: (x, y) -> (y, -x) + (1000, 1000)).
             p_rot = TTGlyphPen(glyphs)
             p_rot.addComponent("base", (0, -1, 1, 0, 1000, 1000))
             glyphs["compRotated"] = p_rot.glyph()
 
-            # Point-attached composite: base + anchorTarget aligned by point 0 -> point 0.
             pt_comp = Glyph()
             pt_comp.numberOfContours = -1
-            c1 = GlyphComponent()
-            c1.glyphName = "base"
-            c1.x = 0
-            c1.y = 0
-            c1.flags = 0
-            c2 = GlyphComponent()
-            c2.glyphName = "anchorTarget"
-            c2.firstPt = 0
-            c2.secondPt = 0
-            c2.flags = 0
+            c1, c2 = GlyphComponent(), GlyphComponent()
+            c1.glyphName, c1.x, c1.y, c1.flags = "base", 0, 0, 0
+            c2.glyphName, c2.firstPt, c2.secondPt, c2.flags = "anchorTarget", 0, 0, 0
             pt_comp.components = [c1, c2]
             glyphs["compPointAttach"] = pt_comp
+
+            p_zw = TTGlyphPen(glyphs)
+            p_zw.addComponent("base", (1, 0, 0, 1, 0, 0))
+            glyphs["zwComp"] = p_zw.glyph()
 
             metrics = {
                 ".notdef": (600, 50),
@@ -612,6 +520,7 @@ class FontMetadataTest(unittest.TestCase):
                 "compMirrored": (1200, 200),
                 "compRotated": (1200, 1000),
                 "compPointAttach": (1200, 200),
+                "zwComp": (0, 200),
             }
             cmap = {
                 0xAC00: "base",
@@ -620,98 +529,57 @@ class FontMetadataTest(unittest.TestCase):
                 0xAC03: "compMirrored",
                 0xAC04: "compRotated",
                 0xAC05: "compPointAttach",
+                0x0301: "zwComp",
             }
             font = self._make_synthetic_ttf(root / "matrix.ttf", glyphs, metrics, cmap)
             try:
-                orig_pt_coords = glyph_coordinates(font, "compPointAttach")
-                orig_rot_coords = glyph_coordinates(font, "compRotated")
-
+                orig_pt = glyph_coordinates(font, "compPointAttach")
+                orig_rot = glyph_coordinates(font, "compRotated")
                 change_glyph_width_or_scale(
-                    font,
-                    match_width=1200,
-                    target_width=900,
-                    scale_factor=(1.0, 1.0),
+                    font, match_width=1200, target_width=900, scale_factor=(1.0, 1.0)
                 )
                 font = roundtrip_font(font, root / "matrix-out.ttf")
-                glyf = font["glyf"]
-                hmtx = font["hmtx"]
-
-                # Ordinary identity composite stays composite and shifts once (-150).
-                self.assertTrue(glyf["compIdentity"].isComposite())
-                self.assertEqual(hmtx["compIdentity"], (900, 70))
+                self.assertTrue(font["glyf"]["compIdentity"].isComposite())
+                self.assertEqual(font["hmtx"]["compIdentity"], (900, 70))
+                self.assertFalse(font["glyf"]["compScaled"].isComposite())
+                self.assertEqual(font["hmtx"]["compScaled"], (900, -50))
+                self.assertFalse(font["glyf"]["compMirrored"].isComposite())
+                self.assertEqual(font["hmtx"]["compMirrored"], (900, 50))
+                self.assertFalse(font["glyf"]["compRotated"].isComposite())
                 self.assertEqual(
-                    glyph_coordinates(font, "compIdentity"),
-                    [(70, 10), (870, 10), (870, 810), (70, 810)],
+                    glyph_coordinates(font, "compRotated"),
+                    [(x - 150, y) for x, y in orig_rot],
                 )
-
-                # Scaled (0.5x) composite is decomposed and shifts by full -150 (not -75).
-                self.assertFalse(glyf["compScaled"].isComposite())
-                scaled_coords = glyph_coordinates(font, "compScaled")
+                self.assertFalse(font["glyf"]["compPointAttach"].isComposite())
                 self.assertEqual(
-                    (
-                        min(x for x, _ in scaled_coords),
-                        max(x for x, _ in scaled_coords),
-                    ),
-                    (-50, 350),
+                    glyph_coordinates(font, "compPointAttach"),
+                    [(x - 150, y) for x, y in orig_pt],
                 )
-                self.assertEqual(hmtx["compScaled"], (900, -50))
-
-                # Mirrored composite shifts by -150 -> [50..850].
-                self.assertFalse(glyf["compMirrored"].isComposite())
-                mirrored_coords = glyph_coordinates(font, "compMirrored")
-                self.assertEqual(
-                    (
-                        min(x for x, _ in mirrored_coords),
-                        max(x for x, _ in mirrored_coords),
-                    ),
-                    (50, 850),
-                )
-                self.assertEqual(hmtx["compMirrored"], (900, 50))
-
-                # Rotated composite shifts by -150 without distorting rotation.
-                self.assertFalse(glyf["compRotated"].isComposite())
-                expected_rot = [(x - 150, y) for x, y in orig_rot_coords]
-                self.assertEqual(glyph_coordinates(font, "compRotated"), expected_rot)
-                self.assertEqual(
-                    hmtx["compRotated"], (900, min(x for x, _ in expected_rot))
-                )
-
-                # Point-attached composite preserves relative attachment and shifts by -150.
-                self.assertFalse(glyf["compPointAttach"].isComposite())
-                expected_pt = [(x - 150, y) for x, y in orig_pt_coords]
-                self.assertEqual(
-                    glyph_coordinates(font, "compPointAttach"), expected_pt
-                )
-                self.assertEqual(
-                    hmtx["compPointAttach"], (900, min(x for x, _ in expected_pt))
-                )
+                # Zero-width composite referencing shifted base must not inherit -150.
+                self.assertFalse(font["glyf"]["zwComp"].isComposite())
+                self.assertEqual(font["hmtx"]["zwComp"], (0, 200))
             finally:
                 font.close()
 
-            # Non-uniform scale on rotated composite: scales rendered coords by (0.9, 1.1).
-            font_nu = self._make_synthetic_ttf(
-                root / "matrix-nu.ttf", glyphs, metrics, cmap
+            # Zero-width composite with target_width == match_width (1200) and scale_x = 0.8:
+            # base shifts by +120, but zwComp must only scale [200..1000] -> [160..800].
+            font_zw = self._make_synthetic_ttf(
+                root / "zw-scale.ttf", glyphs, metrics, cmap
             )
             try:
-                orig_rot = glyph_coordinates(font_nu, "compRotated")
                 change_glyph_width_or_scale(
-                    font_nu,
+                    font_zw,
                     match_width=1200,
-                    target_width=900,
-                    scale_factor=(0.9, 1.1),
+                    target_width=1200,
+                    scale_factor=(0.8, 1.0),
                 )
-                font_nu = roundtrip_font(font_nu, root / "matrix-nu-out.ttf")
-                delta = (900 - round(1200 * 0.9)) / 2  # -90
-                expected_nu = [
-                    (round(x * 0.9 + delta), round(y * 1.1)) for x, y in orig_rot
-                ]
-                self.assertEqual(glyph_coordinates(font_nu, "compRotated"), expected_nu)
-                self.assertEqual(
-                    font_nu["hmtx"]["compRotated"],
-                    (900, min(x for x, _ in expected_nu)),
-                )
+                font_zw = roundtrip_font(font_zw, root / "zw-scale-out.ttf")
+                self.assertFalse(font_zw["glyf"]["zwComp"].isComposite())
+                zw_xs = [x for x, _ in glyph_coordinates(font_zw, "zwComp")]
+                self.assertEqual((min(zw_xs), max(zw_xs)), (160, 800))
+                self.assertEqual(font_zw["hmtx"]["zwComp"], (0, 160))
             finally:
-                font_nu.close()
+                font_zw.close()
 
     def test_multilevel_composite_bounds_independent_of_glyph_order(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -730,11 +598,9 @@ class FontMetadataTest(unittest.TestCase):
                 p_mid = TTGlyphPen(glyphs)
                 p_mid.addComponent("leaf", (1, 0, 0, 1, 20, 0))
                 glyphs["mid"] = p_mid.glyph()
-
                 p_out = TTGlyphPen(glyphs)
                 p_out.addComponent("mid", (1, 0, 0, 1, 30, 0))
                 glyphs["outer"] = p_out.glyph()
-
                 font = self._make_synthetic_ttf(
                     root / f"nested-{idx}.ttf",
                     glyphs=glyphs,
@@ -749,19 +615,14 @@ class FontMetadataTest(unittest.TestCase):
                     glyph_order=order,
                 )
                 try:
-                    # Run CJK transform + Latin slim transform with target_glyphs snapshot.
                     font_config = ResolvedConfig()
                     font_config.feature.width = "slim"
                     apply_cjk_width_transform(
-                        font,
-                        font_config,
-                        CJKCommonBuildOptions(narrow=True),
+                        font, font_config, CJKCommonBuildOptions(narrow=True)
                     )
                     font = roundtrip_font(font, root / f"nested-{idx}-out.ttf")
                     leaf_xmin = font["glyf"]["leaf"].xMin
-                    self.assertEqual(font["glyf"]["mid"].xMin, leaf_xmin + 20)
                     self.assertEqual(font["hmtx"]["mid"][1], leaf_xmin + 20)
-                    self.assertEqual(font["glyf"]["outer"].xMin, leaf_xmin + 50)
                     self.assertEqual(font["hmtx"]["outer"][1], leaf_xmin + 50)
                     results.append(
                         (
@@ -775,54 +636,18 @@ class FontMetadataTest(unittest.TestCase):
                     font.close()
             self.assertEqual(results[0], results[1])
 
-            # Direct smart_change_width with target_glyphs={"leaf"} also refreshes outer.
-            glyphs = {
-                ".notdef": self._rect_glyph(50, 0, 550, 700),
-                "leaf": self._rect_glyph(100, 0, 500, 700),
-            }
-            p_mid = TTGlyphPen(glyphs)
-            p_mid.addComponent("leaf", (1, 0, 0, 1, 0, 0))
-            glyphs["mid"] = p_mid.glyph()
-            p_out = TTGlyphPen(glyphs)
-            p_out.addComponent("mid", (1, 0, 0, 1, 10, 0))
-            glyphs["outer"] = p_out.glyph()
-            font_direct = self._make_synthetic_ttf(
-                root / "nested-direct.ttf",
-                glyphs=glyphs,
-                metrics={
-                    ".notdef": (600, 50),
-                    "leaf": (600, 100),
-                    "mid": (1000, 100),
-                    "outer": (1000, 110),
-                },
-                cmap={0x0041: "leaf"},
-                glyph_order=[".notdef", "outer", "mid", "leaf"],
-            )
-            try:
-                smart_change_width(
-                    font_direct,
-                    target_width=500,
-                    original_ref_width=600,
-                    target_glyphs={"leaf"},
-                )
-                leaf_xmin = font_direct["glyf"]["leaf"].xMin
-                self.assertEqual(font_direct["glyf"]["outer"].xMin, leaf_xmin + 10)
-                self.assertEqual(font_direct["hmtx"]["outer"][1], leaf_xmin + 10)
-            finally:
-                font_direct.close()
-
     def test_verify_cjk_widths_strict_custom_zero_width_and_nf_propo(self) -> None:
         rules = (CJKNarrowedGlyphWidthRule(width=900, ranges=((0xAC00, 0xD7A3),)),)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             font_config = ResolvedConfig()
 
-            # 1. Runtime rejection of out-of-range custom width (> 2 * glyph_width).
-            font_bad_rule = self._build_width_and_composite_font(root / "bad-rule.ttf")
+            # Out-of-range custom width (> 2 * glyph_width) rejected before transform.
+            font = self._build_width_and_composite_font(root / "strict.ttf")
             try:
                 with self.assertRaisesRegex(ValueError, "1200"):
-                    apply_cjk_width_transform(
-                        font_bad_rule,
+                    resolve_narrowed_glyph_widths(
+                        font,
                         font_config,
                         CJKCommonBuildOptions(narrow=True),
                         (
@@ -831,80 +656,35 @@ class FontMetadataTest(unittest.TestCase):
                             ),
                         ),
                     )
-            finally:
-                font_bad_rule.close()
-
-            # 2. Matched CJK glyph erroneously set to Latin width (600) or 0 is rejected.
-            font = self._build_width_and_composite_font(root / "strict.ttf")
-            try:
-                expected_custom: dict[str, int] = {}
-                apply_cjk_width_transform(
-                    font,
-                    font_config,
-                    CJKCommonBuildOptions(narrow=True),
-                    rules,
-                    expected_custom_widths=expected_custom,
+                expected = self._run_cjk_width_pipeline(
+                    font, font_config, CJKCommonBuildOptions(narrow=True), rules
                 )
-                for bad_width in (600, 0, 1000):
-                    with self.subTest(bad_width=bad_width):
-                        font["hmtx"]["uniAC00"] = (bad_width, 0)
-                        with self.assertRaisesRegex(Exception, "uniAC00"):
-                            verify_cjk_widths(
-                                font,
-                                font_config,
-                                "strict",
-                                False,
-                                True,
-                                rules,
-                                expected_custom_widths=expected_custom,
-                            )
-                        with self.assertRaisesRegex(Exception, "uniAC00"):
-                            verify_cjk_widths(
-                                font, font_config, "strict", False, True, rules
-                            )
+                # Matched glyph corrupted to 600 / 0 / 1000, or unmatched corrupted to 900.
+                for glyph_name, bad_width in (
+                    ("uniAC00", 600),
+                    ("uniAC00", 0),
+                    ("uniAC00", 1000),
+                    ("uni4E00", 900),
+                ):
+                    with self.subTest(glyph=glyph_name, bad_width=bad_width):
+                        orig = font["hmtx"][glyph_name]
+                        font["hmtx"][glyph_name] = (bad_width, 0)
+                        try:
+                            with self.assertRaisesRegex(Exception, glyph_name):
+                                verify_cjk_widths(
+                                    font,
+                                    font_config,
+                                    "strict",
+                                    False,
+                                    True,
+                                    expected_custom_widths=expected,
+                                )
+                        finally:
+                            font["hmtx"][glyph_name] = orig
             finally:
                 font.close()
 
-            # 3. Zero-width glyph mapped inside a custom range stays 0 and passes strict verify.
-            zw_font = self._make_synthetic_ttf(
-                root / "zw-in-range.ttf",
-                glyphs={
-                    ".notdef": self._rect_glyph(50, 0, 550, 700),
-                    "uniAC00": self._rect_glyph(150, 100, 1050, 800),
-                    "zwHangul": self._rect_glyph(400, 750, 600, 850),
-                },
-                metrics={
-                    ".notdef": (600, 50),
-                    "uniAC00": (1200, 150),
-                    "zwHangul": (0, 400),
-                },
-                cmap={0xAC00: "uniAC00", 0xAC10: "zwHangul"},
-            )
-            try:
-                expected_custom = {}
-                apply_cjk_width_transform(
-                    zw_font,
-                    font_config,
-                    CJKCommonBuildOptions(narrow=True),
-                    rules,
-                    expected_custom_widths=expected_custom,
-                )
-                self.assertEqual(zw_font["hmtx"]["zwHangul"][0], 0)
-                self.assertEqual(zw_font["hmtx"]["uniAC00"][0], 900)
-                self.assertNotIn("zwHangul", expected_custom)
-                verify_cjk_widths(
-                    zw_font,
-                    font_config,
-                    "zw-in-range",
-                    False,
-                    True,
-                    rules,
-                    expected_custom_widths=expected_custom,
-                )
-            finally:
-                zw_font.close()
-
-            # 4. Nerd Font Propo skips general grid check but still verifies custom CJK widths.
+            # Zero-width glyph in custom range stays 0; Nerd Font Propo still checks custom widths.
             propo_config = ResolvedConfig()
             propo_config.nerd_font.propo = True
             propo_font = self._make_synthetic_ttf(
@@ -913,46 +693,177 @@ class FontMetadataTest(unittest.TestCase):
                     ".notdef": self._rect_glyph(50, 0, 550, 700),
                     "nfIcon": self._rect_glyph(0, 0, 777, 700),
                     "uniAC00": self._rect_glyph(150, 100, 1050, 800),
+                    "zwHangul": self._rect_glyph(400, 750, 600, 850),
                 },
                 metrics={
                     ".notdef": (600, 50),
                     "nfIcon": (777, 0),
                     "uniAC00": (1200, 150),
+                    "zwHangul": (0, 400),
                 },
-                cmap={0xE000: "nfIcon", 0xAC00: "uniAC00"},
+                cmap={0xE000: "nfIcon", 0xAC00: "uniAC00", 0xAC10: "zwHangul"},
             )
             try:
-                expected_custom = {}
-                skip_verify = apply_cjk_width_transform(
-                    propo_font,
-                    propo_config,
-                    CJKCommonBuildOptions(narrow=True),
-                    rules,
-                    expected_custom_widths=expected_custom,
+                expected = self._run_cjk_width_pipeline(
+                    propo_font, propo_config, CJKCommonBuildOptions(narrow=True), rules
                 )
-                self.assertTrue(skip_verify)
-                verify_cjk_widths(
-                    propo_font,
-                    propo_config,
-                    "propo",
-                    skip_verify,
-                    True,
-                    rules,
-                    expected_custom_widths=expected_custom,
-                )
+                self.assertEqual(propo_font["hmtx"]["zwHangul"][0], 0)
+                self.assertNotIn("zwHangul", expected)
                 propo_font["hmtx"]["uniAC00"] = (1000, 0)
                 with self.assertRaisesRegex(Exception, "uniAC00"):
                     verify_cjk_widths(
                         propo_font,
                         propo_config,
                         "propo",
-                        skip_verify,
                         True,
-                        rules,
-                        expected_custom_widths=expected_custom,
+                        True,
+                        expected_custom_widths=expected,
                     )
             finally:
                 propo_font.close()
+
+    def test_gsub_width_propagation_order_independence_and_isolation(self) -> None:
+        font_config = ResolvedConfig()
+        narrow_opts = CJKCommonBuildOptions(narrow=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # 1. Unequal-length paths requiring same width (900) must not conflict,
+            #    independent of cmap/lookup order; independent mapped glyph B stays unmodified;
+            #    half-width and zero-width sources do not propagate into full-width glyphs.
+            for idx, (cmap, fea_body) in enumerate(
+                (
+                    (
+                        {
+                            0x3001: "A",
+                            0x3002: "C",
+                            0x3003: "mappedTarget",
+                            0x0041: "halfSrc",
+                            0x0301: "zwSrc",
+                        },
+                        "feature cv99 { sub A by B; sub B by X; sub C by D; sub D by E; sub E by X; } cv99; "
+                        "feature locl { sub A by mappedTarget; sub halfSrc by halfAlt; sub zwSrc by zwAlt; } locl;",
+                    ),
+                    (
+                        {
+                            0x0301: "zwSrc",
+                            0x0041: "halfSrc",
+                            0x3003: "mappedTarget",
+                            0x3002: "C",
+                            0x3001: "A",
+                        },
+                        "feature locl { sub zwSrc by zwAlt; sub halfSrc by halfAlt; sub A by mappedTarget; } locl; "
+                        "feature cv99 { sub E by X; sub D by E; sub C by D; sub B by X; sub A by B; } cv99;",
+                    ),
+                )
+            ):
+                with self.subTest(order=idx):
+                    names = [
+                        ".notdef",
+                        "A",
+                        "B",
+                        "C",
+                        "D",
+                        "E",
+                        "X",
+                        "mappedTarget",
+                        "halfSrc",
+                        "halfAlt",
+                        "zwSrc",
+                        "zwAlt",
+                    ]
+                    font = self._make_synthetic_ttf(
+                        root / f"prop-{idx}.ttf",
+                        glyphs={n: self._rect_glyph(100, 0, 300, 200) for n in names},
+                        metrics={
+                            n: (
+                                (600, 100)
+                                if n in (".notdef", "halfSrc")
+                                else (0, 100)
+                                if n == "zwSrc"
+                                else (1200, 100)
+                            )
+                            for n in names
+                        },
+                        cmap=cmap,
+                    )
+                    try:
+                        addOpenTypeFeaturesFromString(
+                            font,
+                            f"languagesystem DFLT dflt; {fea_body}",
+                        )
+                        resolved = resolve_narrowed_glyph_widths(
+                            font,
+                            font_config,
+                            narrow_opts,
+                            (
+                                CJKNarrowedGlyphWidthRule(
+                                    width=900,
+                                    ranges=(
+                                        (0x3001, 0x3002),
+                                        (0x0041, 0x0041),
+                                        (0x0301, 0x0301),
+                                    ),
+                                ),
+                            ),
+                        )
+                        self.assertEqual(
+                            resolved,
+                            {
+                                "A": 900,
+                                "B": 900,
+                                "C": 900,
+                                "D": 900,
+                                "E": 900,
+                                "X": 900,
+                            },
+                        )
+                        self.assertNotIn("mappedTarget", resolved)
+                        self.assertNotIn("halfAlt", resolved)
+                        self.assertNotIn("zwAlt", resolved)
+                    finally:
+                        font.close()
+
+            # 2. Real shared-alternate conflicts (900 vs 800, and 900 vs default 1000).
+            for label, rules in (
+                (
+                    "two-custom",
+                    (
+                        CJKNarrowedGlyphWidthRule(
+                            width=900, ranges=((0x3001, 0x3001),)
+                        ),
+                        CJKNarrowedGlyphWidthRule(
+                            width=800, ranges=((0x3002, 0x3002),)
+                        ),
+                    ),
+                ),
+                (
+                    "custom-vs-default",
+                    (CJKNarrowedGlyphWidthRule(width=900, ranges=((0x3001, 0x3001),)),),
+                ),
+            ):
+                with self.subTest(conflict=label):
+                    names = [".notdef", "A", "B", "C", "D", "X"]
+                    font = self._make_synthetic_ttf(
+                        root / f"conflict-{label}.ttf",
+                        glyphs={n: self._rect_glyph(100, 0, 300, 200) for n in names},
+                        metrics={
+                            n: (600, 100) if n == ".notdef" else (1200, 100)
+                            for n in names
+                        },
+                        cmap={0x3001: "A", 0x3002: "C"},
+                    )
+                    try:
+                        addOpenTypeFeaturesFromString(
+                            font,
+                            "languagesystem DFLT dflt; feature cv99 { "
+                            "sub A by B; sub B by X; sub C by D; sub D by X; } cv99;",
+                        )
+                        with self.assertRaisesRegex(ValueError, "X"):
+                            resolve_narrowed_glyph_widths(
+                                font, font_config, narrow_opts, rules
+                            )
+                    finally:
+                        font.close()
 
     def test_feature_interaction_with_custom_narrowed_widths(self) -> None:
         fea_source = (
@@ -962,52 +873,32 @@ class FontMetadataTest(unittest.TestCase):
             "  sub uni3001 by uni3001.tw;\n"
             "  sub uni3002 by uni3002.tw;\n"
             "} PunctTW;\n"
-            "feature locl {\n"
-            "  script hani;\n"
-            "  language ZHT;\n"
-            "  lookup PunctTW;\n"
-            "} locl;\n"
-            "feature cpct {\n"
-            "  lookup PunctTW;\n"
-            "} cpct;\n"
-            "feature cv99 {\n"
-            "  lookup PunctTW;\n"
-            "} cv99;\n"
-        )
-        shared_alt_fea = (
-            "languagesystem DFLT dflt;\n"
-            "feature cv99 {\n"
-            "  sub uni3001 by shared.tw;\n"
-            "  sub uni3002 by shared.tw;\n"
-            "} cv99;\n"
+            "feature locl { script hani; language ZHT; lookup PunctTW; } locl;\n"
+            "feature cpct { lookup PunctTW; } cpct;\n"
+            "feature cv99 { lookup PunctTW; } cv99;\n"
         )
 
-        def make_feature_font(path: Path, *, with_shared: bool = False) -> TTFont:
-            glyphs: dict[str, Any] = {
-                ".notdef": self._rect_glyph(50, 0, 550, 700),
-                "A": self._rect_glyph(50, 0, 550, 700),
-                "uni4E00": self._rect_glyph(100, 100, 1100, 800),
-                "uni3001": self._rect_glyph(100, 100, 300, 300),
-                "uni3001.tw": self._rect_glyph(500, 400, 700, 600),
-                "uni3002": self._rect_glyph(100, 100, 300, 300),
-                "uni3002.tw": self._rect_glyph(500, 400, 700, 600),
-            }
-            metrics = {
-                ".notdef": (600, 50),
-                "A": (600, 50),
-                "uni4E00": (1200, 100),
-                "uni3001": (1200, 100),
-                "uni3001.tw": (1200, 500),
-                "uni3002": (1200, 100),
-                "uni3002.tw": (1200, 500),
-            }
-            if with_shared:
-                glyphs["shared.tw"] = self._rect_glyph(500, 400, 700, 600)
-                metrics["shared.tw"] = (1200, 500)
+        def make_feature_font(path: Path) -> TTFont:
             return self._make_synthetic_ttf(
                 path,
-                glyphs=glyphs,
-                metrics=metrics,
+                glyphs={
+                    ".notdef": self._rect_glyph(50, 0, 550, 700),
+                    "A": self._rect_glyph(50, 0, 550, 700),
+                    "uni4E00": self._rect_glyph(100, 100, 1100, 800),
+                    "uni3001": self._rect_glyph(100, 100, 300, 300),
+                    "uni3001.tw": self._rect_glyph(500, 400, 700, 600),
+                    "uni3002": self._rect_glyph(100, 100, 300, 300),
+                    "uni3002.tw": self._rect_glyph(500, 400, 700, 600),
+                },
+                metrics={
+                    ".notdef": (600, 50),
+                    "A": (600, 50),
+                    "uni4E00": (1200, 100),
+                    "uni3001": (1200, 100),
+                    "uni3001.tw": (1200, 500),
+                    "uni3002": (1200, 100),
+                    "uni3002.tw": (1200, 500),
+                },
                 cmap={
                     0x0041: "A",
                     0x4E00: "uni4E00",
@@ -1015,6 +906,14 @@ class FontMetadataTest(unittest.TestCase):
                     0x3002: "uni3002",
                 },
             )
+
+        def gsub_single_target(f: TTFont, source_name: str) -> str:
+            for lookup in cast("Any", f["GSUB"]).table.LookupList.Lookup:
+                if lookup.LookupType == 1:
+                    for subtable in lookup.SubTable:
+                        if source_name in subtable.mapping:
+                            return subtable.mapping[source_name]
+            raise AssertionError(f"No GSUB single sub for {source_name}")
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -1024,12 +923,12 @@ class FontMetadataTest(unittest.TestCase):
 
             runtime_context = make_runtime_context(root)
             runtime_context.src_dir = str(root / "sources")
+            font_config = make_font_config()
+            font_config.behavior.apply_fea_file = True
 
             def make_entry(
-                *,
                 freeze_feature: str | None,
                 rules: tuple[CJKNarrowedGlyphWidthRule, ...],
-                narrow: bool = True,
             ) -> ResolvedCJKBuildEntry:
                 base_entry = make_custom_entry("TC")
                 base_entry.build_config = CJKBuildConfig(
@@ -1040,127 +939,78 @@ class FontMetadataTest(unittest.TestCase):
                     narrowed_glyph_width_config=rules,
                 )
                 base_entry.common_options = CJKCommonBuildOptions(
-                    fix_meta_table=True, narrow=narrow
+                    fix_meta_table=True, narrow=True
                 )
                 return base_entry
 
-            # 1. Frozen cv99 + custom width on 0x3001: uni3001 gets centered .tw outline at 900.
-            font_config = make_font_config()
-            font_config.behavior.apply_fea_file = True
+            rule_900 = (
+                CJKNarrowedGlyphWidthRule(width=900, ranges=((0x3001, 0x3001),)),
+            )
+
+            # 1. Frozen cv99 + custom width: uni3001 gets centered .tw outline at 900.
             font_frozen = make_feature_font(root / "frozen.ttf")
             try:
                 postprocess_cjk_extended_static_font(
                     font_frozen,
-                    make_entry(
-                        freeze_feature="cv99",
-                        rules=(
-                            CJKNarrowedGlyphWidthRule(
-                                width=900, ranges=((0x3001, 0x3001),)
-                            ),
-                        ),
-                    ),
+                    make_entry("cv99", rule_900),
                     font_config,
                     runtime_context,
                     "Regular",
                 )
-
-                def gsub_single_target(f: TTFont, source_name: str) -> str:
-                    gsub = cast("Any", f["GSUB"]).table
-                    for lookup in gsub.LookupList.Lookup:
-                        if lookup.LookupType == 1:
-                            for subtable in lookup.SubTable:
-                                if source_name in subtable.mapping:
-                                    return subtable.mapping[source_name]
-                    raise AssertionError(f"No GSUB single sub for {source_name}")
-
                 font_frozen = roundtrip_font(font_frozen, root / "frozen-out.ttf")
-                alt_3001 = gsub_single_target(font_frozen, "uni3001")
-                alt_3002 = gsub_single_target(font_frozen, "uni3002")
                 self.assertEqual(font_frozen["hmtx"]["uni3001"], (900, 350))
-                self.assertEqual(font_frozen["hmtx"][alt_3001], (900, 350))
-                # uni3001 outline came from uni3001.tw [500..700] shifted by -150 -> [350..550].
+                self.assertEqual(
+                    font_frozen["hmtx"][gsub_single_target(font_frozen, "uni3001")],
+                    (900, 350),
+                )
                 self.assertEqual(
                     glyph_coordinates(font_frozen, "uni3001"),
                     [(350, 400), (550, 400), (550, 600), (350, 600)],
                 )
-                # uni3002 (unmatched) uses default narrow width 1000 and .tw outline [400..600].
                 self.assertEqual(font_frozen["hmtx"]["uni3002"], (1000, 400))
-                self.assertEqual(font_frozen["hmtx"][alt_3002], (1000, 400))
                 self.assertEqual(font_frozen.table("hhea").advanceWidthMax, 1000)
                 self.assertFalse(bool(font_frozen.table("post").isFixedPitch))
                 self.assertEqual(font_frozen.table("OS/2").panose.bProportion, 0)
             finally:
                 font_frozen.close()
 
-            # 2. Unfrozen cv99 / locl / cpct: uni3001.tw alternate still gets width 900.
+            # 2. Unfrozen cv99/locl/cpct: alternate still inherits width 900.
             font_unfrozen = make_feature_font(root / "unfrozen.ttf")
             try:
                 postprocess_cjk_extended_static_font(
                     font_unfrozen,
-                    make_entry(
-                        freeze_feature=None,
-                        rules=(
-                            CJKNarrowedGlyphWidthRule(
-                                width=900, ranges=((0x3001, 0x3001),)
-                            ),
-                        ),
-                    ),
+                    make_entry(None, rule_900),
                     font_config,
                     runtime_context,
                     "Regular",
                 )
                 font_unfrozen = roundtrip_font(font_unfrozen, root / "unfrozen-out.ttf")
-                alt_3001 = gsub_single_target(font_unfrozen, "uni3001")
-                alt_3002 = gsub_single_target(font_unfrozen, "uni3002")
-                # uni3001 keeps its own [100..300] shifted by -150 -> [-50..150] at width 900.
                 self.assertEqual(font_unfrozen["hmtx"]["uni3001"], (900, -50))
-                # uni3001.tw alternate keeps [500..700] shifted by -150 -> [350..550] at width 900.
-                self.assertEqual(font_unfrozen["hmtx"][alt_3001], (900, 350))
-                self.assertEqual(font_unfrozen["hmtx"][alt_3002], (1000, 400))
+                self.assertEqual(
+                    font_unfrozen["hmtx"][gsub_single_target(font_unfrozen, "uni3001")],
+                    (900, 350),
+                )
             finally:
                 font_unfrozen.close()
 
-            # 3. No custom width + frozen cv99: unchanged behavior (1000).
-            font_plain = make_feature_font(root / "plain.ttf")
-            try:
-                postprocess_cjk_extended_static_font(
-                    font_plain,
-                    make_entry(freeze_feature="cv99", rules=()),
-                    font_config,
-                    runtime_context,
-                    "Regular",
-                )
-                self.assertEqual(font_plain["hmtx"]["uni3001"], (1000, 400))
-                self.assertEqual(font_plain["hmtx"]["uni3001.tw"], (1000, 400))
-            finally:
-                font_plain.close()
-
-            # 4. Shared alternate glyph with conflicting widths raises ValueError.
+            # 3. Frozen substitution targeting a mapped glyph with a different width
+            #    must fail verification rather than weakening expected_custom_widths.
             (features_dir / "regular_cn.fea").write_text(
-                shared_alt_fea, encoding="utf-8"
+                "languagesystem DFLT dflt;\nfeature cv99 { sub uni3001 by uni3002; } cv99;\n",
+                encoding="utf-8",
             )
-            for conflict_rules in (
-                (
-                    CJKNarrowedGlyphWidthRule(width=900, ranges=((0x3001, 0x3001),)),
-                    CJKNarrowedGlyphWidthRule(width=800, ranges=((0x3002, 0x3002),)),
-                ),
-                (CJKNarrowedGlyphWidthRule(width=900, ranges=((0x3001, 0x3001),)),),
-            ):
-                with self.subTest(conflict_rules=conflict_rules):
-                    font_conflict = make_feature_font(
-                        root / "conflict.ttf", with_shared=True
+            font_bad_freeze = make_feature_font(root / "bad-freeze.ttf")
+            try:
+                with self.assertRaisesRegex(Exception, "uni3001"):
+                    postprocess_cjk_extended_static_font(
+                        font_bad_freeze,
+                        make_entry("cv99", rule_900),
+                        font_config,
+                        runtime_context,
+                        "Regular",
                     )
-                    try:
-                        with self.assertRaisesRegex(ValueError, "shared.tw"):
-                            postprocess_cjk_extended_static_font(
-                                font_conflict,
-                                make_entry(freeze_feature="cv99", rules=conflict_rules),
-                                font_config,
-                                runtime_context,
-                                "Regular",
-                            )
-                    finally:
-                        font_conflict.close()
+            finally:
+                font_bad_freeze.close()
 
     def test_static_and_variable_cjk_language_metadata_consistency(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

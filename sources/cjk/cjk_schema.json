@@ -35,7 +35,7 @@
       "items": {
         "$ref": "#/$defs/narrowedGlyphWidthRule"
       },
-      "description": "Optional per-range target advance widths used in static narrow CJK builds. Unmatched full-width CJK glyphs fall back to the default narrow width (1000). Later rules override earlier rules when Unicode ranges overlap or multiple codepoints map to the same glyph; single-substitution GSUB alternates inherit their source glyph's target width."
+      "description": "Optional per-range target advance widths used in static narrow CJK builds. Unmatched full-width CJK glyphs fall back to the default narrow width (1000). Later rules override earlier rules when Unicode ranges overlap or multiple codepoints map to the same glyph; unmapped single-substitution GSUB alternates (LookupType 1 / Extension wrapping Type 1, such as cv99, locl, cpct) inherit their source glyph's target width; other GSUB lookup types are not propagated."
     },
     "source": {
       "type": "object",

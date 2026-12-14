@@ -496,12 +496,11 @@ def apply_ttfont_substitutions(
     font: TTFont,
     substitutions: tuple[FeatureSubstitution, ...],
     outline_tags: frozenset[str],
-) -> list[FeatureSubstitution]:
+) -> None:
     if not substitutions or "glyf" not in font or "hmtx" not in font:
-        return []
+        return
     glyphs = font.table("glyf").glyphs
     metrics = font.table("hmtx").metrics
-    applied: list[FeatureSubstitution] = []
     for substitution in substitutions:
         if substitution.tag not in outline_tags:
             continue
@@ -514,8 +513,6 @@ def apply_ttfont_substitutions(
             continue
         glyphs[substitution.source] = deepcopy(glyphs[substitution.target])
         metrics[substitution.source] = metrics[substitution.target]
-        applied.append(substitution)
-    return applied
 
 
 def apply_binary_features(
@@ -527,7 +524,7 @@ def apply_binary_features(
     is_cn: bool,
     fea_path: str,
     outline_tags: frozenset[str] = frozenset(),
-) -> None:
+) -> tuple[FeatureSubstitution, ...]:
     """Apply prepared tables and optionally freeze late-available binary glyphs."""
     prepared = prepare_feature_source(
         config,
@@ -540,3 +537,4 @@ def apply_binary_features(
     if prepared.source:
         addOpenTypeFeaturesFromString(font, prepared.source)
     apply_ttfont_substitutions(font, prepared.substitutions, outline_tags)
+    return prepared.substitutions
