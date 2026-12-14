@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from copy import deepcopy
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 from fontTools.ttLib.tables.ttProgram import Program
@@ -356,7 +357,7 @@ class PipelineCJKOutputsTest(unittest.TestCase):
                     "composite",
                     None,
                     (0.8, 0.8),
-                    r"Cannot modify composite glyph 'Aacute'.*\.ttfautohint",
+                    r"Cannot apply non-identity geometry transforms.*\.ttfautohint",
                 ),
                 (
                     "composite",
@@ -429,7 +430,9 @@ class PipelineCJKOutputsTest(unittest.TestCase):
                         if base_kind == "composite" or (
                             final_params and final_params.get("hint_composites")
                         ):
-                            self.assertTrue(has_ttfautohint_composite_bookkeeping(glyf))
+                            self.assertTrue(
+                                has_ttfautohint_composite_bookkeeping(out_font)
+                            )
                             self.assertTrue(glyf[cmap[0x00C1]].program.getBytecode())
 
                     face = freetype.Face(str(out_path))
@@ -437,8 +440,156 @@ class PipelineCJKOutputsTest(unittest.TestCase):
                     for cp in (ord("o"), ord("A"), 0x0301, 0x00C1, 0x4E00):
                         face.load_char(chr(cp), flags)
 
+    def test_post3_composite_hinted_preflight_rejects_without_mutating_font(
+        self,
+    ) -> None:
+        from fontTools.fontBuilder import FontBuilder
+        from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+        from scripts.font_ops.glyph_transform import change_glyph_width_or_scale
+        from scripts.font_ops.hinting import (
+            autohint_static_fonts,
+            has_ttfautohint_composite_bookkeeping,
+        )
+        from scripts.pipeline.base_fonts import build_mono_autohint
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw_path = root / "raw.ttf"
+            hinted_path = root / "hinted.ttf"
+            post3_path = root / "post3.ttf"
+
+            builder = FontBuilder(1000, isTTF=True)
+            glyphs = {".notdef": TTGlyphPen(None).glyph()}
+            for name, pts in {
+                "o": [(70, 0), (70, 500), (520, 500), (520, 0)],
+                "A": [(65, 0), (65, 720), (530, 720), (530, 0)],
+                "acute": [(200, 760), (200, 860), (320, 860), (320, 760)],
+            }.items():
+                pen = TTGlyphPen(None)
+                pen.moveTo(pts[0])
+                for pt in pts[1:]:
+                    pen.lineTo(pt)
+                pen.closePath()
+                glyphs[name] = pen.glyph()
+            comp_pen = TTGlyphPen(glyphs)
+            comp_pen.addComponent("A", (1, 0, 0, 1, 0, 0))
+            comp_pen.addComponent("acute", (1, 0, 0, 1, 0, 0))
+            glyphs["Aacute"] = comp_pen.glyph()
+            # Fullwidth composite referencing a halfwidth component so decomposition would trigger.
+            decomp_pen = TTGlyphPen(glyphs)
+            decomp_pen.addComponent("A", (1, 0, 0, 1, 300, 0))
+            glyphs["cjk.comp"] = decomp_pen.glyph()
+
+            builder.setupGlyphOrder(list(glyphs))
+            builder.setupCharacterMap(
+                {
+                    ord("o"): "o",
+                    ord("A"): "A",
+                    0x0301: "acute",
+                    0x00C1: "Aacute",
+                    0x3001: "cjk.comp",
+                }
+            )
+            builder.setupGlyf(glyphs)
+            builder.setupHorizontalMetrics(
+                {
+                    ".notdef": (600, 0),
+                    "o": (600, 70),
+                    "A": (600, 65),
+                    "acute": (0, 200),
+                    "Aacute": (600, 65),
+                    "cjk.comp": (1200, 365),
+                }
+            )
+            builder.setupHorizontalHeader(ascent=1020, descent=-300)
+            builder.setupNameTable({"familyName": "Post3", "styleName": "Regular"})
+            builder.setupOS2(
+                sTypoAscender=1020,
+                sTypoDescender=-300,
+                usWinAscent=1020,
+                usWinDescent=300,
+            )
+            builder.setupPost()
+            builder.save(raw_path)
+
+            comp_cfg = make_font_config()
+            comp_cfg.metrics.ttfautohint_param = {"hint_composites": True}
+            build_mono_autohint(raw_path, raw_path, hinted_path, comp_cfg)
+
+            with load_font(hinted_path) as hinted_font:
+                self.assertIn(".ttfautohint", hinted_font.getGlyphOrder())
+                post_table: Any = hinted_font["post"]
+                post_table.formatType = 3.0
+                hinted_font.save(post3_path)
+
+            with load_font(post3_path) as post3_font:
+                self.assertNotIn(".ttfautohint", post3_font.getGlyphOrder())
+                self.assertTrue(has_ttfautohint_composite_bookkeeping(post3_font))
+
+                glyf = post3_font.table("glyf")
+                hmtx = post3_font.table("hmtx")
+                before_hmtx = dict(hmtx.metrics)
+                before_glyphs = {
+                    name: (
+                        glyf[name].isComposite(),
+                        list(glyf[name].coordinates)
+                        if not glyf[name].isComposite()
+                        and glyf[name].numberOfContours > 0
+                        else None,
+                        [
+                            (c.glyphName, getattr(c, "x", None), getattr(c, "y", None))
+                            for c in glyf[name].components
+                        ]
+                        if glyf[name].isComposite()
+                        else None,
+                        glyf[name].program.getBytecode()
+                        if getattr(glyf[name], "program", None) is not None
+                        else b"",
+                    )
+                    for name in post3_font.getGlyphOrder()
+                }
+
+                with self.assertRaisesRegex(
+                    ValueError,
+                    r"Cannot apply non-identity geometry transforms.*\.ttfautohint",
+                ):
+                    change_glyph_width_or_scale(
+                        post3_font,
+                        match_width=1200,
+                        target_width=1000,
+                        scale_factor=(0.8, 0.8),
+                    )
+
+                # Preflight must reject before decomposition or any outline/metric mutation.
+                self.assertEqual(dict(hmtx.metrics), before_hmtx)
+                for name, expected in before_glyphs.items():
+                    actual = (
+                        glyf[name].isComposite(),
+                        list(glyf[name].coordinates)
+                        if not glyf[name].isComposite()
+                        and glyf[name].numberOfContours > 0
+                        else None,
+                        [
+                            (c.glyphName, getattr(c, "x", None), getattr(c, "y", None))
+                            for c in glyf[name].components
+                        ]
+                        if glyf[name].isComposite()
+                        else None,
+                        glyf[name].program.getBytecode()
+                        if getattr(glyf[name], "program", None) is not None
+                        else b"",
+                    )
+                    self.assertEqual(actual, expected, name)
+                self.assertTrue(has_ttfautohint_composite_bookkeeping(post3_font))
+
+            with self.assertRaisesRegex(
+                ValueError, r"Cannot re-hint a font.*\.ttfautohint"
+            ):
+                autohint_static_fonts(post3_path, {})
+
     def test_hinting_cache_invalidation_is_stage_local(self) -> None:
-        from scripts.pipeline.cache import StageCacheTracker
+        from scripts.pipeline.cache import StageCacheTracker, stage_identity
         from scripts.pipeline.orchestrator import BuildPlan
 
         def make_tracker(root: Path, *, use_hinted: bool):
@@ -448,16 +599,16 @@ class PipelineCJKOutputsTest(unittest.TestCase):
             plan = BuildPlan(
                 target_styles=None,
                 required_base_formats=("variable", "ttf"),
-                build_woff2=False,
-                build_nerd_font=False,
+                build_woff2=True,
+                build_nerd_font=True,
                 build_nerd_font_variable=False,
                 cjk_mode="static",
                 cleanup_base_static=False,
                 archive=False,
             )
             tracker = StageCacheTracker(config, make_runtime_context(root), plan)
-            targets = [("cn", entry, "CN")]
-            return tracker, targets
+            targets = [("cn", entry, "CN"), ("nf-cn", entry, "NF-CN")]
+            return config, tracker, targets
 
         with (
             tempfile.TemporaryDirectory() as tmp,
@@ -466,19 +617,72 @@ class PipelineCJKOutputsTest(unittest.TestCase):
             ),
         ):
             root = Path(tmp)
-            # Static hinted CJK depends on ttf-autohint (which carries fallback_scaling_default)
-            # while leaving unrelated base stages (variable, ttf) unchanged.
-            static_hinted, s_targets = make_tracker(root, use_hinted=True)
-            static_unhinted, u_targets = make_tracker(root, use_hinted=False)
-            for base_stage in ("variable", "ttf"):
-                self.assertEqual(
-                    static_hinted.stage_cache_identity(base_stage),
-                    static_unhinted.stage_cache_identity(base_stage),
-                )
-            self.assertNotEqual(
-                static_hinted.stage_cache_identity("cn", s_targets),
-                static_unhinted.stage_cache_identity("cn", u_targets),
+            config, hinted_tracker, hinted_targets = make_tracker(root, use_hinted=True)
+            _, unhinted_tracker, unhinted_targets = make_tracker(root, use_hinted=False)
+
+            ttf_key = hinted_tracker.stage_cache_identity("ttf")
+            new_autohint_key = hinted_tracker.stage_cache_identity("ttf-autohint")
+            # Pre-PR ttf-autohint identity: same config and ttf dependency, without fallback_scaling_default.
+            old_autohint_key = stage_identity(
+                {
+                    "ttfautohint_param": config.ttfautohint_param,
+                    "use_hinted": config.use_hinted,
+                },
+                "ttf-autohint",
+                {"ttf": ttf_key},
             )
+            self.assertNotEqual(new_autohint_key, old_autohint_key)
+
+            # Compare dependent stages against the previous ttf-autohint identity
+            # with the exact same config and upstream base stages.
+            orig_stage_id = StageCacheTracker.stage_cache_identity
+
+            def with_old_autohint(
+                tracker_self: StageCacheTracker,
+                stage: str,
+                cjk_targets=None,
+            ) -> str:
+                if stage == "ttf-autohint":
+                    return old_autohint_key
+                return orig_stage_id(tracker_self, stage, cjk_targets)
+
+            new_ids = {
+                stage: hinted_tracker.stage_cache_identity(stage, hinted_targets)
+                for stage in ("variable", "ttf", "woff2", "nf", "cn", "nf-cn")
+            }
+            unhinted_new_ids = {
+                stage: unhinted_tracker.stage_cache_identity(stage, unhinted_targets)
+                for stage in ("nf", "cn", "nf-cn")
+            }
+            with patch.object(
+                StageCacheTracker,
+                "stage_cache_identity",
+                autospec=True,
+                side_effect=with_old_autohint,
+            ):
+                old_ids = {
+                    stage: hinted_tracker.stage_cache_identity(stage, hinted_targets)
+                    for stage in ("variable", "ttf", "woff2", "nf", "cn", "nf-cn")
+                }
+                unhinted_old_ids = {
+                    stage: unhinted_tracker.stage_cache_identity(
+                        stage, unhinted_targets
+                    )
+                    for stage in ("nf", "cn", "nf-cn")
+                }
+
+            for base_stage in ("variable", "ttf", "woff2"):
+                self.assertEqual(new_ids[base_stage], old_ids[base_stage], base_stage)
+            for hinted_stage in ("nf", "cn", "nf-cn"):
+                self.assertNotEqual(
+                    new_ids[hinted_stage], old_ids[hinted_stage], hinted_stage
+                )
+            for unhinted_stage in ("nf", "cn", "nf-cn"):
+                self.assertEqual(
+                    unhinted_new_ids[unhinted_stage],
+                    unhinted_old_ids[unhinted_stage],
+                    unhinted_stage,
+                )
 
 
 if __name__ == "__main__":

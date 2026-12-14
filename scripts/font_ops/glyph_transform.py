@@ -127,18 +127,15 @@ def _clear_glyph_program(glyph: Glyph) -> None:
         glyph.program = ttProgram.Program()
 
 
-def _reject_ttfautohint_composite_mutation(
-    glyf: Any, glyph_name: str | None = None
-) -> None:
+def _reject_non_identity_transform_on_composite_hinted_font(font: TTFont) -> None:
     from scripts.font_ops.hinting import has_ttfautohint_composite_bookkeeping
 
-    if has_ttfautohint_composite_bookkeeping(glyf):
-        target = f" {glyph_name!r}" if glyph_name else ""
+    if has_ttfautohint_composite_bookkeeping(font):
         raise ValueError(
-            f"Cannot modify composite glyph{target} after ttfautohint composite "
-            "hinting (.ttfautohint present); use an unhinted base font before CJK "
-            "geometry transforms and apply final hinting afterward, or disable "
-            "ttfautohint_param.hint_composites."
+            "Cannot apply non-identity geometry transforms to a font with "
+            "ttfautohint composite hinting (.ttfautohint present); use an unhinted "
+            "base font (--no-hinted) before CJK geometry transforms and apply final "
+            "hinting afterward, or disable ttfautohint_param.hint_composites."
         )
 
 
@@ -180,7 +177,6 @@ def _recalculate_composite_metrics(
         glyph = glyf[glyph_name]
         if not glyph.isComposite() or not is_affected(glyph_name, set()):
             continue
-        _reject_ttfautohint_composite_mutation(glyf, glyph_name)
         _clear_glyph_program(glyph)
         glyph.recalcBounds(glyf, boundsDone=bounds_done)
         bounds_done.add(glyph_name)
@@ -305,7 +301,6 @@ def _process_glyph_geometry(
             if hasattr(component, "y"):
                 component.y = round(component.y * scale_y)
 
-        _reject_ttfautohint_composite_mutation(glyf_table)
         _clear_glyph_program(glyph)
         # Composites need bounds recalc after component shift
         glyph.recalcBounds(glyf_table)
@@ -428,6 +423,8 @@ def smart_change_width(
     """
     if original_ref_width <= 0:
         raise ValueError("Original reference width must be positive")
+    if target_width != original_ref_width:
+        _reject_non_identity_transform_on_composite_hinted_font(font)
 
     hmtx: Any = font["hmtx"]
     glyf: Any = font["glyf"]
@@ -708,6 +705,7 @@ def change_glyph_width_or_scale(
         or scale_factor != (1.0, 1.0)
         or target_width != match_width
     ):
+        _reject_non_identity_transform_on_composite_hinted_font(font)
         modified_glyphs.update(
             _decompose_mismatched_cjk_composites(
                 glyf=glyf,
@@ -769,7 +767,6 @@ def change_glyph_width_or_scale(
             continue
         if _scale_simple_cjk_glyph(
             glyph,
-            glyf,
             hmtx,
             glyph_name,
             active_scale_factor,
@@ -842,7 +839,6 @@ def _scale_zero_width_cjk_glyph(
 
 def _scale_simple_cjk_glyph(
     glyph: Glyph,
-    glyf: Any,
     hmtx: Any,
     glyph_name: str,
     scale_factor: tuple[float, float],
@@ -863,7 +859,6 @@ def _scale_simple_cjk_glyph(
                 component.x = round(component.x * scale_w + component_delta)
             if hasattr(component, "y"):
                 component.y = round(component.y * scale_h)
-        _reject_ttfautohint_composite_mutation(glyf, glyph_name)
         _clear_glyph_program(glyph)
         hmtx[glyph_name] = (target_width, lsb)
         return True

@@ -31,6 +31,8 @@ When Nerd Font is enabled (the default), CJK builds produce NF-CJK outputs. `--c
 
 Static CJK merges preserve the hints already present in the selected base font. This does not generate hints for newly merged CJK glyphs. Pass `--cjk-hinted` (or set `"cjk.use_hinted": true`) to auto-hint the final static fonts after merging or instantiation; this separate step is off by default.
 
+Enabling `ttfautohint_param.hint_composites` on the selected base font is incompatible with non-identity CJK geometry transforms (such as scaling or narrowing) and with final CJK re-hinting (`--cjk-hinted`). To use composite hinting on final CJK outputs, build from an unhinted base (`--no-hinted`) with `--cjk-hinted`, or leave `hint_composites` disabled on the base font.
+
 ## Narrow CJK Spacing
 
 If only the CJK characters have **too much** spacing while Latin characters look correct, use the `cjk.narrow` build option or the `--cjk-narrow` command-line argument. This applies to static CJK builds and marks the font as proportional whenever output glyph widths do not fit the 1:2 monospace grid.

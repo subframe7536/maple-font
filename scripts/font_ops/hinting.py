@@ -13,6 +13,8 @@ from scripts.utils.process import run_process_jobs
 if TYPE_CHECKING:
     from concurrent.futures import Executor
 
+    from scripts.font_ops.fonttools import TTFont
+
 
 @dataclass(frozen=True)
 class AutoHintJob:
@@ -39,12 +41,16 @@ def get_ttfautohint_options(params: dict[str, Any]) -> dict[str, Any]:
     return options
 
 
-def has_ttfautohint_composite_bookkeeping(glyf: Any) -> bool:
-    """Return True if glyf contains ttfautohint's .ttfautohint helper glyph.
+def has_ttfautohint_composite_bookkeeping(font: TTFont) -> bool:
+    """Return True if font contains ttfautohint's composite-hinting helper glyph.
 
-    Matches both the glyph name (post format 2.0) and the 1-point dummy glyph
-    with ttfautohint's subglyph-flag bytecode (survives post format 3.0).
+    Short-circuits when no TrueType hint program table exists. Matches both the
+    `.ttfautohint` glyph name (post format 2.0) and the 1-point dummy glyph with
+    ttfautohint's subglyph-flag bytecode (survives post format 3.0).
     """
+    if "glyf" not in font or "fpgm" not in font:
+        return False
+    glyf: Any = font["glyf"]
     if ".ttfautohint" in glyf:
         return True
     for glyph_name in glyf.glyphs:
@@ -95,9 +101,7 @@ def autohint_static_font_job(job: AutoHintJob) -> None:
     try:
         if "glyf" not in font:
             raise ValueError(f"Autohinting requires a TrueType font: {job.input_path}")
-        if not options.get("dehint") and has_ttfautohint_composite_bookkeeping(
-            font.table("glyf")
-        ):
+        if not options.get("dehint") and has_ttfautohint_composite_bookkeeping(font):
             raise ValueError(
                 "Cannot re-hint a font that already contains ttfautohint composite "
                 f"bookkeeping (.ttfautohint): {job.input_path}. Use an unhinted base "
