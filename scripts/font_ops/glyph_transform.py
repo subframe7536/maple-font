@@ -104,13 +104,20 @@ def reduce_glyph_side_bearings(
         if glyph.isComposite():
             glyph.recalcBounds(glyf)
 
-    _update_advance_width_max(font, hmtx)
+    update_advance_width_max(font, hmtx)
 
 
-def _update_advance_width_max(font: TTFont, hmtx: Any) -> None:
-    if "hhea" in font and hmtx.metrics:
+def update_advance_width_max(font: TTFont, hmtx: Any | None = None) -> None:
+    metrics = (
+        hmtx.metrics
+        if hmtx is not None
+        else font["hmtx"].metrics
+        if "hmtx" in font
+        else None
+    )
+    if "hhea" in font and metrics:
         font.table("hhea").advanceWidthMax = max(
-            advance for advance, _ in hmtx.metrics.values()
+            advance for advance, _ in metrics.values()
         )
 
 
@@ -406,7 +413,7 @@ def smart_change_width(
             modified_glyphs.add(glyph_name)
 
     _recalculate_composite_metrics(glyf, hmtx, glyph_order, modified_glyphs)
-    _update_advance_width_max(font, hmtx)
+    update_advance_width_max(font, hmtx)
 
 
 class SmartWidthThickenFilter(BaseFilter):
@@ -731,7 +738,7 @@ def change_glyph_width_or_scale(
             cjk_count += 1
 
     _recalculate_composite_metrics(glyf, hmtx, glyph_order, modified_glyphs)
-    _update_advance_width_max(font, hmtx)
+    update_advance_width_max(font, hmtx)
     if use_separate_punctuation_scale and (cjk_count > 0 or punctuation_count > 0):
         logger.debug(
             "Scaled %d CJK glyphs and %d fullwidth punctuation glyphs",

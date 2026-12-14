@@ -6,6 +6,7 @@ from scripts.font_ops.fonttools import load_font
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
     from pathlib import Path
 
     from scripts.font_ops.fonttools import TTFont
@@ -20,21 +21,48 @@ def read_font_vertical_metric(font_path: str | Path) -> tuple[int, int]:
 
 
 def verify_glyph_width(
-    font: TTFont, expect_widths: list[int], file_name: str | None = None
-):
-    result = []
-    for name in font.getGlyphNames():
-        width, _ = font["hmtx"][name]
-        if width not in expect_widths:
-            result.append([name, width])
+    font: TTFont,
+    expect_widths: Sequence[int] | None,
+    file_name: str | None = None,
+    custom_widths: Mapping[str, int] | None = None,
+) -> None:
+    if expect_widths is None and not custom_widths:
+        return
 
-    if not result:
+    metrics = font["hmtx"].metrics
+    glyph_names = (
+        font.getGlyphNames()
+        if expect_widths is not None
+        else [name for name in (custom_widths or {}) if name in metrics]
+    )
+    unexpected: list[tuple[str, int, Sequence[int]]] = []
+    for name in glyph_names:
+        width, _ = metrics[name]
+        custom_width = custom_widths.get(name) if custom_widths else None
+        allowed: Sequence[int] = (
+            (custom_width,) if custom_width is not None else expect_widths or ()
+        )
+        if width not in allowed:
+            unexpected.append((name, width, allowed))
+
+    if not unexpected:
         logger.debug("Verified glyph widths: file=%s", file_name)
         return
 
-    unexpected_glyphs = "\n".join(f"{name}  =>  {width}" for name, width in result)
+    if not custom_widths:
+        unexpected_glyphs = "\n".join(
+            f"{name}  =>  {width}" for name, width, _ in unexpected
+        )
+        raise Exception(
+            f"{file_name or 'The font'} may contains glyphs that width is not in {list(expect_widths or ())}, which may broke monospace rule.\n{unexpected_glyphs}"
+        )
+    unexpected_glyphs = "\n".join(
+        f"{name}  =>  {width} (expected one of {list(allowed)})"
+        for name, width, allowed in unexpected
+    )
     raise Exception(
-        f"{file_name or 'The font'} may contains glyphs that width is not in {expect_widths}, which may broke monospace rule.\n{unexpected_glyphs}"
+        f"{file_name or 'The font'} contains glyphs with unexpected advance widths.\n"
+        f"{unexpected_glyphs}"
     )
 
 

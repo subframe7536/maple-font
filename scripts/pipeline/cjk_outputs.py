@@ -299,9 +299,7 @@ def _update_cjk_variable_names(
         variable=True,
     )
     add_weight_axis_values_to_stat(merged_font, italic=is_italic)
-    language_tag, code_page_range1 = resolve_cjk_meta_params(entry)
-    if language_tag or code_page_range1 is not None:
-        apply_cjk_meta_table(merged_font, language_tag, code_page_range1)
+    apply_cjk_meta_table(merged_font, *resolve_cjk_meta_params(entry))
     return postscript_prefix
 
 
