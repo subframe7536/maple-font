@@ -889,6 +889,36 @@ class NerdFontDependencyTest(unittest.TestCase):
         with self.assertRaisesRegex(BuildDependencyError, "FontForge bin"):
             ensure_font_patcher_available(font_config, runtime_context)
 
+    def test_resolver_rejects_narrowed_width_exceeding_build_cjk_width(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config_data = {
+                "cjk": {
+                    "locales": {
+                        "custom": [
+                            {
+                                "locale_name": "HK",
+                                "transform": {"target_advance_width": 1400},
+                                "narrowed_glyph_width_config": [
+                                    {"width": 1300, "ranges": ["0xAC00"]}
+                                ],
+                                "source": {
+                                    "path": "sources/cjk/variable-source/Source.ttf",
+                                    "masters": {
+                                        "100": {"wght": 200},
+                                        "400": {"wght": 400},
+                                        "800": {"wght": 800},
+                                    },
+                                },
+                            }
+                        ]
+                    }
+                }
+            }
+            (root / "config.json").write_text(json.dumps(config_data), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "1200"):
+                BuildConfigResolver(project_root=root).resolve_project_config()
+
 
 if __name__ == "__main__":
     unittest.main()

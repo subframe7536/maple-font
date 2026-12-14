@@ -493,7 +493,18 @@ class CJKConfigSurfaceTest(unittest.TestCase):
             },
             {
                 "locale_name": "KR",
-                "narrowed_glyph_width_config": [{"width": 65536, "ranges": ["0xAC00"]}],
+                "narrowed_glyph_width_config": [{"width": 1201, "ranges": ["0xAC00"]}],
+                "source": base_source,
+            },
+            {
+                "locale_name": "KR",
+                "narrowed_glyph_width_config": [{"width": 65535, "ranges": ["0xAC00"]}],
+                "source": base_source,
+            },
+            {
+                "locale_name": "KR",
+                "transform": {"target_advance_width": 1000},
+                "narrowed_glyph_width_config": [{"width": 1001, "ranges": ["0xAC00"]}],
                 "source": base_source,
             },
             {
@@ -548,14 +559,9 @@ class CJKConfigSurfaceTest(unittest.TestCase):
             schema["$defs"]["narrowedGlyphWidthRule"]["required"],
             ["width", "ranges"],
         )
-        self.assertEqual(
-            schema["$defs"]["narrowedGlyphWidthRule"]["properties"]["width"]["minimum"],
-            1,
-        )
-        self.assertEqual(
-            schema["$defs"]["narrowedGlyphWidthRule"]["properties"]["width"]["maximum"],
-            65535,
-        )
+        width_schema = schema["$defs"]["narrowedGlyphWidthRule"]["properties"]["width"]
+        self.assertEqual(width_schema["minimum"], 1)
+        self.assertNotIn("maximum", width_schema)
         self.assertIn("pattern", schema["properties"]["language"])
 
     def test_accepts_width_boundaries_and_valid_script_lang_tags(self) -> None:
@@ -575,7 +581,7 @@ class CJKConfigSurfaceTest(unittest.TestCase):
                         "language": language,
                         "narrowed_glyph_width_config": [
                             {"width": 1, "ranges": ["0xAC00"]},
-                            {"width": 65535, "ranges": ["0xAC01"]},
+                            {"width": 1200, "ranges": ["0xAC01"]},
                         ],
                         "source": base_source,
                     }
@@ -583,8 +589,19 @@ class CJKConfigSurfaceTest(unittest.TestCase):
                 self.assertEqual(cfg.language, language)
                 self.assertEqual(
                     [rule.width for rule in cfg.narrowed_glyph_width_config],
-                    [1, 65535],
+                    [1, 1200],
                 )
+
+        # Custom transform.target_advance_width raises the dynamic upper bound.
+        custom_cfg = config_from_data(
+            {
+                "locale_name": "HK",
+                "transform": {"target_advance_width": 1400},
+                "narrowed_glyph_width_config": [{"width": 1300, "ranges": ["0xAC00"]}],
+                "source": base_source,
+            }
+        )
+        self.assertEqual(custom_cfg.narrowed_glyph_width_config[0].width, 1300)
 
 
 if __name__ == "__main__":
