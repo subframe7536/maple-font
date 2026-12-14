@@ -120,3 +120,109 @@ class VariableHintingTest(unittest.TestCase):
                 self.assertEqual(autohint_variable_han(font), 1)
                 self.assertFalse(glyf["cjk"].program.getBytecode())
                 self.assertTrue(glyf["cjk.standalone"].program.getBytecode())
+
+    def test_freetype_executes_generated_program_across_ppem_axes_and_weights(
+        self,
+    ) -> None:
+        import freetype
+        from fontTools.fontBuilder import FontBuilder
+        from fontTools.pens.ttGlyphPen import TTGlyphPen
+        from fontTools.ttLib.tables.TupleVariation import TupleVariation
+
+        from scripts.font_ops.fonttools import load_font
+
+        with tempfile.TemporaryDirectory() as temporary_dir:
+            root = Path(temporary_dir)
+            control_path = root / "control.ttf"
+            hinted_path = root / "hinted.ttf"
+
+            builder = FontBuilder(1000, isTTF=True)
+            pen = TTGlyphPen(None)
+            # Two contours in a single Han glyph so multi-contour uniform shift is verified.
+            for y0, y1 in ((130, 210), (540, 620)):
+                pen.moveTo((100, y0))
+                pen.lineTo((100, y1))
+                pen.lineTo((900, y1))
+                pen.lineTo((900, y0))
+                pen.closePath()
+            han_glyph = pen.glyph()
+            glyphs = {".notdef": TTGlyphPen(None).glyph(), "han": han_glyph}
+            builder.setupGlyphOrder([".notdef", "han"])
+            builder.setupCharacterMap({0x4E00: "han"})
+            builder.setupGlyf(glyphs)
+            builder.setupHorizontalMetrics({".notdef": (600, 0), "han": (1000, 100)})
+            builder.setupHorizontalHeader(ascent=800, descent=-200)
+            builder.setupNameTable({"familyName": "VFHint", "styleName": "Regular"})
+            builder.setupOS2(
+                sTypoAscender=800,
+                sTypoDescender=-200,
+                usWinAscent=800,
+                usWinDescent=200,
+            )
+            builder.setupPost()
+            builder.setupMaxp()
+            builder.setupFvar([("wght", 100, 400, 900, "Weight")], [])
+            # Nonzero Y variation deltas at heavy weight + 4 phantom points.
+            deltas = [(0, 35)] * 8 + [(0, 0)] * 4
+            builder.setupGvar(
+                {
+                    ".notdef": [],
+                    "han": [TupleVariation({"wght": (0.0, 1.0, 1.0)}, deltas)],
+                }
+            )
+            builder.save(control_path)
+
+            with load_font(control_path) as font:
+                self.assertEqual(autohint_variable_han(font), 1)
+                font.save(hinted_path)
+
+            control_face = freetype.Face(str(control_path))
+            hinted_face = freetype.Face(str(hinted_path))
+            flags = (
+                freetype.FT_LOAD_FLAGS["FT_LOAD_DEFAULT"]
+                | freetype.FT_LOAD_FLAGS["FT_LOAD_NO_BITMAP"]
+                | freetype.FT_LOAD_FLAGS["FT_LOAD_NO_AUTOHINT"]
+                | freetype.FT_LOAD_FLAGS["FT_LOAD_PEDANTIC"]
+            )
+
+            observed_nonzero_shift = False
+            for weight in (400.0, 700.0):
+                control_face.set_var_design_coords([weight])
+                hinted_face.set_var_design_coords([weight])
+                for x_ppem, y_ppem in (
+                    (8, 8),
+                    (9, 9),
+                    (20, 20),
+                    (21, 21),
+                    (16, 24),
+                    (24, 12),
+                ):
+                    control_face.set_pixel_sizes(x_ppem, y_ppem)
+                    hinted_face.set_pixel_sizes(x_ppem, y_ppem)
+                    control_face.load_char(chr(0x4E00), flags)
+                    hinted_face.load_char(chr(0x4E00), flags)
+
+                    ctrl_pts = list(control_face.glyph.outline.points)
+                    hint_pts = list(hinted_face.glyph.outline.points)
+                    self.assertEqual(
+                        hinted_face.glyph.advance.x, control_face.glyph.advance.x
+                    )
+                    dx_set = {
+                        xh - xc
+                        for (xh, _), (xc, _) in zip(hint_pts, ctrl_pts, strict=True)
+                    }
+                    dy_set = {
+                        yh - yc
+                        for (_, yh), (_, yc) in zip(hint_pts, ctrl_pts, strict=True)
+                    }
+                    self.assertEqual(dx_set, {0})
+                    self.assertEqual(len(dy_set), 1)
+                    dy = next(iter(dy_set))
+                    if 9 <= y_ppem <= 20:
+                        self.assertLessEqual(abs(dy), 8)
+                        if dy != 0:
+                            observed_nonzero_shift = True
+                    else:
+                        self.assertEqual(dy, 0)
+
+            self.assertTrue(observed_nonzero_shift)

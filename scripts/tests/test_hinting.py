@@ -71,6 +71,36 @@ class StaticAutoHintTest(unittest.TestCase):
                 self.assertFalse(glyf[cmap[0xE0B0]].program.getBytecode())
                 self.assertTrue(all(tag in font for tag in ("cvt ", "fpgm", "prep")))
 
+    def test_build_mono_autohint_respects_explicit_fallback_scaling_override(
+        self,
+    ) -> None:
+        from unittest.mock import patch
+
+        config = BuildConfigResolver().load_defaults()
+        config.metrics.ttfautohint_param = {"fallback_scaling": False}
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("scripts.pipeline.base_fonts.ttfautohint") as mock_hint,
+        ):
+            src = Path(tmp) / "in.ttf"
+            builder = FontBuilder(1000, isTTF=True)
+            builder.setupGlyphOrder([".notdef"])
+            builder.setupCharacterMap({})
+            builder.setupGlyf({".notdef": TTGlyphPen(None).glyph()})
+            builder.setupHorizontalMetrics({".notdef": (600, 0)})
+            builder.setupHorizontalHeader(ascent=800, descent=-200)
+            builder.setupNameTable(
+                {"familyName": "HintOverride", "styleName": "Regular"}
+            )
+            builder.setupOS2()
+            builder.setupPost()
+            builder.save(src)
+            build_mono_autohint(src, src, Path(tmp) / "out.ttf", config)
+        mock_hint.assert_called_once()
+        kwargs = mock_hint.call_args.kwargs
+        self.assertIs(kwargs["windows_compatibility"], True)
+        self.assertIs(kwargs["fallback_scaling"], False)
+
 
 class AutoHintOptionsTest(unittest.TestCase):
     def test_converts_stem_width_modes_without_mutating_config(self) -> None:

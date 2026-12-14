@@ -276,6 +276,211 @@ class PipelineCJKOutputsTest(unittest.TestCase):
             )
             self.assertEqual(profiles[0].base_dir, runtime_context.output_nf)
 
+    def test_static_cjk_hinting_matrix_and_rehinting_compatibility(self) -> None:
+        import freetype
+        from fontTools.fontBuilder import FontBuilder
+        from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+        from scripts.font_ops.hinting import autohint_static_fonts
+        from scripts.pipeline.base_fonts import build_mono_autohint
+
+        def make_base_font(path: Path) -> None:
+            builder = FontBuilder(1000, isTTF=True)
+            glyphs = {".notdef": TTGlyphPen(None).glyph()}
+            for name, pts in {
+                "o": [(70, 0), (70, 500), (520, 500), (520, 0)],
+                "A": [(65, 0), (65, 720), (530, 720), (530, 0)],
+            }.items():
+                pen = TTGlyphPen(None)
+                pen.moveTo(pts[0])
+                for pt in pts[1:]:
+                    pen.lineTo(pt)
+                pen.closePath()
+                glyphs[name] = pen.glyph()
+            comp_pen = TTGlyphPen(glyphs)
+            comp_pen.addComponent("A", (1, 0, 0, 1, 0, 0))
+            glyphs["A.comp"] = comp_pen.glyph()
+            builder.setupGlyphOrder(list(glyphs))
+            builder.setupCharacterMap(
+                {ord("o"): "o", ord("A"): "A", ord("B"): "A.comp"}
+            )
+            builder.setupGlyf(glyphs)
+            builder.setupHorizontalMetrics(
+                {
+                    ".notdef": (600, 0),
+                    "o": (600, 70),
+                    "A": (600, 65),
+                    "A.comp": (600, 65),
+                }
+            )
+            builder.setupHorizontalHeader(ascent=1020, descent=-300)
+            builder.setupNameTable({"familyName": "Base", "styleName": "Regular"})
+            builder.setupOS2(
+                sTypoAscender=1020,
+                sTypoDescender=-300,
+                usWinAscent=1020,
+                usWinDescent=300,
+            )
+            builder.setupPost()
+            builder.save(path)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw_core = root / "core_raw.ttf"
+            hinted_core = root / "core_hinted.ttf"
+            cjk_path = root / "cjk.ttf"
+            make_base_font(raw_core)
+            base_cfg = make_font_config()
+            build_mono_autohint(raw_core, raw_core, hinted_core, base_cfg)
+            with build_test_font(
+                cjk_path, glyph_order=[".notdef", "cjk"], cjk_width=950
+            ):
+                pass
+
+            flags = (
+                freetype.FT_LOAD_FLAGS["FT_LOAD_DEFAULT"]
+                | freetype.FT_LOAD_FLAGS["FT_LOAD_NO_BITMAP"]
+                | freetype.FT_LOAD_FLAGS["FT_LOAD_NO_AUTOHINT"]
+                | freetype.FT_LOAD_FLAGS["FT_LOAD_PEDANTIC"]
+            )
+            cases = [
+                (False, False, {}),
+                (True, False, {}),
+                (False, True, {}),
+                (True, True, {}),
+                (True, True, {"hint_composites": True}),
+            ]
+            for idx, (base_hinted, final_hinted, params) in enumerate(cases):
+                with self.subTest(
+                    base_hinted=base_hinted, final_hinted=final_hinted, params=params
+                ):
+                    case_dir = root / f"case_{idx}"
+                    case_dir.mkdir()
+                    config = make_font_config()
+                    config.feature.hinted = base_hinted
+                    config.behavior.apply_fea_file = True
+                    runtime_context = make_runtime_context(case_dir)
+                    runtime_context.src_dir = str(case_dir)
+                    feature_path = Path(runtime_context.feature_file_path(False, True))
+                    feature_path.parent.mkdir(parents=True, exist_ok=True)
+                    feature_path.write_text(
+                        "languagesystem DFLT dflt;\n", encoding="utf-8"
+                    )
+                    entry = make_custom_entry("CN")
+                    merge_cached_cjk_static_font_job(
+                        CJKStaticMergeJob(
+                            entry=entry,
+                            style_compact="Regular",
+                            core_path=str(hinted_core if base_hinted else raw_core),
+                            cjk_base_path=str(cjk_path),
+                            output_dir=str(case_dir),
+                            font_config=config,
+                            runtime_context=runtime_context,
+                            locale_suffix="NF-CN",
+                        )
+                    )
+                    out_path = case_dir / "MapleMono-NF-CN-Regular.ttf"
+                    if final_hinted:
+                        autohint_static_fonts(out_path, params)
+
+                    with load_font(out_path) as out_font:
+                        cmap = out_font.getBestCmap() or {}
+                        glyf = out_font.table("glyf")
+                        if base_hinted or final_hinted:
+                            self.assertTrue(glyf[cmap[ord("o")]].program.getBytecode())
+                        else:
+                            self.assertFalse(glyf[cmap[ord("o")]].program.getBytecode())
+
+                    face = freetype.Face(str(out_path))
+                    face.set_pixel_sizes(12, 12)
+                    for cp in (ord("o"), ord("A"), ord("B"), 0x4E00):
+                        face.load_char(chr(cp), flags)
+
+    def test_hinting_cache_invalidation_is_stage_local(self) -> None:
+        from scripts.pipeline import cache as cache_mod
+        from scripts.pipeline.cache import StageCacheTracker
+        from scripts.pipeline.orchestrator import BuildPlan
+
+        def make_tracker(
+            root: Path,
+            *,
+            cjk_mode: str,
+            use_hinted: bool = False,
+            variable_autohint: bool = False,
+        ):
+            config = make_font_config()
+            config.feature.hinted = use_hinted
+            entry = make_custom_entry("CN")
+            entry.common_options.variable_autohint = variable_autohint
+            plan = BuildPlan(
+                target_styles=None,
+                required_base_formats=("variable", "ttf"),
+                build_woff2=False,
+                build_nerd_font=False,
+                build_nerd_font_variable=False,
+                cjk_mode="variable" if cjk_mode == "variable" else "static",
+                cleanup_base_static=False,
+                archive=False,
+            )
+            tracker = StageCacheTracker(config, make_runtime_context(root), plan)
+            targets = [("cn", entry, "CN")]
+            return tracker, targets
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(
+                StageCacheTracker, "current_build_identity", return_value="base-id"
+            ),
+        ):
+            root = Path(tmp)
+            # 1. Static hinted CJK depends on ttf-autohint (which carries fallback_scaling_default).
+            static_hinted, s_targets = make_tracker(
+                root, cjk_mode="static", use_hinted=True
+            )
+            static_unhinted, u_targets = make_tracker(
+                root, cjk_mode="static", use_hinted=False
+            )
+            self.assertEqual(
+                static_hinted.stage_cache_identity("ttf"),
+                static_unhinted.stage_cache_identity("ttf"),
+            )
+            self.assertNotEqual(
+                static_hinted.stage_cache_identity("cn", s_targets),
+                static_unhinted.stage_cache_identity("cn", u_targets),
+            )
+
+            # 2. Toggling variable_autohint invalidates only variable CJK, reusing base stages.
+            vf_off, off_targets = make_tracker(
+                root, cjk_mode="variable", variable_autohint=False
+            )
+            vf_on, on_targets = make_tracker(
+                root, cjk_mode="variable", variable_autohint=True
+            )
+            for base_stage in ("variable", "ttf", "ttf-autohint"):
+                self.assertEqual(
+                    vf_off.stage_cache_identity(base_stage),
+                    vf_on.stage_cache_identity(base_stage),
+                )
+            self.assertNotEqual(
+                vf_off.stage_cache_identity("cn", off_targets),
+                vf_on.stage_cache_identity("cn", on_targets),
+            )
+
+            # 3. Changing VARIABLE_HINTING_REVISION invalidates only opt-in variable CJK.
+            before_on = vf_on.stage_cache_identity("cn", on_targets)
+            before_off = vf_off.stage_cache_identity("cn", off_targets)
+            before_var = vf_on.stage_cache_identity("variable")
+            with patch.object(cache_mod, "VARIABLE_HINTING_REVISION", 999):
+                self.assertNotEqual(
+                    vf_on.stage_cache_identity("cn", on_targets),
+                    before_on,
+                )
+                self.assertEqual(
+                    vf_off.stage_cache_identity("cn", off_targets),
+                    before_off,
+                )
+                self.assertEqual(vf_on.stage_cache_identity("variable"), before_var)
+
 
 if __name__ == "__main__":
     unittest.main()
