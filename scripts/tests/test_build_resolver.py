@@ -421,9 +421,24 @@ class BuildConfigResolverJsonTest(unittest.TestCase):
         self.assertTrue(font_config.cjk.common_options.use_hinted)
         self.assertTrue(font_config.use_cjk_both)
 
-    def test_cjk_lang_cli_rejects_blank_value(self) -> None:
-        with self.assertRaisesRegex(ValueError, "--cjk-lang"):
-            self._resolve_with_config({}, ["--cjk", "cn", "--cjk-lang", "   "])
+    def test_cjk_lang_cli_validation_and_cli_only_serialization(self) -> None:
+        for invalid in ("", "   ", "Latn, ", "Latn Hans", "中文"):
+            with (
+                self.subTest(invalid=invalid),
+                self.assertRaisesRegex(ValueError, "--cjk-lang"),
+            ):
+                self._resolve_with_config({}, ["--cjk", "cn", "--cjk-lang", invalid])
+
+        default_config = self._resolve_with_config({}, ["--cjk", "cn"])
+        self.assertIsNone(default_config.cjk.common_options.language)
+        self.assertNotIn("language", default_config.cjk.to_dict())
+        self.assertNotIn("language", default_config.to_build_record()["cjk"])
+
+        overridden = self._resolve_with_config(
+            {}, ["--cjk", "cn", "--cjk-lang", "zh-Hans, Latn"]
+        )
+        self.assertEqual(overridden.cjk.common_options.language, "zh-Hans, Latn")
+        self.assertEqual(overridden.cjk.to_dict()["language"], "zh-Hans, Latn")
 
     def test_schema_constrained_config_values_are_rejected_during_resolution(
         self,

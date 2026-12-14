@@ -466,6 +466,16 @@ class CJKConfigSurfaceTest(unittest.TestCase):
             {"locale_name": "CN", "language": "", "source": base_source},
             {"locale_name": "CN", "language": "   ", "source": base_source},
             {"locale_name": "CN", "language": 123, "source": base_source},
+            {"locale_name": "CN", "language": "Latn, ", "source": base_source},
+            {"locale_name": "CN", "language": ", Latn", "source": base_source},
+            {"locale_name": "CN", "language": "Latn Hans", "source": base_source},
+            {"locale_name": "CN", "language": "Latn; Hans", "source": base_source},
+            {"locale_name": "CN", "language": "中文", "source": base_source},
+            {
+                "locale_name": "KR",
+                "narrowed_glyph_width_config": None,
+                "source": base_source,
+            },
             {
                 "locale_name": "KR",
                 "narrowed_glyph_width_config": "invalid",
@@ -474,6 +484,16 @@ class CJKConfigSurfaceTest(unittest.TestCase):
             {
                 "locale_name": "KR",
                 "narrowed_glyph_width_config": [{"width": 0, "ranges": ["0xAC00"]}],
+                "source": base_source,
+            },
+            {
+                "locale_name": "KR",
+                "narrowed_glyph_width_config": [{"width": -10, "ranges": ["0xAC00"]}],
+                "source": base_source,
+            },
+            {
+                "locale_name": "KR",
+                "narrowed_glyph_width_config": [{"width": 65536, "ranges": ["0xAC00"]}],
                 "source": base_source,
             },
             {
@@ -506,9 +526,14 @@ class CJKConfigSurfaceTest(unittest.TestCase):
             if preset_id == "kr":
                 self.assertEqual(len(config.narrowed_glyph_width_config), 1)
                 self.assertEqual(config.narrowed_glyph_width_config[0].width, 900)
-                self.assertIn(
-                    (0xAC00, 0xD7A3),
+                self.assertEqual(
                     config.narrowed_glyph_width_config[0].ranges,
+                    (
+                        (0x1100, 0x11FF),
+                        (0x3131, 0x3164),
+                        (0x318D, 0x318D),
+                        (0xAC00, 0xD7A3),
+                    ),
                 )
             else:
                 self.assertEqual(config.narrowed_glyph_width_config, ())
@@ -523,6 +548,43 @@ class CJKConfigSurfaceTest(unittest.TestCase):
             schema["$defs"]["narrowedGlyphWidthRule"]["required"],
             ["width", "ranges"],
         )
+        self.assertEqual(
+            schema["$defs"]["narrowedGlyphWidthRule"]["properties"]["width"]["minimum"],
+            1,
+        )
+        self.assertEqual(
+            schema["$defs"]["narrowedGlyphWidthRule"]["properties"]["width"]["maximum"],
+            65535,
+        )
+        self.assertIn("pattern", schema["properties"]["language"])
+
+    def test_accepts_width_boundaries_and_valid_script_lang_tags(self) -> None:
+        base_source = {
+            "path": "sources/cjk/variable-source/Source.ttf",
+            "masters": {
+                "100": {"wght": 200},
+                "400": {"wght": 400},
+                "800": {"wght": 800},
+            },
+        }
+        for language in ("Latn", "Latn, Hans", "zh-Hans, en-Latn-US", "es-419"):
+            with self.subTest(language=language):
+                cfg = config_from_data(
+                    {
+                        "locale_name": "HK",
+                        "language": language,
+                        "narrowed_glyph_width_config": [
+                            {"width": 1, "ranges": ["0xAC00"]},
+                            {"width": 65535, "ranges": ["0xAC01"]},
+                        ],
+                        "source": base_source,
+                    }
+                )
+                self.assertEqual(cfg.language, language)
+                self.assertEqual(
+                    [rule.width for rule in cfg.narrowed_glyph_width_config],
+                    [1, 65535],
+                )
 
 
 if __name__ == "__main__":
