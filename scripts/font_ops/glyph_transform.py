@@ -82,20 +82,23 @@ def reduce_glyph_side_bearings(
         advance, lsb = hmtx.metrics[glyph_name]
         shift_x = round((target_width - advance) / 2)
 
-        if glyph.isComposite():
-            for component in glyph.components:
-                if component.glyphName in target_widths:
-                    continue
-                if not hasattr(component, "x"):
-                    raise ValueError(
-                        "Cannot adjust point-aligned composite side bearings: "
-                        f"{glyph_name}"
-                    )
-                component.x += shift_x
-        elif glyph.numberOfContours > 0:
-            glyph.coordinates.translate((shift_x, 0))
-            glyph.coordinates.toInt()
-            glyph.recalcBounds(glyf)
+        if shift_x != 0:
+            if glyph.isComposite():
+                for component in glyph.components:
+                    if component.glyphName in target_widths:
+                        continue
+                    if not hasattr(component, "x"):
+                        raise ValueError(
+                            "Cannot adjust point-aligned composite side bearings: "
+                            f"{glyph_name}"
+                        )
+                    component.x += shift_x
+                _clear_glyph_program(glyph)
+            elif glyph.numberOfContours > 0:
+                glyph.coordinates.translate((shift_x, 0))
+                glyph.coordinates.toInt()
+                glyph.recalcBounds(glyf)
+                _clear_glyph_program(glyph)
 
         hmtx.metrics[glyph_name] = (target_width, lsb + shift_x)
 
@@ -121,13 +124,19 @@ def update_advance_width_max(font: TTFont, hmtx: Any | None = None) -> None:
         )
 
 
+def _clear_glyph_program(glyph: Glyph) -> None:
+    program = getattr(glyph, "program", None)
+    if program is not None and program.getBytecode():
+        glyph.program = ttProgram.Program()
+
+
 def _recalculate_composite_metrics(
     glyf: Any,
     hmtx: Any,
     glyph_order: Iterable[str],
     modified_glyphs: Collection[str],
 ) -> None:
-    """Refresh bounds and LSB for composites affected directly or transitively."""
+    """Refresh bounds, LSB, and stale hints for composites affected directly or transitively."""
     if not modified_glyphs:
         return
     affected_cache: dict[str, bool] = {}
@@ -159,6 +168,7 @@ def _recalculate_composite_metrics(
         glyph = glyf[glyph_name]
         if not glyph.isComposite() or not is_affected(glyph_name, set()):
             continue
+        _clear_glyph_program(glyph)
         glyph.recalcBounds(glyf, boundsDone=bounds_done)
         bounds_done.add(glyph_name)
         new_lsb = glyph.xMin if hasattr(glyph, "xMin") else 0
@@ -265,6 +275,14 @@ def _process_glyph_geometry(
     Returns:
         The new Left Side Bearing (LSB) or xMin.
     """
+    if (
+        scale_x == 1.0
+        and scale_y == 1.0
+        and translate_x == 0.0
+        and thicken_strength == 0.0
+    ):
+        return glyph.xMin if hasattr(glyph, "xMin") else 0
+
     # 1. Handle Composite Glyphs (References to other glyphs)
     if glyph.isComposite():
         for component in glyph.components:
@@ -274,6 +292,7 @@ def _process_glyph_geometry(
             if hasattr(component, "y"):
                 component.y = round(component.y * scale_y)
 
+        _clear_glyph_program(glyph)
         # Composites need bounds recalc after component shift
         glyph.recalcBounds(glyf_table)
         return glyph.xMin if hasattr(glyph, "xMin") else 0
@@ -309,6 +328,7 @@ def _process_glyph_geometry(
     # 6. Final cleanup
     glyph.coordinates.toInt()  # Ensure integer coordinates for TTF
     glyph.recalcBounds(glyf_table)
+    _clear_glyph_program(glyph)
 
     return glyph.xMin
 
@@ -330,8 +350,17 @@ def _change_glyph_width(
     old_width, old_lsb = hmtx[glyph_name]
 
     if old_width == params.match_width:
+        if (
+            params.scale_x == 1.0
+            and params.scale_y == 1.0
+            and params.translate_x == 0.0
+            and params.target_width == old_width
+        ):
+            return False
         new_width = params.target_width
     elif old_width == 0:
+        if params.scale_x == 1.0 and params.scale_y == 1.0:
+            return False
         # Scale zero-width combining marks, keep width at 0
         new_lsb = _process_glyph_geometry(
             glyph=glyf[glyph_name],
@@ -713,25 +742,26 @@ def change_glyph_width_or_scale(
         glyph = glyf[glyph_name]
         width, lsb = hmtx[glyph_name]
         if width == 0:
-            _scale_zero_width_cjk_glyph(
-                glyph, glyf, hmtx, glyph_name, active_scale_factor
-            )
-            modified_glyphs.add(glyph_name)
+            if active_scale_factor != (1.0, 1.0):
+                _scale_zero_width_cjk_glyph(
+                    glyph, glyf, hmtx, glyph_name, active_scale_factor
+                )
+                modified_glyphs.add(glyph_name)
             continue
         if width != match_width:
             continue
         if glyph.numberOfContours == 0:
             hmtx[glyph_name] = (active_target_width, lsb)
             continue
-        _scale_simple_cjk_glyph(
+        if _scale_simple_cjk_glyph(
             glyph,
             hmtx,
             glyph_name,
             active_scale_factor,
             active_target_width,
             shifted_glyphs,
-        )
-        modified_glyphs.add(glyph_name)
+        ):
+            modified_glyphs.add(glyph_name)
         if is_punctuation:
             punctuation_count += 1
         else:
@@ -802,10 +832,12 @@ def _scale_simple_cjk_glyph(
     scale_factor: tuple[float, float],
     target_width: int,
     shifted_glyphs: Collection[str] = (),
-) -> None:
+) -> bool:
     width, lsb = hmtx[glyph_name]
     scale_w, scale_h = scale_factor
     delta = (target_width - round(width * scale_w)) / 2
+    if scale_w == 1.0 and scale_h == 1.0 and delta == 0.0:
+        return False
     if glyph.isComposite():
         # Components in shifted_glyphs already received the same delta shift;
         # only unshifted components need delta added to their offset.
@@ -815,10 +847,13 @@ def _scale_simple_cjk_glyph(
                 component.x = round(component.x * scale_w + component_delta)
             if hasattr(component, "y"):
                 component.y = round(component.y * scale_h)
+        _clear_glyph_program(glyph)
         hmtx[glyph_name] = (target_width, lsb)
-        return
+        return True
     glyph.coordinates.scale((scale_w, scale_h))
     glyph.coordinates.translate((delta, 0))
     glyph.coordinates.toInt()
     glyph.xMin, glyph.yMin, glyph.xMax, glyph.yMax = glyph.coordinates.calcIntBounds()
+    _clear_glyph_program(glyph)
     hmtx[glyph_name] = (target_width, glyph.xMin)
+    return True

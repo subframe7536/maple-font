@@ -432,9 +432,6 @@ class StageCacheTracker:
                     "cjk_format": self.plan.cjk_mode,
                     "ttfautohint_param": self.font_config.ttfautohint_param,
                 }
-                if self.plan.cjk_mode == "static" and self.font_config.use_hinted:
-                    # Older hinted static outputs lost their base hints during subsetting.
-                    inputs["preserve_static_base_hints"] = True
                 if (
                     self.plan.cjk_mode == "variable"
                     and entry.common_options.variable_autohint

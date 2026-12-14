@@ -67,7 +67,7 @@ The normal pipeline creates one shared executor for preparation, compilation, po
 
 ### Derived stages in `base_fonts.py`
 
-AutoHint consumes published static TTFs and writes `fonts/TTF-AutoHint/`. It keeps Windows compatibility enabled and defaults to `fallback_scaling: true`, so unclassified glyphs such as Powerline separators do not get invalid references to unallocated blue-zone control values. Explicit `ttfautohint_param` options still take precedence. WOFF2 conversion consumes `fonts/TTF/` and writes `fonts/Woff2/`. Each has an independent stage identity and can be reused without recompiling unrelated base formats.
+AutoHint consumes published static TTFs and writes `fonts/TTF-AutoHint/`. Its `build_mono_autohint()` defaults keep Windows compatibility enabled and set `fallback_scaling: true` so unclassified fallback glyphs (such as Powerline separators) do not reference unallocated blue-zone control values; explicit `ttfautohint_param` options still take precedence. Final static CJK auto-hinting (`--cjk-hinted`, via `autohint_static_font_job()`) keeps its own separate defaults (`no_info: true` plus `ttfautohint_param`). WOFF2 conversion consumes `fonts/TTF/` and writes `fonts/Woff2/`. Each has an independent stage identity and can be reused without recompiling unrelated base formats.
 
 ### CJK stages
 
