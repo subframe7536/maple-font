@@ -18,6 +18,7 @@
     "language": {
       "type": ["string", "null"],
       "minLength": 1,
+      "pattern": "^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*(?:\\s*,\\s*[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*)*$",
       "default": null,
       "examples": ["Latn, Hans", "Latn, Hant", "Latn, Jpan", "Latn, Hang"],
       "description": "Optional OpenType meta table ScriptLangTags string written to both slng and dlng, for example 'Latn, Hans'."
@@ -34,7 +35,7 @@
       "items": {
         "$ref": "#/$defs/narrowedGlyphWidthRule"
       },
-      "description": "Optional per-range target advance widths used in narrow (non-widened) CJK builds. Unmatched full-width CJK glyphs fall back to the default narrow width (1000)."
+      "description": "Optional per-range target advance widths used in static narrow CJK builds. Unmatched full-width CJK glyphs fall back to the default narrow width (1000). Later rules override earlier rules when Unicode ranges overlap or multiple codepoints map to the same glyph."
     },
     "source": {
       "type": "object",
@@ -234,7 +235,8 @@
         "width": {
           "type": "integer",
           "minimum": 1,
-          "description": "Target advance width in font units for glyphs in ranges when building narrowed CJK fonts, for example 900 for Hangul or 1000 for Hanzi."
+          "maximum": 65535,
+          "description": "Target advance width in font units (1-65535) for glyphs in ranges when building narrowed CJK fonts, for example 900 for Hangul or 1000 for Hanzi."
         },
         "ranges": {
           "type": "array",

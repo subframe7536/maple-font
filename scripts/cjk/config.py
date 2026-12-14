@@ -215,8 +215,24 @@ class CJKBuildConfig:
     )
 
 
+MAX_TRUETYPE_ADVANCE_WIDTH = 65535
 TABLE_TAG_PATTERN = re.compile(r"^[A-Za-z0-9/ ]{1,32}$")
 FEATURE_TAG_PATTERN = re.compile(r"^(?:cv\d{2}|ss\d{2}|zero)$")
+SCRIPT_LANG_TAG_PATTERN = re.compile(r"^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$")
+
+
+def validate_script_lang_tags(value: Any, field: str = "language") -> str:
+    """Validate a comma-separated OpenType meta ScriptLangTag string."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field} must be a non-empty OpenType ScriptLangTag string")
+    normalized = value.strip()
+    parts = [part.strip() for part in normalized.split(",")]
+    if not parts or any(not SCRIPT_LANG_TAG_PATTERN.fullmatch(part) for part in parts):
+        raise ValueError(
+            f"{field} must be a comma-separated list of valid OpenType ScriptLangTags "
+            "(for example, 'Latn, Hans')"
+        )
+    return normalized
 
 
 def _require_object(value: Any, field: str) -> dict[str, Any]:
@@ -402,8 +418,6 @@ def _narrowed_glyph_width_config_from_data(
 ) -> tuple[CJKNarrowedGlyphWidthRule, ...]:
     from scripts.cjk.masters import parse_range, validate_ranges
 
-    if raw_rules is None:
-        return ()
     if not isinstance(raw_rules, list):
         raise ValueError("narrowed_glyph_width_config must be a list")
 
@@ -418,8 +432,11 @@ def _narrowed_glyph_width_config_from_data(
                 f"Unsupported {field_prefix} field(s): {', '.join(unknown_rule_keys)}"
             )
         width = _integer(rule_data.get("width"), f"{field_prefix}.width")
-        if width <= 0:
-            raise ValueError(f"{field_prefix}.width must be greater than zero")
+        if not 1 <= width <= MAX_TRUETYPE_ADVANCE_WIDTH:
+            raise ValueError(
+                f"{field_prefix}.width must be between 1 and "
+                f"{MAX_TRUETYPE_ADVANCE_WIDTH}"
+            )
         ranges_data = rule_data.get("ranges")
         if not isinstance(ranges_data, list) or not ranges_data:
             raise ValueError(f"{field_prefix}.ranges must be a non-empty list")
@@ -463,11 +480,11 @@ def config_from_data(
     source_data = _require_object(data.get("source", {}), "source")
     locale_name = validate_locale_name(data.get("locale_name"))
     raw_language = data.get("language")
-    if raw_language is not None and (
-        not isinstance(raw_language, str) or not raw_language.strip()
-    ):
-        raise ValueError("language must be a non-empty string or null")
-    language = raw_language.strip() if isinstance(raw_language, str) else None
+    language = (
+        validate_script_lang_tags(raw_language, "language")
+        if raw_language is not None
+        else None
+    )
     freeze_feature = data.get("freeze_feature")
     if freeze_feature is not None and (
         not isinstance(freeze_feature, str)
@@ -479,8 +496,10 @@ def config_from_data(
     unicode_data = _require_object(data.get("unicode", {}), "unicode")
     transform_data = _require_object(data.get("transform", {}), "transform")
 
-    narrowed_glyph_width_config = _narrowed_glyph_width_config_from_data(
-        data.get("narrowed_glyph_width_config", [])
+    narrowed_glyph_width_config = (
+        _narrowed_glyph_width_config_from_data(data["narrowed_glyph_width_config"])
+        if "narrowed_glyph_width_config" in data
+        else ()
     )
 
     return CJKBuildConfig(

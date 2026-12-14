@@ -13,7 +13,7 @@ from ufo2ft.filters import BaseFilter
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Collection, Iterable, Mapping
 
     from ufoLib2 import Font as UFOFont
 
@@ -214,9 +214,11 @@ def _process_glyph_geometry(
     # 1. Handle Composite Glyphs (References to other glyphs)
     if glyph.isComposite():
         for component in glyph.components:
-            # Scale the offset position (x)
+            # Scale the offset position
             if hasattr(component, "x"):
                 component.x = round(component.x * scale_x)
+            if hasattr(component, "y"):
+                component.y = round(component.y * scale_y)
 
         # Composites need bounds recalc after component shift
         glyph.recalcBounds(glyf_table)
@@ -318,6 +320,7 @@ def smart_change_width(
     original_ref_width: int,
     also_scale_y: bool = False,
     scale_zero_width: bool = True,
+    target_glyphs: Collection[str] | None = None,
 ) -> None:
     """
     Global font resizer. Scales all glyphs horizontally and applies
@@ -328,7 +331,6 @@ def smart_change_width(
     if original_ref_width <= 0:
         raise ValueError("Original reference width must be positive")
 
-    font["hhea"].advanceWidthMax = target_width
     hmtx: Any = font["hmtx"]
     glyf: Any = font["glyf"]
 
@@ -339,9 +341,11 @@ def smart_change_width(
         match_width=original_ref_width,
         target_width=target_width,
     )
-    composites: list[str] = []
+    modified_glyphs: set[str] = set()
 
     for glyph_name in font.getGlyphOrder():
+        if target_glyphs is not None and glyph_name not in target_glyphs:
+            continue
         if not scale_zero_width and font["hmtx"][glyph_name][0] == 0:
             continue
         _change_glyph_width(
@@ -350,16 +354,25 @@ def smart_change_width(
             glyph_name=glyph_name,
             params=params,
         )
-        if glyf[glyph_name].isComposite():
-            composites.append(glyph_name)
+        modified_glyphs.add(glyph_name)
 
     # Recalculate composite bounds after all components (including combining
     # marks that appear later in glyph order) have been scaled
-    for glyph_name in composites:
+    for glyph_name in font.getGlyphOrder():
         glyph = glyf[glyph_name]
-        glyph.recalcBounds(glyf)
-        new_lsb = glyph.xMin if hasattr(glyph, "xMin") else 0
-        hmtx[glyph_name] = (hmtx[glyph_name][0], new_lsb)
+        if not glyph.isComposite():
+            continue
+        if glyph_name in modified_glyphs or any(
+            component.glyphName in modified_glyphs for component in glyph.components
+        ):
+            glyph.recalcBounds(glyf)
+            new_lsb = glyph.xMin if hasattr(glyph, "xMin") else 0
+            hmtx[glyph_name] = (hmtx[glyph_name][0], new_lsb)
+
+    if "hhea" in font and hmtx.metrics:
+        font.table("hhea").advanceWidthMax = max(
+            advance for advance, _ in hmtx.metrics.values()
+        )
 
 
 class SmartWidthThickenFilter(BaseFilter):
@@ -474,6 +487,7 @@ def _effective_cjk_glyph_scale(
 
 def _has_mismatched_component_scale(
     glyph_name: str,
+    glyph_width: int,
     target_scale: tuple[float, float],
     target_width: int,
     glyf: Any,
@@ -494,6 +508,8 @@ def _has_mismatched_component_scale(
         if base_name in visited or base_name not in glyf:
             continue
         visited.add(base_name)
+        if base_name in special_names:
+            return True
         base_scale = _effective_cjk_glyph_scale(
             glyph_name=base_name,
             hmtx=hmtx,
@@ -506,13 +522,18 @@ def _has_mismatched_component_scale(
         )
         if base_scale != target_scale:
             return True
-        if glyph_target_widths and base_name in hmtx.metrics:
+        if base_name in hmtx.metrics:
             base_width, _ = hmtx.metrics[base_name]
             if base_width == match_width:
-                base_target_width = glyph_target_widths.get(
-                    base_name, default_target_width
+                base_target_width = (
+                    glyph_target_widths.get(base_name, default_target_width)
+                    if glyph_target_widths
+                    else default_target_width
                 )
-                if base_target_width != target_width:
+                if glyph_width == 0:
+                    if base_target_width != match_width:
+                        return True
+                elif base_target_width != target_width:
                     return True
         base_glyph = glyf[base_name]
         if base_glyph.isComposite():
@@ -536,7 +557,7 @@ def _decompose_mismatched_cjk_composites(
     glyph_set: Any = font.getGlyphSet()
     decomposed_glyphs: dict[str, Glyph] = {}
     for glyph_name in font.getGlyphOrder():
-        if glyph_name in special_names or glyph_name not in glyf:
+        if glyph_name not in glyf:
             continue
         glyph = glyf[glyph_name]
         if not glyph.isComposite():
@@ -544,30 +565,32 @@ def _decompose_mismatched_cjk_composites(
         width, _ = hmtx[glyph_name]
         if width not in (0, match_width):
             continue
-        target_scale = (
-            punctuation_factor if glyph_name in punctuation_glyphs else scale_factor
-        )
-        active_target_width = (
-            glyph_target_widths.get(glyph_name, default_target_width)
-            if glyph_target_widths
-            else default_target_width
-        )
-        if not _has_mismatched_component_scale(
-            glyph_name=glyph_name,
-            target_scale=target_scale,
-            target_width=active_target_width,
-            glyf=glyf,
-            hmtx=hmtx,
-            match_width=match_width,
-            default_target_width=default_target_width,
-            glyph_target_widths=glyph_target_widths,
-            scale_factor=scale_factor,
-            punctuation_factor=punctuation_factor,
-            punctuation_glyphs=punctuation_glyphs,
-            special_names=special_names,
-            special_factor=special_factor,
-        ):
-            continue
+        if glyph_name not in special_names:
+            target_scale = (
+                punctuation_factor if glyph_name in punctuation_glyphs else scale_factor
+            )
+            active_target_width = (
+                glyph_target_widths.get(glyph_name, default_target_width)
+                if glyph_target_widths
+                else default_target_width
+            )
+            if not _has_mismatched_component_scale(
+                glyph_name=glyph_name,
+                glyph_width=width,
+                target_scale=target_scale,
+                target_width=active_target_width,
+                glyf=glyf,
+                hmtx=hmtx,
+                match_width=match_width,
+                default_target_width=default_target_width,
+                glyph_target_widths=glyph_target_widths,
+                scale_factor=scale_factor,
+                punctuation_factor=punctuation_factor,
+                punctuation_glyphs=punctuation_glyphs,
+                special_names=special_names,
+                special_factor=special_factor,
+            ):
+                continue
         recording_pen = DecomposingRecordingPen(glyph_set)
         glyph_set[glyph_name].draw(recording_pen)
         tt_pen = TTGlyphPen(None)
@@ -628,14 +651,16 @@ def change_glyph_width_or_scale(
         else set()
     )
 
-    max_target_width = max(
-        (target_width, *(glyph_target_widths.values() if glyph_target_widths else ()))
-    )
-    font["hhea"].advanceWidthMax = max_target_width
     glyf: Any = font["glyf"]
     hmtx: Any = font["hmtx"]
+    special_name_set = set(special_names)
     factor = target_width / match_width
-    if use_separate_punctuation_scale or glyph_target_widths:
+    if (
+        use_separate_punctuation_scale
+        or glyph_target_widths
+        or scale_factor != (1.0, 1.0)
+        or target_width != match_width
+    ):
         _decompose_mismatched_cjk_composites(
             font=font,
             glyf=glyf,
@@ -646,9 +671,16 @@ def change_glyph_width_or_scale(
             scale_factor=scale_factor,
             punctuation_factor=resolved_punctuation_factor,
             punctuation_glyphs=punctuation_glyphs,
-            special_names=set(special_names),
+            special_names=special_name_set,
             special_factor=(factor, 1.0),
         )
+    shifted_glyphs = {
+        name
+        for name in font.getGlyphOrder()
+        if name not in special_name_set
+        and name in glyf
+        and hmtx[name][0] == match_width
+    }
     composites: list[str] = []
     cjk_count = 0
     punctuation_count = 0
@@ -658,7 +690,7 @@ def change_glyph_width_or_scale(
             if glyph_target_widths
             else target_width
         )
-        if glyph_name in special_names:
+        if glyph_name in special_name_set:
             _change_special_cjk_glyph(
                 glyf,
                 hmtx,
@@ -681,6 +713,8 @@ def change_glyph_width_or_scale(
             _scale_zero_width_cjk_glyph(
                 glyph, glyf, hmtx, glyph_name, active_scale_factor
             )
+            if glyph.isComposite():
+                composites.append(glyph_name)
             continue
         if width != match_width:
             continue
@@ -690,7 +724,12 @@ def change_glyph_width_or_scale(
             hmtx[glyph_name] = (active_target_width, lsb)
             continue
         _scale_simple_cjk_glyph(
-            glyph, hmtx, glyph_name, active_scale_factor, active_target_width
+            glyph,
+            hmtx,
+            glyph_name,
+            active_scale_factor,
+            active_target_width,
+            shifted_glyphs,
         )
         if is_punctuation:
             punctuation_count += 1
@@ -698,6 +737,10 @@ def change_glyph_width_or_scale(
             cjk_count += 1
 
     _recalculate_cjk_composite_metrics(glyf, hmtx, composites)
+    if "hhea" in font and hmtx.metrics:
+        font.table("hhea").advanceWidthMax = max(
+            advance for advance, _ in hmtx.metrics.values()
+        )
     if use_separate_punctuation_scale and (cjk_count > 0 or punctuation_count > 0):
         logger.debug(
             "Scaled %d CJK glyphs and %d fullwidth punctuation glyphs",
@@ -760,22 +803,27 @@ def _scale_simple_cjk_glyph(
     glyph_name: str,
     scale_factor: tuple[float, float],
     target_width: int,
+    shifted_glyphs: Collection[str] = (),
 ) -> None:
     width, lsb = hmtx[glyph_name]
     scale_w, scale_h = scale_factor
     delta = (target_width - round(width * scale_w)) / 2
     if glyph.isComposite():
-        # Composites inherit the scaled outlines; only shift their offsets.
+        # Components in shifted_glyphs already received the same delta shift;
+        # only unshifted components need delta added to their offset.
         for component in glyph.components:
+            component_delta = 0.0 if component.glyphName in shifted_glyphs else delta
             if hasattr(component, "x"):
-                component.x = round(component.x * scale_w + delta)
+                component.x = round(component.x * scale_w + component_delta)
+            if hasattr(component, "y"):
+                component.y = round(component.y * scale_h)
         hmtx[glyph_name] = (target_width, lsb)
         return
     glyph.coordinates.scale((scale_w, scale_h))
-    glyph.xMin, glyph.yMin, glyph.xMax, glyph.yMax = glyph.coordinates.calcIntBounds()
     glyph.coordinates.translate((delta, 0))
+    glyph.coordinates.toInt()
     glyph.xMin, glyph.yMin, glyph.xMax, glyph.yMax = glyph.coordinates.calcIntBounds()
-    hmtx[glyph_name] = (target_width, lsb + round(delta))
+    hmtx[glyph_name] = (target_width, glyph.xMin)
 
 
 def _recalculate_cjk_composite_metrics(

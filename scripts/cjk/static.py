@@ -21,7 +21,7 @@ from scripts.font_ops.opentype import remove_target_glyph
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping, Sequence
+    from collections.abc import Mapping, Sequence
 
     from scripts.cjk.config import CJKNarrowedGlyphWidthRule
     from scripts.config.base import (
@@ -56,11 +56,7 @@ def resolve_cjk_meta_params(
 ) -> tuple[str | None, int | None]:
     if not entry.common_options.fix_meta_table:
         return None, None
-    language_tag = (
-        entry.common_options.language
-        or entry.build_config.language
-        or (entry.preset_spec.meta_languages if entry.preset_spec else None)
-    )
+    language_tag = entry.common_options.language or entry.build_config.language
     code_page_range1 = (
         entry.preset_spec.code_page_range1
         if entry.is_builtin and entry.preset_spec
@@ -123,41 +119,48 @@ def _resolve_narrowed_glyph_widths(
     font: TTFont,
     rules: Sequence[CJKNarrowedGlyphWidthRule],
 ) -> dict[str, int]:
+    """Map glyph names to custom narrowed widths; later rules override earlier ones."""
     if not rules:
         return {}
     cmap = font.getBestCmap() or {}
     if not cmap:
         return {}
+    sorted_cmap = sorted(cmap.items())
     glyph_widths: dict[str, int] = {}
     for rule in rules:
-        for codepoint, glyph_name in cmap.items():
+        for codepoint, glyph_name in sorted_cmap:
             if any(start <= codepoint <= end for start, end in rule.ranges):
                 glyph_widths[glyph_name] = rule.width
     return glyph_widths
+
+
+def _is_font_proportional(
+    font: TTFont,
+    font_config: ResolvedConfig,
+    *,
+    is_nf_propo: bool,
+) -> bool:
+    if is_nf_propo:
+        return True
+    cell_width = (
+        font_config.get_target_width()
+        if font_config.get_width_name()
+        else font_config.glyph_width
+    )
+    grid_widths = {0, cell_width, 2 * cell_width}
+    return any(width not in grid_widths for width, _ in font["hmtx"].metrics.values())
 
 
 def _apply_custom_cjk_scale_or_narrow(
     font: TTFont,
     font_config: ResolvedConfig,
     target_width: int,
-    cjk_narrow: bool,
     scale_factor: tuple[float, float] | None,
     scale_punctuation_factor: tuple[float, float] | None,
     special_scale_names: list[str],
     glyph_target_widths: Mapping[str, int] | None = None,
-) -> bool:
+) -> None:
     match_width = 2 * font_config.glyph_width
-    is_not_slim = font_config.get_width_name() != "SL"
-    mark_proportional = cjk_narrow and is_not_slim
-    max_target_width = max(
-        (target_width, *(glyph_target_widths.values() if glyph_target_widths else ()))
-    )
-    if mark_proportional:
-        font.table("hhea").advanceWidthMax = max_target_width
-        logger.warning(
-            "Changed CJK glyph width; mark font as proportional and skip width checks"
-        )
-
     resolved_scale = scale_factor or (1.0, 1.0)
     if scale_factor:
         logger.debug(
@@ -181,7 +184,6 @@ def _apply_custom_cjk_scale_or_narrow(
         scale_punctuation_factor=scale_punctuation_factor,
         glyph_target_widths=glyph_target_widths,
     )
-    return mark_proportional
 
 
 def apply_cjk_width_transform(
@@ -221,42 +223,54 @@ def apply_cjk_width_transform(
         "quotedblright.full",
     ]
 
-    skip_verify = font_config.get_nf_variant().suffix == "Propo"
+    is_nf_propo = font_config.get_nf_variant().suffix == "Propo"
+    latin_glyphs = (
+        frozenset(
+            glyph_name
+            for glyph_name, (width, _) in font["hmtx"].metrics.items()
+            if width == font_config.glyph_width
+        )
+        if width_name
+        else None
+    )
+
     if (
         common_options.narrow
         or width_name
         or scale_factor
         or has_custom_punctuation_scale
     ):
-        custom_proportional = _apply_custom_cjk_scale_or_narrow(
+        _apply_custom_cjk_scale_or_narrow(
             font=font,
             font_config=font_config,
             target_width=target_width,
-            cjk_narrow=common_options.narrow,
             scale_factor=scale_factor,
             scale_punctuation_factor=scale_punctuation_factor,
             special_scale_names=special_scale_names,
             glyph_target_widths=glyph_target_widths,
         )
-        skip_verify = skip_verify or custom_proportional
 
-    if font_config.get_width_name():
-        previous_advance_width_max = font.table("hhea").advanceWidthMax
+    if width_name:
         smart_change_width(
             font=font,
             target_width=font_config.get_target_width(),
             original_ref_width=font_config.glyph_width,
             scale_zero_width=False,
+            target_glyphs=latin_glyphs,
         )
-        font.table("hhea").advanceWidthMax = previous_advance_width_max
 
-    if skip_verify:
+    if _is_font_proportional(font, font_config, is_nf_propo=is_nf_propo):
+        if not is_nf_propo:
+            logger.warning(
+                "Font glyph widths do not fit the 1:2 monospace grid; "
+                "marking font as proportional"
+            )
         font.table("post").isFixedPitch = False
         os2 = font.table("OS/2")
         os2.panose.bProportion = 0
         os2.panose.bSpacing = 0
 
-    return skip_verify
+    return is_nf_propo
 
 
 def verify_cjk_widths(
@@ -265,18 +279,51 @@ def verify_cjk_widths(
     file_name: str,
     skip_verify: bool,
     cjk_narrow: bool,
-    extra_widths: Iterable[int] = (),
+    narrowed_glyph_width_config: Sequence[CJKNarrowedGlyphWidthRule] = (),
 ) -> None:
     if skip_verify:
         return
-    expect_widths = list(font_config.get_valid_glyph_width_list(True, cjk_narrow))
-    for width in extra_widths:
-        if width not in expect_widths:
-            expect_widths.append(width)
-    verify_glyph_width(
-        font=font,
-        expect_widths=expect_widths,
-        file_name=file_name,
+    expect_widths = font_config.get_valid_glyph_width_list(True, cjk_narrow)
+    glyph_target_widths = (
+        _resolve_narrowed_glyph_widths(font, narrowed_glyph_width_config)
+        if cjk_narrow and narrowed_glyph_width_config
+        else {}
+    )
+    if not glyph_target_widths:
+        verify_glyph_width(
+            font=font,
+            expect_widths=expect_widths,
+            file_name=file_name,
+        )
+        return
+
+    cell_width = (
+        font_config.get_target_width()
+        if font_config.get_width_name()
+        else font_config.glyph_width
+    )
+    base_expected = tuple(expect_widths)
+    unexpected: list[tuple[str, int, tuple[int, ...]]] = []
+    for name in font.getGlyphNames():
+        width, _ = font["hmtx"][name]
+        custom_width = glyph_target_widths.get(name)
+        allowed = (
+            (0, cell_width, custom_width) if custom_width is not None else base_expected
+        )
+        if width not in allowed:
+            unexpected.append((name, width, allowed))
+
+    if not unexpected:
+        logger.debug("Verified glyph widths: file=%s", file_name)
+        return
+
+    unexpected_glyphs = "\n".join(
+        f"{name}  =>  {width} (expected one of {list(allowed)})"
+        for name, width, allowed in unexpected
+    )
+    raise Exception(
+        f"{file_name or 'The font'} contains glyphs with unexpected advance widths.\n"
+        f"{unexpected_glyphs}"
     )
 
 
@@ -334,11 +381,7 @@ def postprocess_cjk_extended_static_font(
         postscript_name,
         skip_verify,
         entry.common_options.narrow,
-        extra_widths=(
-            (rule.width for rule in entry.build_config.narrowed_glyph_width_config)
-            if entry.common_options.narrow
-            else ()
-        ),
+        narrowed_glyph_width_config=entry.build_config.narrowed_glyph_width_config,
     )
     return postscript_name
 

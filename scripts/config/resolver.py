@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     import argparse
 
-from scripts.cjk.config import config_from_data
+from scripts.cjk.config import config_from_data, validate_script_lang_tags
 from scripts.cjk.presets import build_preset_config, get_preset
 from scripts.config.base import (
     BUILTIN_CJK_LOCALES,
@@ -524,10 +524,9 @@ class BuildConfigResolver:
             config.cjk.common_options.narrow = True
         cjk_lang = getattr(args, "cjk_lang", None)
         if cjk_lang is not None:
-            normalized_lang = cjk_lang.strip()
-            if not normalized_lang:
-                raise ValueError("--cjk-lang must be a non-empty string")
-            config.cjk.common_options.language = normalized_lang
+            config.cjk.common_options.language = validate_script_lang_tags(
+                cjk_lang, "--cjk-lang"
+            )
         if args.cjk_scale_factor is not None:
             config.cjk.common_options.scale_factor = args.cjk_scale_factor
         if args.cjk_scale_punctuation_factor is not None:
