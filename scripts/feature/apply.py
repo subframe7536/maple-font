@@ -492,15 +492,16 @@ def prepare_designspace_features(
     return prepared
 
 
-def _apply_ttfont_substitutions(
+def apply_ttfont_substitutions(
     font: TTFont,
     substitutions: tuple[FeatureSubstitution, ...],
     outline_tags: frozenset[str],
-) -> None:
+) -> list[FeatureSubstitution]:
     if not substitutions or "glyf" not in font or "hmtx" not in font:
-        return
+        return []
     glyphs = font.table("glyf").glyphs
     metrics = font.table("hmtx").metrics
+    applied: list[FeatureSubstitution] = []
     for substitution in substitutions:
         if substitution.tag not in outline_tags:
             continue
@@ -511,8 +512,10 @@ def _apply_ttfont_substitutions(
             or substitution.target not in metrics
         ):
             continue
-        glyphs[substitution.source] = glyphs[substitution.target]
+        glyphs[substitution.source] = deepcopy(glyphs[substitution.target])
         metrics[substitution.source] = metrics[substitution.target]
+        applied.append(substitution)
+    return applied
 
 
 def apply_binary_features(
@@ -536,4 +539,4 @@ def apply_binary_features(
     )
     if prepared.source:
         addOpenTypeFeaturesFromString(font, prepared.source)
-    _apply_ttfont_substitutions(font, prepared.substitutions, outline_tags)
+    apply_ttfont_substitutions(font, prepared.substitutions, outline_tags)

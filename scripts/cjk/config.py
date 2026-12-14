@@ -5,7 +5,10 @@ import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 from scripts.utils.downloads import validate_archive_path
 
@@ -215,7 +218,6 @@ class CJKBuildConfig:
     )
 
 
-MAX_TRUETYPE_ADVANCE_WIDTH = 65535
 TABLE_TAG_PATTERN = re.compile(r"^[A-Za-z0-9/ ]{1,32}$")
 FEATURE_TAG_PATTERN = re.compile(r"^(?:cv\d{2}|ss\d{2}|zero)$")
 SCRIPT_LANG_TAG_PATTERN = re.compile(r"^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$")
@@ -413,8 +415,25 @@ def _transform_config_from_data(transform_data: dict[str, Any]) -> CJKTransformC
     )
 
 
+def validate_narrowed_glyph_width_rules(
+    rules: Sequence[CJKNarrowedGlyphWidthRule],
+    max_width: int,
+) -> None:
+    """Ensure narrowed glyph width rules stay within (0, max_width]."""
+    if max_width <= 0:
+        raise ValueError("Maximum CJK advance width must be greater than zero")
+    for index, rule in enumerate(rules):
+        if not 1 <= rule.width <= max_width:
+            raise ValueError(
+                f"narrowed_glyph_width_config[{index}].width must be between 1 and "
+                f"{max_width} (got {rule.width})"
+            )
+
+
 def _narrowed_glyph_width_config_from_data(
     raw_rules: Any,
+    *,
+    max_width: int,
 ) -> tuple[CJKNarrowedGlyphWidthRule, ...]:
     from scripts.cjk.masters import parse_range, validate_ranges
 
@@ -432,16 +451,12 @@ def _narrowed_glyph_width_config_from_data(
                 f"Unsupported {field_prefix} field(s): {', '.join(unknown_rule_keys)}"
             )
         width = _integer(rule_data.get("width"), f"{field_prefix}.width")
-        if not 1 <= width <= MAX_TRUETYPE_ADVANCE_WIDTH:
-            raise ValueError(
-                f"{field_prefix}.width must be between 1 and "
-                f"{MAX_TRUETYPE_ADVANCE_WIDTH}"
-            )
         ranges_data = rule_data.get("ranges")
         if not isinstance(ranges_data, list) or not ranges_data:
             raise ValueError(f"{field_prefix}.ranges must be a non-empty list")
         parsed_ranges = validate_ranges(parse_range(entry) for entry in ranges_data)
         rules.append(CJKNarrowedGlyphWidthRule(width=width, ranges=parsed_ranges))
+    validate_narrowed_glyph_width_rules(rules, max_width)
     return tuple(rules)
 
 
@@ -495,9 +510,13 @@ def config_from_data(
         )
     unicode_data = _require_object(data.get("unicode", {}), "unicode")
     transform_data = _require_object(data.get("transform", {}), "transform")
+    transform = _transform_config_from_data(transform_data)
 
     narrowed_glyph_width_config = (
-        _narrowed_glyph_width_config_from_data(data["narrowed_glyph_width_config"])
+        _narrowed_glyph_width_config_from_data(
+            data["narrowed_glyph_width_config"],
+            max_width=transform.target_advance_width,
+        )
         if "narrowed_glyph_width_config" in data
         else ()
     )
@@ -511,7 +530,7 @@ def config_from_data(
         output=output_config_from_locale(locale_name),
         naming=naming_config_from_locale(locale_name),
         unicode=_unicode_config_from_data(unicode_data),
-        transform=_transform_config_from_data(transform_data),
+        transform=transform,
         temp_dir=temp_dir_from_locale(locale_name),
     )
 

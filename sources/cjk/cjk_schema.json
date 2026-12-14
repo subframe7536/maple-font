@@ -35,7 +35,7 @@
       "items": {
         "$ref": "#/$defs/narrowedGlyphWidthRule"
       },
-      "description": "Optional per-range target advance widths used in static narrow CJK builds. Unmatched full-width CJK glyphs fall back to the default narrow width (1000). Later rules override earlier rules when Unicode ranges overlap or multiple codepoints map to the same glyph."
+      "description": "Optional per-range target advance widths used in static narrow CJK builds. Unmatched full-width CJK glyphs fall back to the default narrow width (1000). Later rules override earlier rules when Unicode ranges overlap or multiple codepoints map to the same glyph; single-substitution GSUB alternates inherit their source glyph's target width."
     },
     "source": {
       "type": "object",
@@ -235,8 +235,7 @@
         "width": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 65535,
-          "description": "Target advance width in font units (1-65535) for glyphs in ranges when building narrowed CJK fonts, for example 900 for Hangul or 1000 for Hanzi."
+          "description": "Target narrowed advance width in font units (1 to full CJK advance width, 1200 by default; validated against the build width at runtime), for example 900 for Hangul or 1000 for Hanzi."
         },
         "ranges": {
           "type": "array",

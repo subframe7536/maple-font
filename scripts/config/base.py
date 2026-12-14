@@ -599,14 +599,15 @@ class ResolvedConfig:
             extra_args=self.nerd_font.extra_args,
         )
 
+    def get_cell_width(self) -> int:
+        return self.get_target_width() if self.get_width_name() else self.glyph_width
+
     def get_valid_glyph_width_list(
         self,
         is_cjk: bool = False,
         cjk_narrow: bool = False,
     ) -> list[int]:
-        cell_width = (
-            self.get_target_width() if self.get_width_name() else self.glyph_width
-        )
+        cell_width = self.get_cell_width()
         result = [0, cell_width]
         if is_cjk:
             cjk_width = self.glyph_width_cn_narrow if cjk_narrow else 2 * cell_width

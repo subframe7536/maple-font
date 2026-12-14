@@ -8,7 +8,11 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     import argparse
 
-from scripts.cjk.config import config_from_data, validate_script_lang_tags
+from scripts.cjk.config import (
+    config_from_data,
+    validate_narrowed_glyph_width_rules,
+    validate_script_lang_tags,
+)
 from scripts.cjk.presets import build_preset_config, get_preset
 from scripts.config.base import (
     BUILTIN_CJK_LOCALES,
@@ -224,7 +228,11 @@ class BuildConfigResolver:
         self._apply_feature_json_config(config, data)
         self._apply_behavior_json_config(config, data)
         self._apply_nerd_font_json_config(config, data)
-        config.cjk = self._resolve_cjk_selection(data.get("cjk"), data.get("cn"))
+        config.cjk = self._resolve_cjk_selection(
+            data.get("cjk"),
+            data.get("cn"),
+            max_cjk_width=2 * config.glyph_width,
+        )
 
     def _read_json_config(self) -> dict[str, Any] | None:
         config_path = self._config_path()
@@ -381,6 +389,8 @@ class BuildConfigResolver:
         self,
         raw_cjk: dict[str, Any] | None,
         legacy_cn: dict[str, Any] | None,
+        *,
+        max_cjk_width: int,
     ) -> CJKBuildSelection:
         selection = CJKBuildSelection(
             locales=self._resolve_cjk_locales(raw_cjk),
@@ -390,6 +400,7 @@ class BuildConfigResolver:
         selection.entries = self._build_cjk_entries(
             selection.locales,
             selection.common_options,
+            max_cjk_width=max_cjk_width,
         )
         return selection
 
@@ -466,6 +477,8 @@ class BuildConfigResolver:
         self,
         locale_selection: CJKLocaleSelection,
         common_options: CJKCommonBuildOptions,
+        *,
+        max_cjk_width: int,
     ) -> list[ResolvedCJKBuildEntry]:
         entries: list[ResolvedCJKBuildEntry] = []
         used_entry_ids: set[str] = set()
@@ -508,6 +521,11 @@ class BuildConfigResolver:
                 raise ValueError(
                     f"Duplicate CJK locale_name detected in build entries: {entry.locale_name}"
                 )
+            if entry.build_config.narrowed_glyph_width_config:
+                validate_narrowed_glyph_width_rules(
+                    entry.build_config.narrowed_glyph_width_config,
+                    max_cjk_width,
+                )
             used_entry_ids.add(entry.entry_id)
             used_locale_names.add(locale_key)
 
@@ -543,6 +561,7 @@ class BuildConfigResolver:
         config.cjk.entries = self._build_cjk_entries(
             config.cjk.locales,
             config.cjk.common_options,
+            max_cjk_width=2 * config.glyph_width,
         )
 
         if (
