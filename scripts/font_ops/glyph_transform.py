@@ -698,12 +698,20 @@ def change_glyph_width_or_scale(
     hmtx: Any = font["hmtx"]
     glyph_order = font.getGlyphOrder()
     special_name_set = set(special_names)
+    has_special_quote_translation = any(
+        glyph_name in glyf
+        and glyph_name in hmtx.metrics
+        and hmtx[glyph_name][0] == match_width
+        and _special_cjk_translate_x(glyph_name, target_width) != 0.0
+        for glyph_name in special_name_set
+    )
     modified_glyphs: set[str] = set()
     if (
         use_separate_punctuation_scale
         or glyph_target_widths
         or scale_factor != (1.0, 1.0)
         or target_width != match_width
+        or has_special_quote_translation
     ):
         _reject_non_identity_transform_on_composite_hinted_font(font)
         modified_glyphs.update(
@@ -789,6 +797,15 @@ def change_glyph_width_or_scale(
         )
 
 
+def _special_cjk_translate_x(glyph_name: str, target_width: int) -> float:
+    if "quote" in glyph_name:
+        if "right" in glyph_name:
+            return target_width * 0.15
+        if "left" in glyph_name:
+            return target_width * -0.15
+    return 0.0
+
+
 def _change_special_cjk_glyph(
     glyf: Any,
     hmtx: Any,
@@ -797,12 +814,7 @@ def _change_special_cjk_glyph(
     match_width: int,
     target_width: int,
 ) -> bool:
-    translate_x = 0.0
-    if "quote" in glyph_name:
-        if "right" in glyph_name:
-            translate_x = target_width * 0.15
-        elif "left" in glyph_name:
-            translate_x = target_width * -0.15
+    translate_x = _special_cjk_translate_x(glyph_name, target_width)
     return _change_glyph_width(
         glyf=glyf,
         hmtx=hmtx,

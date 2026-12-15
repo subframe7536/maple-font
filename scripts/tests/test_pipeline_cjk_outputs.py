@@ -244,10 +244,117 @@ class PipelineCJKOutputsTest(unittest.TestCase):
             )
             self.assertEqual(profiles[0].base_dir, runtime_context.output_nf)
 
-    def test_static_cjk_hinting_matrix_and_rehinting_compatibility(self) -> None:
-        import freetype
+    @staticmethod
+    def _build_composite_base_font(
+        path: Path,
+        *,
+        family_name: str = "Base",
+        include_fullwidth_composite: bool = False,
+        include_fullwidth_quote: bool = False,
+    ) -> None:
         from fontTools.fontBuilder import FontBuilder
         from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+        builder = FontBuilder(1000, isTTF=True)
+        glyphs = {".notdef": TTGlyphPen(None).glyph()}
+        simple_glyphs: dict[str, list[tuple[int, int]]] = {
+            "o": [(70, 0), (70, 500), (520, 500), (520, 0)],
+            "A": [(65, 0), (65, 720), (530, 720), (530, 0)],
+            "acute": [(200, 760), (200, 860), (320, 860), (320, 760)],
+        }
+        if include_fullwidth_quote:
+            simple_glyphs["quotedblleft"] = [
+                (200, 400),
+                (200, 720),
+                (420, 720),
+                (420, 400),
+            ]
+        for name, pts in simple_glyphs.items():
+            pen = TTGlyphPen(None)
+            pen.moveTo(pts[0])
+            for pt in pts[1:]:
+                pen.lineTo(pt)
+            pen.closePath()
+            glyphs[name] = pen.glyph()
+
+        comp_pen = TTGlyphPen(glyphs)
+        comp_pen.addComponent("A", (1, 0, 0, 1, 0, 0))
+        comp_pen.addComponent("acute", (1, 0, 0, 1, 0, 0))
+        glyphs["Aacute"] = comp_pen.glyph()
+
+        cmap = {
+            ord("o"): "o",
+            ord("A"): "A",
+            0x0301: "acute",
+            0x00C1: "Aacute",
+        }
+        metrics = {
+            ".notdef": (600, 0),
+            "o": (600, 70),
+            "A": (600, 65),
+            "acute": (0, 200),
+            "Aacute": (600, 65),
+        }
+        if include_fullwidth_quote:
+            cmap[0x201C] = "quotedblleft"
+            metrics["quotedblleft"] = (1200, 200)
+        if include_fullwidth_composite:
+            # Fullwidth composite referencing a halfwidth component so decomposition would trigger.
+            decomp_pen = TTGlyphPen(glyphs)
+            decomp_pen.addComponent("A", (1, 0, 0, 1, 300, 0))
+            glyphs["cjk.comp"] = decomp_pen.glyph()
+            cmap[0x3001] = "cjk.comp"
+            metrics["cjk.comp"] = (1200, 365)
+
+        builder.setupGlyphOrder(list(glyphs))
+        builder.setupCharacterMap(cmap)
+        builder.setupGlyf(glyphs)
+        builder.setupHorizontalMetrics(metrics)
+        builder.setupHorizontalHeader(ascent=1020, descent=-300)
+        builder.setupNameTable({"familyName": family_name, "styleName": "Regular"})
+        builder.setupOS2(
+            sTypoAscender=1020,
+            sTypoDescender=-300,
+            usWinAscent=1020,
+            usWinDescent=300,
+        )
+        builder.setupPost()
+        builder.save(path)
+
+    @staticmethod
+    def _build_composite_hinted_font(raw_path: Path, hinted_path: Path) -> None:
+        from scripts.pipeline.base_fonts import build_mono_autohint
+
+        comp_cfg = make_font_config()
+        comp_cfg.metrics.ttfautohint_param = {"hint_composites": True}
+        build_mono_autohint(raw_path, raw_path, hinted_path, comp_cfg)
+
+    @staticmethod
+    def _snapshot_font_geometry(font: Any) -> tuple[dict[str, Any], dict[str, Any]]:
+        glyf = font.table("glyf")
+        hmtx = font.table("hmtx")
+        glyph_state = {
+            name: (
+                glyf[name].isComposite(),
+                list(glyf[name].coordinates)
+                if not glyf[name].isComposite() and glyf[name].numberOfContours > 0
+                else None,
+                [
+                    (c.glyphName, getattr(c, "x", None), getattr(c, "y", None))
+                    for c in glyf[name].components
+                ]
+                if glyf[name].isComposite()
+                else None,
+                glyf[name].program.getBytecode()
+                if getattr(glyf[name], "program", None) is not None
+                else b"",
+            )
+            for name in font.getGlyphOrder()
+        }
+        return dict(hmtx.metrics), glyph_state
+
+    def test_static_cjk_hinting_matrix_and_rehinting_compatibility(self) -> None:
+        import freetype
 
         from scripts.font_ops.hinting import (
             autohint_static_fonts,
@@ -255,69 +362,18 @@ class PipelineCJKOutputsTest(unittest.TestCase):
         )
         from scripts.pipeline.base_fonts import build_mono_autohint
 
-        def make_base_font(path: Path) -> None:
-            builder = FontBuilder(1000, isTTF=True)
-            glyphs = {".notdef": TTGlyphPen(None).glyph()}
-            for name, pts in {
-                "o": [(70, 0), (70, 500), (520, 500), (520, 0)],
-                "A": [(65, 0), (65, 720), (530, 720), (530, 0)],
-                "acute": [(200, 760), (200, 860), (320, 860), (320, 760)],
-            }.items():
-                pen = TTGlyphPen(None)
-                pen.moveTo(pts[0])
-                for pt in pts[1:]:
-                    pen.lineTo(pt)
-                pen.closePath()
-                glyphs[name] = pen.glyph()
-            comp_pen = TTGlyphPen(glyphs)
-            comp_pen.addComponent("A", (1, 0, 0, 1, 0, 0))
-            comp_pen.addComponent("acute", (1, 0, 0, 1, 0, 0))
-            glyphs["Aacute"] = comp_pen.glyph()
-            builder.setupGlyphOrder(list(glyphs))
-            builder.setupCharacterMap(
-                {
-                    ord("o"): "o",
-                    ord("A"): "A",
-                    0x0301: "acute",
-                    0x00C1: "Aacute",
-                }
-            )
-            builder.setupGlyf(glyphs)
-            builder.setupHorizontalMetrics(
-                {
-                    ".notdef": (600, 0),
-                    "o": (600, 70),
-                    "A": (600, 65),
-                    "acute": (0, 200),
-                    "Aacute": (600, 65),
-                }
-            )
-            builder.setupHorizontalHeader(ascent=1020, descent=-300)
-            builder.setupNameTable({"familyName": "Base", "styleName": "Regular"})
-            builder.setupOS2(
-                sTypoAscender=1020,
-                sTypoDescender=-300,
-                usWinAscent=1020,
-                usWinDescent=300,
-            )
-            builder.setupPost()
-            builder.save(path)
-
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             raw_core = root / "core_raw.ttf"
             ordinary_hinted_core = root / "core_hinted.ttf"
             composite_hinted_core = root / "core_composite_hinted.ttf"
             cjk_path = root / "cjk.ttf"
-            make_base_font(raw_core)
+            self._build_composite_base_font(raw_core)
 
             build_mono_autohint(
                 raw_core, raw_core, ordinary_hinted_core, make_font_config()
             )
-
-            comp_cfg = make_font_config()
-            comp_cfg.metrics.ttfautohint_param = {"hint_composites": True}
-            build_mono_autohint(raw_core, raw_core, composite_hinted_core, comp_cfg)
+            self._build_composite_hinted_font(raw_core, composite_hinted_core)
 
             # Verify the composite-hinted base fixture actually contains ttfautohint
             # composite bookkeeping (.ttfautohint + composite glyph program).
@@ -443,15 +499,11 @@ class PipelineCJKOutputsTest(unittest.TestCase):
     def test_post3_composite_hinted_preflight_rejects_without_mutating_font(
         self,
     ) -> None:
-        from fontTools.fontBuilder import FontBuilder
-        from fontTools.pens.ttGlyphPen import TTGlyphPen
-
         from scripts.font_ops.glyph_transform import change_glyph_width_or_scale
         from scripts.font_ops.hinting import (
             autohint_static_fonts,
             has_ttfautohint_composite_bookkeeping,
         )
-        from scripts.pipeline.base_fonts import build_mono_autohint
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -459,63 +511,10 @@ class PipelineCJKOutputsTest(unittest.TestCase):
             hinted_path = root / "hinted.ttf"
             post3_path = root / "post3.ttf"
 
-            builder = FontBuilder(1000, isTTF=True)
-            glyphs = {".notdef": TTGlyphPen(None).glyph()}
-            for name, pts in {
-                "o": [(70, 0), (70, 500), (520, 500), (520, 0)],
-                "A": [(65, 0), (65, 720), (530, 720), (530, 0)],
-                "acute": [(200, 760), (200, 860), (320, 860), (320, 760)],
-            }.items():
-                pen = TTGlyphPen(None)
-                pen.moveTo(pts[0])
-                for pt in pts[1:]:
-                    pen.lineTo(pt)
-                pen.closePath()
-                glyphs[name] = pen.glyph()
-            comp_pen = TTGlyphPen(glyphs)
-            comp_pen.addComponent("A", (1, 0, 0, 1, 0, 0))
-            comp_pen.addComponent("acute", (1, 0, 0, 1, 0, 0))
-            glyphs["Aacute"] = comp_pen.glyph()
-            # Fullwidth composite referencing a halfwidth component so decomposition would trigger.
-            decomp_pen = TTGlyphPen(glyphs)
-            decomp_pen.addComponent("A", (1, 0, 0, 1, 300, 0))
-            glyphs["cjk.comp"] = decomp_pen.glyph()
-
-            builder.setupGlyphOrder(list(glyphs))
-            builder.setupCharacterMap(
-                {
-                    ord("o"): "o",
-                    ord("A"): "A",
-                    0x0301: "acute",
-                    0x00C1: "Aacute",
-                    0x3001: "cjk.comp",
-                }
+            self._build_composite_base_font(
+                raw_path, family_name="Post3", include_fullwidth_composite=True
             )
-            builder.setupGlyf(glyphs)
-            builder.setupHorizontalMetrics(
-                {
-                    ".notdef": (600, 0),
-                    "o": (600, 70),
-                    "A": (600, 65),
-                    "acute": (0, 200),
-                    "Aacute": (600, 65),
-                    "cjk.comp": (1200, 365),
-                }
-            )
-            builder.setupHorizontalHeader(ascent=1020, descent=-300)
-            builder.setupNameTable({"familyName": "Post3", "styleName": "Regular"})
-            builder.setupOS2(
-                sTypoAscender=1020,
-                sTypoDescender=-300,
-                usWinAscent=1020,
-                usWinDescent=300,
-            )
-            builder.setupPost()
-            builder.save(raw_path)
-
-            comp_cfg = make_font_config()
-            comp_cfg.metrics.ttfautohint_param = {"hint_composites": True}
-            build_mono_autohint(raw_path, raw_path, hinted_path, comp_cfg)
+            self._build_composite_hinted_font(raw_path, hinted_path)
 
             with load_font(hinted_path) as hinted_font:
                 self.assertIn(".ttfautohint", hinted_font.getGlyphOrder())
@@ -527,28 +526,7 @@ class PipelineCJKOutputsTest(unittest.TestCase):
                 self.assertNotIn(".ttfautohint", post3_font.getGlyphOrder())
                 self.assertTrue(has_ttfautohint_composite_bookkeeping(post3_font))
 
-                glyf = post3_font.table("glyf")
-                hmtx = post3_font.table("hmtx")
-                before_hmtx = dict(hmtx.metrics)
-                before_glyphs = {
-                    name: (
-                        glyf[name].isComposite(),
-                        list(glyf[name].coordinates)
-                        if not glyf[name].isComposite()
-                        and glyf[name].numberOfContours > 0
-                        else None,
-                        [
-                            (c.glyphName, getattr(c, "x", None), getattr(c, "y", None))
-                            for c in glyf[name].components
-                        ]
-                        if glyf[name].isComposite()
-                        else None,
-                        glyf[name].program.getBytecode()
-                        if getattr(glyf[name], "program", None) is not None
-                        else b"",
-                    )
-                    for name in post3_font.getGlyphOrder()
-                }
+                before = self._snapshot_font_geometry(post3_font)
 
                 with self.assertRaisesRegex(
                     ValueError,
@@ -562,31 +540,72 @@ class PipelineCJKOutputsTest(unittest.TestCase):
                     )
 
                 # Preflight must reject before decomposition or any outline/metric mutation.
-                self.assertEqual(dict(hmtx.metrics), before_hmtx)
-                for name, expected in before_glyphs.items():
-                    actual = (
-                        glyf[name].isComposite(),
-                        list(glyf[name].coordinates)
-                        if not glyf[name].isComposite()
-                        and glyf[name].numberOfContours > 0
-                        else None,
-                        [
-                            (c.glyphName, getattr(c, "x", None), getattr(c, "y", None))
-                            for c in glyf[name].components
-                        ]
-                        if glyf[name].isComposite()
-                        else None,
-                        glyf[name].program.getBytecode()
-                        if getattr(glyf[name], "program", None) is not None
-                        else b"",
-                    )
-                    self.assertEqual(actual, expected, name)
+                self.assertEqual(self._snapshot_font_geometry(post3_font), before)
                 self.assertTrue(has_ttfautohint_composite_bookkeeping(post3_font))
 
             with self.assertRaisesRegex(
                 ValueError, r"Cannot re-hint a font.*\.ttfautohint"
             ):
                 autohint_static_fonts(post3_path, {})
+
+    def test_special_quote_translation_preflight_on_composite_hinted_font(
+        self,
+    ) -> None:
+        from scripts.font_ops.glyph_transform import change_glyph_width_or_scale
+        from scripts.font_ops.hinting import has_ttfautohint_composite_bookkeeping
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw_path = root / "raw.ttf"
+            hinted_path = root / "hinted.ttf"
+
+            self._build_composite_base_font(
+                raw_path, family_name="Quote", include_fullwidth_quote=True
+            )
+            self._build_composite_hinted_font(raw_path, hinted_path)
+
+            with load_font(hinted_path) as font:
+                self.assertTrue(has_ttfautohint_composite_bookkeeping(font))
+                before = self._snapshot_font_geometry(font)
+
+                # Genuinely identity transforms remain allowed without mutating the font.
+                change_glyph_width_or_scale(
+                    font,
+                    match_width=1200,
+                    target_width=1200,
+                    scale_factor=(1.0, 1.0),
+                    special_names=["o"],
+                )
+                change_glyph_width_or_scale(
+                    font,
+                    match_width=1000,
+                    target_width=1000,
+                    scale_factor=(1.0, 1.0),
+                    special_names=["quotedblleft"],
+                )
+                self.assertEqual(self._snapshot_font_geometry(font), before)
+
+                # Matching special left/right quote translation must be rejected once in preflight.
+                with (
+                    patch(
+                        "scripts.font_ops.hinting.has_ttfautohint_composite_bookkeeping",
+                        wraps=has_ttfautohint_composite_bookkeeping,
+                    ) as mock_detect,
+                    self.assertRaisesRegex(
+                        ValueError,
+                        r"Cannot apply non-identity geometry transforms.*\.ttfautohint",
+                    ),
+                ):
+                    change_glyph_width_or_scale(
+                        font,
+                        match_width=1200,
+                        target_width=1200,
+                        scale_factor=(1.0, 1.0),
+                        special_names=["quotedblleft"],
+                    )
+
+                self.assertEqual(mock_detect.call_count, 1)
+                self.assertEqual(self._snapshot_font_geometry(font), before)
 
     def test_hinting_cache_invalidation_is_stage_local(self) -> None:
         from scripts.pipeline.cache import StageCacheTracker, stage_identity
