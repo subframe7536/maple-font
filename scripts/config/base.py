@@ -91,6 +91,7 @@ def default_feature_freeze() -> dict[str, str]:
         "cv44": "ignore",
         "cv45": "ignore",
         "cv46": "ignore",
+        "cv47": "ignore",
         "cv61": "ignore",
         "cv62": "ignore",
         "cv63": "ignore",

@@ -1502,6 +1502,10 @@
     <string>bracketright_numbersign.liga.glif</string>
     <key>bracketrightwithquill</key>
     <string>bracketrightwithquill.glif</string>
+    <key>bracketsectionupleftlowerrightcurly</key>
+    <string>bracketsectionupleftlowerrightcurly.glif</string>
+    <key>bracketsectionuprightlowerleftcurly</key>
+    <string>bracketsectionuprightlowerleftcurly.glif</string>
     <key>breve</key>
     <string>breve.glif</string>
     <key>breve.case</key>
@@ -2178,8 +2182,12 @@
     <string>five.dnom.glif</string>
     <key>five.numr</key>
     <string>five.numr.glif</string>
+    <key>fiveeighths</key>
+    <string>fiveeighths.glif</string>
     <key>fiveinferior</key>
     <string>fiveinferior.glif</string>
+    <key>fivesixths</key>
+    <string>fivesixths.glif</string>
     <key>fivesuperior</key>
     <string>fivesuperior.glif</string>
     <key>flagblack</key>
@@ -2212,6 +2220,8 @@
     <string>four.dnom.glif</string>
     <key>four.numr</key>
     <string>four.numr.glif</string>
+    <key>fourfifths</key>
+    <string>fourfifths.glif</string>
     <key>fourinferior</key>
     <string>fourinferior.glif</string>
     <key>foursuperior</key>
@@ -2622,6 +2632,8 @@
     <string>integralcontourclockwise.glif</string>
     <key>integraldbl</key>
     <string>integraldbl.glif</string>
+    <key>integralextension</key>
+    <string>integralextension.glif</string>
     <key>integralsurface</key>
     <string>integralsurface.glif</string>
     <key>integraltpl</key>
@@ -2964,6 +2976,8 @@
     <string>lessorgreater.glif</string>
     <key>lessoverequal</key>
     <string>lessoverequal.glif</string>
+    <key>lineextensionhorizontal</key>
+    <string>lineextensionhorizontal.glif</string>
     <key>linferior</key>
     <string>linferior.glif</string>
     <key>linferior.cv04</key>
@@ -3328,18 +3342,32 @@
     <string>one.numr.cv04.glif</string>
     <key>onedotenleader</key>
     <string>onedotenleader.glif</string>
+    <key>oneeighth</key>
+    <string>oneeighth.glif</string>
+    <key>onefifth</key>
+    <string>onefifth.glif</string>
     <key>onehalf</key>
     <string>onehalf.glif</string>
     <key>oneinferior</key>
     <string>oneinferior.glif</string>
     <key>oneinferior.cv04</key>
     <string>oneinferior.cv04.glif</string>
+    <key>oneninth</key>
+    <string>oneninth.glif</string>
     <key>onequarter</key>
     <string>onequarter.glif</string>
+    <key>oneseventh</key>
+    <string>oneseventh.glif</string>
+    <key>onesixth</key>
+    <string>onesixth.glif</string>
     <key>onesuperior</key>
     <string>onesuperior.glif</string>
     <key>onesuperior.cv04</key>
     <string>onesuperior.cv04.glif</string>
+    <key>onetenth</key>
+    <string>onetenth.glif</string>
+    <key>onethird</key>
+    <string>onethird.glif</string>
     <key>oogonek</key>
     <string>oogonek.glif</string>
     <key>oopen</key>
@@ -3764,6 +3792,8 @@
     <string>seven.numr.glif</string>
     <key>seven.numr.cv09</key>
     <string>seven.numr.cv09.glif</string>
+    <key>seveneighths</key>
+    <string>seveneighths.glif</string>
     <key>seveninferior</key>
     <string>seveninferior.glif</string>
     <key>seveninferior.cv09</key>
@@ -3950,8 +3980,12 @@
     <string>suchthat.glif</string>
     <key>summation</key>
     <string>summation.glif</string>
+    <key>summationbottom</key>
+    <string>summationbottom.glif</string>
     <key>summationdoubleStruck</key>
     <string>summationdoubleS_truck.glif</string>
+    <key>summationtop</key>
+    <string>summationtop.glif</string>
     <key>t</key>
     <string>t.glif</string>
     <key>tackdown</key>
@@ -4032,6 +4066,10 @@
     <string>three.numr.glif</string>
     <key>threeTurned</key>
     <string>threeT_urned.glif</string>
+    <key>threeeighths</key>
+    <string>threeeighths.glif</string>
+    <key>threefifths</key>
+    <string>threefifths.glif</string>
     <key>threeinferior</key>
     <string>threeinferior.glif</string>
     <key>threequarters</key>
@@ -4096,10 +4134,14 @@
     <string>twoJ_oinedS_quares.glif</string>
     <key>twoTurned</key>
     <string>twoT_urned.glif</string>
+    <key>twofifths</key>
+    <string>twofifths.glif</string>
     <key>twoinferior</key>
     <string>twoinferior.glif</string>
     <key>twosuperior</key>
     <string>twosuperior.glif</string>
+    <key>twothirds</key>
+    <string>twothirds.glif</string>
     <key>u</key>
     <string>u.glif</string>
     <key>u-cy</key>
@@ -4198,6 +4240,44 @@
     <string>undertie.glif</string>
     <key>uni2135</key>
     <string>uni2135.glif</string>
+    <key>uni239B</key>
+    <string>uni239B_.glif</string>
+    <key>uni239C</key>
+    <string>uni239C_.glif</string>
+    <key>uni239D</key>
+    <string>uni239D_.glif</string>
+    <key>uni239E</key>
+    <string>uni239E_.glif</string>
+    <key>uni239F</key>
+    <string>uni239F_.glif</string>
+    <key>uni23A0</key>
+    <string>uni23A_0.glif</string>
+    <key>uni23A1</key>
+    <string>uni23A_1.glif</string>
+    <key>uni23A2</key>
+    <string>uni23A_2.glif</string>
+    <key>uni23A3</key>
+    <string>uni23A_3.glif</string>
+    <key>uni23A4</key>
+    <string>uni23A_4.glif</string>
+    <key>uni23A5</key>
+    <string>uni23A_5.glif</string>
+    <key>uni23A6</key>
+    <string>uni23A_6.glif</string>
+    <key>uni23A7</key>
+    <string>uni23A_7.glif</string>
+    <key>uni23A8</key>
+    <string>uni23A_8.glif</string>
+    <key>uni23A9</key>
+    <string>uni23A_9.glif</string>
+    <key>uni23AA</key>
+    <string>uni23A_A_.glif</string>
+    <key>uni23AB</key>
+    <string>uni23A_B_.glif</string>
+    <key>uni23AC</key>
+    <string>uni23A_C_.glif</string>
+    <key>uni23AD</key>
+    <string>uni23A_D_.glif</string>
     <key>uni261B</key>
     <string>uni261B_.glif</string>
     <key>uni2710</key>
