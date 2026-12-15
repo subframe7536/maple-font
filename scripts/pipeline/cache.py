@@ -375,6 +375,7 @@ class StageCacheTracker:
             inputs = {
                 "ttfautohint_param": self.font_config.ttfautohint_param,
                 "use_hinted": self.font_config.use_hinted,
+                "fallback_scaling_default": True,
             }
         elif stage == "woff2":
             dependencies["ttf"] = self.stage_cache_identity("ttf")

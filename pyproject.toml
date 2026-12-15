@@ -16,6 +16,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "fontbakery[googlefonts]==1.1.0",
+    "freetype-py>=2.3.0",
     "gftools==0.9.97",
     "pyrefly~=1.1",
     "questionary~=2.1",

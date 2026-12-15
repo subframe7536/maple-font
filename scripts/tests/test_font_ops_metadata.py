@@ -1414,6 +1414,129 @@ class FontMetadataTest(unittest.TestCase):
         finally:
             font.close()
 
+    def test_cjk_geometry_transform_clears_stale_hints_and_preserves_unchanged_glyphs(
+        self,
+    ) -> None:
+
+        import freetype
+        from fontTools.fontBuilder import FontBuilder
+        from fontTools.pens.ttGlyphPen import TTGlyphPen
+        from fontTools.ttLib.tables.ttProgram import Program
+
+        from scripts.font_ops.fonttools import load_font, newTable
+        from scripts.font_ops.glyph_transform import change_glyph_width_or_scale
+
+        def make_rect(x0: int, y0: int, x1: int, y1: int):
+            pen = TTGlyphPen(None)
+            pen.moveTo((x0, y0))
+            pen.lineTo((x0, y1))
+            pen.lineTo((x1, y1))
+            pen.lineTo((x1, y0))
+            pen.closePath()
+            return pen.glyph()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            font_path = Path(tmp) / "hinted_transform.ttf"
+            builder = FontBuilder(1000, isTTF=True)
+            glyphs = {
+                ".notdef": TTGlyphPen(None).glyph(),
+                "A": make_rect(60, 0, 540, 700),
+                "mark": make_rect(-200, 720, -100, 800),
+                "full": make_rect(100, 100, 1100, 600),
+            }
+            comp_pen = TTGlyphPen(glyphs)
+            comp_pen.addComponent("A", (1, 0, 0, 1, 0, 0))
+            comp_pen.addComponent("mark", (1, 0, 0, 1, 500, 0))
+            glyphs["Aacute"] = comp_pen.glyph()
+
+            builder.setupGlyphOrder(list(glyphs))
+            builder.setupCharacterMap(
+                {0x0041: "A", 0x0301: "mark", 0x3001: "full", 0x00C1: "Aacute"}
+            )
+            builder.setupGlyf(glyphs)
+            builder.setupHorizontalMetrics(
+                {
+                    ".notdef": (600, 0),
+                    "A": (600, 60),
+                    "mark": (0, -200),
+                    "full": (1200, 100),
+                    "Aacute": (600, 60),
+                }
+            )
+            builder.setupHorizontalHeader(ascent=900, descent=-200)
+            builder.setupNameTable(
+                {"familyName": "HintTransform", "styleName": "Regular"}
+            )
+            builder.setupOS2(
+                sTypoAscender=900,
+                sTypoDescender=-200,
+                usWinAscent=900,
+                usWinDescent=200,
+            )
+            builder.setupPost()
+            builder.setupMaxp()
+            font = builder.font
+
+            from array import array
+
+            cvt: Any = newTable("cvt ")
+            cvt.values = array("h", [800])
+            font["cvt "] = cvt
+            for tag, asm in (("fpgm", []), ("prep", ["SVTCA[0]", "RTG[]"])):
+                tbl: Any = newTable(tag)
+                prog = Program()
+                prog.fromAssembly(asm)
+                tbl.program = prog
+                font[tag] = tbl
+
+            # Bytecode that snaps point 0's Y to CVT[0] (800 FUnits).
+            cvt_prog = Program()
+            cvt_prog.fromAssembly(["SVTCA[0]", "PUSHB[]", "0", "0", "MIAP[0]"])
+            nop_prog = Program()
+            nop_prog.fromAssembly(["SVTCA[0]"])
+            glyf = font["glyf"]
+            glyf["A"].program = nop_prog
+            glyf["mark"].program = cvt_prog
+            glyf["full"].program = cvt_prog
+            glyf["Aacute"].program = nop_prog
+            maxp: Any = font["maxp"]
+            maxp.maxStackElements = 4
+            maxp.maxSizeOfInstructions = max(
+                len(cvt_prog.getBytecode()), len(nop_prog.getBytecode())
+            )
+            font.save(font_path)
+
+            with load_font(font_path) as loaded:
+                change_glyph_width_or_scale(
+                    font=loaded,
+                    match_width=1200,
+                    target_width=1000,
+                    scale_factor=(0.8, 0.8),
+                )
+                loaded.save(font_path)
+
+            with load_font(font_path) as out:
+                out_glyf = out.table("glyf")
+                self.assertTrue(out_glyf["A"].program.getBytecode())
+                self.assertFalse(out_glyf["full"].program.getBytecode())
+                self.assertFalse(out_glyf["mark"].program.getBytecode())
+                self.assertFalse(out_glyf["Aacute"].program.getBytecode())
+
+            face = freetype.Face(str(font_path))
+            face.set_pixel_sizes(16, 16)
+            flags = (
+                freetype.FT_LOAD_FLAGS["FT_LOAD_DEFAULT"]
+                | freetype.FT_LOAD_FLAGS["FT_LOAD_NO_BITMAP"]
+                | freetype.FT_LOAD_FLAGS["FT_LOAD_NO_AUTOHINT"]
+                | freetype.FT_LOAD_FLAGS["FT_LOAD_PEDANTIC"]
+            )
+            for cp in (0x0041, 0x0301, 0x3001, 0x00C1):
+                face.load_char(chr(cp), flags)
+            face.load_char(chr(0x3001), flags)
+            full_y0 = face.glyph.outline.points[0][1]
+            # Scaled y0 is 80 FUnits (~82 in 26.6 at 16ppem), far below stale CVT[0]=800 (~819).
+            self.assertLess(full_y0, 200)
+
 
 if __name__ == "__main__":
     unittest.main()
