@@ -15,8 +15,15 @@ if TYPE_CHECKING:
 
 BuiltinCJKLocaleId = Literal["cn", "jp", "tc", "kr"]
 BUILTIN_CJK_LOCALES: tuple[BuiltinCJKLocaleId, ...] = ("cn", "jp", "tc", "kr")
-BuildFormatId = Literal["ttf", "otf", "woff2"]
-BUILD_FORMATS: tuple[BuildFormatId, ...] = ("ttf", "otf", "woff2")
+BuildFormatId = Literal["variable", "ttf", "ttf-autohint", "otf", "woff2"]
+BUILD_FORMATS: tuple[BuildFormatId, ...] = (
+    "variable",
+    "ttf",
+    "ttf-autohint",
+    "otf",
+    "woff2",
+)
+DEFAULT_BUILD_FORMATS: tuple[BuildFormatId, ...] = ("variable", "ttf", "otf")
 CJKOutputFormat = Literal["static", "variable"]
 CJK_OUTPUT_FORMATS: tuple[CJKOutputFormat, ...] = ("static", "variable")
 
@@ -192,7 +199,7 @@ def parse_scale_factor(value: Any) -> tuple[float, float]:
 
 def normalize_build_formats(value: Any) -> list[BuildFormatId]:
     if value is None:
-        return list(BUILD_FORMATS)
+        return list(DEFAULT_BUILD_FORMATS)
 
     if isinstance(value, str):
         items = [item.strip().lower() for item in value.split(",")]
@@ -210,7 +217,7 @@ def normalize_build_formats(value: Any) -> list[BuildFormatId]:
         build_format = item
         if build_format not in normalized:
             normalized.append(build_format)
-    return normalized or list(BUILD_FORMATS)
+    return normalized or list(DEFAULT_BUILD_FORMATS)
 
 
 def normalize_cjk_output_format(value: Any) -> CJKOutputFormat:
@@ -250,8 +257,12 @@ class BuildBehaviorConfig:
     cache: bool = False
     least_styles: bool = False
     apply_fea_file: bool = False
+    googlefonts: bool = False
+    qa: bool = False
     cjk_output_format: CJKOutputFormat = "static"
-    formats: list[BuildFormatId] = field(default_factory=lambda: list(BUILD_FORMATS))
+    formats: list[BuildFormatId] = field(
+        default_factory=lambda: list(DEFAULT_BUILD_FORMATS)
+    )
     use_cjk_both: bool = False
 
 
@@ -271,7 +282,7 @@ class FeatureBuildConfig:
 
 @dataclass(slots=True)
 class NerdFontBuildConfig:
-    enable: bool = True
+    enable: bool = False
     version: str = "3.5.0"
     mono: bool = False
     propo: bool = False
@@ -454,6 +465,14 @@ class ResolvedConfig:
         return self.behavior.use_cjk_both
 
     @property
+    def googlefonts(self) -> bool:
+        return self.behavior.googlefonts
+
+    @property
+    def qa(self) -> bool:
+        return self.behavior.qa
+
+    @property
     def family_name(self) -> str:
         return self.identity.family_name
 
@@ -567,7 +586,7 @@ class ResolvedConfig:
 
     def needs_hinted_ttf(self) -> bool:
         """Return whether this build exposes or consumes hinted base TTFs."""
-        if self.wants_format("ttf"):
+        if self.wants_format("ttf-autohint"):
             return True
         if not self.use_hinted:
             return False
@@ -660,6 +679,7 @@ class ResolvedConfig:
 __all__ = [
     "BUILD_FORMATS",
     "BUILTIN_CJK_LOCALES",
+    "DEFAULT_BUILD_FORMATS",
     "WIDTH_MAP",
     "BuildBehaviorConfig",
     "BuildFormatId",

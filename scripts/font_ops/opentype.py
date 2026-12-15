@@ -109,6 +109,56 @@ def add_weight_axis_values_to_stat(font: TTFont, italic: bool = False) -> None:
     stat_table.AxisValueCount = len(values)
 
 
+def normalize_googlefonts_stat(font: TTFont, *, italic: bool = False) -> None:
+    """Align STAT Regular elided fallback and Roman/Italic ital axis with Google Fonts."""
+    if "STAT" not in font or "name" not in font:
+        return
+
+    from fontTools.ttLib.tables import otTables as ot
+
+    ot_tables = cast("_OTTables", ot)
+    stat_table = font["STAT"].table
+    axes = stat_table.DesignAxisRecord.Axis if stat_table.DesignAxisRecord else []
+    weight_axis_index = next(
+        (index for index, axis in enumerate(axes) if axis.AxisTag == "wght"), None
+    )
+    if stat_table.AxisValueArray is not None and weight_axis_index is not None:
+        values = stat_table.AxisValueArray.AxisValue
+        has_bold = any(
+            value.AxisIndex == weight_axis_index and float(value.Value) == 700.0
+            for value in values
+        )
+        if has_bold:
+            for value in values:
+                if value.AxisIndex == weight_axis_index and float(value.Value) == 400.0:
+                    value.Format = 3
+                    value.Flags = 2
+                    value.LinkedValue = 700.0
+
+    if not italic and not any(axis.AxisTag == "ital" for axis in axes):
+        italic_name_id = _find_or_add_name_id(font, "Italic")
+        roman_name_id = _find_or_add_name_id(font, "Roman")
+        axis = ot_tables.AxisRecord()
+        axis.AxisTag = "ital"
+        axis.AxisOrdering = len(axes)
+        axis.AxisNameID = italic_name_id
+        stat_table.DesignAxisRecord.Axis.append(axis)
+        stat_table.DesignAxisCount = len(stat_table.DesignAxisRecord.Axis)
+
+        if stat_table.AxisValueArray is None:
+            stat_table.AxisValueArray = ot_tables.AxisValueArray()
+            stat_table.AxisValueArray.AxisValue = []
+        axis_value = ot_tables.AxisValue()
+        axis_value.AxisIndex = axis.AxisOrdering
+        axis_value.Flags = 2
+        axis_value.Format = 3
+        axis_value.ValueNameID = roman_name_id
+        axis_value.Value = 0.0
+        axis_value.LinkedValue = 1.0
+        stat_table.AxisValueArray.AxisValue.append(axis_value)
+        stat_table.AxisValueCount = len(stat_table.AxisValueArray.AxisValue)
+
+
 def _find_or_add_name_id(font: TTFont, value: str) -> int:
     for record in font["name"].names:
         try:

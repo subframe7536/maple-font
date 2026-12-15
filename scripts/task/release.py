@@ -255,7 +255,7 @@ def create_release_plan(
     )
     return ReleasePlan(
         tag=version_tag(target_version),
-        build_args=("--format", "ttf", "--no-nerd-font", "--no-hinted"),
+        build_args=("--format", "variable,ttf", "--no-nerd-font", "--no-hinted"),
         project_version=target_version,
         font_version=target_font_version,
     )

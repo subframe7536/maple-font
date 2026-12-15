@@ -114,9 +114,9 @@ Pass `--legacy-thin-weight-class`, or set `"legacy_thin_weight_class": true` in 
 
 Maple Mono includes Nerd Font icons and follows its naming rules. By default, each icon uses a one-Latin-character advance width, while its glyph width may vary.
 
+- To build the Nerd Font version, pass `--nf` (Nerd Font is disabled by default). To build Nerd Font as a variable font, pass `--nf-variable`.
 - To make icons occupy one Latin-character width (Nerd Font Mono), set `"nerd_font.mono": true` in `config.json`, or add `--nf-mono` to the build arguments.
 - To use variable-width icons (Nerd Font Propo), set `"nerd_font.propo": true` in `config.json`, or add `--nf-propo` to the build arguments.
-- To skip the Nerd Font version, pass `--no-nf`. To build Nerd Font as a variable font, pass `--nf-variable`.
 
 To customize `font-patcher` arguments, install `fontforge` (and possibly `python3-fontforge`). You may also need to change `"nerd_font.extra_args"` in [config.json](../config.json). Pass `--font-patcher` to force the use of Nerd Font Patcher.
 
@@ -135,4 +135,4 @@ Default arguments: `-l --careful --outputdir dir`
 
 ## Output Formats
 
-`--format` selects the requested base output formats as a comma-separated list (`ttf,otf,woff2`); the variable base is always built. `--least-styles` only builds the Regular / Bold / Italic / BoldItalic styles. See the [CLI reference](./cli.md) for cache, archive, and debug options.
+`--format` selects the requested output formats as a comma-separated list (`variable,ttf,ttf-autohint,otf,woff2`); defaults to `variable,ttf,otf`. `--least-styles` only builds the Regular / Bold / Italic / BoldItalic styles. See the [CLI reference](./cli.md) for `--googlefonts`, `--qa`, cache, archive, and debug options.

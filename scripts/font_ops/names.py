@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
@@ -270,3 +271,80 @@ def _find_variable_instance_name_id(name_table, value: str) -> int | None:
         except UnicodeDecodeError:
             continue
     return None
+
+
+def sync_head_font_revision(font: TTFont, font_version: str | None) -> None:
+    """Synchronize head.fontRevision with resolved font_version when numeric."""
+    if not font_version or "head" not in font:
+        return
+    try:
+        revision = round(float(font_version), 3)
+    except ValueError:
+        return
+    font.table("head").fontRevision = revision
+
+
+def normalize_googlefonts_variable_names(
+    font: TTFont,
+    *,
+    italic: bool = False,
+) -> None:
+    """Normalize name and fvar records on a variable font for Google Fonts checks."""
+    if "name" not in font:
+        return
+
+    name_table = font["name"]
+    prefix_record = name_table.getName(
+        nameID=25, platformID=3, platEncID=1, langID=0x409
+    )
+    if prefix_record is not None:
+        cleaned_prefix = re.sub(r"[^A-Za-z0-9]", "", prefix_record.toUnicode())
+        if cleaned_prefix:
+            set_font_name(font, cleaned_prefix, 25)
+
+    family_record = name_table.getName(
+        nameID=1, platformID=3, platEncID=1, langID=0x409
+    )
+    style_record = name_table.getName(nameID=2, platformID=3, platEncID=1, langID=0x409)
+    preferred_family = name_table.getName(
+        nameID=16, platformID=3, platEncID=1, langID=0x409
+    )
+    preferred_style = name_table.getName(
+        nameID=17, platformID=3, platEncID=1, langID=0x409
+    )
+    if (
+        family_record is not None
+        and style_record is not None
+        and preferred_family is not None
+        and preferred_style is not None
+        and preferred_family.toUnicode() == family_record.toUnicode()
+        and preferred_style.toUnicode() == style_record.toUnicode()
+        and style_record.toUnicode() in {"Regular", "Italic", "Bold", "Bold Italic"}
+    ):
+        del_font_name(font, 16)
+        del_font_name(font, 17)
+
+    if not italic or "fvar" not in font:
+        return
+
+    used_name_ids = {record.nameID for record in name_table.names}
+    next_name_id = max(used_name_ids, default=255) + 1
+    for instance in font["fvar"].instances:
+        current_name = name_table.getDebugName(instance.subfamilyNameID)
+        if (
+            not current_name
+            or current_name == "Italic"
+            or not current_name.endswith("Italic")
+            or current_name.endswith(" Italic")
+        ):
+            continue
+        spaced_name = f"{current_name.removesuffix('Italic')} Italic"
+        name_id = _find_variable_instance_name_id(name_table, spaced_name)
+        if name_id is None or name_id in RESERVED_NAME_IDS:
+            while next_name_id in used_name_ids:
+                next_name_id += 1
+            name_id = next_name_id
+            used_name_ids.add(name_id)
+            next_name_id += 1
+            set_font_name(font, spaced_name, name_id)
+        instance.subfamilyNameID = name_id

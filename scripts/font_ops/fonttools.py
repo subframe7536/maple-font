@@ -47,6 +47,7 @@ class OS2Table(Protocol):
 class HeadTable(Protocol):
     created: int
     flags: int
+    fontRevision: float
     macStyle: int
     modified: int
     unitsPerEm: int
@@ -105,6 +106,10 @@ class GaspTable(Protocol):
     gaspRange: dict[int, int]
 
 
+class PrepTable(Protocol):
+    program: Any
+
+
 class MaxpTable(Protocol):
     maxZones: int
     maxFunctionDefs: int
@@ -147,6 +152,9 @@ class TTFont(FontToolsTTFont):
 
     @overload
     def table(self, tag: Literal["gasp"]) -> GaspTable: ...
+
+    @overload
+    def table(self, tag: Literal["prep"]) -> PrepTable: ...
 
     @overload
     def table(self, tag: Literal["maxp"]) -> MaxpTable: ...

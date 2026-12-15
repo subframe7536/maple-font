@@ -44,7 +44,7 @@ Do not run a release, publish, or push command until the generated diff has been
    uv run build.py --format ttf --debug
    ```
 
-   Add `--cjk cn` only when the change needs a CJK merge. Use `--dry` first when checking resolved inputs, and omit `--cache` after changing generator code, dependency versions, UFO contents, or another input that is not part of the stage cache identity.
+   Add `--cjk cn` only when the change needs a CJK merge, and run `uv run build.py --googlefonts --qa` when verifying Google Fonts readiness. Stage cache identities track UFO/Designspace inputs, `.fea` files, transform modules, tool versions, and CJK/NF base assets; use `--dry` first when checking resolved inputs.
 
 Feature generation updates these tracked outputs:
 
@@ -119,7 +119,7 @@ The `Build All Formats and Release` workflow starts from a `v*` tag. It builds 8
 
 For a manual rerun, use **Run workflow** and enter the existing release tag in the required `release_tag` field (for example, `v8.1`). The workflow checks out that tag; it does not create a new tag or infer one from the default branch. Do not pass a branch name or an unpushed tag.
 
-Before handing off a release, verify the draft contains the generated release manifest and all base, Nerd Font, and locale archives. If an asset is missing, fix the matrix/build input and rerun the workflow rather than uploading an ad-hoc archive.
+Before handing off a release, verify the draft contains the generated release manifest and all base, Nerd Font, and locale archives. If an asset is missing, fix the matrix/build input in `scripts/task/matrix.py` and rerun the workflow rather than uploading an ad-hoc archive.
 
 ## Validation baseline
 

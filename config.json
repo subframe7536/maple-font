@@ -3,9 +3,9 @@
   "family_name": "Maple Mono",
   "font_version": "8.004",
   "formats": [
+    "variable",
     "ttf",
-    "otf",
-    "woff2"
+    "otf"
   ],
   "use_hinted": true,
   "legacy_thin_weight_class": false,
@@ -88,7 +88,7 @@
     "zero": "ignore"
   },
   "nerd_font": {
-    "enable": true,
+    "enable": false,
     "version": "3.5.0",
     "mono": false,
     "propo": false,

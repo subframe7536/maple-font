@@ -60,7 +60,7 @@ class ProjectConfigResolutionTest(unittest.TestCase):
         config = BuildConfigResolver().resolve_project_config()
 
         self.assertEqual(config.family_name, "Maple Mono")
-        self.assertEqual(config.formats, ["ttf", "otf", "woff2"])
+        self.assertEqual(config.formats, ["variable", "ttf", "otf"])
 
     def test_project_config_loads_the_embedded_font_version(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -460,7 +460,7 @@ class BuildConfigResolverJsonTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cjk.variable=true"):
             self._resolve_with_config(
                 {
-                    "nerd_font": {"variable": True},
+                    "nerd_font": {"enable": True, "variable": True},
                     "cjk": {"locales": {"jp": True}},
                 }
             )
@@ -468,7 +468,7 @@ class BuildConfigResolverJsonTest(unittest.TestCase):
     def test_variable_nerd_font_allows_variable_cjk_output(self) -> None:
         config = self._resolve_with_config(
             {
-                "nerd_font": {"variable": True},
+                "nerd_font": {"enable": True, "variable": True},
                 "cjk": {
                     "variable": True,
                     "locales": {"jp": True},
@@ -477,6 +477,34 @@ class BuildConfigResolverJsonTest(unittest.TestCase):
         )
         self.assertTrue(config.nerd_font.variable)
         self.assertEqual(config.cjk_output_format, "variable")
+
+    def test_googlefonts_overrides_json_outputs_preserving_customizations(
+        self,
+    ) -> None:
+        config = self._resolve_with_config(
+            {
+                "formats": ["ttf", "ttf-autohint", "woff2"],
+                "use_hinted": True,
+                "standard_zero": True,
+                "line_height": 1.1,
+                "width": "narrow",
+                "feature_freeze": {"cv01": "enable"},
+                "nerd_font": {"enable": True},
+                "cjk": {"locales": {"cn": True}},
+            },
+            ["--googlefonts", "--qa", "--normal"],
+        )
+        self.assertTrue(config.googlefonts)
+        self.assertTrue(config.qa)
+        self.assertEqual(config.formats, ["variable", "ttf", "otf"])
+        self.assertFalse(config.nerd_font.enable)
+        self.assertFalse(config.use_hinted)
+        self.assertEqual(config.get_selected_cjk_entries(), [])
+        self.assertTrue(config.feature.normal)
+        self.assertTrue(config.feature.standard_zero)
+        self.assertEqual(config.line_height, 1.1)
+        self.assertEqual(config.width, "narrow")
+        self.assertEqual(config.feature_freeze["cv01"], "enable")
 
     def test_rejects_non_object_config(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

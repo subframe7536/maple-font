@@ -20,8 +20,18 @@ def imported_modules(path: Path) -> set[str]:
 
 class ModuleBoundaryTest(unittest.TestCase):
     def test_base_font_pipeline_has_no_cjk_dependency(self) -> None:
-        modules = imported_modules(SCRIPTS_DIR / "pipeline" / "base_fonts.py")
-        self.assertFalse(any(module.startswith("scripts.cjk") for module in modules))
+        for module_name in (
+            "base.py",
+            "base_fonts.py",
+            "compile.py",
+            "derived.py",
+            "sources.py",
+        ):
+            modules = imported_modules(SCRIPTS_DIR / "pipeline" / module_name)
+            self.assertFalse(
+                any(module.startswith("scripts.cjk") for module in modules),
+                module_name,
+            )
 
     def test_runtime_context_has_no_cjk_io_dependency(self) -> None:
         modules = imported_modules(SCRIPTS_DIR / "config" / "runtime.py")

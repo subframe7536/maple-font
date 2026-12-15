@@ -187,6 +187,7 @@ class PipelineCJKOutputsTest(unittest.TestCase):
     def test_cjk_cache_stages_split_locale_and_nf_profiles(self) -> None:
         runtime_context = make_runtime_context(Path("/tmp/maple-font-stage-test"))
         font_config = make_font_config()
+        font_config.nerd_font.enable = True
         font_config.behavior.use_cjk_both = True
         font_config.cjk.entries = [make_custom_entry("HK"), make_custom_entry("JP")]
         runtime_context.is_nf_built = True
@@ -209,6 +210,7 @@ class PipelineCJKOutputsTest(unittest.TestCase):
     def test_cjk_cache_record_uses_the_upstream_stage_identity(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             font_config = make_font_config()
+            font_config.nerd_font.enable = False
             font_config.behavior.cache = True
             font_config.behavior.debug = True
             font_config.cjk.entries = [make_custom_entry("JP")]

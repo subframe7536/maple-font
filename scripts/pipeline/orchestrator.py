@@ -5,10 +5,10 @@ import json
 import shutil
 import time
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import replace
 from os import environ, makedirs
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 from scripts.config.resolver import BuildConfigResolver
 from scripts.config.runtime import BuildRuntimeContext
@@ -17,29 +17,27 @@ from scripts.pipeline.artifacts import (
     IGNORED_OUTPUT_DIRS,
     cleanup_unselected_base_formats,
     ensure_base_output_dirs,
-    expected_static_font_paths,
-    expected_static_styles,
-    merged_variable_name,
-    static_output_dir,
-    variable_output_dir,
+    expected_base_stage_paths,
+    expected_cjk_stage_paths,
+    expected_nf_stage_paths,
+    expected_nf_variable_stage_paths,
 )
-from scripts.pipeline.base_fonts import build_base_fonts, build_woff2_fonts
+from scripts.pipeline.base import build_static_fonts, build_variable_fonts
 from scripts.pipeline.cache import StageCacheTracker
 from scripts.pipeline.cjk_outputs import (
     build_cjk_extended_static_outputs,
     build_cjk_extended_variable_outputs,
 )
-from scripts.pipeline.fontmake import (
-    build_static_fonts,
-    build_variable_fonts,
-    compile_fontmake_formats,
-    prepare_fontmake_sources,
-)
+from scripts.pipeline.compile import compile_fontmake_formats
+from scripts.pipeline.derived import build_base_fonts, build_woff2_fonts
 from scripts.pipeline.nerd_fonts import (
     build_nerd_font_variable_fonts,
     build_nerd_fonts,
     should_use_font_patcher,
 )
+from scripts.pipeline.plan import BaseCompileFormat, BuildPlan
+from scripts.pipeline.qa import run_googlefonts_qa
+from scripts.pipeline.sources import prepare_fontmake_sources
 from scripts.utils.errors import BuildDependencyError
 from scripts.utils.files import archive_fonts, join_path, write_json
 from scripts.utils.logging import (
@@ -62,57 +60,6 @@ if TYPE_CHECKING:
     from concurrent.futures import Executor
 
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
-
-
-@dataclass(frozen=True)
-class BuildPlan:
-    """Content stages and output policy derived from resolved configuration."""
-
-    target_styles: list[str] | None
-    required_base_formats: tuple[Literal["variable", "ttf", "otf"], ...]
-    build_woff2: bool
-    build_nerd_font: bool
-    build_nerd_font_variable: bool
-    cjk_mode: Literal["variable", "static"] | None
-    cleanup_base_static: bool
-    archive: bool
-
-    @classmethod
-    def from_config(cls, config: ResolvedConfig) -> BuildPlan:
-        if config.least_styles:
-            target_styles = ["Regular", "Bold", "Italic", "BoldItalic"]
-        elif config.debug:
-            target_styles = ["Regular", "Italic"]
-        else:
-            target_styles = None
-
-        base_formats: list[Literal["variable", "ttf", "otf"]] = ["variable"]
-        if (
-            config.wants_format("ttf")
-            or config.wants_format("woff2")
-            or config.needs_hinted_ttf()
-            or config.needs_nerd_font_static_base()
-        ):
-            base_formats.append("ttf")
-        if config.wants_format("otf") and not config.debug:
-            base_formats.append("otf")
-
-        cjk_mode: Literal["variable", "static"] | None = None
-        if config.get_selected_cjk_entries():
-            cjk_mode = config.cjk_output_format
-
-        return cls(
-            target_styles=target_styles,
-            required_base_formats=tuple(base_formats),
-            build_woff2=config.wants_format("woff2") and not config.debug,
-            build_nerd_font=config.nerd_font.enable and not config.nerd_font.variable,
-            build_nerd_font_variable=(
-                config.nerd_font.enable and config.nerd_font.variable
-            ),
-            cjk_mode=cjk_mode,
-            cleanup_base_static=not config.wants_format("ttf"),
-            archive=config.archive,
-        )
 
 
 class MapleBuildPipeline:
@@ -144,13 +91,46 @@ class MapleBuildPipeline:
                 fallback_to_threads=True,
             )
         )
-        with process_executor:
-            base_formats = self.base_formats_to_build()
-            self._build_base_outputs(base_formats, process_executor)
-            self._build_derived_outputs(base_formats, process_executor)
-            self._build_cjk_outputs(process_executor)
+        try:
+            with process_executor:
+                (
+                    base_formats,
+                    build_autohint,
+                    stage_runtime_context,
+                    reused_stages,
+                ) = self._prepare_execution_plan()
+                self._build_base_outputs(
+                    base_formats,
+                    process_executor,
+                    stage_runtime_context=stage_runtime_context,
+                )
+                ran_autohint, ran_nf = self._build_derived_outputs(
+                    base_formats,
+                    process_executor,
+                    stage_runtime_context=stage_runtime_context,
+                    build_autohint=build_autohint,
+                    reused_stages=reused_stages,
+                )
+                self._build_cjk_outputs(
+                    process_executor,
+                    stage_runtime_context=stage_runtime_context,
+                    reused_stages=reused_stages,
+                    base_formats=base_formats,
+                    ran_autohint=ran_autohint,
+                    ran_nf=ran_nf,
+                )
+                self.runtime_context.resolved_vertical_metric = (
+                    stage_runtime_context.resolved_vertical_metric
+                )
+                self.runtime_context.is_nf_built = stage_runtime_context.is_nf_built
+                self.runtime_context.is_cjk_built = stage_runtime_context.is_cjk_built
+        finally:
+            shutil.rmtree(
+                Path(self.runtime_context.output_dir) / "temp",
+                ignore_errors=True,
+            )
 
-        if self.plan.cleanup_base_static:
+        if not self.should_use_cache and self.plan.cleanup_base_static:
             cleanup_unselected_base_formats(self.font_config, self.runtime_context)
 
         self.write_build_record()
@@ -158,20 +138,128 @@ class MapleBuildPipeline:
         if self.plan.archive:
             self.archive_outputs()
 
+        if self.font_config.qa:
+            run_googlefonts_qa(self.font_config, self.runtime_context)
+
         self.finish_build()
+
+    def _prepare_execution_plan(
+        self,
+    ) -> tuple[
+        tuple[BaseCompileFormat, ...],
+        bool,
+        BuildRuntimeContext,
+        dict[str, bool],
+    ]:
+        reused_stages: dict[str, bool] = {}
+        cjk_targets = self._cjk_stage_targets()
+        if self.should_use_cache:
+            if self.plan.build_autohint:
+                reused_stages["ttf-autohint"] = self._has_cached_hinted_ttf()
+            if self.plan.build_woff2:
+                reused_stages["woff2"] = self._validate_cached_stage(
+                    "woff2", self._base_stage_expected_paths("woff2")
+                )
+            if self.plan.build_nerd_font:
+                reused_stages["nf"] = self._validate_recorded_stage("nf")
+            if self.plan.build_nerd_font_variable:
+                reused_stages["nf-variable"] = self._validate_recorded_stage(
+                    "nf-variable"
+                )
+            for stage, _entry, _locale in cjk_targets:
+                reused_stages[stage] = self._validate_recorded_stage(stage)
+
+        has_uncached_cjk = any(
+            not reused_stages.get(stage, False)
+            for stage, _entry, _locale in cjk_targets
+        )
+        need_variable = (
+            self.plan.expose_variable
+            or (
+                self.plan.build_nerd_font_variable
+                and not reused_stages.get("nf-variable", False)
+            )
+            or (self.plan.cjk_mode == "variable" and has_uncached_cjk)
+        )
+        need_static_downstream = (
+            (self.plan.build_nerd_font and not reused_stages.get("nf", False))
+            or (
+                self.plan.build_nerd_font_variable
+                and should_use_font_patcher(self.font_config)
+                and not reused_stages.get("nf-variable", False)
+            )
+            or (self.plan.cjk_mode == "static" and has_uncached_cjk)
+        )
+        need_autohint = (
+            self.plan.build_autohint
+            and not reused_stages.get("ttf-autohint", False)
+            and (
+                self.plan.expose_ttf_autohint
+                or (self.font_config.use_hinted and need_static_downstream)
+            )
+        )
+        need_ttf = (
+            self.plan.expose_ttf
+            or need_autohint
+            or (self.plan.build_woff2 and not reused_stages.get("woff2", False))
+            or (not self.font_config.use_hinted and need_static_downstream)
+        )
+
+        needed_base_formats: list[BaseCompileFormat] = []
+        if need_variable:
+            needed_base_formats.append("variable")
+        if need_ttf:
+            needed_base_formats.append("ttf")
+        if self.plan.expose_otf:
+            needed_base_formats.append("otf")
+
+        base_formats = self.base_formats_to_build(tuple(needed_base_formats))
+        if need_autohint:
+            self._invalidate_recorded_stage("ttf-autohint")
+
+        internal_root = Path(self.runtime_context.output_dir) / "temp" / "internal"
+        stage_runtime_context = replace(
+            self.runtime_context,
+            output_variable=(
+                str(internal_root / "Variable")
+                if "variable" in base_formats and not self.plan.expose_variable
+                else self.runtime_context.output_variable
+            ),
+            output_ttf=(
+                str(internal_root / "TTF")
+                if "ttf" in base_formats and not self.plan.expose_ttf
+                else self.runtime_context.output_ttf
+            ),
+            output_ttf_hinted=(
+                str(internal_root / "TTF-AutoHint")
+                if need_autohint and not self.plan.expose_ttf_autohint
+                else self.runtime_context.output_ttf_hinted
+            ),
+        )
+        return base_formats, need_autohint, stage_runtime_context, reused_stages
 
     def _build_base_outputs(
         self,
-        base_formats: tuple[Literal["variable", "ttf", "otf"], ...],
+        base_formats: tuple[BaseCompileFormat, ...],
         process_executor: Executor,
+        *,
+        stage_runtime_context: BuildRuntimeContext | None = None,
     ) -> None:
+        context = stage_runtime_context or self.runtime_context
         if not base_formats:
-            self.reuse_base_output_cache()
+            self.reuse_base_output_cache(context)
             return
+
+        if "variable" in base_formats:
+            makedirs(context.output_variable, exist_ok=True)
+        if "ttf" in base_formats:
+            makedirs(context.output_ttf, exist_ok=True)
+        if "otf" in base_formats:
+            makedirs(context.output_otf, exist_ok=True)
 
         fontmake_context = prepare_fontmake_sources(
             self.font_config,
-            self.runtime_context,
+            context,
             process_executor,
         )
         try:
@@ -185,34 +273,39 @@ class MapleBuildPipeline:
                 base_formats,
                 process_executor,
                 target_styles=self.target_styles,
+                googlefonts=self.font_config.googlefonts,
             )
             output_counts: list[tuple[str, int]] = []
             if "variable" in base_formats:
                 variable_paths = build_variable_fonts(
                     self.font_config,
-                    self.runtime_context,
+                    context,
                     fontmake_context,
                     process_executor,
                 )
-                self._mark_stage_rebuilt(
-                    "variable",
-                    self._base_stage_expected_paths("variable"),
-                )
+                if self.plan.expose_variable:
+                    self._mark_stage_rebuilt(
+                        "variable",
+                        self._base_stage_expected_paths("variable", context),
+                    )
                 output_counts.append(("Variable", len(variable_paths or ())))
             for build_format in ("ttf", "otf"):
                 if build_format in base_formats:
                     static_paths = build_static_fonts(
                         self.font_config,
-                        self.runtime_context,
+                        context,
                         fontmake_context,
                         build_format,
                         self.target_styles,
                         process_executor,
                     )
-                    self._mark_stage_rebuilt(
-                        build_format,
-                        self._base_stage_expected_paths(build_format),
-                    )
+                    if (build_format == "ttf" and self.plan.expose_ttf) or (
+                        build_format == "otf" and self.plan.expose_otf
+                    ):
+                        self._mark_stage_rebuilt(
+                            build_format,
+                            self._base_stage_expected_paths(build_format, context),
+                        )
                     output_counts.append(
                         (build_format.upper(), len(static_paths or ()))
                     )
@@ -223,68 +316,121 @@ class MapleBuildPipeline:
 
     def _build_derived_outputs(
         self,
-        base_formats: tuple[Literal["variable", "ttf", "otf"], ...],
+        base_formats: tuple[BaseCompileFormat, ...],
         process_executor: Executor,
-    ) -> None:
-        ttf_paths = self._base_stage_expected_paths("ttf")
-        hinted_paths = self._base_stage_expected_paths("ttf-autohint")
-        if self.should_build_hinted_ttf(base_formats):
+        *,
+        stage_runtime_context: BuildRuntimeContext | None = None,
+        build_autohint: bool | None = None,
+        reused_stages: dict[str, bool] | None = None,
+    ) -> tuple[bool, bool]:
+        context = stage_runtime_context or self.runtime_context
+        ttf_paths = self._base_stage_expected_paths("ttf", context)
+        hinted_paths = self._base_stage_expected_paths("ttf-autohint", context)
+        ran_autohint = False
+        ran_nf = False
+
+        should_run_autohint = (
+            build_autohint or (self.plan.build_autohint and "ttf" in base_formats)
+            if build_autohint is not None
+            else self.should_build_hinted_ttf(base_formats)
+        )
+        if should_run_autohint:
             self._invalidate_recorded_stage("ttf-autohint")
+            makedirs(context.output_ttf_hinted, exist_ok=True)
             hinted_paths = build_base_fonts(
                 self.font_config,
-                self.runtime_context,
+                context,
                 ttf_paths,
                 process_executor,
             )
-            self._mark_stage_rebuilt(
-                "ttf-autohint",
-                self._base_stage_expected_paths("ttf-autohint"),
+            ran_autohint = True
+            if self.plan.expose_ttf_autohint:
+                self._mark_stage_rebuilt(
+                    "ttf-autohint",
+                    self._base_stage_expected_paths("ttf-autohint", context),
+                )
+        elif reused_stages is not None and reused_stages.get("ttf-autohint", False):
+            logger.info("Reuse cached TTF-AutoHint outputs")
+            logger.debug(
+                "Cached TTF-AutoHint output path: %s",
+                self.runtime_context.output_ttf_hinted,
             )
-        if self.should_build_woff2_outputs(base_formats):
-            self._invalidate_recorded_stage("woff2")
-            build_woff2_fonts(
-                ttf_paths,
-                self.runtime_context,
-                process_executor,
+
+        if self.plan.build_woff2:
+            should_run_woff2 = (
+                "ttf" in base_formats or not reused_stages.get("woff2", False)
+                if reused_stages is not None
+                else self.should_build_woff2_outputs(base_formats)
             )
-            self._mark_stage_rebuilt(
-                "woff2",
-                self._base_stage_expected_paths("woff2"),
-            )
+            if should_run_woff2:
+                self._invalidate_recorded_stage("woff2")
+                build_woff2_fonts(
+                    ttf_paths,
+                    context,
+                    process_executor,
+                )
+                self._mark_stage_rebuilt(
+                    "woff2",
+                    self._base_stage_expected_paths("woff2", context),
+                )
+            else:
+                logger.info("Reuse cached WOFF2 outputs")
+                logger.debug(
+                    "Cached WOFF2 output path: %s",
+                    self.runtime_context.output_woff2,
+                )
         elif self.font_config.wants_format("woff2") and self.font_config.debug:
             set_log_task("woff2")
             logger.debug("Skip WOFF2 conversion for a debug build")
 
         if self.plan.build_nerd_font:
-            if self._validate_recorded_stage("nf"):
+            can_reuse_nf = (
+                reused_stages.get("nf", False)
+                if reused_stages is not None
+                else self._validate_recorded_stage("nf")
+            )
+            if can_reuse_nf and "ttf" not in base_formats and not ran_autohint:
                 logger.info("Reuse cached NF outputs")
-                self.runtime_context.is_nf_built = True
+                context.is_nf_built = True
             else:
                 self._invalidate_recorded_stage("nf")
                 nf_inputs = hinted_paths if self.font_config.use_hinted else ttf_paths
                 build_nerd_fonts(
                     self.font_config,
-                    self.runtime_context,
+                    context,
                     nf_inputs,
                     process_executor,
                 )
                 self._mark_stage_rebuilt("nf", self._nf_stage_expected_paths())
+                ran_nf = True
         else:
             set_log_task("nerd-font")
             logger.debug("Skip Nerd Font outputs because the stage is disabled")
 
         if self.plan.build_nerd_font_variable:
-            if self._validate_recorded_stage("nf-variable"):
+            can_reuse_nf_var = (
+                reused_stages.get("nf-variable", False)
+                if reused_stages is not None
+                else self._validate_recorded_stage("nf-variable")
+            )
+            if (
+                can_reuse_nf_var
+                and "variable" not in base_formats
+                and not (
+                    should_use_font_patcher(self.font_config)
+                    and ("ttf" in base_formats or ran_autohint)
+                )
+            ):
                 logger.info("Reuse cached variable NF outputs")
             else:
                 self._invalidate_recorded_stage("nf-variable")
-                variable_paths = self._base_stage_expected_paths("variable")
+                variable_paths = self._base_stage_expected_paths("variable", context)
                 static_source_paths = (
                     hinted_paths if self.font_config.use_hinted else ttf_paths
                 )
                 build_nerd_font_variable_fonts(
                     self.font_config,
-                    self.runtime_context,
+                    context,
                     variable_paths,
                     static_source_paths
                     if should_use_font_patcher(self.font_config)
@@ -295,85 +441,28 @@ class MapleBuildPipeline:
                     "nf-variable",
                     self._nf_variable_stage_expected_paths(),
                 )
-            self.runtime_context.is_nf_built = True
+            context.is_nf_built = True
         else:
             set_log_task("nerd-font")
             logger.debug(
                 "Skip variable Nerd Font outputs because the stage is disabled"
             )
 
+        return ran_autohint, ran_nf
+
     def _cjk_stage_targets(
         self,
     ) -> list[tuple[str, ResolvedCJKBuildEntry, str]]:
-        if not self.plan.cjk_mode:
-            return []
-
-        targets: list[tuple[str, ResolvedCJKBuildEntry, str]] = []
-        for entry in self.font_config.get_selected_cjk_entries():
-            if self.plan.cjk_mode == "variable":
-                include_nf = (
-                    self.font_config.nerd_font.enable
-                    and entry.common_options.with_nerd_font
-                )
-            else:
-                include_nf = (
-                    self.runtime_context.is_nf_built
-                    and entry.common_options.with_nerd_font
-                )
-            output_locales: list[str] = []
-            if include_nf:
-                output_locales.append(
-                    self.font_config.get_nf_variant().cjk_directory_name(
-                        entry.locale_name
-                    )
-                )
-            if not include_nf or self.font_config.use_cjk_both:
-                output_locales.append(entry.locale_name)
-            for output_locale in output_locales:
-                stage = f"{output_locale.lower()}-{self.plan.cjk_mode}"
-                targets.append((stage, entry, output_locale))
-        return targets
-
-    def _cjk_stage_target(
-        self,
-        stage: str,
-    ) -> tuple[ResolvedCJKBuildEntry, str]:
-        for target_stage, entry, output_locale in self._cjk_stage_targets():
-            if target_stage == stage:
-                return entry, output_locale
-        raise ValueError(f"Unknown CJK stage: {stage}")
+        return self.plan.cjk_stage_targets(self.font_config)
 
     def _cjk_stage_expected_paths(self, output_locale: str) -> list[Path]:
-        nf_directory_name = self.font_config.get_nf_variant().directory_name
-        nf_prefix = f"{nf_directory_name}-"
-        is_nf_output = output_locale.startswith(nf_prefix)
-        locale_name = output_locale.removeprefix(nf_prefix)
-        if self.plan.cjk_mode == "variable":
-            directory = variable_output_dir(
-                self.runtime_context.output_dir,
-                output_locale,
-            )
-            prefix = f"{self.font_config.family_name_compact}-{locale_name}"
-            if is_nf_output:
-                prefix = (
-                    f"{self.font_config.family_name_compact}-"
-                    f"{self.font_config.get_nf_variant().symbol}-{locale_name}"
-                )
-            return [
-                directory / merged_variable_name(prefix, italic)
-                for italic in (False, True)
-            ]
-        directory = static_output_dir(self.runtime_context.output_dir, output_locale)
-        prefix = f"{self.font_config.family_name_compact}-{locale_name}"
-        if is_nf_output:
-            prefix = (
-                f"{self.font_config.family_name_compact}-"
-                f"{self.font_config.get_nf_variant().symbol}-{locale_name}"
-            )
-        return [
-            directory / f"{prefix}-{style}.ttf"
-            for style in expected_static_styles(self.target_styles)
-        ]
+        return expected_cjk_stage_paths(
+            output_locale,
+            self.plan.cjk_mode,
+            self.font_config,
+            self.runtime_context,
+            self.target_styles,
+        )
 
     def _cjk_stage_paths(self, output_locale: str) -> list[Path]:
         return [
@@ -382,9 +471,24 @@ class MapleBuildPipeline:
             if path.is_file()
         ]
 
-    def _build_cjk_outputs(self, process_executor: Executor) -> None:
+    def _build_cjk_outputs(
+        self,
+        process_executor: Executor,
+        *,
+        stage_runtime_context: BuildRuntimeContext | None = None,
+        reused_stages: dict[str, bool] | None = None,
+        base_formats: tuple[BaseCompileFormat, ...] = (),
+        ran_autohint: bool = False,
+        ran_nf: bool = False,
+    ) -> None:
+        context = stage_runtime_context or self.runtime_context
         if self.plan.cjk_mode:
             built_any = False
+            upstream_rebuilt = (
+                ("variable" in base_formats)
+                if self.plan.cjk_mode == "variable"
+                else ("ttf" in base_formats or ran_autohint or ran_nf)
+            )
             stage_groups: list[tuple[ResolvedCJKBuildEntry, list[tuple[str, str]]]] = []
             for stage, entry, output_locale in self._cjk_stage_targets():
                 for grouped_entry, profiles in stage_groups:
@@ -411,7 +515,12 @@ class MapleBuildPipeline:
                 missing_profiles: list[tuple[str, str]] = []
                 reused_count = 0
                 for stage, output_locale in profiles:
-                    if self._validate_recorded_stage(stage):
+                    can_reuse = not upstream_rebuilt and (
+                        reused_stages.get(stage, False)
+                        if reused_stages is not None
+                        else self._validate_recorded_stage(stage)
+                    )
+                    if can_reuse:
                         logger.info(
                             "Reuse cached CJK %s outputs (%s)",
                             self.plan.cjk_mode,
@@ -436,7 +545,7 @@ class MapleBuildPipeline:
                 if self.plan.cjk_mode == "variable":
                     build_cjk_extended_variable_outputs(
                         scoped_config,
-                        self.runtime_context,
+                        context,
                         process_executor,
                         output_locale_set,
                         started_at=started_at,
@@ -444,7 +553,7 @@ class MapleBuildPipeline:
                 else:
                     build_cjk_extended_static_outputs(
                         scoped_config,
-                        self.runtime_context,
+                        context,
                         self.target_styles,
                         process_executor,
                         output_locale_set,
@@ -464,7 +573,7 @@ class MapleBuildPipeline:
                 if output_error is not None:
                     raise output_error
                 built_any = True
-            self.runtime_context.is_cjk_built = built_any
+            context.is_cjk_built = built_any
         else:
             if is_ci():
                 set_log_task("cjk")
@@ -482,7 +591,7 @@ class MapleBuildPipeline:
             shutil.rmtree(self.runtime_context.output_woff2, ignore_errors=True)
         else:
             self._cache_matches_build()
-        ensure_base_output_dirs(self.runtime_context)
+        ensure_base_output_dirs(self.runtime_context, self.plan)
 
     def start_build_timer(self) -> None:
         self.start_time = time.time()
@@ -530,15 +639,21 @@ class MapleBuildPipeline:
 
     def base_formats_to_build(
         self,
-    ) -> tuple[Literal["variable", "ttf", "otf"], ...]:
+        required_formats: tuple[BaseCompileFormat, ...] | None = None,
+    ) -> tuple[BaseCompileFormat, ...]:
         """Return only the base formats that are missing from the cache."""
+        targets = (
+            self.plan.required_base_formats
+            if required_formats is None
+            else required_formats
+        )
         if not self.should_use_cache:
-            return self.plan.required_base_formats
+            return targets
 
-        missing_formats: list[Literal["variable", "ttf", "otf"]] = []
-        for build_format in self.plan.required_base_formats:
+        missing_formats: list[BaseCompileFormat] = []
+        for build_format in targets:
             if self._has_cached_base_format(build_format):
-                self._log_cache_reuse(build_format)
+                self._cache_tracker.log_cache_reuse(build_format)
             else:
                 self._invalidate_recorded_stage(build_format)
                 missing_formats.append(build_format)
@@ -547,61 +662,26 @@ class MapleBuildPipeline:
     def _cache_matches_build(self) -> bool:
         return self._cache_tracker.cache_matches_build()
 
-    def _current_build_identity(self) -> dict[str, object]:
-        return self._cache_tracker.current_build_identity()
-
-    def _log_cache_reuse(
-        self,
-        build_format: Literal["variable", "ttf", "otf"],
-    ) -> None:
-        self._cache_tracker.log_cache_reuse(build_format)
-
     def _has_cached_base_format(
         self,
-        build_format: Literal["variable", "ttf", "otf"],
+        build_format: BaseCompileFormat,
     ) -> bool:
         return self._validate_cached_stage(
             build_format,
             self._base_stage_expected_paths(build_format),
         )
 
-    def _base_stage_expected_paths(self, stage: str) -> list[Path]:
-        if stage == "variable":
-            output_dir = Path(self.runtime_context.output_variable)
-            return [
-                output_dir / f"{self.font_config.family_name_compact}[wght].ttf",
-                output_dir / f"{self.font_config.family_name_compact}-Italic[wght].ttf",
-            ]
-
-        if stage in {"ttf", "otf"}:
-            output_dir = Path(
-                self.runtime_context.output_ttf
-                if stage == "ttf"
-                else self.runtime_context.output_otf
-            )
-            return expected_static_font_paths(
-                output_dir,
-                self.font_config.family_name_compact,
-                self.target_styles,
-                f".{stage}",
-            )
-
-        if stage == "ttf-autohint":
-            return expected_static_font_paths(
-                self.runtime_context.output_ttf_hinted,
-                self.font_config.family_name_compact,
-                self.target_styles,
-            )
-
-        if stage == "woff2":
-            return expected_static_font_paths(
-                self.runtime_context.output_woff2,
-                self.font_config.family_name_compact,
-                self.target_styles,
-                ".woff2",
-            )
-
-        raise ValueError(f"Unknown base stage: {stage}")
+    def _base_stage_expected_paths(
+        self,
+        stage: str,
+        runtime_context: BuildRuntimeContext | None = None,
+    ) -> list[Path]:
+        return expected_base_stage_paths(
+            stage,
+            self.font_config,
+            runtime_context or self.runtime_context,
+            self.target_styles,
+        )
 
     def _validate_cached_stage(
         self,
@@ -620,25 +700,17 @@ class MapleBuildPipeline:
         )
 
     def _nf_stage_expected_paths(self) -> list[Path]:
-        upstream = "ttf-autohint" if self.font_config.use_hinted else "ttf"
-        symbol = self.font_config.get_nf_variant().symbol
-        return [
-            Path(self.runtime_context.output_nf)
-            / (
-                f"{self.font_config.family_name_compact}-{symbol}-"
-                f"{path.stem.rsplit('-', 1)[-1]}.ttf"
-            )
-            for path in self._base_stage_expected_paths(upstream)
-        ]
+        return expected_nf_stage_paths(
+            self.font_config,
+            self.runtime_context,
+            self.target_styles,
+        )
 
     def _nf_variable_stage_expected_paths(self) -> list[Path]:
-        output_dir = Path(self.runtime_context.output_nf_variable)
-        symbol = self.font_config.get_nf_variant().symbol
-        prefix = f"{self.font_config.family_name_compact}-{symbol}"
-        return [
-            output_dir / f"{prefix}[wght].ttf",
-            output_dir / f"{prefix}-Italic[wght].ttf",
-        ]
+        return expected_nf_variable_stage_paths(
+            self.font_config,
+            self.runtime_context,
+        )
 
     def _invalidate_recorded_stage(self, stage: str) -> None:
         self._cache_tracker.invalidate_recorded_stage(stage)
@@ -653,9 +725,9 @@ class MapleBuildPipeline:
 
     def should_build_hinted_ttf(
         self,
-        base_formats: tuple[Literal["variable", "ttf", "otf"], ...],
+        base_formats: tuple[BaseCompileFormat, ...],
     ) -> bool:
-        if not self.font_config.needs_hinted_ttf():
+        if not self.plan.build_autohint:
             return False
         if "ttf" in base_formats:
             return True
@@ -676,24 +748,35 @@ class MapleBuildPipeline:
             self._base_stage_expected_paths("ttf-autohint"),
         )
 
-    def reuse_base_output_cache(self) -> None:
-        regular_variable_path = Path(self.runtime_context.output_variable) / (
-            f"{self.font_config.family_name_compact}[wght].ttf"
-        )
-        if not regular_variable_path.exists():
-            raise FileNotFoundError(
-                f"Cached variable font not found: {regular_variable_path}"
-            )
-        self.runtime_context.resolved_vertical_metric = read_font_vertical_metric(
-            regular_variable_path
-        )
-        logger.debug("Reuse cached base font outputs")
+    def reuse_base_output_cache(
+        self,
+        runtime_context: BuildRuntimeContext | None = None,
+    ) -> None:
+        context = runtime_context or self.runtime_context
+        candidate_paths = [
+            *self._base_stage_expected_paths("variable", context),
+            *self._base_stage_expected_paths("ttf", context),
+            *self._base_stage_expected_paths("otf", context),
+            *self._base_stage_expected_paths("ttf-autohint", context),
+        ]
+        for candidate in candidate_paths:
+            if candidate.is_file():
+                self.runtime_context.resolved_vertical_metric = (
+                    read_font_vertical_metric(candidate)
+                )
+                if context is not self.runtime_context:
+                    context.resolved_vertical_metric = (
+                        self.runtime_context.resolved_vertical_metric
+                    )
+                logger.debug("Reuse cached base font outputs from %s", candidate)
+                return
+        logger.debug("Reuse cached downstream outputs without materialized base fonts")
 
     def should_build_woff2_outputs(
         self,
-        base_formats: tuple[Literal["variable", "ttf", "otf"], ...] = (),
+        base_formats: tuple[BaseCompileFormat, ...] = (),
     ) -> bool:
-        if not self.font_config.wants_format("woff2") or self.font_config.debug:
+        if not self.plan.build_woff2:
             return False
         if "ttf" in base_formats or not self.should_use_cache:
             return True
@@ -718,21 +801,7 @@ class MapleBuildPipeline:
         self.write_cache_record()
 
     def _requested_cache_stages(self) -> list[str]:
-        stages = ["variable"]
-        if self.font_config.wants_format("ttf"):
-            stages.append("ttf")
-            if self.font_config.needs_hinted_ttf():
-                stages.append("ttf-autohint")
-        if self.font_config.wants_format("otf") and not self.font_config.debug:
-            stages.append("otf")
-        if self.plan.build_woff2:
-            stages.append("woff2")
-        if self.plan.build_nerd_font:
-            stages.append("nf")
-        if self.plan.build_nerd_font_variable:
-            stages.append("nf-variable")
-        stages.extend(stage for stage, _entry, _locale in self._cjk_stage_targets())
-        return stages
+        return self.plan.requested_stages(self.font_config)
 
     def write_cache_record(self) -> None:
         self._cache_tracker.write_cache_record(

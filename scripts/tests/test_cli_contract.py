@@ -39,6 +39,8 @@ BUILD_OPTION_CONTRACT = {
     ("--least-styles",),
     ("--cache",),
     ("--archive",),
+    ("--googlefonts",),
+    ("--qa",),
     ("--nf", "--nerd-font"),
     ("--no-nf", "--no-nerd-font"),
     ("--nf-mono",),
@@ -85,6 +87,8 @@ VALID_BUILD_OPTION_CASES = (
     (["--least-styles"], "least_styles", True),
     (["--cache"], "cache", True),
     (["--archive"], "archive", True),
+    (["--googlefonts"], "googlefonts", True),
+    (["--qa"], "qa", True),
     (["--nf"], "nerd_font", True),
     (["--no-nf"], "nerd_font", False),
     (["--nf-mono"], "nf_mono", True),
@@ -206,20 +210,40 @@ class PublicCliContractTest(unittest.TestCase):
             "designspace",
             "release",
             "cjk",
-            "googlefonts",
             "publish",
         ):
             self.assertIn(command, result.stdout)
+        self.assertNotIn("googlefonts", result.stdout)
 
-    def test_googlefonts_command_contract_is_exposed(self) -> None:
-        result = self.run_cli("task.py", "googlefonts", "--help")
-
-        self.assertEqual(result.returncode, 0)
-        self.assertIn(
-            "usage: task.py googlefonts [-h] [--rebuild] [--qa]", result.stdout
+    def test_build_googlefonts_and_qa_dry_run_contract(self) -> None:
+        result = self.run_cli(
+            "build.py",
+            "--dry",
+            "--googlefonts",
+            "--qa",
+            "--normal",
+            extra_env={"GITHUB_ACTIONS": "true"},
         )
-        self.assertIn("--rebuild", result.stdout)
-        self.assertIn("--qa", result.stdout)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        resolved = json.loads(result.stdout)
+        self.assertEqual(resolved["behavior"]["formats"], ["variable", "ttf", "otf"])
+        self.assertTrue(resolved["behavior"]["googlefonts"])
+        self.assertTrue(resolved["behavior"]["qa"])
+        self.assertFalse(resolved["nerd_font"]["enable"])
+        self.assertFalse(resolved["feature"]["hinted"])
+        self.assertTrue(resolved["feature"]["normal"])
+
+    def test_build_googlefonts_rejects_conflicting_cli_flags(self) -> None:
+        for bad_args in (
+            ("--googlefonts", "--nf"),
+            ("--googlefonts", "--format", "ttf"),
+            ("--googlefonts", "--cjk", "cn"),
+            ("--googlefonts", "--hinted"),
+        ):
+            with self.subTest(bad_args=bad_args):
+                result = self.run_cli("build.py", "--dry", *bad_args)
+                self.assertNotEqual(result.returncode, 0)
 
     def test_invalid_build_argument_returns_argparse_error(self) -> None:
         result = self.run_cli("build.py", "--unknown-option")

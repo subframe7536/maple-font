@@ -137,7 +137,7 @@ def _add_build_arguments(parser: argparse.ArgumentParser) -> None:
         "--format",
         dest="formats",
         type=normalize_build_formats,
-        help="Select requested base output formats as a comma-separated list: ttf,otf,woff2; the variable base is always built",
+        help="Select requested output formats as a comma-separated list: variable,ttf,ttf-autohint,otf,woff2",
     )
     build_group.add_argument(
         "--ttf-only",
@@ -159,6 +159,16 @@ def _add_build_arguments(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help="Archive each existing non-JSON output directory with config and license",
     )
+    build_group.add_argument(
+        "--googlefonts",
+        action="store_true",
+        help="Select Google Fonts outputs (variable,ttf,otf) and normalization, disabling NF, CJK, WOFF2, and AutoHint",
+    )
+    build_group.add_argument(
+        "--qa",
+        action="store_true",
+        help="Run FontBakery Google Fonts QA on the built variable fonts and write fonts/report.md",
+    )
 
 
 def _add_nerd_font_arguments(parser: argparse.ArgumentParser) -> None:
@@ -170,7 +180,7 @@ def _add_nerd_font_arguments(parser: argparse.ArgumentParser) -> None:
         dest="nerd_font",
         default=None,
         action="store_true",
-        help="Build Nerd-Font version (default)",
+        help="Build Nerd-Font version",
     )
     nerd_font_enable_group.add_argument(
         "--no-nf",
@@ -178,7 +188,7 @@ def _add_nerd_font_arguments(parser: argparse.ArgumentParser) -> None:
         dest="nerd_font",
         default=None,
         action="store_false",
-        help="Do not build the Nerd-Font version",
+        help="Do not build the Nerd-Font version (default)",
     )
     nerd_font_group.add_argument(
         "--nf-mono",

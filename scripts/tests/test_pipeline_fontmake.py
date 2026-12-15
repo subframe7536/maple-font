@@ -97,6 +97,55 @@ class PipelineFontmakeTest(unittest.TestCase):
                     finally:
                         saved.close()
 
+    def test_canonical_source_fast_path_reuses_committed_designspace_and_preserves_internal_temp(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            font_config = make_font_config()
+            runtime_context = make_runtime_context(root)
+            runtime_context.src_dir = str(
+                Path(__file__).resolve().parents[2] / "sources"
+            )
+
+            internal_dir = (
+                Path(runtime_context.output_dir) / "temp" / "internal" / "TTF"
+            )
+            internal_dir.mkdir(parents=True)
+            marker = internal_dir / "keep.ttf"
+            marker.write_bytes(b"internal")
+
+            context = prepare_fontmake_sources(font_config, runtime_context)
+            self.assertTrue(marker.is_file())
+            self.assertEqual(
+                {Path(source.designspace_path).parent for source in context.sources},
+                {Path(runtime_context.src_dir).resolve()},
+            )
+            self.assertEqual(
+                {source.vertical_metric for source in context.sources},
+                {(1020, -300)},
+            )
+            self.assertFalse((context.temp_path / "prepared").exists())
+
+    def test_canonical_source_falls_back_when_feature_overrides_exist(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            font_config = make_font_config()
+            font_config.feature.normal = True
+            runtime_context = make_runtime_context(root)
+            runtime_context.src_dir = str(
+                Path(__file__).resolve().parents[2] / "sources"
+            )
+
+            context = prepare_fontmake_sources(font_config, runtime_context)
+            self.assertTrue((context.temp_path / "prepared").is_dir())
+            self.assertTrue(
+                all(
+                    Path(source.designspace_path).is_relative_to(context.temp_path)
+                    for source in context.sources
+                )
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

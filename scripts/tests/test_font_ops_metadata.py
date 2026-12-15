@@ -3,7 +3,6 @@ from __future__ import annotations
 import math
 import tempfile
 import unittest
-from argparse import Namespace
 from pathlib import Path
 from typing import Any, cast
 from unittest.mock import patch
@@ -40,19 +39,24 @@ from scripts.font_ops.glyph_transform import (
 )
 from scripts.font_ops.metadata import (
     OBLIQUE_BIT,
+    apply_unhinted_dropout_control,
     fix_italic_metadata,
     set_meta_table,
     sync_ribbi_style_metadata,
 )
-from scripts.font_ops.names import is_ribbi_bold
+from scripts.font_ops.names import (
+    is_ribbi_bold,
+    normalize_googlefonts_variable_names,
+    sync_head_font_revision,
+)
+from scripts.font_ops.opentype import (
+    add_ital_axis_to_stat,
+    add_weight_axis_values_to_stat,
+    normalize_googlefonts_stat,
+)
 from scripts.pipeline.cjk_outputs import _update_cjk_variable_names
 from scripts.pipeline.nerd_fonts import build_nf
-from scripts.task import googlefonts
-from scripts.task.googlefonts import (
-    DESIGN_LANGUAGES,
-    SUPPORTED_LANGUAGES,
-    apply_googlefonts_meta,
-)
+from scripts.pipeline.qa import run_googlefonts_qa
 from scripts.tests.cjk_font_fixtures import (
     build_test_font,
     glyph_coordinates,
@@ -1341,78 +1345,116 @@ class FontMetadataTest(unittest.TestCase):
                     finally:
                         reopened.close()
 
-    def test_googlefonts_meta_updates_googlefonts_outputs_only(self) -> None:
+    def test_googlefonts_variable_normalization_updates_tables_and_names(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            ttf_path = root / "MapleMono-Regular.ttf"
-            static_path = root / "MapleMono-Bold.ttf"
-            woff2_path = root / "MapleMono[wght].woff2"
-            debug_path = root / "MapleMonoDebug-Regular.ttf"
-            self._write_font(ttf_path, "Maple Mono", meta=("Old", "Old"))
-            self._write_font(static_path, "Maple Mono Bold")
-            self._write_font(woff2_path, "Maple Mono", flavor="woff2")
-            self._write_font(debug_path, "Maple Mono Debug")
-            debug_bytes = debug_path.read_bytes()
+            font_path = root / "MapleMono-Italic[wght].ttf"
+            font = build_test_font(font_path)
+            from fontTools.fontBuilder import FontBuilder
+            from fontTools.otlLib.builder import buildStatTable
+            from fontTools.pens.ttGlyphPen import TTGlyphPen
+            from fontTools.ttLib.tables._f_v_a_r import NamedInstance
 
-            updated = apply_googlefonts_meta((root,))
-
-            self.assertCountEqual(updated, (ttf_path, static_path, woff2_path))
-            self._assert_meta_table(ttf_path)
-            self._assert_meta_table(static_path)
-            self._assert_meta_table(woff2_path)
-            self.assertEqual(debug_path.read_bytes(), debug_bytes)
-
-    def test_googlefonts_run_applies_meta_after_successful_build(self) -> None:
-        with (
-            patch.object(googlefonts, "run_gftools_builder") as build,
-            patch.object(googlefonts, "apply_googlefonts_meta") as apply_meta,
-        ):
-            googlefonts.run(Namespace(rebuild=False, qa=False))
-
-        build.assert_called_once_with()
-        apply_meta.assert_called_once_with()
-
-    def _write_font(
-        self,
-        path: Path,
-        family_name: str,
-        *,
-        flavor: str | None = None,
-        meta: tuple[str, str] | None = None,
-    ) -> None:
-        source_path = path.with_suffix(".source.ttf")
-        font = build_test_font(source_path)
-        name_table = cast("Any", font["name"])
-        for record in list(name_table.names):
-            if record.nameID == 1:
-                name_table.setName(
-                    family_name,
-                    record.nameID,
-                    record.platformID,
-                    record.platEncID,
-                    record.langID,
-                )
-        if meta is not None:
-            set_meta_table(font, *meta)
-        if flavor is not None:
-            font.flavor = flavor
-        try:
-            font.save(path)
-        finally:
-            font.close()
-
-    def _assert_meta_table(self, path: Path) -> None:
-        font = load_font(path)
-        try:
-            self.assertEqual(
-                cast("MetaTable", font["meta"]).data,
+            fb = FontBuilder(1000, isTTF=True)
+            fb.setupGlyphOrder([".notdef"])
+            fb.setupCharacterMap({})
+            fb.setupGlyf({".notdef": TTGlyphPen(None).glyph()})
+            fb.setupHorizontalMetrics({".notdef": (600, 0)})
+            fb.setupHorizontalHeader(ascent=1020, descent=-300)
+            fb.setupNameTable(
                 {
-                    "dlng": DESIGN_LANGUAGES,
-                    "slng": SUPPORTED_LANGUAGES,
-                },
+                    "familyName": "Maple Mono",
+                    "styleName": "Italic",
+                    "uniqueFontIdentifier": "Maple Mono Italic",
+                    "fullName": "Maple Mono Italic",
+                    "psName": "MapleMono-Italic",
+                    "typographicFamily": "Maple Mono",
+                    "typographicSubfamily": "Italic",
+                }
             )
-        finally:
+            fb.setupOS2()
+            fb.setupPost()
+            fb.setupFvar([("wght", 100.0, 400.0, 800.0, "Weight")], [])
+            for name_id, style_label, weight_val, ps_id, ps_name in (
+                (260, "ThinItalic", 100.0, 261, "MapleMono-ThinItalic"),
+                (262, "Italic", 400.0, 263, "MapleMono-Italic"),
+                (264, "BoldItalic", 700.0, 265, "MapleMono-BoldItalic"),
+            ):
+                fb.font["name"].setName(style_label, name_id, 3, 1, 0x409)
+                fb.font["name"].setName(ps_name, ps_id, 3, 1, 0x409)
+                inst = NamedInstance()
+                inst.subfamilyNameID = name_id
+                inst.postscriptNameID = ps_id
+                inst.coordinates = {"wght": weight_val}
+                fb.font["fvar"].instances.append(inst)
+            buildStatTable(fb.font, [{"tag": "wght", "name": "Weight"}])
+            fb.save(font_path)
             font.close()
+
+            loaded = load_font(font_path)
+            try:
+                loaded["name"].setName("MapleMono-Italic", 25, 3, 1, 0x409)
+                add_weight_axis_values_to_stat(loaded, italic=True)
+                add_ital_axis_to_stat(loaded)
+                sync_head_font_revision(loaded, "8.004")
+                normalize_googlefonts_stat(loaded, italic=True)
+                normalize_googlefonts_variable_names(loaded, italic=True)
+                set_meta_table(loaded, "Latn", "Latn, Cyrl, Grek")
+                apply_unhinted_dropout_control(loaded)
+
+                self.assertAlmostEqual(
+                    loaded.table("head").fontRevision, 8.004, places=3
+                )
+                self.assertEqual(
+                    loaded["name"].getDebugName(25),
+                    "MapleMonoItalic",
+                )
+                self.assertIsNone(loaded["name"].getName(16, 3, 1, 0x409))
+                self.assertIsNone(loaded["name"].getName(17, 3, 1, 0x409))
+                instance_names = [
+                    loaded["name"].getDebugName(inst.subfamilyNameID)
+                    for inst in loaded["fvar"].instances
+                ]
+                self.assertEqual(
+                    instance_names, ["Thin Italic", "Italic", "Bold Italic"]
+                )
+                self.assertIn("prep", loaded)
+                self.assertIn("gasp", loaded)
+                self.assertEqual(
+                    cast("MetaTable", loaded["meta"]).data,
+                    {"dlng": "Latn", "slng": "Latn, Cyrl, Grek"},
+                )
+            finally:
+                loaded.close()
+
+    def test_run_googlefonts_qa_targets_expected_variable_fonts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            font_config = make_font_config()
+            runtime_context = make_runtime_context(root)
+            var_dir = Path(runtime_context.output_variable)
+            var_dir.mkdir(parents=True)
+            reg_path = var_dir / f"{font_config.family_name_compact}[wght].ttf"
+            ita_path = var_dir / f"{font_config.family_name_compact}-Italic[wght].ttf"
+            build_test_font(reg_path).close()
+            build_test_font(ita_path).close()
+
+            with patch("fontbakery.cli.main", return_value=0) as mock_fb:
+                report_path = run_googlefonts_qa(font_config, runtime_context)
+
+            mock_fb.assert_called_once_with()
+            self.assertEqual(
+                report_path,
+                Path(runtime_context.output_dir) / "report.md",
+            )
+
+    def test_run_googlefonts_qa_requires_existing_variable_fonts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            font_config = make_font_config()
+            runtime_context = make_runtime_context(root)
+            with self.assertRaises(FileNotFoundError):
+                run_googlefonts_qa(font_config, runtime_context)
 
     def test_cjk_geometry_transform_clears_stale_hints_and_preserves_unchanged_glyphs(
         self,

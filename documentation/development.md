@@ -25,13 +25,13 @@ uv run task.py nf
 uv run task.py designspace
 # Build preset CJK base fonts
 uv run task.py cjk --preset cn
-# Build Google Fonts assets
-uv run task.py googlefonts
+# Build Google Fonts assets and run QA
+uv run build.py --googlefonts --qa
 # Release (preview first with --dry)
 uv run task.py release --dry
 ```
 
-All `task.py` commands: `nf`, `fea`, `designspace`, `release`, `cjk`, `googlefonts`, `publish`. Run `uv run task.py <name> --help` for their options.
+All `task.py` commands: `nf`, `fea`, `designspace`, `release`, `cjk`, `publish`. Run `uv run task.py <name> --help` for their options.
 
 > [!WARNING]
 > `uv run task.py release` commits and pushes a version tag. Follow [Create a Maple Mono release](../scripts/maintenance.md#create-a-maple-mono-release) before running it.
