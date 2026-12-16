@@ -129,6 +129,7 @@ For more details, please check out `.fea` files in [features](../sources/feature
 - [v7.7] cv44: Alternative Italic _`f`_ with bottom bar
 - [v8.0] cv45: Alternative italic _`u`_ without tail
 - [v8.0] cv46: Alternative italic _`l`_ with left bottom bar, like consolas
+- [v8.0] cv47: Alternative italic _`f`_ in curly style
 <!-- CV-IT -->
 
 #### CN Only

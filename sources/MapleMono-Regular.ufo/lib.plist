@@ -832,10 +832,6 @@
       <string>eight.numr</string>
       <string>nine.numr</string>
       <string>zero.numr.zero</string>
-      <string>fraction</string>
-      <string>onehalf</string>
-      <string>onequarter</string>
-      <string>threequarters</string>
       <string>zeroinferior</string>
       <string>oneinferior</string>
       <string>twoinferior</string>
@@ -2647,6 +2643,52 @@
       <string>sigmalunatereversedsymbol</string>
       <string>sigmalunatedottedsymbol</string>
       <string>sigmalunatedottedreversedsymbol</string>
+      <string>uni239B</string>
+      <string>uni239C</string>
+      <string>uni239D</string>
+      <string>uni239E</string>
+      <string>uni239F</string>
+      <string>uni23A0</string>
+      <string>uni23A1</string>
+      <string>uni23A2</string>
+      <string>uni23A3</string>
+      <string>uni23A4</string>
+      <string>uni23A5</string>
+      <string>uni23A6</string>
+      <string>uni23A7</string>
+      <string>uni23A8</string>
+      <string>uni23A9</string>
+      <string>uni23AA</string>
+      <string>uni23AB</string>
+      <string>uni23AC</string>
+      <string>uni23AD</string>
+      <string>bracketsectionupleftlowerrightcurly</string>
+      <string>bracketsectionuprightlowerleftcurly</string>
+      <string>summationtop</string>
+      <string>summationbottom</string>
+      <string>integralextension</string>
+      <string>lineextensionhorizontal</string>
+      <string>integraltp</string>
+      <string>integralbt</string>
+      <string>fraction</string>
+      <string>onehalf</string>
+      <string>onequarter</string>
+      <string>threequarters</string>
+      <string>oneseventh</string>
+      <string>oneninth</string>
+      <string>onethird</string>
+      <string>twothirds</string>
+      <string>onefifth</string>
+      <string>twofifths</string>
+      <string>threefifths</string>
+      <string>fourfifths</string>
+      <string>onesixth</string>
+      <string>fivesixths</string>
+      <string>oneeighth</string>
+      <string>threeeighths</string>
+      <string>fiveeighths</string>
+      <string>seveneighths</string>
+      <string>onetenth</string>
     </array>
     <key>public.postscriptNames</key>
     <dict>
@@ -3464,6 +3506,10 @@
       <string>uni2045</string>
       <key>bracketrightwithquill</key>
       <string>uni2046</string>
+      <key>bracketsectionupleftlowerrightcurly</key>
+      <string>uni23B0</string>
+      <key>bracketsectionuprightlowerleftcurly</key>
+      <string>uni23B1</string>
       <key>brevebelowcomb.case</key>
       <string>uni032E.case</string>
       <key>brevecomb</key>
@@ -3884,6 +3930,8 @@
       <string>uni25C9</string>
       <key>fiveinferior</key>
       <string>uni2085</string>
+      <key>fivesixths</key>
+      <string>uni215A</string>
       <key>fivesuperior</key>
       <string>uni2075</string>
       <key>flagblack</key>
@@ -3908,6 +3956,8 @@
       <string>uni22A9</string>
       <key>four-gujarati</key>
       <string>uni0AEA</string>
+      <key>fourfifths</key>
+      <string>uni2158</string>
       <key>fourinferior</key>
       <string>uni2084</string>
       <key>foursuperior</key>
@@ -4108,6 +4158,8 @@
       <string>uni2232</string>
       <key>integraldbl</key>
       <string>uni222C</string>
+      <key>integralextension</key>
+      <string>uni23AE</string>
       <key>integralsurface</key>
       <string>uni222F</string>
       <key>integraltpl</key>
@@ -4266,6 +4318,8 @@
       <string>uni2276</string>
       <key>lessoverequal</key>
       <string>uni2266</string>
+      <key>lineextensionhorizontal</key>
+      <string>uni23AF</string>
       <key>linferior</key>
       <string>uni2097</string>
       <key>linferior.cv04</key>
@@ -4498,14 +4552,26 @@
       <string>uni1F64</string>
       <key>omicronasper</key>
       <string>uni1F41</string>
+      <key>onefifth</key>
+      <string>uni2155</string>
       <key>oneinferior</key>
       <string>uni2081</string>
       <key>oneinferior.cv04</key>
       <string>uni2081.cv04</string>
+      <key>oneninth</key>
+      <string>uni2151</string>
+      <key>oneseventh</key>
+      <string>uni2150</string>
+      <key>onesixth</key>
+      <string>uni2159</string>
       <key>onesuperior</key>
       <string>uni00B9</string>
       <key>onesuperior.cv04</key>
       <string>uni00B9.cv04</string>
+      <key>onetenth</key>
+      <string>uni2152</string>
+      <key>onethird</key>
+      <string>uni2153</string>
       <key>oogonek</key>
       <string>uni01EB</string>
       <key>oopen</key>
@@ -4880,8 +4946,12 @@
       <string>uni227F</string>
       <key>succeedsunderrelation</key>
       <string>uni22B1</string>
+      <key>summationbottom</key>
+      <string>uni23B3</string>
       <key>summationdoubleStruck</key>
       <string>uni2140</string>
+      <key>summationtop</key>
+      <string>uni23B2</string>
       <key>tackdown</key>
       <string>uni22A4</string>
       <key>tackleft</key>
@@ -4900,6 +4970,8 @@
       <string>uni0442.loclBGR</string>
       <key>threeTurned</key>
       <string>uni218B</string>
+      <key>threefifths</key>
+      <string>uni2157</string>
       <key>threeinferior</key>
       <string>uni2083</string>
       <key>threesuperior</key>
@@ -4942,10 +5014,14 @@
       <string>uni29C9</string>
       <key>twoTurned</key>
       <string>uni218A</string>
+      <key>twofifths</key>
+      <string>uni2156</string>
       <key>twoinferior</key>
       <string>uni2082</string>
       <key>twosuperior</key>
       <string>uni00B2</string>
+      <key>twothirds</key>
+      <string>uni2154</string>
       <key>u-cy</key>
       <string>uni0443</string>
       <key>u-cy.cv13</key>

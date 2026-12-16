@@ -31,6 +31,7 @@ from scripts.feature.cv import (
     cv44,
     cv45,
     cv46,
+    cv47,
     cv61,
     cv62,
     cv63,
@@ -62,7 +63,7 @@ cls_b = ast.Clazz("B", ["B", "b"])
 cls_c = ast.Clazz("C", ["C", "c"])
 cls_d = ast.Clazz("D", ["D", "d"])
 cls_e = ast.Clazz("E", ["E", "e"])
-cls_f = ast.Clazz("F", ["F", "f", "f.cv32"])
+cls_f = ast.Clazz("F", ["F", "f", "f.cv32", "f.cv47"])
 cls_g = ast.Clazz("G", ["G", "g", "g.cv38"])
 cls_h = ast.Clazz("H", ["H", "h"])
 cls_i = ast.Clazz("I", ["I", "i", "i.cv33", "i.cv39"])
@@ -175,6 +176,7 @@ def cv_list_italic(
             cv44.cv44_feat_italic,
             cv45.cv45_feat_italic,
             cv46.cv46_feat_italic,
+            cv47.cv47_feat_italic,
             cv61.cv61_feat,
             cv62.cv62_feat,
             cv63.cv63_feat,

@@ -29,6 +29,7 @@ def ss06_subst():
             ast.gly("ff"),
             ast.gly("ff", ".cv32"),
             ast.gly("ff", ".cv44"),
+            ast.gly("ff", ".cv47"),
             ast.gly("tt"),
         ],
         target_suffix=".ss06",

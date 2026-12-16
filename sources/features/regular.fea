@@ -2415,6 +2415,19 @@ feature cv46 {
 
 } cv46;
 
+feature cv47 {
+
+  cvParameters {
+    FeatUILabelNameID {
+      name "CV47: [Italic Only] Alternative italic f in curly style";
+    };
+  };
+
+  # Placeholder
+  sub EMquad by space;
+
+} cv47;
+
 feature cv61 {
 
   cvParameters {

@@ -12,7 +12,7 @@
 @C = [C c];
 @D = [D d];
 @E = [E e];
-@F = [F f f.cv32];
+@F = [F f f.cv32 f.cv47];
 @G = [G g g.cv38];
 @H = [H h];
 @I = [I i i.cv33 i.cv39];
@@ -2659,6 +2659,23 @@ feature cv46 {
 
 } cv46;
 
+feature cv47 {
+
+  cvParameters {
+    FeatUILabelNameID {
+      name "CV47: Alternative italic f in curly style";
+    };
+  };
+
+  sub f by f.cv47;
+  sub f_f.liga by f_f.liga.cv47;
+  sub f.cv32 by f.cv47;
+  sub f_f.liga.cv32 by f_f.liga.cv47;
+  sub f.cv44 by f.cv47;
+  sub f_f.liga.cv44 by f_f.liga.cv47;
+
+} cv47;
+
 feature cv61 {
 
   cvParameters {
@@ -3360,6 +3377,7 @@ feature ss06 {
   sub f_f.liga by f_f.liga.ss06;
   sub f_f.liga.cv32 by f_f.liga.cv32.ss06;
   sub f_f.liga.cv44 by f_f.liga.cv44.ss06;
+  sub f_f.liga.cv47 by f_f.liga.cv47.ss06;
   sub t_t.liga by t_t.liga.ss06;
 
 } ss06;
