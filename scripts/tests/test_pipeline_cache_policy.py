@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,7 +25,7 @@ if TYPE_CHECKING:
 
 class PipelineCachePolicyTest(unittest.TestCase):
     def test_nested_include_uses_entry_directory(self) -> None:
-        from scripts.pipeline.artifacts import collect_fea_tree_hashes
+        from scripts.pipeline.artifacts import fea_tree_times
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -34,9 +35,9 @@ class PipelineCachePolicyTest(unittest.TestCase):
             (root / "sub/a.fea").write_text("include(b.fea);")
             leaf = root / "b.fea"
             leaf.write_text("@Test = [A];")
-            before = collect_fea_tree_hashes(main, root)
-            leaf.write_text("@Test = [B];")
-            self.assertNotEqual(before, collect_fea_tree_hashes(main, root))
+            before = fea_tree_times(main, root)
+            os.utime(leaf, (1000000000, 1000000000))
+            self.assertNotEqual(before, fea_tree_times(main, root))
 
     def test_private_cjk_base_follows_hinting(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -76,7 +77,7 @@ class PipelineCachePolicyTest(unittest.TestCase):
             asset.write_bytes(b"first")
             cn = pipeline._stage_cache_identity("cn-variable")
             jp = pipeline._stage_cache_identity("jp-variable")
-            asset.write_bytes(b"second")
+            os.utime(asset, (1000000000, 1000000000))
             self.assertNotEqual(cn, pipeline._stage_cache_identity("cn-variable"))
             self.assertEqual(jp, pipeline._stage_cache_identity("jp-variable"))
 
@@ -163,7 +164,9 @@ class PipelineCachePolicyTest(unittest.TestCase):
         self.assertNotIn("ttf", pipeline._requested_cache_stages())
         self.assertNotIn("ttf-autohint", pipeline._requested_cache_stages())
 
-    def test_cache_identity_tracks_dimensions_but_not_runtime_controls(self) -> None:
+    def test_shared_inputs_track_designspace_mtime_but_not_runtime_controls(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             source_dir = tmp_path / "source"
@@ -197,17 +200,15 @@ class PipelineCachePolicyTest(unittest.TestCase):
             font_config.metrics.pool_size += 1
             unchanged = MapleBuildPipeline(font_config, runtime_context)
             self.assertTrue(unchanged._cache_matches_build())
-            unchanged_key = unchanged._stage_cache_identity("ttf")
+            before = designspace.stat().st_mtime_ns
 
             designspace.write_text(
                 designspace_text.replace("dimension-a", "dimension-b"),
                 encoding="utf-8",
             )
+            os.utime(designspace, ns=(before, before + 2_000_000_000))
             changed = MapleBuildPipeline(font_config, runtime_context)
-            self.assertNotEqual(
-                changed._stage_cache_identity("ttf"),
-                unchanged_key,
-            )
+            self.assertFalse(changed._cache_matches_build())
 
     def test_base_cache_identity_ignores_hinting_but_downstream_does_not(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -371,6 +372,15 @@ class PipelineCachePolicyTest(unittest.TestCase):
             both_config.behavior.formats = ["variable", "ttf"]
             both_pipeline = MapleBuildPipeline(both_config, runtime_context)
             self.assertEqual(both_pipeline.base_formats_to_build(), ())
+            data = json.loads(
+                (Path(runtime_context.output_root) / "build-cache.json").read_text()
+            )
+            self.assertEqual(data["base"]["config"]["width"], both_config.width)
+            self.assertNotIn("feature_freeze", json.dumps(data["stages"]))
+            both_config.feature.width = "slim"
+            changed = MapleBuildPipeline(both_config, runtime_context)
+            changed.write_build_config()
+            self.assertFalse(changed._cache_matches_build())
 
     def test_internal_woff2_cache_hit_skips_unexposed_ttf_rebuild(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

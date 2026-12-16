@@ -762,7 +762,7 @@ class MapleBuildPipeline:
     def write_build_config(self) -> None:
         write_json(
             Path(self.runtime_context.output_dir) / "build-config.json",
-            self.font_config.to_build_record(),
+            self._cache_tracker.build_record,
             indent=4,
             atomic=True,
         )

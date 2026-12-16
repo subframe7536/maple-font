@@ -14,7 +14,7 @@ Read this document with [`scripts/README.md`](../README.md), which defines packa
 | `BuildRuntimeContext` | `config/runtime.py` | Filesystem paths, resolved vertical metrics, and mutable upstream-output flags.                                                       |
 | `CJKBaseResolver`     | `cjk/resolver.py`   | Resolves and validates local/remote static or variable CJK bases before source rebuild fallback.                                      |
 | `BuildPlan`           | `pipeline/plan.py`  | Pure derived stage policy: explicit formats, target styles, public vs internal upstream dirs, NF/CJK/QA/archive selection.            |
-| Cache record          | `pipeline/cache.py` | Per-stage identities, exact output snapshots, and file digests persisted in `fonts/build-cache.json`.                      |
+| Cache record          | `pipeline/cache.py` | Per-stage identities, exact output snapshots, and modification times persisted in `fonts/build-cache.json`.                      |
 
 `BuildPlan` is derived once for a normal build. Dry-run resolves and prints the config/runtime view, then returns without creating one. Local dry-run stdout has two labeled JSON objects, while CI stdout is only the resolved config JSON; warnings are logged to stderr.
 
@@ -79,7 +79,7 @@ AutoHint consumes static TTFs (from `fonts/TTF/` or `fonts/temp/internal/TTF/`) 
 
 ## Cache lifecycle and failure state
 
-Caching is enabled by default. By default, `prepare_output_root` reads `fonts/build-cache.json` and preserves existing output files and valid stage records. It validates each stage using the recorded identity, exact relative output list, file existence, and content digest. Before rebuilding any missed stage, the pipeline removes that stage's stale record so partial failures cannot leave stale hits while untouched valid stage records remain reusable.
+Caching is enabled by default. `prepare_output_root` reads `fonts/build-cache.json` and preserves existing output files and valid stage records. It validates each stage using the recorded identity, exact relative output list, file existence, and modification time. Before rebuilding any missed stage, the pipeline removes that stage's stale record so partial failures cannot leave stale hits while untouched valid stage records remain reusable.
 
 Each requested stage is validated after its task log section starts, then reports `Cache hit` or `Cache miss` (`missing-cache-record`, `build-identity-mismatch`, `stage-identity-mismatch`, etc.).
 
@@ -95,6 +95,6 @@ Worker functions and job dataclasses stay at module scope so process spawning ca
 
 The scheduler walks `BuildPlan.dependencies` from requested outputs and stops at validated hits. Cache keys follow the same edges. A change to an AutoHint option therefore leaves plain TTF and WOFF2 reusable. Logs identify changed input groups and dependency keys. Private intermediates have separate snapshots under `fonts/.cache/<stage>/` and can be restored for later builds. The public manifest and ZIP files include only public outputs. The legacy `--cache` flag remains accepted.
 
-Each record stores readable JSON inputs and upstream keys. File contents, generated features and output snapshots retain digests to detect edits under unchanged names. An incompatible manifest is discarded as a whole. There is no manual cache version.
+The manifest stores shared inputs once under `base`, using the same resolved configuration as `build-config.json`. Stage records store local options, dependency keys and output paths mapped to modification times in nanoseconds. UFO directories track entry counts, latest timestamps and the sum of modification times. Use `--no-cache` after restoring files with preserved timestamps. An incompatible manifest is discarded as a whole. There is no manual cache version.
 
 Each compilation job runs a private gftools Builder recipe and executes the generated Ninja graph with one worker so that the pipeline controls overall parallelism. gftools invokes Fontmake internally. Static jobs instantiate the selected UFOs before conversion. Variable jobs retain all named instances.

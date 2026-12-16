@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import inspect
 import json
 import shutil
 from copy import deepcopy
@@ -10,17 +9,16 @@ from typing import TYPE_CHECKING, Any, Literal
 from scripts.cjk.assets import static_base_dir
 from scripts.cjk.cache import variable_paths
 from scripts.cjk.config import serialize_cjk_build_config
-from scripts.feature.compiler import generate_fea_string
-from scripts.pipeline import derived
 from scripts.pipeline.artifacts import (
     base_cache_identity,
-    collect_fea_tree_hashes,
-    module_files_digest,
+    fea_tree_times,
+    file_time,
+    module_times,
     package_version_map,
+    tree_times,
 )
 from scripts.pipeline.nerd_fonts import should_use_font_patcher
 from scripts.utils.files import write_json
-from scripts.utils.hashing import hash_bytes, hash_file, hash_files
 from scripts.utils.logging import TaskName, log_task, logger
 
 if TYPE_CHECKING:
@@ -81,10 +79,10 @@ def _valid_record(name: str, record: object) -> bool:
     snapshot = record["snapshot"]
     return (
         isinstance(snapshot, dict)
-        and set(snapshot) == {"files", "digest"}
-        and isinstance(snapshot["digest"], str)
-        and isinstance(snapshot["files"], list)
+        and set(snapshot) == {"files"}
+        and isinstance(snapshot["files"], dict)
         and bool(snapshot["files"])
+        and all(type(t) is int for t in snapshot["files"].values())
         and all(
             isinstance(f, str)
             and not Path(f).is_absolute()
@@ -98,24 +96,10 @@ def relative_cache_path(root: Path, path: Path) -> str:
     return path.resolve().relative_to(root.resolve()).as_posix()
 
 
-def stage_digest(root: Path, paths: list[Path]) -> str:
-    """Hash one stage from its ordered output file contents."""
-    files = {relative_cache_path(root, path): path for path in paths if path.is_file()}
-    return hash_files(files)
-
-
-def output_snapshot(
-    root: Path,
-    stage: str,
-    paths: list[Path],
-) -> dict[str, object]:
-    """Create one stage digest and its exact relative output path list."""
-    files = sorted(relative_cache_path(root, path) for path in paths if path.is_file())
-    digest = stage_digest(root, [root / relative for relative in files])
-    logger.debug(
-        "Cache stage: stage=%s, files=%s, digest=%s", stage, len(files), digest
-    )
-    return {"files": files, "digest": digest}
+def output_snapshot(root: Path, stage: str, paths: list[Path]) -> dict[str, object]:
+    files = {relative_cache_path(root, path): path.stat().st_mtime_ns for path in paths}
+    logger.debug("Cache stage: stage=%s, files=%s", stage, len(files))
+    return {"files": files}
 
 
 def read_cache_record(root: Path) -> dict[str, Any] | None:
@@ -130,7 +114,8 @@ def read_cache_record(root: Path) -> dict[str, Any] | None:
         return None
     if (
         not isinstance(data, dict)
-        or set(data) != {"stages"}
+        or set(data) != {"base", "stages"}
+        or not isinstance(data["base"], dict)
         or not isinstance(data["stages"], dict)
         or not all(_valid_record(k, v) for k, v in data["stages"].items())
     ):
@@ -166,8 +151,7 @@ def validated_stage_record(
         logger.info("Cache miss: stage=%s, reason=invalid-record", stage)
         return None
     files = snapshot.get("files")
-    digest = snapshot.get("digest")
-    if not isinstance(files, list) or not all(isinstance(item, str) for item in files):
+    if not isinstance(files, dict) or not all(isinstance(item, str) for item in files):
         logger.info("Cache miss: stage=%s, reason=invalid-record", stage)
         return None
     expected = {relative_cache_path(root, path) for path in expected_paths}
@@ -177,8 +161,8 @@ def validated_stage_record(
     if any(not path.is_file() or path.stat().st_size == 0 for path in expected_paths):
         logger.info("Cache miss: stage=%s, reason=missing-output", stage)
         return None
-    if not isinstance(digest, str) or digest != stage_digest(root, expected_paths):
-        logger.info("Cache miss: stage=%s, reason=stage-digest-mismatch", stage)
+    if snapshot != output_snapshot(root, stage, expected_paths):
+        logger.info("Cache miss: stage=%s, reason=output-time-changed", stage)
         return None
     logger.info("Cache hit: stage=%s", stage)
     return deepcopy(stage_record)
@@ -194,6 +178,7 @@ class StageCacheTracker:
         plan: BuildPlan,
     ) -> None:
         self.font_config = font_config
+        self.build_record = font_config.to_build_record()
         self.runtime_context = runtime_context
         self.plan = plan
         self.should_use_cache = font_config.cache
@@ -212,7 +197,19 @@ class StageCacheTracker:
 
         self._cache_identity_checked = True
         self._cache_record = read_cache_record(Path(self.runtime_context.output_root))
-        if not self._cache_record:
+        if (
+            not self._cache_record
+            or self._cache_record["base"] != self.current_build_identity()
+        ):
+            if self._cache_record:
+                previous = self._cache_record["base"]
+                fields = [
+                    name
+                    for name, value in self.current_build_identity().items()
+                    if previous.get(name) != value
+                ]
+                logger.info("Cache miss: shared inputs changed (%s)", ", ".join(fields))
+            self._cache_record = None
             self._cache_identity_valid = False
         return self._cache_identity_valid
 
@@ -221,7 +218,9 @@ class StageCacheTracker:
             self._build_identity = base_cache_identity(
                 self.font_config,
                 self.runtime_context,
+                self.build_record,
             )
+            self._build_identity = json.loads(json.dumps(self._build_identity))
         return self._build_identity
 
     def log_cache_reuse(
@@ -329,7 +328,7 @@ class StageCacheTracker:
             return False
         snapshot = stage_record.get("snapshot")
         files = snapshot.get("files") if isinstance(snapshot, dict) else None
-        if not isinstance(files, list) or not files:
+        if not isinstance(files, dict) or not files:
             logger.info("Cache miss: stage=%s, reason=missing-output", stage)
             return False
         if stage in {"nf", "nf-variable"}:
@@ -402,16 +401,21 @@ class StageCacheTracker:
             "key": self.stage_cache_identity(stage),
             "snapshot": output_snapshot(root, stage, copies),
         }
-        write_cache_record(root, {"stages": {stage: record}})
+        write_cache_record(
+            root, {"base": self.current_build_identity(), "stages": {stage: record}}
+        )
 
     def restore_internal(self, stage: str, paths: list[Path]) -> bool:
         root = self.internal_root(stage)
         if not self.should_use_cache or not root.is_dir():
             return False
         copies = [root / path.name for path in paths]
+        record = read_cache_record(root)
+        if not record or record["base"] != self.current_build_identity():
+            return False
         if not validated_stage_record(
             root,
-            read_cache_record(root),
+            record,
             stage,
             self.stage_cache_identity(stage),
             copies,
@@ -460,7 +464,7 @@ class StageCacheTracker:
         src_dir = Path(self.runtime_context.src_dir)
         variant = self.font_config.get_nf_variant()
         asset = variant.base_path(src_dir)
-        base_assets = {asset.name: hash_file(asset) if asset.is_file() else "missing"}
+        base_assets = {asset.name: file_time(asset) if asset.is_file() else "missing"}
         use_patcher = should_use_font_patcher(self.font_config)
         patcher_script = src_dir.parent / "FontPatcher" / "font-patcher"
         return {
@@ -468,11 +472,11 @@ class StageCacheTracker:
             "use_font_patcher": use_patcher,
             "base_assets": base_assets,
             "font_patcher": (
-                hash_file(patcher_script)
+                file_time(patcher_script)
                 if use_patcher and patcher_script.is_file()
                 else None
             ),
-            "transforms": module_files_digest(
+            "transforms": module_times(
                 ("font_ops/nerd_font.py", "pipeline/nerd_fonts.py")
             ),
         }
@@ -482,51 +486,24 @@ class StageCacheTracker:
         if self.font_config.apply_fea_file:
             return {
                 "mode": "file",
-                "regular": collect_fea_tree_hashes(
+                "regular": fea_tree_times(
                     Path(self.runtime_context.feature_file_path(False, True)),
                     source_dir,
                 ),
-                "italic": collect_fea_tree_hashes(
+                "italic": fea_tree_times(
                     Path(self.runtime_context.feature_file_path(True, True)),
                     source_dir,
                 ),
             }
 
-        remove_italic_calt = self.font_config.feature_freeze["cv35"].upper().startswith(
-            "ENABLE"
-        ) and not self.font_config.feature_freeze["cv46"].upper().startswith("ENABLE")
-        return {
-            "mode": "generated",
-            "regular": hash_bytes(
-                generate_fea_string(
-                    is_italic=False,
-                    is_cn=True,
-                    is_normal=self.font_config.feature.normal,
-                    is_calt=True,
-                    enable_infinite=self.font_config.infinite_arrow,
-                    enable_tag=not self.font_config.remove_tag_liga,
-                    remove_italic_calt=remove_italic_calt,
-                ).encode("utf-8")
-            ),
-            "italic": hash_bytes(
-                generate_fea_string(
-                    is_italic=True,
-                    is_cn=True,
-                    is_normal=self.font_config.feature.normal,
-                    is_calt=True,
-                    enable_infinite=self.font_config.infinite_arrow,
-                    enable_tag=not self.font_config.remove_tag_liga,
-                    remove_italic_calt=remove_italic_calt,
-                ).encode("utf-8")
-            ),
-        }
+        return {"mode": "generated"}
 
     def stage_cache_identity(
         self,
         stage: str,
         cjk_targets: list[tuple[str, ResolvedCJKBuildEntry, str]] | None = None,
     ) -> dict[str, Any]:
-        record = self.font_config.to_dict()
+        record = self.build_record
         dependencies = {
             name: self.stage_cache_identity(name, cjk_targets)
             for name in self.plan.dependencies(self.font_config, stage, cjk_targets)
@@ -536,7 +513,6 @@ class StageCacheTracker:
         )
         if stage in {"variable", "ttf", "otf"}:
             inputs: dict[str, object] = {
-                "base": self.current_build_identity(),
                 "target_styles": target_styles,
             }
             if stage == "variable":
@@ -545,40 +521,28 @@ class StageCacheTracker:
             inputs = {
                 "ttfautohint_param": self.font_config.ttfautohint_param,
                 "target_styles": target_styles,
-                "implementation": [
-                    hash_bytes(inspect.getsource(func).encode())
-                    for func in (
-                        derived.MonoAutohintJob,
-                        derived.build_mono_autohint,
-                        derived.build_mono_autohint_job,
-                        derived.build_base_fonts,
-                    )
-                ],
-                "transforms": module_files_digest(("font_ops/hinting.py",)),
+                "transforms": module_times(
+                    ("font_ops/hinting.py", "pipeline/derived.py")
+                ),
                 "versions": package_version_map(("ttfautohint-py",)),
             }
         elif stage == "woff2":
             inputs = {
-                "implementation": hash_bytes(
-                    inspect.getsource(derived.build_woff2_fonts).encode()
-                ),
                 "target_styles": target_styles,
-                "transforms": module_files_digest(("font_ops/conversion.py",)),
+                "transforms": module_times(
+                    ("font_ops/conversion.py", "pipeline/derived.py")
+                ),
                 "versions": package_version_map(("fontTools", "brotli")),
             }
         elif stage == "nf":
             inputs = {
                 "nerd_font": record.get("nerd_font"),
-                "width": self.font_config.width,
-                "line_height": self.font_config.line_height,
                 "target_styles": target_styles,
                 "assets": self._nf_asset_identity(),
             }
         elif stage == "nf-variable":
             inputs = {
                 "nerd_font": record.get("nerd_font"),
-                "width": self.font_config.width,
-                "line_height": self.font_config.line_height,
                 "assets": self._nf_asset_identity(),
             }
         elif self.plan.cjk_mode and (
@@ -609,18 +573,11 @@ class StageCacheTracker:
                     f"{self.font_config.get_nf_variant().directory_name}-"
                 )
                 cjk_source_path = Path(entry.build_config.source.path)
-                if cjk_source_path.is_file():
-                    cjk_source_digest: object = hash_file(cjk_source_path)
-                elif cjk_source_path.is_dir():
-                    cjk_source_digest = hash_files(
-                        {
-                            path.relative_to(cjk_source_path).as_posix(): path
-                            for path in sorted(cjk_source_path.rglob("*"))
-                            if path.is_file()
-                        }
-                    )
-                else:
-                    cjk_source_digest = "missing"
+                source_time = (
+                    tree_times(cjk_source_path)
+                    if cjk_source_path.is_dir()
+                    else file_time(cjk_source_path)
+                )
                 inputs = {
                     "entry": serialize_cjk_build_config(entry.build_config),
                     "common_options": entry.common_options.to_dict(),
@@ -633,15 +590,15 @@ class StageCacheTracker:
                     if self.plan.cjk_mode == "static"
                     and entry.common_options.use_hinted
                     else None,
-                    "source": cjk_source_digest,
+                    "source": source_time,
                     "bases": {
-                        path.name: hash_file(path) if path.is_file() else "missing"
+                        path.name: file_time(path) if path.is_file() else "missing"
                         for path in assets
                     },
                     "nf_assets": self._nf_asset_identity() if include_nf else None,
                     "nf_config": record.get("nerd_font") if include_nf else None,
                     "features": self._cjk_feature_identity(),
-                    "transforms": module_files_digest(
+                    "transforms": module_times(
                         (
                             "cjk/static.py",
                             "cjk/variable.py",
@@ -699,6 +656,7 @@ class StageCacheTracker:
             if validated_record is not None:
                 stages[stage] = validated_record
         record: dict[str, Any] = {
+            "base": self.current_build_identity(),
             "stages": stages,
         }
         write_cache_record(root, record)

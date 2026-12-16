@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.pipeline.artifacts import _feature_fingerprint
+from scripts.pipeline.artifacts import tree_times
 from scripts.pipeline.cache import stage_identity
 from scripts.utils.hashing import (
     hash_bytes,
@@ -112,18 +112,15 @@ class HashingTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "regular file"):
                 hash_file(root)
 
-    def test_feature_fingerprint_does_not_include_file_names(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            features = root / "features"
-            features.mkdir()
-            feature = features / "a.fea"
-            feature.write_text("feature liga { } liga;", encoding="utf-8")
-            first = _feature_fingerprint(root)
-
-            feature.rename(features / "renamed.fea")
-
-            self.assertEqual(first, _feature_fingerprint(root))
+    def test_tree_times_detect_changes_to_older_children(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            child = root / "A.glif"
+            child.touch()
+            os.utime(child, (1000000000, 1000000000))
+            first = tree_times(root)
+            os.utime(child, (1000000010, 1000000010))
+            self.assertNotEqual(first, tree_times(root))
 
     def test_stage_identity_is_order_independent_and_upstream_sensitive(self) -> None:
         first = stage_identity(

@@ -70,8 +70,8 @@ Everything under `fonts/` is generated output. Change sources, configuration, or
 
 ## Cache contract
 
-The main cache is enabled by default and lives at `fonts/build-cache.json`. A cache hit requires the recorded stage identity, exact expected output paths, file existence, and file digest to match. A stage miss invalidates that stage's record before rebuilding while preserving untouched valid stage records (so switching `--format` or adding CJK profiles does not discard valid cached stages).
+The main cache is enabled by default and lives at `fonts/build-cache.json`. A cache hit requires the recorded stage identity, exact expected output paths, file existence, and modification time to match. A stage miss invalidates that stage's record before rebuilding while preserving untouched valid stage records (so switching `--format` or adding CJK profiles does not discard valid cached stages).
 
-Stage identities capture the related resolved configuration, target styles, regular and italic Designspace/UFO inputs, generated feature files and includes, relevant transform/compiler module fingerprints, key tool versions (`fonttools`, `ufo2ft`, `gftools`, `fontmake`, `ttfautohint`), Nerd Font/CJK base asset fingerprints, and upstream stage identities. `qa` does not affect build artifact cache identities, allowing `--qa` to reuse valid Variable outputs and still run QA checks.
+Stage identities capture the related resolved configuration, target styles, regular and italic Designspace/UFO inputs, generated feature files and includes, relevant transform/compiler module timestamps, key tool versions (`fonttools`, `ufo2ft`, `gftools`, `fontmake`, `ttfautohint`), Nerd Font/CJK base asset timestamps, and upstream stage identities. `qa` does not affect build artifact cache identities, allowing `--qa` to reuse valid Variable outputs and still run QA checks.
 
 The CJK base cache under `sources/cjk/` is separate. `build.py --no-cache` forces a rebuild of final outputs under `fonts/`; `cjk.clean_cache` controls reuse of CJK variable or source fallback work, but it does not delete files and does not bypass a valid static directory digest.

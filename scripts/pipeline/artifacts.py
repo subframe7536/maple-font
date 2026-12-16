@@ -9,9 +9,6 @@ from typing import TYPE_CHECKING, Any, Literal
 from fontTools.designspaceLib import DesignSpaceDocument
 from fontTools.feaLib.lexer import Lexer
 
-from scripts.feature.compiler import generate_fea_string
-from scripts.utils.hashing import hash_bytes, hash_file, hash_files, hash_json
-
 if TYPE_CHECKING:
     from scripts.config.base import ResolvedConfig
     from scripts.config.runtime import BuildRuntimeContext
@@ -255,16 +252,33 @@ def package_version_map(packages: tuple[str, ...]) -> dict[str, str]:
     return {package: _package_version(package) for package in packages}
 
 
-def module_files_digest(relative_paths: tuple[str, ...]) -> dict[str, str]:
-    hashes: dict[str, str] = {}
-    for rel_path in sorted(relative_paths):
-        candidate = _SCRIPTS_DIR / rel_path
-        hashes[rel_path] = hash_file(candidate) if candidate.is_file() else "missing"
-    return hashes
+def file_time(path: Path) -> int | None:
+    try:
+        return path.stat().st_mtime_ns
+    except FileNotFoundError:
+        return None
 
 
-def collect_fea_tree_hashes(entry_path: Path, root: Path) -> dict[str, str]:
-    hashes: dict[str, str] = {}
+def tree_times(root: Path, pattern: str = "*") -> dict[str, int] | None:
+    """Track directory edits and edits to older children without reading their data."""
+    if not root.is_dir():
+        return None
+    times = [path.stat().st_mtime_ns for path in root.rglob(pattern)]
+    if pattern == "*":
+        times.append(root.stat().st_mtime_ns)
+    return {
+        "count": len(times),
+        "latest_ns": max(times, default=0),
+        "total_ns": sum(times),
+    }
+
+
+def module_times(relative_paths: tuple[str, ...]) -> dict[str, int | None]:
+    return {name: file_time(_SCRIPTS_DIR / name) for name in relative_paths}
+
+
+def fea_tree_times(entry_path: Path, root: Path) -> dict[str, int | None]:
+    times: dict[str, int | None] = {}
     visited: set[Path] = set()
     stack = [entry_path]
     while stack:
@@ -278,31 +292,24 @@ def collect_fea_tree_hashes(entry_path: Path, root: Path) -> dict[str, str]:
         except ValueError:
             key = current.as_posix()
         if not current.is_file():
-            hashes[key] = "missing"
+            times[key] = None
             continue
         text = current.read_text(encoding="utf-8")
-        hashes[key] = hash_bytes(text.encode("utf-8"))
+        times[key] = file_time(current)
         for kind, token, _ in Lexer(text, str(current)):
             if kind == Lexer.FILENAME:
                 stack.append(entry_path.parent / str(token))
-    return dict(sorted(hashes.items()))
+    return dict(sorted(times.items()))
 
 
 def _sources_identity(source_dir: Path) -> dict[str, object]:
-    dimensions_map: dict[str, object] = {}
-    designspace_hashes: dict[str, str] = {}
-    ufo_hashes: dict[str, str] = {}
-
-    for path in sorted(source_dir.glob("*.designspace")):
+    sources: dict[str, object] = {}
+    for name in ("MapleMono.designspace", "MapleMono-Italic.designspace"):
+        path = source_dir / name
+        sources[name] = file_time(path)
+        if not path.is_file():
+            continue
         document = DesignSpaceDocument.fromfile(path)
-        dimensions = document.lib.get("GSDimensionPlugin.Dimensions")
-        if not isinstance(dimensions, dict) or not dimensions:
-            raise ValueError(
-                "Designspace is missing GSDimensionPlugin.Dimensions: "
-                f"{path}. Run `uv run task.py designspace`."
-            )
-        dimensions_map[path.name] = dimensions
-        designspace_hashes[path.name] = hash_file(path)
         for source in document.sources:
             ufo_path = (
                 Path(source.path)
@@ -312,30 +319,8 @@ def _sources_identity(source_dir: Path) -> dict[str, object]:
             if ufo_path is None:
                 continue
             rel_ufo = source.filename or ufo_path.name
-            if not ufo_path.is_dir():
-                ufo_hashes[f"{rel_ufo}:missing"] = "missing"
-                continue
-            ufo_hashes[rel_ufo] = hash_json(
-                {
-                    file_path.relative_to(ufo_path).as_posix(): hash_file(file_path)
-                    for file_path in ufo_path.rglob("*")
-                    if file_path.is_file()
-                }
-            )
-
-    if set(dimensions_map) != {
-        "MapleMono.designspace",
-        "MapleMono-Italic.designspace",
-    }:
-        raise ValueError(
-            "Expected regular and italic Maple Mono designspaces with "
-            "GSDimensionPlugin.Dimensions"
-        )
-    return {
-        "dimensions": dimensions_map,
-        "designspace": designspace_hashes,
-        "ufo": ufo_hashes,
-    }
+            sources[rel_ufo] = tree_times(ufo_path)
+    return sources
 
 
 def _base_feature_identity(
@@ -344,89 +329,40 @@ def _base_feature_identity(
 ) -> dict[str, object]:
     source_dir = Path(runtime_context.src_dir)
     if font_config.apply_fea_file:
-        regular = collect_fea_tree_hashes(
+        regular = fea_tree_times(
             Path(runtime_context.feature_file_path(False, False)),
             source_dir,
         )
-        italic = collect_fea_tree_hashes(
+        italic = fea_tree_times(
             Path(runtime_context.feature_file_path(True, False)),
             source_dir,
         )
         return {"mode": "file", "regular": regular, "italic": italic}
 
-    remove_italic_calt = font_config.feature_freeze["cv35"].upper().startswith(
-        "ENABLE"
-    ) and not font_config.feature_freeze["cv46"].upper().startswith("ENABLE")
-    return {
-        "mode": "generated",
-        "regular": hash_bytes(
-            generate_fea_string(
-                is_italic=False,
-                is_cn=False,
-                is_normal=font_config.feature.normal,
-                is_calt=True,
-                enable_infinite=font_config.infinite_arrow,
-                enable_tag=not font_config.remove_tag_liga,
-                remove_italic_calt=remove_italic_calt,
-            ).encode("utf-8")
-        ),
-        "italic": hash_bytes(
-            generate_fea_string(
-                is_italic=True,
-                is_cn=False,
-                is_normal=font_config.feature.normal,
-                is_calt=True,
-                enable_infinite=font_config.infinite_arrow,
-                enable_tag=not font_config.remove_tag_liga,
-                remove_italic_calt=remove_italic_calt,
-            ).encode("utf-8")
-        ),
-    }
-
-
-def _feature_fingerprint(source_dir: Path) -> str:
-    root = Path(source_dir)
-    files = {
-        path.relative_to(root).as_posix(): path
-        for path in (root / "features").glob("*.fea")
-    }
-    return hash_files(files)
+    return {"generator": tree_times(_SCRIPTS_DIR / "feature", "*.py")}
 
 
 def base_cache_identity(
     font_config: ResolvedConfig,
     runtime_context: BuildRuntimeContext,
+    build_record: dict[str, Any],
 ) -> dict[str, Any]:
-    record = font_config.to_dict()
-    record.pop("nerd_font", None)
-    record.pop("cjk", None)
-    behavior = record.get("behavior")
-    if isinstance(behavior, dict):
-        for key in (
-            "debug",
-            "least_styles",
-            "formats",
-            "archive",
-            "cache",
-            "qa",
-            "cjk_output_format",
-            "use_cjk_both",
-        ):
-            behavior.pop(key, None)
-    feature = record.get("feature")
-    if isinstance(feature, dict):
-        # Hinting is applied after the base Variable/TTF/OTF stages. It belongs
-        # to the downstream ttf-autohint and NF identities, not the base font.
-        feature.pop("hinted", None)
-    metrics = record.get("metrics")
-    if isinstance(metrics, dict):
-        for key in ("pool_size", "github_mirror", "ttfautohint_param"):
-            metrics.pop(key, None)
+    record = {
+        k: v
+        for k, v in build_record.items()
+        if k not in {"formats", "use_hinted", "nerd_font", "cjk", "cjk_format"}
+    }
     return {
         "config": record,
+        "googlefonts": font_config.googlefonts,
+        "normal": font_config.feature.normal,
+        "legacy_thin": font_config.legacy_thin_weight_class,
+        "vertical_metric": list(font_config.vertical_metric),
+        "glyph_width": font_config.glyph_width,
+        "version_str": font_config.version_str,
         "sources": _sources_identity(Path(runtime_context.src_dir)),
         "features": _base_feature_identity(font_config, runtime_context),
-        "transforms": module_files_digest(_BASE_TRANSFORM_FILES),
+        "transforms": module_times(_BASE_TRANSFORM_FILES),
         "versions": package_version_map(_COMPILER_PACKAGES),
     }
 
