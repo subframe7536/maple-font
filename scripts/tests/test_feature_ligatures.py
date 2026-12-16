@@ -12,6 +12,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from scripts.feature import ast
 from scripts.feature.calt import equal_arrow, hyphen_arrow
 from scripts.feature.calt._infinite_utils import InfiniteOptions
+from scripts.feature.calt.whitespace import colon as colon_lookup
 from scripts.feature.cv import cv01
 from scripts.feature.ss import ss08
 
@@ -36,6 +37,10 @@ class InfiniteLigaturePriorityTest(unittest.TestCase):
         (">->", "greater_hyphen_greater.liga"),
         ("<-|", "less_hyphen_bar.liga"),
         ("|->", "bar_hyphen_greater.liga"),
+        (":=", "colon_equal.liga"),
+        ("=:", "equal_colon.liga"),
+        (":=:", "colon_equal_colon.liga"),
+        ("=:=", "equal_colon_equal.liga"),
     )
     punctuation_cases = (
         ("(<=>)", "less_equal_greater.liga"),
@@ -45,6 +50,9 @@ class InfiniteLigaturePriorityTest(unittest.TestCase):
         ("(<->)", "less_hyphen_greater.liga"),
         ("[-->]", "hyphen_hyphen_greater.liga"),
         ("{|->}", "bar_hyphen_greater.liga"),
+        ("(:=)", "colon_equal.liga"),
+        ("(=:=)", "equal_colon_equal.liga"),
+        ("{:=}", "colon_equal.liga"),
     )
 
     @classmethod
@@ -55,6 +63,7 @@ class InfiniteLigaturePriorityTest(unittest.TestCase):
     def _build_font_data() -> bytes:
         cls_var = ast.Clazz("Var", ["A"])
         lookups = [
+            *colon_lookup.get_lookup(),
             *equal_arrow.get_lookup(cls_var, InfiniteOptions(enabled=True)),
             *hyphen_arrow.get_lookup(cls_var, InfiniteOptions(enabled=True)),
         ]
@@ -85,6 +94,7 @@ class InfiniteLigaturePriorityTest(unittest.TestCase):
             ord("/"): "slash",
             ord("+"): "plus",
             ord("#"): "numbersign",
+            ord(":"): "colon",
         }
         glyph_order = [
             ".notdef",
@@ -182,6 +192,27 @@ class InfiniteLigaturePriorityTest(unittest.TestCase):
                 "hyphen.end.seq",
             ],
             "->>": ["hyphen.sta.seq", "greater_hyphen.end.seq", "greater"],
+        }
+
+        for text, expected_glyphs in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(self._shape(text), expected_glyphs)
+
+    def test_long_colon_equal_chains_keep_dynamic_expansion(self) -> None:
+        cases = {
+            ":=:==": [
+                "colon.case",
+                "equal",
+                "colon.case",
+                "equal.sta.seq",
+                "equal.end.seq",
+            ],
+            "==:=": [
+                "equal.sta.seq",
+                "equal.end.seq",
+                "colon.case",
+                "equal",
+            ],
         }
 
         for text, expected_glyphs in cases.items():
