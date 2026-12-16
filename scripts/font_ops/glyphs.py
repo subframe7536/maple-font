@@ -94,6 +94,17 @@ def _compiler_args(job: FontmakeBranchJob) -> str:
     return " ".join(args)
 
 
+def _use_windows_module_launcher(graph: Path, executable: str) -> None:
+    """Bypass uv console launchers in the Windows rules emitted by gftools."""
+    # Ninja wraps long commands with a dollar sign and a newline between words.
+    command = re.compile(r"\bcmd (?:\$\n +)?/c (?:\$\n +)?fontmake(?= )")
+    python = subprocess.list2cmdline([executable]).replace("$", "$$")
+    text = graph.read_text(encoding="utf-8")
+    updated = command.sub(lambda _: f"{python} -m fontmake", text)
+    if updated != text:
+        graph.write_text(updated, encoding="utf-8", newline="\n")
+
+
 def _compile_fontmake_branch(job: FontmakeBranchJob) -> None:
     """Run a gftools recipe in its own directory so Ninja and instance UFOs stay private."""
     set_log_task(job.output)
@@ -159,12 +170,20 @@ def _compile_fontmake_branch(job: FontmakeBranchJob) -> None:
         env["PATH"] = os.pathsep.join(
             [str(Path(sys.executable).parent), env.get("PATH", "")]
         )
+        env["PYTHONUTF8"] = "1"
         for command in (
             [sys.executable, "-m", "gftools.builder", "--no-ninja", "config.yaml"],
-            ["ninja", "-j1"],
+            [sys.executable, "-m", "ninja", "-j1"],
         ):
+            if os.name == "nt" and command[2] == "ninja":
+                _use_windows_module_launcher(root / "build.ninja", sys.executable)
             result = subprocess.run(
-                command, cwd=root, env=env, capture_output=True, text=True
+                command,
+                cwd=root,
+                env=env,
+                capture_output=True,
+                encoding="utf-8",
+                errors="replace",
             )
             if result.returncode:
                 raise RuntimeError(

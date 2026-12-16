@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,7 +8,11 @@ from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock, patch
 
 from scripts.font_ops.fonttools import load_font
-from scripts.font_ops.glyphs import FontmakeBranchJob, _compile_fontmake_branch
+from scripts.font_ops.glyphs import (
+    FontmakeBranchJob,
+    _compile_fontmake_branch,
+    _use_windows_module_launcher,
+)
 from scripts.pipeline.fontmake import (
     PreparedFontmakeSource,
     postprocess_static_font,
@@ -24,6 +29,29 @@ if TYPE_CHECKING:
 
 
 class PipelineFontmakeTest(unittest.TestCase):
+    def test_windows_gftools_rules_skip_console_launchers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            graph = Path(tmp) / "build.ninja"
+            graph.write_text(
+                "  command = python -m gftools.builder.jobrunner cmd /c fontmake -i $name\n"
+                "  command = python -m gftools.builder.jobrunner cmd $\n    /c fontmake -o ttf $in\n"
+                "  command = python -m gftools.builder.jobrunner cmd /c $\n    fontmake -o variable $in\n"
+                "  command = cmd /c copy $in $out\n",
+                encoding="utf-8",
+            )
+            _use_windows_module_launcher(
+                graph, r"E:\Maple Mono\.venv\Scripts\python.exe"
+            )
+            text = graph.read_text(encoding="utf-8")
+            self.assertEqual(
+                text.count(
+                    r'jobrunner "E:\Maple Mono\.venv\Scripts\python.exe" -m fontmake'
+                ),
+                3,
+            )
+            self.assertIn("cmd /c copy $in $out", text)
+            self.assertIn("-o variable $in", text)
+
     def test_gftools_uses_project_workspace_instead_of_system_temp(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp).resolve() / "project"
@@ -34,13 +62,19 @@ class PipelineFontmakeTest(unittest.TestCase):
                 encoding="utf-8",
             )
             output = project / "build" / "variable.ttf"
-            with patch("scripts.font_ops.glyphs.subprocess.run") as run:
+            with (
+                patch("scripts.font_ops.glyphs.subprocess.run") as run,
+                patch("scripts.font_ops.glyphs._use_windows_module_launcher"),
+            ):
                 run.return_value.returncode = 0
                 with patch("scripts.font_ops.glyphs.shutil.copyfile"):
                     _compile_fontmake_branch(
                         FontmakeBranchJob(source, "variable", output)
                     )
             self.assertEqual(run.call_count, 2)
+            self.assertEqual(
+                run.call_args_list[1].args[0], [sys.executable, "-m", "ninja", "-j1"]
+            )
             for call in run.call_args_list:
                 root = call.kwargs["cwd"]
                 self.assertEqual(root.parent, output.parent)
