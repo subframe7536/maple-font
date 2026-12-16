@@ -20,7 +20,7 @@ from scripts.pipeline.artifacts import (
 )
 from scripts.pipeline.nerd_fonts import should_use_font_patcher
 from scripts.utils.files import write_json
-from scripts.utils.hashing import hash_bytes, hash_file, hash_files, hash_json
+from scripts.utils.hashing import hash_bytes, hash_file, hash_files
 from scripts.utils.logging import TaskName, log_task, logger
 
 if TYPE_CHECKING:
@@ -30,7 +30,6 @@ if TYPE_CHECKING:
     from scripts.config.runtime import BuildRuntimeContext
     from scripts.pipeline.plan import BuildPlan
 
-CACHE_SCHEMA = 5
 CACHE_FILE_NAME = "build-cache.json"
 
 _CACHE_STAGE_TASKS = {
@@ -51,15 +50,47 @@ def cache_record_path(output_root: str | Path) -> Path:
 def stage_identity(
     build_identity: dict[str, Any],
     stage: str,
-    dependencies: dict[str, str] | None = None,
-) -> str:
-    """Return a stable key for one stage and its upstream keys."""
-    return hash_json(
-        {
-            "stage": stage,
-            "inputs": build_identity,
-            "dependencies": dependencies or {},
-        }
+    dependencies: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Normalize tuples and numeric keys to their persisted JSON representation."""
+    return {
+        "stage": stage,
+        "inputs": json.loads(json.dumps(build_identity)),
+        "dependencies": dependencies or {},
+    }
+
+
+def _valid_identity(name: str, value: object) -> bool:
+    return (
+        isinstance(value, dict)
+        and set(value) == {"stage", "inputs", "dependencies"}
+        and value["stage"] == name
+        and isinstance(value["inputs"], dict)
+        and isinstance(value["dependencies"], dict)
+        and all(_valid_identity(k, v) for k, v in value["dependencies"].items())
+    )
+
+
+def _valid_record(name: str, record: object) -> bool:
+    if (
+        not isinstance(record, dict)
+        or set(record) != {"key", "snapshot"}
+        or not _valid_identity(name, record["key"])
+    ):
+        return False
+    snapshot = record["snapshot"]
+    return (
+        isinstance(snapshot, dict)
+        and set(snapshot) == {"files", "digest"}
+        and isinstance(snapshot["digest"], str)
+        and isinstance(snapshot["files"], list)
+        and bool(snapshot["files"])
+        and all(
+            isinstance(f, str)
+            and not Path(f).is_absolute()
+            and ".." not in Path(f).parts
+            for f in snapshot["files"]
+        )
     )
 
 
@@ -94,13 +125,14 @@ def read_cache_record(root: Path) -> dict[str, Any] | None:
         return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError, RecursionError):
         logger.info("Cache record: path=%s, status=invalid", CACHE_FILE_NAME)
         return None
     if (
         not isinstance(data, dict)
-        or data.get("schema") != CACHE_SCHEMA
-        or not isinstance(data.get("stages"), dict)
+        or set(data) != {"stages"}
+        or not isinstance(data["stages"], dict)
+        or not all(_valid_record(k, v) for k, v in data["stages"].items())
     ):
         logger.info("Cache record: path=%s, status=invalid", CACHE_FILE_NAME)
         return None
@@ -116,7 +148,7 @@ def validated_stage_record(
     root: Path,
     record: dict[str, Any] | None,
     stage: str,
-    identity: str,
+    identity: dict[str, Any],
     expected_paths: list[Path],
 ) -> dict[str, object] | None:
     """Validate a stage and return an independent copy of its original record."""
@@ -166,7 +198,6 @@ class StageCacheTracker:
         self.plan = plan
         self.should_use_cache = font_config.cache
         self.target_styles = plan.target_styles
-        self._components: dict[str, dict[str, str]] = {}
         self._cache_identity_checked = False
         self._cache_identity_valid = True
         self._cache_reuse_logged: set[str] = set()
@@ -253,22 +284,22 @@ class StageCacheTracker:
         self._validated_stage_records.pop(stage, None)
         if not self.stage_cache_record_available(stage):
             return False
+        identity = self.stage_cache_identity(stage, cjk_targets)
         stage_record = validated_stage_record(
             Path(self.runtime_context.output_root),
             self._cache_record,
             stage,
-            self.stage_cache_identity(stage, cjk_targets),
+            identity,
             paths,
         )
         if stage_record is None:
             previous = (self._cache_record or {}).get("stages", {}).get(stage)
-            if isinstance(previous, dict) and isinstance(
-                previous.get("components"), dict
-            ):
+            if isinstance(previous, dict) and isinstance(previous.get("key"), dict):
                 changed = [
-                    name
-                    for name, key in self._components.get(stage, {}).items()
-                    if previous["components"].get(name) != key
+                    f"{group}.{name}"
+                    for group in ("inputs", "dependencies")
+                    for name, value in identity[group].items()
+                    if previous["key"].get(group, {}).get(name) != value
                 ]
                 if changed:
                     logger.info(
@@ -371,7 +402,7 @@ class StageCacheTracker:
             "key": self.stage_cache_identity(stage),
             "snapshot": output_snapshot(root, stage, copies),
         }
-        write_cache_record(root, {"schema": CACHE_SCHEMA, "stages": {stage: record}})
+        write_cache_record(root, {"stages": {stage: record}})
 
     def restore_internal(self, stage: str, paths: list[Path]) -> bool:
         root = self.internal_root(stage)
@@ -494,7 +525,7 @@ class StageCacheTracker:
         self,
         stage: str,
         cjk_targets: list[tuple[str, ResolvedCJKBuildEntry, str]] | None = None,
-    ) -> str:
+    ) -> dict[str, Any]:
         record = self.font_config.to_dict()
         dependencies = {
             name: self.stage_cache_identity(name, cjk_targets)
@@ -625,10 +656,6 @@ class StageCacheTracker:
                 inputs = {"record": record}
         else:
             inputs = {"record": record}
-        self._components[stage] = {
-            **{name: hash_json(value) for name, value in inputs.items()},
-            **{f"dependency:{name}": key for name, key in dependencies.items()},
-        }
         return stage_identity(inputs, stage, dependencies)
 
     def write_cache_record(
@@ -661,7 +688,6 @@ class StageCacheTracker:
                     )
                 stages[stage] = {
                     "key": self.stage_cache_identity(stage, cjk_targets),
-                    "components": self._components.get(stage, {}),
                     "snapshot": output_snapshot(
                         root,
                         stage,
@@ -673,7 +699,6 @@ class StageCacheTracker:
             if validated_record is not None:
                 stages[stage] = validated_record
         record: dict[str, Any] = {
-            "schema": CACHE_SCHEMA,
             "stages": stages,
         }
         write_cache_record(root, record)

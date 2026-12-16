@@ -57,6 +57,7 @@ _COMPILER_PACKAGES: tuple[str, ...] = (
     "fontmake",
     "fontTools",
     "gftools",
+    "ninja",
     "skia-pathops",
     "ufo2ft",
 )
@@ -291,7 +292,6 @@ def _sources_identity(source_dir: Path) -> dict[str, object]:
     dimensions_map: dict[str, object] = {}
     designspace_hashes: dict[str, str] = {}
     ufo_hashes: dict[str, str] = {}
-    resolved_root = source_dir.resolve()
 
     for path in sorted(source_dir.glob("*.designspace")):
         document = DesignSpaceDocument.fromfile(path)
@@ -315,14 +315,13 @@ def _sources_identity(source_dir: Path) -> dict[str, object]:
             if not ufo_path.is_dir():
                 ufo_hashes[f"{rel_ufo}:missing"] = "missing"
                 continue
-            for file_path in sorted(ufo_path.rglob("*")):
-                if not file_path.is_file():
-                    continue
-                try:
-                    rel_key = file_path.resolve().relative_to(resolved_root).as_posix()
-                except ValueError:
-                    rel_key = f"{rel_ufo}/{file_path.relative_to(ufo_path).as_posix()}"
-                ufo_hashes[rel_key] = hash_file(file_path)
+            ufo_hashes[rel_ufo] = hash_json(
+                {
+                    file_path.relative_to(ufo_path).as_posix(): hash_file(file_path)
+                    for file_path in ufo_path.rglob("*")
+                    if file_path.is_file()
+                }
+            )
 
     if set(dimensions_map) != {
         "MapleMono.designspace",
@@ -335,7 +334,7 @@ def _sources_identity(source_dir: Path) -> dict[str, object]:
     return {
         "dimensions": dimensions_map,
         "designspace": designspace_hashes,
-        "ufo": hash_json(ufo_hashes),
+        "ufo": ufo_hashes,
     }
 
 
@@ -424,7 +423,6 @@ def base_cache_identity(
         for key in ("pool_size", "github_mirror", "ttfautohint_param"):
             metrics.pop(key, None)
     return {
-        "schema": 5,
         "config": record,
         "sources": _sources_identity(Path(runtime_context.src_dir)),
         "features": _base_feature_identity(font_config, runtime_context),

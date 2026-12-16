@@ -11,9 +11,6 @@ from unittest.mock import MagicMock, patch
 from fontTools.ttLib.tables.ttProgram import Program
 
 from scripts.font_ops.fonttools import load_font, newTable
-from scripts.pipeline.cache import (
-    CACHE_SCHEMA,
-)
 from scripts.pipeline.cjk_outputs import (
     CJKStaticMergeJob,
     cjk_static_base_profiles,
@@ -139,7 +136,6 @@ class PipelineCJKOutputsTest(unittest.TestCase):
             font_config.behavior.cache = True
             pipeline = MapleBuildPipeline(font_config, make_runtime_context(Path(tmp)))
             pipeline._cache_tracker._cache_record = {
-                "schema": CACHE_SCHEMA,
                 "stages": {
                     "jp-static": {"key": "old-jp"},
                     "cn-static": {"key": "keep-cn"},
@@ -662,7 +658,7 @@ class PipelineCJKOutputsTest(unittest.TestCase):
                 tracker_self: StageCacheTracker,
                 stage: str,
                 cjk_targets=None,
-            ) -> str:
+            ) -> dict[str, Any]:
                 if stage == "ttf-autohint":
                     return old_autohint_key
                 return orig_stage_id(tracker_self, stage, cjk_targets)

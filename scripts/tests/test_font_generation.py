@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shlex
 import tempfile
 import unittest
 from pathlib import Path
@@ -17,6 +18,7 @@ from glyphsLib.classes import (
     GSNode,
     GSPath,
 )
+from ufo2ft.filters import loadFilterFromString
 
 from scripts.config.base import INSTANCE_WEIGHT_MAPPING, ResolvedConfig
 from scripts.feature.apply import apply_binary_features
@@ -25,7 +27,7 @@ from scripts.font_ops.glyph_transform import SmartWidthThickenFilter
 from scripts.font_ops.glyphs import (
     FontmakeBranchJob,
     SourceStyle,
-    _fontmake_options,
+    _compiler_args,
     compile_fontmake_branches,
     materialize_prepared_source,
     prepare_designspace_source,
@@ -545,12 +547,11 @@ class DesignspaceVariableSourceTest(unittest.TestCase):
                     interpolate=output != "variable",
                     width_transform=width_transform,
                 )
-                filters = _fontmake_options(job)["filters"]
-                width_filter = next(
-                    item
-                    for item in filters
-                    if isinstance(item, SmartWidthThickenFilter)
+
+                width_filter = loadFilterFromString(
+                    shlex.split(_compiler_args(job))[-1]
                 )
+                self.assertIsInstance(width_filter, SmartWidthThickenFilter)
                 self.assertFalse(width_filter.pre)
                 self.assertEqual(width_filter.options.target_width, 500)
                 self.assertEqual(width_filter.options.original_ref_width, 600)

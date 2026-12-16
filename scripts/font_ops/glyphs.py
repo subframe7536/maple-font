@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Literal
+from pathlib import Path
+from typing import TYPE_CHECKING, Literal
 
-from fontmake.font_project import CFFOptimization, FontProject
-from ufo2ft.filters import (
-    DecomposeTransformedComponentsFilter,
-    FlattenComponentsFilter,
-)
+import yaml
+from fontTools.designspaceLib import DesignSpaceDocument
 
 from scripts.font_ops.designspace import (
     PreparedDesignspaceSource,
@@ -19,7 +23,6 @@ from scripts.font_ops.designspace import (
     materialize_prepared_source,
     prepare_designspace_source,
 )
-from scripts.font_ops.glyph_transform import SmartWidthThickenFilter
 from scripts.utils.logging import logger, set_log_task
 from scripts.utils.process import (
     create_process_executor,
@@ -29,7 +32,7 @@ from scripts.utils.process import (
 
 if TYPE_CHECKING:
     from concurrent.futures import Executor
-    from pathlib import Path
+
 
 FontmakeOutput = Literal["variable", "ttf", "otf"]
 
@@ -66,66 +69,102 @@ def compile_fontmake_branches(
         run_jobs(thread_executor, _compile_fontmake_branch, jobs)
 
 
-def _fontmake_options(job: FontmakeBranchJob) -> dict[str, Any]:
-    options: dict[str, Any] = {
-        "output": (job.output,),
-        "use_production_names": job.googlefonts,
-        "autohint": False,
-        "subset": False,
-        "feature_writers": [],
-        "generate_GDEF": False,
-        "check_compatibility": True,
-    }
-    width_filters = (
-        [SmartWidthThickenFilter(*job.width_transform)]
-        if job.width_transform is not None
-        else []
-    )
+def _compiler_args(job: FontmakeBranchJob) -> str:
+    args = [
+        "--feature-writer None",
+        "--no-generate-GDEF",
+        "--no-subset",
+        "--production-names" if job.googlefonts else "--no-production-names",
+    ]
     if job.output == "variable":
-        gf_filters = (
-            [FlattenComponentsFilter(), DecomposeTransformedComponentsFilter()]
-            if job.googlefonts
-            else []
-        )
-        filters = [*gf_filters, *width_filters]
-        options.update(
-            output_path=str(job.target),
-            remove_overlaps=False,
-        )
-        if filters:
-            options["filters"] = filters
-        return options
-
-    gf_static_filters = [FlattenComponentsFilter()] if job.googlefonts else []
-    options.update(
-        output_dir=str(job.target),
-        interpolate=job.interpolate,
-        remove_overlaps=True,
-        overlaps_backend="pathops",
-        filters=[
-            *gf_static_filters,
-            DecomposeTransformedComponentsFilter(),
-            *width_filters,
-        ],
-    )
+        args.append("--keep-overlaps --check-compatibility")
+    else:
+        args.append("--overlaps-backend pathops")
     if job.output == "otf":
-        options["optimize_cff"] = CFFOptimization.SUBROUTINIZE
-    return options
+        args.append("--optimize-cff 2")
+    if job.googlefonts:
+        args.append("--filter FlattenComponentsFilter")
+    if job.googlefonts or job.output != "variable":
+        args.append("--filter DecomposeTransformedComponentsFilter")
+    if job.width_transform:
+        width, reference = job.width_transform
+        args.append(
+            f'--filter "scripts.font_ops.glyph_transform::SmartWidthThickenFilter(target_width={width},original_ref_width={reference})"'
+        )
+    return " ".join(args)
 
 
 def _compile_fontmake_branch(job: FontmakeBranchJob) -> None:
+    """Run a gftools recipe in its own directory so Ninja and instance UFOs stay private."""
     set_log_task(job.output)
-    logger.debug(
-        "Compiling %s source: %s",
-        job.output,
-        job.source_label or job.designspace_path.parent.name,
-    )
-    project = FontProject()
-    if job.output == "variable":
-        job.target.parent.mkdir(parents=True, exist_ok=True)
-    else:
-        job.target.mkdir(parents=True, exist_ok=True)
-    project.run_from_designspace(job.designspace_path, **_fontmake_options(job))
+    logger.debug("gftools: %s (%s)", job.output, job.source_label)
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        source = "source.designspace"
+        document = DesignSpaceDocument.fromfile(job.designspace_path)
+        recipe: dict[str, list[dict[str, str]]] = {}
+        outputs: dict[str, Path] = {}
+        args = _compiler_args(job)
+        if job.output == "variable":
+            recipe["variable.ttf"] = [
+                {"source": source},
+                {"operation": "buildVariable", "args": args},
+            ]
+            outputs["variable.ttf"] = job.target
+        else:
+            for index, instance in enumerate(document.instances):
+                name = instance.name or f"{instance.familyName} {instance.styleName}"
+                if isinstance(job.interpolate, str) and not re.fullmatch(
+                    job.interpolate, name
+                ):
+                    continue
+                if not instance.lib.get("com.schriftgestaltung.export", True):
+                    continue
+                # Recipe arguments enter Ninja shell commands. Use local identifiers only.
+                instance.name = f"instance{index}"
+                instance.path = str(root / "instance_ufos" / f"instance{index}.ufo")
+                target = f"instance{index}.{job.output}"
+                recipe[target] = [
+                    {"source": source},
+                    {
+                        "operation": "instantiateUfo",
+                        "instance_name": instance.name,
+                        "args": "--check-compatibility",
+                    },
+                    {
+                        "operation": "buildTTF" if job.output == "ttf" else "buildOTF",
+                        "args": args,
+                    },
+                ]
+                stem = f"{instance.familyName}-{instance.styleName}".replace(" ", "")
+                outputs[target] = job.target / Path(f"{stem}.{job.output}").name
+        if not recipe:
+            raise ValueError(f"No matching instances in {job.designspace_path}")
+        document.write(root / source)
+        (root / "config.yaml").write_text(
+            yaml.safe_dump({"sources": [source], "recipe": recipe}), encoding="utf-8"
+        )
+        env = os.environ.copy()
+        env["PYTHONPATH"] = os.pathsep.join(
+            [str(Path(__file__).resolve().parents[2]), env.get("PYTHONPATH", "")]
+        )
+        env["PATH"] = os.pathsep.join(
+            [str(Path(sys.executable).parent), env.get("PATH", "")]
+        )
+        for command in (
+            [sys.executable, "-m", "gftools.builder", "--no-ninja", "config.yaml"],
+            ["ninja", "-j1"],
+        ):
+            result = subprocess.run(
+                command, cwd=root, env=env, capture_output=True, text=True
+            )
+            if result.returncode:
+                raise RuntimeError(
+                    f"gftools {job.output} failed: {result.stdout}{result.stderr}"
+                )
+        for name, path in outputs.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(root / name, path)
 
 
 __all__ = [

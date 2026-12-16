@@ -255,7 +255,7 @@ class MapleBuildPipeline:
                 "Variable" if item == "variable" else item.upper()
                 for item in base_formats
             )
-            started_at = log_task(TaskName.FONTMAKE, "Build %s", format_labels)
+            started_at = log_task(TaskName.GFTOOLS, "Build %s", format_labels)
             compile_fontmake_formats(
                 fontmake_context,
                 base_formats,
@@ -690,7 +690,7 @@ class MapleBuildPipeline:
     def _mark_stage_rebuilt(self, stage: str, paths: list[Path]) -> None:
         self._cache_tracker.mark_stage_rebuilt(stage, paths)
 
-    def _stage_cache_identity(self, stage: str) -> str:
+    def _stage_cache_identity(self, stage: str) -> dict[str, object]:
         return self._cache_tracker.stage_cache_identity(
             stage, self._cjk_stage_targets()
         )
