@@ -98,7 +98,13 @@ def _compile_fontmake_branch(job: FontmakeBranchJob) -> None:
     """Run a gftools recipe in its own directory so Ninja and instance UFOs stay private."""
     set_log_task(job.output)
     logger.debug("gftools: %s (%s)", job.output, job.source_label)
-    with tempfile.TemporaryDirectory() as tmp:
+    # Designspace writes relative UFO paths, which cannot cross Windows drives.
+    source_dir = job.designspace_path.resolve().parent
+    workspace = job.target.parent.resolve()
+    if workspace.drive.casefold() != source_dir.drive.casefold():
+        workspace = source_dir
+    workspace.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=workspace, prefix="gf-") as tmp:
         root = Path(tmp)
         source = "source.designspace"
         document = DesignSpaceDocument.fromfile(job.designspace_path)
@@ -145,6 +151,8 @@ def _compile_fontmake_branch(job: FontmakeBranchJob) -> None:
             yaml.safe_dump({"sources": [source], "recipe": recipe}), encoding="utf-8"
         )
         env = os.environ.copy()
+        for key in ("TMPDIR", "TEMP", "TMP"):
+            env[key] = str(root)
         env["PYTHONPATH"] = os.pathsep.join(
             [str(Path(__file__).resolve().parents[2]), env.get("PYTHONPATH", "")]
         )

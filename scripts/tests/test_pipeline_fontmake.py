@@ -4,9 +4,10 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from scripts.font_ops.fonttools import load_font
+from scripts.font_ops.glyphs import FontmakeBranchJob, _compile_fontmake_branch
 from scripts.pipeline.fontmake import (
     PreparedFontmakeSource,
     postprocess_static_font,
@@ -23,6 +24,30 @@ if TYPE_CHECKING:
 
 
 class PipelineFontmakeTest(unittest.TestCase):
+    def test_gftools_uses_project_workspace_instead_of_system_temp(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp).resolve() / "project"
+            project.mkdir()
+            source = project / "source.designspace"
+            source.write_text(
+                '<designspace format="5.0"><sources><source filename="Regular.ufo"/></sources></designspace>',
+                encoding="utf-8",
+            )
+            output = project / "build" / "variable.ttf"
+            with patch("scripts.font_ops.glyphs.subprocess.run") as run:
+                run.return_value.returncode = 0
+                with patch("scripts.font_ops.glyphs.shutil.copyfile"):
+                    _compile_fontmake_branch(
+                        FontmakeBranchJob(source, "variable", output)
+                    )
+            self.assertEqual(run.call_count, 2)
+            for call in run.call_args_list:
+                root = call.kwargs["cwd"]
+                self.assertEqual(root.parent, output.parent)
+                for key in ("TMPDIR", "TEMP", "TMP"):
+                    self.assertEqual(call.kwargs["env"][key], str(root))
+                self.assertFalse(root.exists())
+
     def test_prepare_sources_resolves_regular_vertical_metric(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
