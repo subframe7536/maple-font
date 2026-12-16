@@ -138,6 +138,7 @@ def archive_fonts(
     family_name_compact: str,
     suffix: str,
     build_config_path: str,
+    files: list[Path] | None = None,
 ) -> tuple[str, str]:
     source_path = Path(source_file_or_dir_path)
     if not source_path.is_dir():
@@ -150,7 +151,7 @@ def archive_fonts(
 
     source_files = {
         file_path.relative_to(source_path).as_posix(): file_path
-        for file_path in source_path.rglob("*")
+        for file_path in (files if files is not None else source_path.rglob("*"))
         if file_path.is_file()
     }
     source_files.pop("README.md", None)

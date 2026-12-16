@@ -2417,7 +2417,7 @@ feature cv47 {
 
   cvParameters {
     FeatUILabelNameID {
-      name "CV47: [Italic Only] Alternative italic f";
+      name "CV47: [Italic Only] Alternative italic f in curly style";
     };
   };
 

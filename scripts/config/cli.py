@@ -151,8 +151,9 @@ def _add_build_arguments(parser: argparse.ArgumentParser) -> None:
     )
     build_group.add_argument(
         "--cache",
-        action="store_true",
-        help="Reuse valid cached pipeline stages under `fonts/` and preserve existing unrelated outputs",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Reuse valid stages automatically. Use --no-cache to rebuild all requested outputs.",
     )
     build_group.add_argument(
         "--archive",

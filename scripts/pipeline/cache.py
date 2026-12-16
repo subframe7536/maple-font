@@ -1,12 +1,17 @@
 from __future__ import annotations
 
+import inspect
 import json
+import shutil
 from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
+from scripts.cjk.assets import static_base_dir
+from scripts.cjk.cache import variable_paths
 from scripts.cjk.config import serialize_cjk_build_config
 from scripts.feature.compiler import generate_fea_string
+from scripts.pipeline import derived
 from scripts.pipeline.artifacts import (
     base_cache_identity,
     collect_fea_tree_hashes,
@@ -25,7 +30,7 @@ if TYPE_CHECKING:
     from scripts.config.runtime import BuildRuntimeContext
     from scripts.pipeline.plan import BuildPlan
 
-CACHE_SCHEMA = 4
+CACHE_SCHEMA = 5
 CACHE_FILE_NAME = "build-cache.json"
 
 _CACHE_STAGE_TASKS = {
@@ -161,6 +166,7 @@ class StageCacheTracker:
         self.plan = plan
         self.should_use_cache = font_config.cache
         self.target_styles = plan.target_styles
+        self._components: dict[str, dict[str, str]] = {}
         self._cache_identity_checked = False
         self._cache_identity_valid = True
         self._cache_reuse_logged: set[str] = set()
@@ -255,6 +261,19 @@ class StageCacheTracker:
             paths,
         )
         if stage_record is None:
+            previous = (self._cache_record or {}).get("stages", {}).get(stage)
+            if isinstance(previous, dict) and isinstance(
+                previous.get("components"), dict
+            ):
+                changed = [
+                    name
+                    for name, key in self._components.get(stage, {}).items()
+                    if previous["components"].get(name) != key
+                ]
+                if changed:
+                    logger.info(
+                        "Changed inputs: stage=%s, fields=%s", stage, ", ".join(changed)
+                    )
             return False
         self._validated_stage_records[stage] = stage_record
         return True
@@ -336,6 +355,52 @@ class StageCacheTracker:
             cjk_targets,
         )
 
+    def internal_root(self, stage: str) -> Path:
+        return Path(self.runtime_context.output_root) / ".cache" / stage
+
+    def save_internal(self, stage: str, paths: list[Path]) -> None:
+        """Persist only complete private intermediates outside the temporary workspace."""
+        root = self.internal_root(stage)
+        root.mkdir(parents=True, exist_ok=True)
+        copies = []
+        for path in paths:
+            target = root / path.name
+            shutil.copyfile(path, target)
+            copies.append(target)
+        record = {
+            "key": self.stage_cache_identity(stage),
+            "snapshot": output_snapshot(root, stage, copies),
+        }
+        write_cache_record(root, {"schema": CACHE_SCHEMA, "stages": {stage: record}})
+
+    def restore_internal(self, stage: str, paths: list[Path]) -> bool:
+        root = self.internal_root(stage)
+        if not self.should_use_cache or not root.is_dir():
+            return False
+        copies = [root / path.name for path in paths]
+        if not validated_stage_record(
+            root,
+            read_cache_record(root),
+            stage,
+            self.stage_cache_identity(stage),
+            copies,
+        ):
+            return False
+        for source, target in zip(copies, paths, strict=True):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
+        return True
+
+    def completed_paths(self, stage: str) -> list[Path]:
+        if stage in self._rebuilt_stage_paths:
+            return self._rebuilt_stage_paths[stage]
+        snapshot = self._validated_stage_records.get(stage, {}).get("snapshot")
+        if not isinstance(snapshot, dict):
+            return []
+        return [
+            Path(self.runtime_context.output_root) / name for name in snapshot["files"]
+        ]
+
     def invalidate_recorded_stage(self, stage: str) -> None:
         self._validated_stage_records.pop(stage, None)
         self._rebuilt_stage_paths.pop(stage, None)
@@ -363,10 +428,8 @@ class StageCacheTracker:
     def _nf_asset_identity(self) -> dict[str, object]:
         src_dir = Path(self.runtime_context.src_dir)
         variant = self.font_config.get_nf_variant()
-        base_assets = {
-            path.name: hash_file(path)
-            for path in sorted(src_dir.glob("MapleMono-NF-Base*.ttf"))
-        }
+        asset = variant.base_path(src_dir)
+        base_assets = {asset.name: hash_file(asset) if asset.is_file() else "missing"}
         use_patcher = should_use_font_patcher(self.font_config)
         patcher_script = src_dir.parent / "FontPatcher" / "font-patcher"
         return {
@@ -433,7 +496,10 @@ class StageCacheTracker:
         cjk_targets: list[tuple[str, ResolvedCJKBuildEntry, str]] | None = None,
     ) -> str:
         record = self.font_config.to_dict()
-        dependencies: dict[str, str] = {}
+        dependencies = {
+            name: self.stage_cache_identity(name, cjk_targets)
+            for name in self.plan.dependencies(self.font_config, stage, cjk_targets)
+        }
         target_styles = (
             list(self.target_styles) if self.target_styles is not None else None
         )
@@ -445,29 +511,31 @@ class StageCacheTracker:
             if stage == "variable":
                 inputs["target_styles"] = None
         elif stage == "ttf-autohint":
-            dependencies["ttf"] = self.stage_cache_identity("ttf")
             inputs = {
                 "ttfautohint_param": self.font_config.ttfautohint_param,
                 "target_styles": target_styles,
-                "fallback_scaling_default": True,
-                "transforms": module_files_digest(
-                    ("font_ops/hinting.py", "pipeline/derived.py")
-                ),
+                "implementation": [
+                    hash_bytes(inspect.getsource(func).encode())
+                    for func in (
+                        derived.MonoAutohintJob,
+                        derived.build_mono_autohint,
+                        derived.build_mono_autohint_job,
+                        derived.build_base_fonts,
+                    )
+                ],
+                "transforms": module_files_digest(("font_ops/hinting.py",)),
                 "versions": package_version_map(("ttfautohint-py",)),
             }
         elif stage == "woff2":
-            dependencies["ttf"] = self.stage_cache_identity("ttf")
             inputs = {
-                "format": "woff2",
-                "target_styles": target_styles,
-                "transforms": module_files_digest(
-                    ("font_ops/conversion.py", "pipeline/derived.py")
+                "implementation": hash_bytes(
+                    inspect.getsource(derived.build_woff2_fonts).encode()
                 ),
+                "target_styles": target_styles,
+                "transforms": module_files_digest(("font_ops/conversion.py",)),
                 "versions": package_version_map(("fontTools", "brotli")),
             }
         elif stage == "nf":
-            upstream = "ttf-autohint" if self.font_config.use_hinted else "ttf"
-            dependencies[upstream] = self.stage_cache_identity(upstream)
             inputs = {
                 "nerd_font": record.get("nerd_font"),
                 "width": self.font_config.width,
@@ -476,10 +544,6 @@ class StageCacheTracker:
                 "assets": self._nf_asset_identity(),
             }
         elif stage == "nf-variable":
-            dependencies["variable"] = self.stage_cache_identity("variable")
-            if should_use_font_patcher(self.font_config):
-                upstream = "ttf-autohint" if self.font_config.use_hinted else "ttf"
-                dependencies[upstream] = self.stage_cache_identity(upstream)
             inputs = {
                 "nerd_font": record.get("nerd_font"),
                 "width": self.font_config.width,
@@ -504,14 +568,15 @@ class StageCacheTracker:
             )
             if cjk_target is not None:
                 entry, output_locale = cjk_target
-                upstream = "ttf-autohint" if self.font_config.use_hinted else "ttf"
-                if self.plan.cjk_mode == "variable":
-                    upstream = "variable"
-                dependencies[upstream] = self.stage_cache_identity(upstream)
-                if output_locale.startswith(
+                config = entry.build_config
+                assets = (
+                    variable_paths(config)
+                    if self.plan.cjk_mode == "variable"
+                    else tuple(sorted(static_base_dir(config).glob("*.ttf")))
+                )
+                include_nf = output_locale.startswith(
                     f"{self.font_config.get_nf_variant().directory_name}-"
-                ):
-                    dependencies["nf"] = self.stage_cache_identity("nf")
+                )
                 cjk_source_path = Path(entry.build_config.source.path)
                 if cjk_source_path.is_file():
                     cjk_source_digest: object = hash_file(cjk_source_path)
@@ -533,17 +598,37 @@ class StageCacheTracker:
                     "target_styles": (
                         target_styles if self.plan.cjk_mode == "static" else None
                     ),
-                    "ttfautohint_param": self.font_config.ttfautohint_param,
+                    "ttfautohint_param": self.font_config.ttfautohint_param
+                    if self.plan.cjk_mode == "static"
+                    and entry.common_options.use_hinted
+                    else None,
                     "source": cjk_source_digest,
+                    "bases": {
+                        path.name: hash_file(path) if path.is_file() else "missing"
+                        for path in assets
+                    },
+                    "nf_assets": self._nf_asset_identity() if include_nf else None,
+                    "nf_config": record.get("nerd_font") if include_nf else None,
                     "features": self._cjk_feature_identity(),
                     "transforms": module_files_digest(
-                        ("cjk/static.py", "cjk/variable.py", "pipeline/cjk_outputs.py")
+                        (
+                            "cjk/static.py",
+                            "cjk/variable.py",
+                            "pipeline/cjk_outputs.py",
+                            "font_ops/merge.py",
+                            "cjk/postprocess.py",
+                            "cjk/instances.py",
+                        )
                     ),
                 }
             else:
                 inputs = {"record": record}
         else:
             inputs = {"record": record}
+        self._components[stage] = {
+            **{name: hash_json(value) for name, value in inputs.items()},
+            **{f"dependency:{name}": key for name, key in dependencies.items()},
+        }
         return stage_identity(inputs, stage, dependencies)
 
     def write_cache_record(
@@ -576,6 +661,7 @@ class StageCacheTracker:
                     )
                 stages[stage] = {
                     "key": self.stage_cache_identity(stage, cjk_targets),
+                    "components": self._components.get(stage, {}),
                     "snapshot": output_snapshot(
                         root,
                         stage,

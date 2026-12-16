@@ -273,7 +273,6 @@ def release_build_steps(
                 "--format",
                 "variable,ttf,ttf-autohint,otf,woff2",
                 "--no-hinted",
-                "--cache",
             ),
             (ReleaseArchiveSpec("NF", "-unhinted"),),
         ),
@@ -287,7 +286,6 @@ def release_build_steps(
                 "--format",
                 "variable,ttf,ttf-autohint,otf,woff2",
                 "--no-hinted",
-                "--cache",
             ),
             tuple(ReleaseArchiveSpec(directory) for directory in core_directories),
         ),
@@ -309,7 +307,6 @@ def release_build_steps(
             *cjk,
             "--no-hinted",
             "--no-cjk-hinted",
-            "--cache",
         ),
         tuple(
             ReleaseArchiveSpec(directory, "-unhinted") for directory in cjk_directories
@@ -321,7 +318,10 @@ def release_build_steps(
     return (
         *base_steps,
         ReleaseBuildStep(
-            (*cjk, "--hinted", "--cache"),
+            (
+                *cjk,
+                "--hinted",
+            ),
             tuple(ReleaseArchiveSpec(directory) for directory in cjk_directories),
         ),
         cjk_unhinted_step,
@@ -331,7 +331,6 @@ def release_build_steps(
                 "--cjk-variable",
                 "--no-hinted",
                 "--no-cjk-hinted",
-                "--cache",
             ),
             tuple(
                 ReleaseArchiveSpec(f"Variable-{directory}")
@@ -357,7 +356,6 @@ def _release_nf_variant_steps(
                 "--format",
                 "ttf",
                 "--no-hinted",
-                "--cache",
             ),
             (ReleaseArchiveSpec(variant.directory_name, "-unhinted"),),
         )

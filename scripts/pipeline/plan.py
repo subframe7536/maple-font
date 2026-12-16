@@ -114,6 +114,38 @@ class BuildPlan:
                 targets.append((stage, entry, output_locale))
         return targets
 
+    def dependencies(
+        self,
+        config: ResolvedConfig,
+        stage: str,
+        targets: list[tuple[str, ResolvedCJKBuildEntry, str]] | None = None,
+    ) -> tuple[str, ...]:
+        static = "ttf-autohint" if config.use_hinted else "ttf"
+        if stage in {"ttf-autohint", "woff2"}:
+            return ("ttf",)
+        if stage == "nf":
+            return (static,)
+        if stage == "nf-variable":
+            return (
+                ("variable", static)
+                if config.nerd_font.uses_font_patcher()
+                else ("variable",)
+            )
+        for name, _, locale in (
+            targets if targets is not None else self.cjk_stage_targets(config)
+        ):
+            if name == stage:
+                nf = locale.startswith(f"{config.get_nf_variant().directory_name}-")
+                if self.cjk_mode == "static":
+                    return ("nf" if nf else static,)
+                if nf and config.nerd_font.uses_font_patcher():
+                    return (
+                        "variable",
+                        static if self.build_nerd_font_variable else "nf",
+                    )
+                return ("variable",)
+        return ()
+
     def requested_stages(self, config: ResolvedConfig) -> list[str]:
         stages: list[str] = []
         if self.expose_variable:

@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import importlib.metadata
-import re
 import shutil
 from os import makedirs
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from fontTools.designspaceLib import DesignSpaceDocument
+from fontTools.feaLib.lexer import Lexer
 
 from scripts.feature.compiler import generate_fea_string
 from scripts.utils.hashing import hash_bytes, hash_file, hash_files, hash_json
@@ -39,7 +39,6 @@ DEFAULT_STATIC_STYLES: tuple[str, ...] = (
     "ExtraBoldItalic",
 )
 
-_FEA_INCLUDE_PATTERN = re.compile(r"^\s*include\(([^)]+)\)\s*;", re.MULTILINE)
 _SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 _BASE_TRANSFORM_FILES: tuple[str, ...] = (
     "feature/apply.py",
@@ -282,10 +281,9 @@ def collect_fea_tree_hashes(entry_path: Path, root: Path) -> dict[str, str]:
             continue
         text = current.read_text(encoding="utf-8")
         hashes[key] = hash_bytes(text.encode("utf-8"))
-        for match in _FEA_INCLUDE_PATTERN.finditer(text):
-            included = match.group(1).strip().strip("\"'")
-            if included:
-                stack.append(current.parent / included)
+        for kind, token, _ in Lexer(text, str(current)):
+            if kind == Lexer.FILENAME:
+                stack.append(entry_path.parent / str(token))
     return dict(sorted(hashes.items()))
 
 
@@ -406,6 +404,8 @@ def base_cache_identity(
     behavior = record.get("behavior")
     if isinstance(behavior, dict):
         for key in (
+            "debug",
+            "least_styles",
             "formats",
             "archive",
             "cache",
@@ -424,7 +424,7 @@ def base_cache_identity(
         for key in ("pool_size", "github_mirror", "ttfautohint_param"):
             metrics.pop(key, None)
     return {
-        "schema": 4,
+        "schema": 5,
         "config": record,
         "sources": _sources_identity(Path(runtime_context.src_dir)),
         "features": _base_feature_identity(font_config, runtime_context),

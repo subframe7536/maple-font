@@ -255,7 +255,7 @@ def normalize_cjk_locale_list(value: Any) -> list[BuiltinCJKLocaleId]:
 class BuildBehaviorConfig:
     archive: bool = False
     debug: bool = False
-    cache: bool = False
+    cache: bool = True
     least_styles: bool = False
     apply_fea_file: bool = False
     googlefonts: bool = False

@@ -14,7 +14,7 @@ Read this document with [`scripts/README.md`](../README.md), which defines packa
 | `BuildRuntimeContext` | `config/runtime.py` | Filesystem paths, resolved vertical metrics, and mutable upstream-output flags.                                                       |
 | `CJKBaseResolver`     | `cjk/resolver.py`   | Resolves and validates local/remote static or variable CJK bases before source rebuild fallback.                                      |
 | `BuildPlan`           | `pipeline/plan.py`  | Pure derived stage policy: explicit formats, target styles, public vs internal upstream dirs, NF/CJK/QA/archive selection.            |
-| Cache record          | `pipeline/cache.py` | Per-stage identities (schema 4), exact output snapshots, and file digests persisted in `fonts/build-cache.json`.                      |
+| Cache record          | `pipeline/cache.py` | Per-stage identities (schema 5), exact output snapshots, and file digests persisted in `fonts/build-cache.json`.                      |
 
 `BuildPlan` is derived once for a normal build. Dry-run resolves and prints the config/runtime view, then returns without creating one. Local dry-run stdout has two labeled JSON objects, while CI stdout is only the resolved config JSON; warnings are logged to stderr.
 
@@ -59,7 +59,7 @@ The normal pipeline creates one shared executor for preparation, compilation, po
 | CJK mode          | `None` when no locale is selected or `--googlefonts` is enabled; otherwise the configured `static` or `variable` mode.                                                   |
 | CJK profiles      | NF is selected when the NF stage is available and `with_nerd_font` is true; plain is added when NF is unavailable or `cjk-both` is enabled.                              |
 | Google Fonts QA   | When `--qa` is enabled, runs FontBakery Google Fonts validation on built or cached Variable artifacts in `fonts/Variable/` and writes `fonts/report.md`.                    |
-| Archive           | Controlled only by the resolved archive flag; it processes every existing output directory (excluding `temp/` and files like `*.json` / `report.md`) at archive time.     |
+| Archive           | Controlled only by the resolved archive flag; it processes only validated or rebuilt files in the current plan.     |
 
 ## Stage contracts
 
@@ -79,16 +79,18 @@ AutoHint consumes static TTFs (from `fonts/TTF/` or `fonts/temp/internal/TTF/`) 
 
 ## Cache lifecycle and failure state
 
-Caching is opt-in (`CACHE_SCHEMA = 4`). With `--cache`, `prepare_output_root` reads `fonts/build-cache.json` and preserves existing output files and valid stage records. It validates each stage using the recorded identity, exact relative output list, file existence, and content digest. Before rebuilding any missed stage, the pipeline removes that stage's stale record so partial failures cannot leave stale hits while untouched valid stage records remain reusable.
+Caching is enabled by default (`CACHE_SCHEMA = 5`). By default, `prepare_output_root` reads `fonts/build-cache.json` and preserves existing output files and valid stage records. It validates each stage using the recorded identity, exact relative output list, file existence, and content digest. Before rebuilding any missed stage, the pipeline removes that stage's stale record so partial failures cannot leave stale hits while untouched valid stage records remain reusable.
 
 Each requested stage is validated after its task log section starts, then reports `Cache hit` or `Cache miss` (`missing-cache-record`, `build-identity-mismatch`, `stage-identity-mismatch`, etc.).
 
-Without `--cache`, existing public output directories are cleared before the build. Regardless of `--cache`, `fonts/temp/` (including `fonts/temp/internal/...` and `fonts/temp/fontmake/`) is cleaned in `finally`.
+With `--no-cache`, existing public output directories are cleared before the build. Regardless of `--cache`, `fonts/temp/` (including `fonts/temp/internal/...` and `fonts/temp/fontmake/`) is cleaned in `finally`.
 
 `build-config.json` is written before work starts and rewritten by successful finalization. `build-cache.json` is written only by successful `write_build_record()`. If compilation or a later stage fails, `build-config.json` can reflect the failed run while invalidated stage records stay absent from `build-cache.json`.
 
-Stage identities hash the related resolved configuration, target styles, regular and italic Designspace/UFO files, generated feature files and includes, relevant transform/compiler module sources, key tool versions (`fonttools`, `ufo2ft`, `fontmake`, `ttfautohint`), Nerd Font/CJK base assets, and upstream stage identities. `qa` is excluded from build artifact cache identities so `--qa --cache` validates cached Variable artifacts without triggering recompilation.
+Stage identities hash the related resolved configuration, target styles, regular and italic Designspace/UFO files, generated feature files and includes, relevant transform/compiler module sources, key tool versions (`fonttools`, `ufo2ft`, `fontmake`, `ttfautohint`), Nerd Font/CJK base assets, and upstream stage identities. `qa` is excluded from build artifact cache identities so `--qa` validates cached Variable artifacts without triggering recompilation.
 
 ## Executor and exception boundaries
 
 Worker functions and job dataclasses stay at module scope so process spawning can pickle them. Pool size one uses `SynchronousExecutor`; larger pools use the process executor with thread fallback. Temporary workspaces are cleaned in `finally` blocks, while domain exceptions propagate so callers and tests can identify the failing stage. Only `BuildDependencyError` is converted by `main()` to a logged exit status.
+
+The scheduler walks `BuildPlan.dependencies` from requested outputs and stops at validated hits. Cache keys follow the same edges. A change to an AutoHint option therefore leaves plain TTF and WOFF2 reusable. Logs identify changed input groups and dependency keys. Private intermediates have separate snapshots under `fonts/.cache/<stage>/` and can be restored for later builds. The public manifest and ZIP files include only public outputs. The legacy `--cache` flag remains accepted.

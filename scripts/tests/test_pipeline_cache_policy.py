@@ -23,6 +23,94 @@ if TYPE_CHECKING:
 
 
 class PipelineCachePolicyTest(unittest.TestCase):
+    def test_nested_include_uses_entry_directory(self) -> None:
+        from scripts.pipeline.artifacts import collect_fea_tree_hashes
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "sub").mkdir()
+            main = root / "main.fea"
+            main.write_text("include(sub/a.fea);")
+            (root / "sub/a.fea").write_text("include(b.fea);")
+            leaf = root / "b.fea"
+            leaf.write_text("@Test = [A];")
+            before = collect_fea_tree_hashes(main, root)
+            leaf.write_text("@Test = [B];")
+            self.assertNotEqual(before, collect_fea_tree_hashes(main, root))
+
+    def test_private_cjk_base_follows_hinting(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for hinted in (True, False):
+                config = make_font_config()
+                config.feature.hinted = hinted
+                config.behavior.formats = ["otf"]
+                config.cjk.entries = [make_builtin_entry("cn")]
+                pipeline = MapleBuildPipeline(config, make_runtime_context(Path(tmp)))
+                _, hint, context, _ = pipeline._prepare_execution_plan()
+                self.assertEqual(hint, hinted)
+                self.assertEqual(
+                    context.ttf_base_dir,
+                    context.output_ttf_hinted if hinted else context.output_ttf,
+                )
+                self.assertIn("internal", Path(context.ttf_base_dir).parts)
+
+    def test_cjk_base_change_only_affects_its_locale(self) -> None:
+        from dataclasses import replace
+
+        from scripts.cjk.cache import variable_paths
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = make_font_config()
+            config.behavior.cjk_output_format = "variable"
+            entry = make_builtin_entry("cn")
+            build = replace(
+                entry.build_config, output=replace(entry.build_config.output, dir=root)
+            )
+            config.cjk.entries = [
+                replace(entry, build_config=build),
+                make_builtin_entry("jp"),
+            ]
+            pipeline = MapleBuildPipeline(config, make_runtime_context(root))
+            asset = variable_paths(build)[0]
+            asset.write_bytes(b"first")
+            cn = pipeline._stage_cache_identity("cn-variable")
+            jp = pipeline._stage_cache_identity("jp-variable")
+            asset.write_bytes(b"second")
+            self.assertNotEqual(cn, pipeline._stage_cache_identity("cn-variable"))
+            self.assertEqual(jp, pipeline._stage_cache_identity("jp-variable"))
+
+    def test_private_ttf_restored_and_archive_excludes_old_outputs(self) -> None:
+        from zipfile import ZipFile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            context = make_runtime_context(root)
+            config = make_font_config()
+            config.behavior.formats = ["ttf"]
+            config.behavior.debug = True
+            pipeline = MapleBuildPipeline(config, context)
+            paths = pipeline._base_stage_expected_paths("ttf")
+            internal = [root / "internal" / path.name for path in paths]
+            for path in internal:
+                write_test_font(path)
+            pipeline._cache_tracker.save_internal("ttf", internal)
+            write_test_font(Path(context.output_ttf) / "old.ttf")
+            write_test_font(Path(context.output_otf) / "old.otf")
+            self.assertEqual(pipeline._prepare_execution_plan()[0], ())
+            self.assertEqual(
+                [p.read_bytes() for p in internal], [p.read_bytes() for p in paths]
+            )
+            pipeline.write_build_record()
+            pipeline.archive_outputs()
+            archives = list((Path(context.output_root) / "archive").glob("*.zip"))
+            self.assertEqual(len(archives), 1)
+            with ZipFile(archives[0]) as archive:
+                self.assertEqual(
+                    {name for name in archive.namelist() if name.endswith(".ttf")},
+                    {path.name for path in paths},
+                )
+
     def test_hinted_ttf_demand_matrix(self) -> None:
         font_config = make_font_config()
         font_config.nerd_font.enable = False
