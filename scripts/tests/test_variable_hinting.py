@@ -18,8 +18,31 @@ class VariableHintingTest(unittest.TestCase):
             n = 2 * count
             self.assertEqual(
                 _horizontal_anchors(edges[:n], list(range(1, n, 2)), [1] * n, 1000),
-                expected,
+                (expected, ()),
             )
+
+    def test_guard_requires_overlapping_facing_edge(self) -> None:
+        # Bottom of a clockwise bar, a short overlap, the true top, then
+        # the top of another bar below (across a white gap).
+        points = [
+            (900, 350),
+            (100, 350),
+            (800, 380),
+            (1100, 380),
+            (100, 440),
+            (900, 440),
+            (100, 320),
+            (900, 320),
+        ]
+        # Use real contours so closing segments cannot double as guards.
+        outline = [
+            p
+            for a, b in zip(points[::2], points[1::2], strict=True)
+            for p in (a, b, (500, 360))
+        ]
+        self.assertEqual(
+            _horizontal_anchors(outline, [2, 5, 8, 11], [1] * 12, 1000), ((0,), (6,))
+        )
 
     def test_only_han_instructions_are_added(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_dir:
@@ -34,7 +57,7 @@ class VariableHintingTest(unittest.TestCase):
                     for tag, data in preserved.items():
                         self.assertEqual(output.getTableData(tag), data, tag)
                     self.assertIn("fpgm", output)
-                    self.assertEqual(output.table("maxp").maxFunctionDefs, 2)
+                    self.assertEqual(output.table("maxp").maxFunctionDefs, 3)
                     glyphs = output.table("glyf")
                     bytecode = glyphs["cjk"].program.getBytecode()
                     self.assertTrue(bytecode)
@@ -219,16 +242,18 @@ class VariableHintingTest(unittest.TestCase):
                 | freetype.FT_LOAD_FLAGS["FT_LOAD_PEDANTIC"]
             )
 
+            observed_guard = False
+            observed_partial_release = False
             observed_conflict = False
             observed_nonzero_shift = False
-            for weight in (400.0, 415.0, 430.0, 700.0):
+            for weight in (400.0, 415.0, 430.0, 700.0, 900.0):
                 control_face.set_var_design_coords([weight])
                 hinted_face.set_var_design_coords([weight])
                 for x_ppem, y_ppem in (
                     (8, 8),
                     (9, 9),
                     (10, 10),
-                    (20, 20),
+                    *((n, n) for n in range(11, 21)),
                     (21, 21),
                     (16, 24),
                     (24, 12),
@@ -265,11 +290,23 @@ class VariableHintingTest(unittest.TestCase):
                         if min(votes) < 0 < max(votes):
                             observed_conflict = True
                         expected = max(0, min(votes)) + min(0, max(votes))
-                        self.assertEqual(dy, expected)
+                        phase = ctrl_pts[9][1] % 64
+                        error = -phase if phase < 32 else 64 - phase
+                        allowance = max(0, abs(error) - 4)
+                        protected = min(
+                            max(error, allowance), max(expected, min(error, -allowance))
+                        )
+                        observed_guard |= protected != expected
+                        if expected * error < 0 and 0 < allowance < abs(expected):
+                            observed_partial_release = True
+                            self.assertEqual(abs(dy), abs(error) - 4)
+                        self.assertEqual(dy, protected)
                         if dy != 0:
                             observed_nonzero_shift = True
                     else:
                         self.assertEqual(dy, 0)
 
+            self.assertTrue(observed_guard)
+            self.assertTrue(observed_partial_release)
             self.assertTrue(observed_conflict)
             self.assertTrue(observed_nonzero_shift)

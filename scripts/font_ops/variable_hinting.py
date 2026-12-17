@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
 
 # Include the program revision in the opt-in stage cache key.
-VARIABLE_HINTING_REVISION = 4
+VARIABLE_HINTING_REVISION = 6
 
 
 def _horizontal_anchors(
@@ -25,8 +25,9 @@ def _horizontal_anchors(
     ends: Sequence[int],
     flags: Sequence[int],
     upem: int,
-) -> tuple[int, ...]:
+) -> tuple[tuple[int, ...], tuple[int, ...]]:
     candidates: list[tuple[int, int, int]] = []
+    edges: dict[int, tuple[int, int, int]] = {}
     start = 0
     for end in ends:
         for i in range(start, end + 1):
@@ -37,6 +38,7 @@ def _horizontal_anchors(
             x_next, y_next = points[j]
             width = abs(x - x_next)
             if y == y_next and 5 * width >= upem:
+                edges[i] = (min(x, x_next), max(x, x_next), x_next - x)
                 candidates.append((-width, abs(20 * y - 7 * upem), i))
         start = end + 1
 
@@ -48,7 +50,24 @@ def _horizontal_anchors(
             anchors.append(i)
             if len(anchors) == 3:
                 break
-    return tuple(anchors)
+    # In clockwise TrueType outlines the top edge runs to the right.
+    # Match the nearest facing edge with at least half the anchor span.
+    guards: list[int] = []
+    for i in anchors:
+        left, right, dx = edges[i]
+        y = points[i][1]
+        matches = (
+            (abs(y - points[j][1]), j)
+            for j, (lo, hi, other_dx) in edges.items()
+            if dx * other_dx < 0
+            and (y - points[j][1]) * dx > 0
+            and 10 * abs(y - points[j][1]) < upem
+            and 2 * (min(right, hi) - max(left, lo)) >= right - left
+        )
+        nearest = min(matches, default=None)
+        if nearest is not None and nearest[1] not in guards:
+            guards.append(nearest[1])
+    return tuple(anchors), tuple(guards)
 
 
 # Stack: interpolated y -> signed shift in F26Dot6, tapered at half pixels.
@@ -65,6 +84,18 @@ _CONSENSUS = (
 )
 
 
+# Stack: shift, opposite y -> protected shift. Limit motion away from an
+# already sharp edge. Release from 4/64 to 12/64 px at unit slope so a single
+# F26Dot6 step cannot change the allowance by two steps.
+# For signed grid error r and allowance a, clamp to [min(r,-a), max(r,a)].
+_PROTECT = (
+    "DUP[] ROUND[00] SWAP[] SUB[] "
+    "DUP[] ABS[] PUSHB[] 4 SUB[] PUSHB[] 0 MAX[] "
+    "PUSHB[] 2 CINDEX[] PUSHB[] 2 CINDEX[] MAX[] "
+    "ROLL[] ROLL[] NEG[] MIN[] ROLL[] MAX[] MIN[]"
+)
+
+
 def _assemble(source: str) -> Program:
     program = Program()
     program.fromAssembly(source.split())
@@ -72,7 +103,7 @@ def _assemble(source: str) -> Program:
 
 
 def _alignment_program(
-    anchors: tuple[int, ...], contours: int, shared: bool
+    anchors: tuple[int, ...], guards: tuple[int, ...], contours: int, shared: bool
 ) -> Program:
     vote = "PUSHB[] 0 CALL[]" if shared else _VOTE
     consensus = "PUSHB[] 1 CALL[]" if shared else _CONSENSUS
@@ -84,6 +115,9 @@ def _alignment_program(
     ]
     for anchor in anchors[1:]:
         instructions.extend((f"PUSH[] {anchor} GC[0]", vote, consensus))
+    protect = "PUSHB[] 2 CALL[]" if shared else _PROTECT
+    for guard in guards:
+        instructions.extend((f"PUSH[] {guard} GC[0]", protect))
     instructions.append("ADD[] SCFS[]")
     # Batch contour indices within the stack already needed for voting.
     for start in range(0, contours, 5):
@@ -126,16 +160,16 @@ def autohint_variable_han(font: TTFont) -> int:
             raise BuildDependencyError(
                 f"CJK VF AutoHint cannot replace existing hints on {name}"
             )
-        anchors = _horizontal_anchors(
+        anchors, guards = _horizontal_anchors(
             glyph.coordinates, glyph.endPtsOfContours, glyph.flags, upem
         )
         if not anchors:
             continue
-        if max(anchors) > 0x7FFF:
+        if max(anchors + guards) > 0x7FFF:
             raise BuildDependencyError(
                 f"CJK VF AutoHint anchor index out of range on {name}"
             )
-        program = _alignment_program(anchors, glyph.numberOfContours, shared)
+        program = _alignment_program(anchors, guards, glyph.numberOfContours, shared)
         size = len(program.getBytecode())
         if not 0 < size <= 0xFFFF:
             raise BuildDependencyError(
@@ -150,9 +184,10 @@ def autohint_variable_han(font: TTFont) -> int:
     if shared:
         functions = table__f_p_g_m("fpgm")
         functions.program = _assemble(
-            f"PUSHB[] 0 FDEF[] {_VOTE} ENDF[] PUSHB[] 1 FDEF[] {_CONSENSUS} ENDF[]"
+            f"PUSHB[] 0 FDEF[] {_VOTE} ENDF[] PUSHB[] 1 FDEF[] {_CONSENSUS} ENDF[] "
+            f"PUSHB[] 2 FDEF[] {_PROTECT} ENDF[]"
         )
         font["fpgm"] = functions
-        maxp.maxFunctionDefs = max(maxp.maxFunctionDefs, 2)
-    maxp.maxStackElements = max(maxp.maxStackElements, 6)
+        maxp.maxFunctionDefs = max(maxp.maxFunctionDefs, 3)
+    maxp.maxStackElements = max(maxp.maxStackElements, 7)
     return hinted
