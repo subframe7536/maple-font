@@ -213,6 +213,27 @@ class InfiniteLigaturePriorityTest(unittest.TestCase):
                 "colon.case",
                 "equal",
             ],
+            # Alternating chains must not be consumed by the static =:= rule.
+            ":=:=": ["colon.case", "equal", "colon.case", "equal"],
+            "=:=:": ["equal", "colon.case", "equal", "colon.case"],
+            ":=:=:": ["colon.case", "equal", "colon.case", "equal", "colon.case"],
+        }
+
+        for text, expected_glyphs in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(self._shape(text), expected_glyphs)
+
+    def test_overlapping_operators_keep_their_own_ligatures(self) -> None:
+        # Fira Code gives the arrow/operator around the colon precedence over a
+        # static colon-equal ligature, except for `:=` before `>` and `/`.
+        cases = {
+            ":=>": ["SPC", "colon_equal.liga", "greater"],
+            "!=:": ["SPC", "exclam_equal.liga", "colon"],
+            "|=:": ["SPC", "bar_equal.liga", "colon"],
+            "=:=>": ["equal", "colon.case", "SPC", "equal_greater.liga"],
+            "<=:=": ["SPC", "less_equal.liga", "colon.case", "equal"],
+            ":=/=": ["SPC", "colon_equal.liga", "slash", "equal"],
+            "=!=:": ["SPC", "SPC", "equal_exclam_equal.liga", "colon"],
         }
 
         for text, expected_glyphs in cases.items():

@@ -5,6 +5,10 @@ from scripts.feature.base.clazz import cls_question
 def get_lookup():
     cls_ign_colon = ast.Clazz("IgnoreColon", ["<", ":", ">", "="])
     cls_ign_markup = ast.Clazz("IgnoreMarkup", ["<", "/", ">"])
+    # Characters that extend an equal-based operator, following Fira Code's
+    # equal arrows: a static colon-equal ligature should not steal the shared
+    # `=` from `!=`, `|=`, `<=`, `>=`, `=>`, `=/=` or `=!=`.
+    cls_ign_equal = ast.Clazz("IgnoreEqual", ["<", ":", ">", "=", "!", "|", "/"])
 
     return [
         ast.subst_liga(
@@ -41,6 +45,7 @@ def get_lookup():
         ast.cls_states(
             cls_ign_colon,
             cls_ign_markup,
+            cls_ign_equal,
         ),
         # Static colon-equal ligatures win over the infinite equal expansion,
         # like the short equal arrows in `equal_arrow`. The dynamic pieces
@@ -53,7 +58,7 @@ def get_lookup():
         ),
         ast.subst_liga(
             "=:",
-            ign_prefix=cls_ign_colon,
+            ign_prefix=cls_ign_equal,
             ign_suffix=ast.cls("=", ":"),
             extra_rules=[
                 ast.ign(["(", cls_question], "=", ":"),
@@ -69,8 +74,8 @@ def get_lookup():
         ),
         ast.subst_liga(
             "=:=",
-            ign_prefix="=",
-            ign_suffix="=",
+            ign_prefix=cls_ign_equal,
+            ign_suffix=cls_ign_equal,
             extra_rules=[
                 ast.ign(["(", cls_question], "=", [":", "="]),
             ],

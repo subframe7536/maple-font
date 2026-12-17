@@ -396,6 +396,7 @@ feature calt {
 
   @IgnoreColon = [less colon greater equal];
   @IgnoreMarkup = [less slash greater];
+  @IgnoreEqual = [less colon greater equal exclam bar slash];
 
   # :=
   lookup colon_equal.liga {
@@ -407,7 +408,7 @@ feature calt {
 
   # =:
   lookup equal_colon.liga {
-    ignore sub @IgnoreColon equal' colon;
+    ignore sub @IgnoreEqual equal' colon;
     ignore sub equal' colon [equal colon];
     ignore sub parenleft @Question equal' colon;
     sub SPC colon' by equal_colon.liga;
@@ -426,8 +427,8 @@ feature calt {
 
   # =:=
   lookup equal_colon_equal.liga {
-    ignore sub equal equal' colon equal;
-    ignore sub equal' colon equal equal;
+    ignore sub @IgnoreEqual equal' colon equal;
+    ignore sub equal' colon equal @IgnoreEqual;
     ignore sub parenleft @Question equal' colon equal;
     sub SPC SPC equal' by equal_colon_equal.liga;
     sub SPC colon' equal by SPC;

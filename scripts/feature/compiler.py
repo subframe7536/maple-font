@@ -196,6 +196,10 @@ def get_all_calt_text():
             elif not item.name.endswith("__"):
                 result.append(item.desc)
 
+    # A sequence can be described by both a static lookup and an infinite
+    # expansion; keep the first entry so the table lists each ligature once.
+    result = list(dict.fromkeys(result))
+
     # Split into three columns
     third = (len(result) + 2) // 3  # Round up for numbers not divisible by 3
 
