@@ -33,7 +33,7 @@ Static CJK merges preserve the hints already present in the selected base font. 
 
 Enabling `ttfautohint_param.hint_composites` on the selected base font is incompatible with non-identity CJK geometry transforms (such as scaling or narrowing) and with final CJK re-hinting (`--cjk-hinted`). To use composite hinting on final CJK outputs, build from an unhinted base (`--no-hinted`) with `--cjk-hinted`, or leave `hint_composites` disabled on the base font.
 
-For variable output, use `--cjk-vf-autohint` with `--cjk-variable` and a selected locale, or set `cjk.variable_autohint` to `true`. At 9–20 vertical ppem, this opt-in aligns a long horizontal edge by shifting the interpolated Han outline vertically by at most 1/8 pixel. It does not adjust stem widths or advances. Composite glyphs and their components are excluded. Use `--no-cjk-vf-autohint` to override the JSON option. See the [original backend experiments](./vf-autohint-backends.md) for rendering trade-offs; the reported counts predate component exclusion.
+For variable output, use `--cjk-vf-autohint` with `--cjk-variable` and a selected locale, or set `cjk.variable_autohint` to `true`. At 9–20 vertical ppem, this opt-in combines up to three long horizontal edges to shift the interpolated Han outline vertically by at most 1/8 pixel. The smallest proposed shift wins when all edges agree on a direction; otherwise the outline stays still. It does not adjust stem widths or advances. Composite glyphs and their components are excluded. Use `--no-cjk-vf-autohint` to override the JSON option. See the [original backend experiments](./vf-autohint-backends.md) for rendering trade-offs; the reported counts predate component exclusion.
 
 ## Narrow CJK Spacing
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from fontTools.ttLib.tables._f_p_g_m import table__f_p_g_m
 from fontTools.ttLib.tables.ttProgram import Program
 from fontTools.unicodedata import script
 
@@ -16,16 +17,16 @@ if TYPE_CHECKING:
 
 
 # Include the program revision in the opt-in stage cache key.
-VARIABLE_HINTING_REVISION = 2
+VARIABLE_HINTING_REVISION = 4
 
 
-def _horizontal_anchor(
+def _horizontal_anchors(
     points: Sequence[tuple[int, int]],
     ends: Sequence[int],
     flags: Sequence[int],
     upem: int,
-) -> int | None:
-    best: tuple[int, int, int] | None = None
+) -> tuple[int, ...]:
+    candidates: list[tuple[int, int, int]] = []
     start = 0
     for end in ends:
         for i in range(start, end + 1):
@@ -36,35 +37,61 @@ def _horizontal_anchor(
             x_next, y_next = points[j]
             width = abs(x - x_next)
             if y == y_next and 5 * width >= upem:
-                rank = (width, -abs(20 * y - 7 * upem), -i)
-                if best is None or rank > best:
-                    best = rank
+                candidates.append((-width, abs(20 * y - 7 * upem), i))
         start = end + 1
-    return -best[2] if best is not None else None
+
+    # Keep the original strongest edge, then sample distinct vertical bands.
+    # Nearby edges of one stroke should not dominate the vote.
+    anchors: list[int] = []
+    for _, _, i in sorted(candidates):
+        if all(10 * abs(points[i][1] - points[j][1]) >= upem for j in anchors):
+            anchors.append(i)
+            if len(anchors) == 3:
+                break
+    return tuple(anchors)
 
 
-def _alignment_program(anchor: int, contours: int) -> Program:
-    # Use the interpolated anchor position at runtime. Apply the same bounded
-    # displacement to every contour, leaving phantom points and stems intact.
+# Stack: interpolated y -> signed shift in F26Dot6, tapered at half pixels.
+_VOTE = (
+    "DUP[] ROUND[00] SWAP[] SUB[] "
+    "DUP[] ABS[] PUSHB[] 32 SWAP[] SUB[] PUSHB[] 8 MIN[] "
+    "DUP[] NEG[] ROLL[] MAX[] MIN[]"
+)
+# Stack: a b -> median(a, b, 0). Opposite votes cancel; otherwise use
+# the smaller magnitude so that no anchor overshoots its own target.
+_CONSENSUS = (
+    "PUSHB[] 2 CINDEX[] PUSHB[] 2 CINDEX[] MIN[] PUSHB[] 0 MAX[] "
+    "ROLL[] ROLL[] MAX[] PUSHB[] 0 MIN[] ADD[]"
+)
+
+
+def _assemble(source: str) -> Program:
+    program = Program()
+    program.fromAssembly(source.split())
+    return program
+
+
+def _alignment_program(
+    anchors: tuple[int, ...], contours: int, shared: bool
+) -> Program:
+    vote = "PUSHB[] 0 CALL[]" if shared else _VOTE
+    consensus = "PUSHB[] 1 CALL[]" if shared else _CONSENSUS
     instructions = [
         "SVTCA[0] MPPEM[] PUSHB[] 9 GTEQ[] MPPEM[] PUSHB[] 20 LTEQ[] AND[] IF[]",
         "RTG[]",
-        f"PUSH[] {anchor} DUP[] MDAP[0] DUP[] GC[0]",
-        "DUP[] ROUND[00] PUSHB[] 2 CINDEX[] SUB[]",
-        # Clamp the signed delta to ±min(8, 32 - abs(delta)) in F26Dot6.
-        # Taper to zero at half pixels instead of jumping by 16/64 px.
-        "DUP[] ABS[] PUSHB[] 32 SWAP[] SUB[] PUSHB[] 8 MIN[]",
-        "DUP[] NEG[] ROLL[] MAX[] MIN[] ADD[] SCFS[]",
+        f"PUSH[] {anchors[0]} DUP[] MDAP[0] DUP[] GC[0] DUP[]",
+        vote,
     ]
-    # Batch contour indices without increasing the five-slot stack budget.
+    for anchor in anchors[1:]:
+        instructions.extend((f"PUSH[] {anchor} GC[0]", vote, consensus))
+    instructions.append("ADD[] SCFS[]")
+    # Batch contour indices within the stack already needed for voting.
     for start in range(0, contours, 5):
         indices = range(start, min(start + 5, contours))
         instructions.append("PUSH[] " + " ".join(map(str, reversed(indices))))
         instructions.extend(["SHC[1]"] * len(indices))
     instructions.append("EIF[]")
-    program = Program()
-    program.fromAssembly(" ".join(instructions).split())
-    return program
+    return _assemble(" ".join(instructions))
 
 
 def autohint_variable_han(font: TTFont) -> int:
@@ -88,6 +115,8 @@ def autohint_variable_han(font: TTFont) -> int:
         for cp, name in (font.getBestCmap() or {}).items()
         if script(cp) == "Hani" and name not in composite_components
     }
+    # Never redefine function IDs owned by an existing font program.
+    shared = "fpgm" not in font
     hinted = 0
     for name in sorted(names):
         glyph = glyphs[name]
@@ -97,16 +126,16 @@ def autohint_variable_han(font: TTFont) -> int:
             raise BuildDependencyError(
                 f"CJK VF AutoHint cannot replace existing hints on {name}"
             )
-        anchor = _horizontal_anchor(
+        anchors = _horizontal_anchors(
             glyph.coordinates, glyph.endPtsOfContours, glyph.flags, upem
         )
-        if anchor is None:
+        if not anchors:
             continue
-        if anchor > 0x7FFF:
+        if max(anchors) > 0x7FFF:
             raise BuildDependencyError(
                 f"CJK VF AutoHint anchor index out of range on {name}"
             )
-        program = _alignment_program(anchor, glyph.numberOfContours)
+        program = _alignment_program(anchors, glyph.numberOfContours, shared)
         size = len(program.getBytecode())
         if not 0 < size <= 0xFFFF:
             raise BuildDependencyError(
@@ -118,5 +147,12 @@ def autohint_variable_han(font: TTFont) -> int:
 
     if not hinted:
         raise BuildDependencyError("CJK VF AutoHint found no eligible Han glyphs")
-    maxp.maxStackElements = max(maxp.maxStackElements, 5)
+    if shared:
+        functions = table__f_p_g_m("fpgm")
+        functions.program = _assemble(
+            f"PUSHB[] 0 FDEF[] {_VOTE} ENDF[] PUSHB[] 1 FDEF[] {_CONSENSUS} ENDF[]"
+        )
+        font["fpgm"] = functions
+        maxp.maxFunctionDefs = max(maxp.maxFunctionDefs, 2)
+    maxp.maxStackElements = max(maxp.maxStackElements, 6)
     return hinted

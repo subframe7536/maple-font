@@ -37,6 +37,10 @@ FreeType 2.13.2 via freetype-py 2.5.1, grayscale, with runtime autohint and embe
 
 ## Selected backend: bounded native Y alignment
 
+Revision 3.1 keeps the anchor selection below but replaces the weighted average with a consensus rule. Each anchor proposes a signed shift. If the directions disagree or any vote is zero, the outline stays still. Otherwise the smallest magnitude wins, so no edge moves beyond its own target. With one anchor this reduces to revision 2. The vote and consensus routines are shared in `fpgm` unless the font already has a font program, in which case the instructions are inlined to avoid function-ID collisions.
+
+Revision 3.0 ranks horizontal on-curve edges at least 0.2 em long by length, breaking ties by proximity to 0.35 em and then point index. It selects up to three anchor heights separated by at least 0.1 em in the default outline. Each anchor votes using the revision 2 rule at its current interpolated position. The primary edge has weight 2 and each secondary edge has weight 1. The interpreter divides the signed sum by the total weight, truncating toward zero in 1/64 pixel units. Conflicting votes cancel rather than moving strokes independently. With only one anchor the shift is unchanged from revision 2.
+
 Revision 2 keeps the 9–20 vertical ppem gate and the 1/8 pixel cap. For a signed distance `d` to the nearest pixel in 1/64 pixel units, it shifts by `sign(d) * min(abs(d), 8, 32 - abs(d))`. The shift tapers to zero on either side of a half pixel, avoiding a sudden reversal as the weight changes. All contours move together, including across batches of five contour indices. Composite glyphs and their components are excluded.
 
 ### Revision 1 experiments

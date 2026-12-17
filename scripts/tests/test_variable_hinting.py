@@ -5,12 +5,22 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts.font_ops.variable_hinting import autohint_variable_han
+from scripts.font_ops.variable_hinting import _horizontal_anchors, autohint_variable_han
 from scripts.tests.cjk_font_fixtures import build_test_font, roundtrip_font
 from scripts.utils.errors import BuildDependencyError
 
 
 class VariableHintingTest(unittest.TestCase):
+    def test_anchor_selection_separates_bands_and_limits_votes(self) -> None:
+        points = [(0, y) for y in (350, 390, 600, 100, 800)]
+        edges = [pt for x, y in points for pt in ((x, y), (800, y))]
+        for count, expected in ((1, (0,)), (2, (0,)), (3, (0, 4)), (5, (0, 4, 6))):
+            n = 2 * count
+            self.assertEqual(
+                _horizontal_anchors(edges[:n], list(range(1, n, 2)), [1] * n, 1000),
+                expected,
+            )
+
     def test_only_han_instructions_are_added(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_dir:
             root = Path(temporary_dir)
@@ -23,6 +33,8 @@ class VariableHintingTest(unittest.TestCase):
                 with roundtrip_font(font, root / "output.ttf") as output:
                     for tag, data in preserved.items():
                         self.assertEqual(output.getTableData(tag), data, tag)
+                    self.assertIn("fpgm", output)
+                    self.assertEqual(output.table("maxp").maxFunctionDefs, 2)
                     glyphs = output.table("glyf")
                     bytecode = glyphs["cjk"].program.getBytecode()
                     self.assertTrue(bytecode)
@@ -45,6 +57,26 @@ class VariableHintingTest(unittest.TestCase):
                     self.assertFalse(glyphs["box"].program.getBytecode())
                     with self.assertRaisesRegex(BuildDependencyError, "existing hints"):
                         autohint_variable_han(output)
+
+    def test_existing_font_program_is_preserved_and_votes_are_inline(self) -> None:
+        from fontTools.ttLib.tables._f_p_g_m import table__f_p_g_m
+        from fontTools.ttLib.tables.ttProgram import Program
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with build_test_font(root / "input.ttf", variable=True) as font:
+                functions = table__f_p_g_m("fpgm")
+                functions.program = Program()
+                functions.program.fromAssembly(["PUSHB[]", "0", "FDEF[]", "ENDF[]"])
+                font["fpgm"] = functions
+                font.table("maxp").maxFunctionDefs = 1
+                original = font.getTableData("fpgm")
+                self.assertEqual(autohint_variable_han(font), 1)
+                with roundtrip_font(font, root / "output.ttf") as output:
+                    self.assertEqual(output.getTableData("fpgm"), original)
+                    self.assertEqual(output.table("maxp").maxFunctionDefs, 1)
+                    assembly = output.table("glyf")["cjk"].program.getAssembly()
+                    self.assertFalse(any(op.startswith("CALL[") for op in assembly))
 
     def test_rejects_static_or_glyphless_output(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_dir:
@@ -187,6 +219,7 @@ class VariableHintingTest(unittest.TestCase):
                 | freetype.FT_LOAD_FLAGS["FT_LOAD_PEDANTIC"]
             )
 
+            observed_conflict = False
             observed_nonzero_shift = False
             for weight in (400.0, 415.0, 430.0, 700.0):
                 control_face.set_var_design_coords([weight])
@@ -222,14 +255,21 @@ class VariableHintingTest(unittest.TestCase):
                     self.assertEqual(len(dy_set), 1)
                     dy = next(iter(dy_set))
                     if 9 <= y_ppem <= 20:
-                        # The anchor should not snap between opposite shifts at half pixels.
-                        phase = ctrl_pts[1][1] % 64
-                        distance = min(phase, 64 - phase)
-                        expected = min(distance, 8, 32 - distance)
-                        self.assertEqual(dy, -expected if phase < 32 else expected)
+                        # Primary top, primary bottom, then the bar at y=400.
+                        votes = []
+                        for index in (1, 3, 8):
+                            phase = ctrl_pts[index][1] % 64
+                            distance = min(phase, 64 - phase)
+                            vote = min(distance, 8, 32 - distance)
+                            votes.append(-vote if phase < 32 else vote)
+                        if min(votes) < 0 < max(votes):
+                            observed_conflict = True
+                        expected = max(0, min(votes)) + min(0, max(votes))
+                        self.assertEqual(dy, expected)
                         if dy != 0:
                             observed_nonzero_shift = True
                     else:
                         self.assertEqual(dy, 0)
 
+            self.assertTrue(observed_conflict)
             self.assertTrue(observed_nonzero_shift)
