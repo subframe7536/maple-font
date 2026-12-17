@@ -33,6 +33,8 @@ Static CJK merges preserve the hints already present in the selected base font. 
 
 Enabling `ttfautohint_param.hint_composites` on the selected base font is incompatible with non-identity CJK geometry transforms (such as scaling or narrowing) and with final CJK re-hinting (`--cjk-hinted`). To use composite hinting on final CJK outputs, build from an unhinted base (`--no-hinted`) with `--cjk-hinted`, or leave `hint_composites` disabled on the base font.
 
+For variable output, use `--cjk-vf-autohint` with `--cjk-variable` and a selected locale, or set `cjk.variable_autohint` to `true`. At 9–20 vertical ppem, this opt-in aligns a long horizontal edge by shifting the interpolated Han outline vertically by at most 1/8 pixel. It does not adjust stem widths or advances. Composite glyphs and their components are excluded. Use `--no-cjk-vf-autohint` to override the JSON option. See the [original backend experiments](./vf-autohint-backends.md) for rendering trade-offs; the reported counts predate component exclusion.
+
 ## Narrow CJK Spacing
 
 If only the CJK characters have **too much** spacing while Latin characters look correct, use the `cjk.narrow` build option or the `--cjk-narrow` command-line argument. This applies to static CJK builds and marks the font as proportional whenever output glyph widths do not fit the 1:2 monospace grid.

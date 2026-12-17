@@ -16,6 +16,7 @@ from scripts.pipeline.cache import (
 )
 from scripts.pipeline.cjk_outputs import (
     CJKStaticMergeJob,
+    _merge_cjk_variable_font,
     cjk_static_base_profiles,
     merge_cached_cjk_static_font_job,
 )
@@ -27,9 +28,41 @@ from scripts.tests.pipeline_fixtures import (
     make_runtime_context,
     write_test_font,
 )
+from scripts.utils.errors import BuildDependencyError
 
 
 class PipelineCJKOutputsTest(unittest.TestCase):
+    def test_vf_autohint_failure_does_not_publish_font(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            core, extra = root / "core.ttf", root / "cjk.ttf"
+            core.touch()
+            extra.touch()
+            entry = make_custom_entry("CN")
+            entry.common_options.variable_autohint = True
+            with (
+                patch("scripts.pipeline.cjk_outputs.load_font"),
+                patch(
+                    "scripts.pipeline.cjk_outputs.merge_vf",
+                    return_value=(MagicMock(), [], 0),
+                ),
+                patch("scripts.pipeline.cjk_outputs._postprocess_cjk_variable_font"),
+                patch(
+                    "scripts.pipeline.cjk_outputs._update_cjk_variable_names",
+                    return_value="MapleMono-CN",
+                ),
+                patch(
+                    "scripts.pipeline.cjk_outputs.autohint_variable_han",
+                    side_effect=BuildDependencyError("invalid hint output"),
+                ),
+                patch("scripts.pipeline.cjk_outputs.save_font_atomic") as publish,
+                self.assertRaisesRegex(BuildDependencyError, "invalid hint output"),
+            ):
+                _merge_cjk_variable_font(
+                    entry, make_font_config(), core, extra, root, False, "CN", None
+                )
+            publish.assert_not_called()
+
     def test_cached_static_merge_removes_extra_overlaps(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             entry = make_custom_entry("JP")
@@ -606,6 +639,39 @@ class PipelineCJKOutputsTest(unittest.TestCase):
 
                 self.assertEqual(mock_detect.call_count, 1)
                 self.assertEqual(self._snapshot_font_geometry(font), before)
+
+    def test_vf_hinting_cache_is_local_to_enabled_cjk_outputs(self) -> None:
+        from scripts.pipeline.cache import StageCacheTracker
+        from scripts.pipeline.orchestrator import BuildPlan
+
+        with tempfile.TemporaryDirectory() as tmp:
+            plan = BuildPlan(
+                target_styles=None,
+                required_base_formats=("variable",),
+                build_woff2=False,
+                build_nerd_font=False,
+                build_nerd_font_variable=False,
+                cjk_mode="variable",
+                cleanup_base_static=False,
+                archive=False,
+            )
+            tracker = StageCacheTracker(
+                make_font_config(), make_runtime_context(Path(tmp)), plan
+            )
+            entry = make_custom_entry("CN")
+            targets = [("cn", entry, "CN")]
+            base = tracker.stage_cache_identity("variable")
+            disabled = tracker.stage_cache_identity("cn", targets)
+            entry.common_options.variable_autohint = True
+            enabled = tracker.stage_cache_identity("cn", targets)
+            self.assertNotEqual(enabled, disabled)
+            with patch("scripts.pipeline.cache.VARIABLE_HINTING_REVISION", 999):
+                self.assertEqual(tracker.stage_cache_identity("variable"), base)
+                self.assertNotEqual(
+                    tracker.stage_cache_identity("cn", targets), enabled
+                )
+                entry.common_options.variable_autohint = False
+                self.assertEqual(tracker.stage_cache_identity("cn", targets), disabled)
 
     def test_hinting_cache_invalidation_is_stage_local(self) -> None:
         from scripts.pipeline.cache import StageCacheTracker, stage_identity
