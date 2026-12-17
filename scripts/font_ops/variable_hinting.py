@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 
 # Include the program revision in the opt-in stage cache key.
-VARIABLE_HINTING_REVISION = 1
+VARIABLE_HINTING_REVISION = 2
 
 
 def _horizontal_anchor(
@@ -49,12 +49,19 @@ def _alignment_program(anchor: int, contours: int) -> Program:
     instructions = [
         "SVTCA[0] MPPEM[] PUSHB[] 9 GTEQ[] MPPEM[] PUSHB[] 20 LTEQ[] AND[] IF[]",
         "RTG[]",
-        f"PUSHW[] {anchor} MDAP[0] PUSHW[] {anchor} {anchor} GC[0]",
+        f"PUSH[] {anchor} DUP[] MDAP[0] DUP[] GC[0]",
         "DUP[] ROUND[00] PUSHB[] 2 CINDEX[] SUB[]",
-        "PUSHW[] -8 MAX[] PUSHB[] 8 MIN[] ADD[] SCFS[]",
-        *(f"PUSHW[] {i} SHC[1]" for i in range(contours)),
-        "EIF[]",
+        # Clamp the signed delta to ±min(8, 32 - abs(delta)) in F26Dot6.
+        # Taper to zero at half pixels instead of jumping by 16/64 px.
+        "DUP[] ABS[] PUSHB[] 32 SWAP[] SUB[] PUSHB[] 8 MIN[]",
+        "DUP[] NEG[] ROLL[] MAX[] MIN[] ADD[] SCFS[]",
     ]
+    # Batch contour indices without increasing the five-slot stack budget.
+    for start in range(0, contours, 5):
+        indices = range(start, min(start + 5, contours))
+        instructions.append("PUSH[] " + " ".join(map(str, reversed(indices))))
+        instructions.extend(["SHC[1]"] * len(indices))
+    instructions.append("EIF[]")
     program = Program()
     program.fromAssembly(" ".join(instructions).split())
     return program

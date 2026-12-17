@@ -138,12 +138,14 @@ class VariableHintingTest(unittest.TestCase):
 
             builder = FontBuilder(1000, isTTF=True)
             pen = TTGlyphPen(None)
-            # Two contours in a single Han glyph so multi-contour uniform shift is verified.
-            for y0, y1 in ((130, 210), (540, 620)):
+            # Cross a contour batch boundary. The longest bar's top crosses
+            # 2.5 px at 10 ppem as the weight increases.
+            bars = [(130, 249, 900), *((y, y + 40, 800) for y in range(300, 800, 100))]
+            for y0, y1, right in bars:
                 pen.moveTo((100, y0))
                 pen.lineTo((100, y1))
-                pen.lineTo((900, y1))
-                pen.lineTo((900, y0))
+                pen.lineTo((right, y1))
+                pen.lineTo((right, y0))
                 pen.closePath()
             han_glyph = pen.glyph()
             glyphs = {".notdef": TTGlyphPen(None).glyph(), "han": han_glyph}
@@ -163,7 +165,7 @@ class VariableHintingTest(unittest.TestCase):
             builder.setupMaxp()
             builder.setupFvar([("wght", 100, 400, 900, "Weight")], [])
             # Nonzero Y variation deltas at heavy weight + 4 phantom points.
-            deltas = [(0, 35)] * 8 + [(0, 0)] * 4
+            deltas = [(0, 35)] * (4 * len(bars)) + [(0, 0)] * 4
             builder.setupGvar(
                 {
                     ".notdef": [],
@@ -186,12 +188,13 @@ class VariableHintingTest(unittest.TestCase):
             )
 
             observed_nonzero_shift = False
-            for weight in (400.0, 700.0):
+            for weight in (400.0, 415.0, 430.0, 700.0):
                 control_face.set_var_design_coords([weight])
                 hinted_face.set_var_design_coords([weight])
                 for x_ppem, y_ppem in (
                     (8, 8),
                     (9, 9),
+                    (10, 10),
                     (20, 20),
                     (21, 21),
                     (16, 24),
@@ -219,7 +222,11 @@ class VariableHintingTest(unittest.TestCase):
                     self.assertEqual(len(dy_set), 1)
                     dy = next(iter(dy_set))
                     if 9 <= y_ppem <= 20:
-                        self.assertLessEqual(abs(dy), 8)
+                        # The anchor should not snap between opposite shifts at half pixels.
+                        phase = ctrl_pts[1][1] % 64
+                        distance = min(phase, 64 - phase)
+                        expected = min(distance, 8, 32 - distance)
+                        self.assertEqual(dy, -expected if phase < 32 else expected)
                         if dy != 0:
                             observed_nonzero_shift = True
                     else:

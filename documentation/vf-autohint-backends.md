@@ -37,6 +37,10 @@ FreeType 2.13.2 via freetype-py 2.5.1, grayscale, with runtime autohint and embe
 
 ## Selected backend: bounded native Y alignment
 
+Revision 2 keeps the 9–20 vertical ppem gate and the 1/8 pixel cap. For a signed distance `d` to the nearest pixel in 1/64 pixel units, it shifts by `sign(d) * min(abs(d), 8, 32 - abs(d))`. The shift tapers to zero on either side of a half pixel, avoiding a sudden reversal as the weight changes. All contours move together, including across batches of five contour indices. Composite glyphs and their components are excluded.
+
+### Revision 1 experiments
+
 The built-in backend ([implementation](../scripts/font_ops/variable_hinting.py), revision 1) is original Maple code, using FontTools 4.63.0 (MIT) and the [OpenType TrueType instruction specification](https://learn.microsoft.com/en-us/typography/opentype/spec/tt_instructions). No external executable, third-party hint program, or package dependency is added. The font and generated archive remain under SIL OFL 1.1. The backend chooses one long horizontal edge per eligible simple Han glyph. At 9–20 ppem the native glyph program reads the anchor on the **current interpolated outline**, computes its distance to the nearest pixel, and translates all contours equally by at most 8/64 pixel. Phantom points, horizontal positions and relative outline geometry are unchanged. This is not stem-width or multi-stroke hinting. Composite glyphs, Han glyphs without a qualifying edge, and other scripts/icons are not instructed. A subset of real Maple outlines passed the native interpreter and uniform-shift checks before the complete build.
 
 In the detached release worktree, first build the unmodified tag, retain its output separately, then apply the implementation and run the second command. `--cache` reused the matching base and Nerd Font stages but invalidated the merged CJK stage. The selected CN base digest was `1e809c55f551dd519d8429d12a0d2f77f9c7c4f9b133b310374a552137c853b6`.
