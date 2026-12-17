@@ -74,4 +74,4 @@ The main cache is enabled by default and lives at `fonts/build-cache.json`. A ca
 
 Stage identities capture the related resolved configuration, target styles, regular and italic Designspace/UFO inputs, generated feature files and includes, relevant transform/compiler module timestamps, key tool versions (`fonttools`, `ufo2ft`, `gftools`, `fontmake`, `ttfautohint`), Nerd Font/CJK base asset timestamps, and upstream stage identities. `qa` does not affect build artifact cache identities, allowing `--qa` to reuse valid Variable outputs and still run QA checks.
 
-The CJK base cache under `sources/cjk/` is separate. `build.py --no-cache` forces a rebuild of final outputs under `fonts/`; `cjk.clean_cache` controls reuse of CJK variable or source fallback work, but it does not delete files and does not bypass a valid static directory digest.
+The same manifest tracks CJK bases under `sources/cjk/` by locale and format. `build.py --no-cache` bypasses previous stage records; `cjk.clean_cache` bypasses reuse for the selected CJK entry. Archive installation still verifies the published hashes.

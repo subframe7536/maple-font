@@ -56,6 +56,7 @@ if TYPE_CHECKING:
 
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
     from scripts.config.runtime import BuildRuntimeContext
+    from scripts.pipeline.cache import StageCacheTracker
 
 
 @dataclass(frozen=True)
@@ -96,15 +97,20 @@ def ensure_cjk_variable_fonts(
     github_mirror: str,
     executor: Executor | None = None,
     runtime_context: BuildRuntimeContext | None = None,
+    cache: StageCacheTracker | None = None,
 ) -> tuple[Path, Path]:
     preset_config = entry.build_config
     regular_path = preset_config.output.dir / preset_config.output.regular_variable
     italic_path = preset_config.output.dir / preset_config.output.italic_variable
 
     if (
-        not entry.common_options.clean_cache
-        and regular_path.is_file()
-        and italic_path.is_file()
+        cache.cjk_base(entry)
+        if cache
+        else (
+            not entry.common_options.clean_cache
+            and regular_path.is_file()
+            and italic_path.is_file()
+        )
     ):
         logger.info("Reuse cached CJK variable fonts: %s", entry.display_name)
         logger.debug(
@@ -124,6 +130,8 @@ def ensure_cjk_variable_fonts(
         and italic_path.is_file()
     ):
         logger.info("Reuse downloaded CJK variable fonts: %s", entry.display_name)
+        if cache:
+            cache.cjk_base(entry, rebuilt=True)
         return regular_path, italic_path
 
     logger.info("Build CJK variable fonts: %s", entry.display_name)
@@ -134,6 +142,8 @@ def ensure_cjk_variable_fonts(
         executor=executor,
         github_mirror=github_mirror,
     )
+    if cache:
+        cache.cjk_base(entry, rebuilt=True)
 
     return regular_path, italic_path
 
@@ -146,6 +156,7 @@ def build_cjk_extended_variable_fonts(
     executor: Executor | None = None,
     output_locale: str | None = None,
     include_nerd_font: bool = False,
+    cache: StageCacheTracker | None = None,
 ) -> tuple[Path, Path]:
     base_variable_paths = ensure_cjk_variable_fonts(
         entry,
@@ -153,6 +164,7 @@ def build_cjk_extended_variable_fonts(
         runtime_context.effective_github_mirror,
         executor,
         runtime_context,
+        cache,
     )
     output_dir.mkdir(parents=True, exist_ok=True)
     core_pairs = (
@@ -476,6 +488,7 @@ def build_cjk_extended_static_fonts_from_cache(
     target_styles: list[str] | None,
     executor: Executor | None = None,
     output_locales: set[str] | None = None,
+    cache: StageCacheTracker | None = None,
 ) -> bool:
     base_profiles = cjk_static_base_profiles(
         font_config,
@@ -511,7 +524,7 @@ def build_cjk_extended_static_fonts_from_cache(
         {style for _, core_fonts in profile_core_fonts for style, _ in core_fonts}
     )
     resolved_base = CJKBaseResolver(
-        runtime_context, font_config, executor
+        runtime_context, font_config, executor, cache
     ).resolve_static_base(entry, required_styles)
     cached_fonts = load_cached_cjk_static_fonts(
         resolved_base.static_dir,
@@ -602,6 +615,7 @@ def _build_variable_profiles_for_entry(
     runtime_context: BuildRuntimeContext,
     executor: Executor | None,
     output_locales: set[str] | None,
+    cache: StageCacheTracker | None,
 ) -> list[Path]:
     include_nf = font_config.nerd_font.enable and entry.common_options.with_nerd_font
     profiles: list[tuple[str, bool]] = []
@@ -628,6 +642,7 @@ def _build_variable_profiles_for_entry(
                 executor,
                 output_locale=output_locale,
                 include_nerd_font=profile_include_nf,
+                cache=cache,
             )
         )
     return output_paths
@@ -639,6 +654,7 @@ def build_cjk_extended_variable_outputs(
     executor: Executor | None = None,
     output_locales: set[str] | None = None,
     started_at: float | None = None,
+    cache: StageCacheTracker | None = None,
 ) -> None:
     entries = font_config.get_selected_cjk_entries()
     if not entries:
@@ -661,7 +677,7 @@ def build_cjk_extended_variable_outputs(
         )
         started_at = None
         output_paths = _build_variable_profiles_for_entry(
-            entry, font_config, runtime_context, executor, output_locales
+            entry, font_config, runtime_context, executor, output_locales, cache
         )
         log_task_complete(task_started_at, f"{len(output_paths)} fonts")
 
@@ -676,6 +692,7 @@ def _build_static_profiles_from_variable_instantiation(
     executor: Executor | None,
     output_locales: set[str] | None,
     temp_root: Path,
+    cache: StageCacheTracker | None,
 ) -> tuple[int, bool]:
     profiles = cjk_static_base_profiles(font_config, runtime_context, entry)
     if output_locales is not None:
@@ -692,6 +709,7 @@ def _build_static_profiles_from_variable_instantiation(
             locale_output_dir,
             executor,
             output_locale=profile.output_locale,
+            cache=cache,
             include_nerd_font=profile.output_locale.startswith(
                 f"{font_config.get_nf_variant().directory_name}-"
             ),
@@ -724,6 +742,7 @@ def build_cjk_extended_static_outputs(
     executor: Executor | None = None,
     output_locales: set[str] | None = None,
     started_at: float | None = None,
+    cache: StageCacheTracker | None = None,
 ) -> None:
     entries = font_config.get_selected_cjk_entries()
     if not entries:
@@ -754,6 +773,7 @@ def build_cjk_extended_static_outputs(
             target_styles,
             executor,
             output_locales,
+            cache,
         )
         if built_from_cache:
             built_any = True
@@ -784,6 +804,7 @@ def build_cjk_extended_static_outputs(
                 executor,
                 output_locales,
                 temp_root,
+                cache,
             )
         )
         built_any = built_any or built_profile

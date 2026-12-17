@@ -521,6 +521,7 @@ class MapleBuildPipeline:
                         process_executor,
                         output_locale_set,
                         started_at=started_at,
+                        cache=self._cache_tracker,
                     )
                 else:
                     build_cjk_extended_static_outputs(
@@ -530,6 +531,7 @@ class MapleBuildPipeline:
                         process_executor,
                         output_locale_set,
                         started_at=started_at,
+                        cache=self._cache_tracker,
                     )
 
                 output_error: FileNotFoundError | None = None

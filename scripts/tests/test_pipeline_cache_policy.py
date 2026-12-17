@@ -284,7 +284,77 @@ class PipelineCachePolicyTest(unittest.TestCase):
                 any(path.startswith("archive/") for path in recorded_paths)
             )
 
-    def test_fonts_cache_record_excludes_source_cjk_cache(self) -> None:
+    def test_cjk_base_cache_round_trip_and_invalidation(self) -> None:
+        from dataclasses import replace
+        from unittest.mock import patch
+
+        from scripts.cjk.assets import static_base_dir
+        from scripts.cjk.cache import variable_paths
+        from scripts.cjk.resolver import CJKBaseResolver
+        from scripts.pipeline.cjk_outputs import ensure_cjk_variable_fonts
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            runtime = make_runtime_context(root)
+            config = make_font_config()
+            config.behavior.cache = True
+            entry = make_custom_entry("JP")
+            source = root / "source.ttf"
+            source.write_bytes(b"source")
+            build = replace(
+                entry.build_config,
+                source=replace(entry.build_config.source, path=source),
+                output=CJKOutputConfig(dir=root / "assets"),
+            )
+            entry.build_config = build
+            config.cjk.entries = [entry]
+            static = (
+                static_base_dir(build)
+                / f"{build.naming.static_file_prefix}-Regular.ttf"
+            )
+            static.parent.mkdir(parents=True)
+            variables = variable_paths(build)
+            for path in variables:
+                path.write_bytes(b"untracked")
+
+            pipeline = MapleBuildPipeline(config, runtime)
+            cache = pipeline._cache_tracker
+            with patch("scripts.pipeline.cjk_outputs.build_cjk_fonts") as generate:
+                ensure_cjk_variable_fonts(entry, config, "", cache=cache)
+                generate.assert_called_once()
+            resolver = CJKBaseResolver(runtime, config, cache=cache)
+            with patch.object(
+                resolver,
+                "_instantiate_static_from_variable",
+                side_effect=lambda *_: static.write_bytes(b"static"),
+            ):
+                self.assertEqual(
+                    resolver.resolve_static_base(entry, ["Regular"]).source_kind,
+                    "local-variable",
+                )
+            pipeline.write_cache_record()
+            record = json.loads(
+                (Path(runtime.output_root) / "build-cache.json").read_text()
+            )
+            self.assertEqual(
+                set(record["stages"]), {"jp-variable-base", "jp-static-base"}
+            )
+
+            cache = MapleBuildPipeline(config, runtime)._cache_tracker
+            self.assertTrue(cache.cjk_base(entry))
+            self.assertEqual(
+                CJKBaseResolver(runtime, config, cache=cache)
+                .resolve_static_base(entry, ["Regular"])
+                .source_kind,
+                "local-static",
+            )
+            os.utime(static, (1000000000, 1000000000))
+            self.assertFalse(cache.cjk_base(entry, ["Regular"]))
+            self.assertTrue(cache.cjk_base(entry))
+            os.utime(source, (1000000000, 1000000000))
+            self.assertFalse(cache.cjk_base(entry))
+
+    def test_final_stage_snapshot_excludes_source_cjk_cache(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             runtime_context = make_runtime_context(tmp_path)
