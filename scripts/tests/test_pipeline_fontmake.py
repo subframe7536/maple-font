@@ -211,25 +211,41 @@ class PipelineFontmakeTest(unittest.TestCase):
                 )
             )
 
-    def test_windows_launcher_rewrites_gftools_and_fonttools_commands(self) -> None:
+    def test_windows_launcher_rewrites_gftools_and_preserves_compound_commands(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             graph = Path(tmp) / "build.ninja"
             graph.write_text(
                 "  command = python -m gftools.builder.jobrunner cmd /c fontmake -o ttf $in\n"
                 "  command = python -m gftools.builder.jobrunner cmd /c gftools-fix-font -o $out $in\n"
-                "  command = cmd /c gftools-gen-stat --inplace -- $in\n"
+                "  command = cmd /c gftools-gen-stat --inplace --src $src -- $in && $\n"
+                "    echo. > $out\n"
+                "  command = cmd /c fontmake -o ttf $in && echo done\n"
                 "  command = python -m gftools.builder.jobrunner cmd /c gftools-autohint -o $out $in\n"
                 "  command = python -m gftools.builder.jobrunner cmd /c fonttools ttLib.woff2 compress -o $out $in\n"
                 "  command = cmd /c copy $in $out\n",
                 encoding="utf-8",
             )
-            _use_windows_module_launcher(graph, r"C:\Python\python.exe")
+            _use_windows_module_launcher(graph, r"C:\Program Files\Python\python.exe")
             updated = graph.read_text(encoding="utf-8")
-            self.assertIn(r"C:\Python\python.exe -m fontmake", updated)
-            self.assertIn(r"C:\Python\python.exe -m gftools.scripts.fix_font", updated)
-            self.assertIn(r"C:\Python\python.exe -m gftools.scripts.gen_stat", updated)
-            self.assertIn(r"C:\Python\python.exe -m gftools.scripts.autohint", updated)
-            self.assertIn(r"C:\Python\python.exe -m fontTools", updated)
+            self.assertIn(r'"C:\Program Files\Python\python.exe" -m fontmake', updated)
+            self.assertIn(
+                r'"C:\Program Files\Python\python.exe" -m gftools.scripts.fix_font',
+                updated,
+            )
+            # STAT compound command rewritten to shell-free stamp runner (no literal && passed to gen_stat)
+            self.assertIn(
+                r'"C:\Program Files\Python\python.exe" -m scripts.font_ops.glyphs '
+                "--gen-stat-stamp $out -- --inplace --src $src -- $in",
+                updated,
+            )
+            self.assertNotIn("gen_stat --inplace --src $src -- $in &&", updated)
+            # Other compound shell commands keep cmd /c intact
+            self.assertIn(
+                r'cmd /c "C:\Program Files\Python\python.exe" -m fontmake -o ttf $in && echo done',
+                updated,
+            )
             self.assertIn("cmd /c copy $in $out", updated)
 
     def test_annotate_ninja_descriptions_and_select_targets(self) -> None:
@@ -298,7 +314,11 @@ class PipelineFontmakeTest(unittest.TestCase):
             self.assertIn("exit code 3", str(ctx.exception))
             self.assertIn("[1/2] step", str(ctx.exception))
 
-    def test_compile_fontmake_formats_routes_provider_vs_fallback(self) -> None:
+    def test_compile_fontmake_formats_defaults_to_fallback_and_supports_opt_in_provider(
+        self,
+    ) -> None:
+        import os
+
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             cfg = root / "config.yaml"
@@ -314,33 +334,103 @@ class PipelineFontmakeTest(unittest.TestCase):
                     ),
                 ),
             )
+            # Default: pre-provider raw recipe fallback
             with (
+                patch.dict(os.environ, {}, clear=False),
                 patch(
                     "scripts.pipeline.compile.compile_googlefonts_provider"
                 ) as provider,
                 patch("scripts.pipeline.compile.compile_fontmake_branches") as fallback,
             ):
-                compile_fontmake_formats(
+                os.environ.pop("MAPLE_GFTOOLS_PROVIDER", None)
+                route = compile_fontmake_formats(
                     ctx,
                     ("variable", "ttf"),
                     config_yaml_path=cfg,
                     worker_budget=4,
                 )
+                self.assertEqual(route, "gftools-raw-recipe")
+                self.assertEqual(provider.call_count, 0)
+                self.assertEqual(fallback.call_count, 1)
+
+            # Explicit opt-in for controlled comparison
+            with (
+                patch.dict(os.environ, {"MAPLE_GFTOOLS_PROVIDER": "official"}),
+                patch(
+                    "scripts.pipeline.compile.compile_googlefonts_provider"
+                ) as provider,
+                patch("scripts.pipeline.compile.compile_fontmake_branches") as fallback,
+            ):
+                route = compile_fontmake_formats(
+                    ctx,
+                    ("variable", "ttf"),
+                    config_yaml_path=cfg,
+                    worker_budget=4,
+                )
+                self.assertEqual(route, "gftools-official-provider")
                 self.assertEqual(provider.call_count, 1)
                 self.assertEqual(fallback.call_count, 0)
                 req = provider.call_args.args[0]
                 self.assertEqual(req.worker_budget, 4)
                 self.assertTrue(req.production_names)
 
+            # Missing config_yaml still falls back even if env opt-in is set
             with (
+                patch.dict(os.environ, {"MAPLE_GFTOOLS_PROVIDER": "official"}),
                 patch(
                     "scripts.pipeline.compile.compile_googlefonts_provider"
                 ) as provider,
                 patch("scripts.pipeline.compile.compile_fontmake_branches") as fallback,
             ):
-                compile_fontmake_formats(ctx, ("variable",), config_yaml_path=None)
+                route = compile_fontmake_formats(
+                    ctx, ("variable",), config_yaml_path=None
+                )
+                self.assertEqual(route, "gftools-raw-recipe")
                 self.assertEqual(provider.call_count, 0)
                 self.assertEqual(fallback.call_count, 1)
+
+    def test_select_ninja_targets_handles_spaces_windows_drives_and_fails_on_missing(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            graph = Path(tmp) / "build.ninja"
+            graph.write_text(
+                "rule instantiateUfo\n"
+                "  command = fontmake -o ufo\n"
+                "  description = instantiateUfo\n"
+                "rule buildTTF\n"
+                "  command = fontmake -o ttf\n"
+                "  description = buildTTF\n"
+                "rule fix\n"
+                "  command = gftools-fix-font\n"
+                "  description = fix\n"
+                "build D$:\\my$ worktree\\tmp1: buildTTF instance_ufos\\MapleMono-Regular.ufo.json\n"
+                "build D$:\\my$ worktree\\out/ttf\\MapleMono-Regular.ttf: fix D$:\\my$ worktree\\tmp1\n"
+                "build D$:\\my$ worktree\\tmp2: buildTTF instance_ufos\\MapleMono-Italic.ufo.json\n"
+                "build D$:\\my$ worktree\\out/ttf\\MapleMono-Italic.ttf: fix D$:\\my$ worktree\\tmp2\n",
+                encoding="utf-8",
+            )
+            _annotate_ninja_descriptions(graph)
+            annotated = graph.read_text(encoding="utf-8")
+            self.assertIn("maple_desc = buildTTF (TTF: MapleMono-Regular)", annotated)
+            targets = _select_ninja_targets(
+                annotated,
+                build_formats=("ttf",),
+                target_styles=("Regular", "Italic"),
+            )
+            self.assertEqual(
+                targets,
+                [
+                    r"D:\my worktree\out/ttf\MapleMono-Regular.ttf",
+                    r"D:\my worktree\out/ttf\MapleMono-Italic.ttf",
+                ],
+            )
+            with self.assertRaises(RuntimeError):
+                _select_ninja_targets(
+                    annotated,
+                    build_formats=("ttf",),
+                    target_styles=("Regular", "Bold"),
+                )
 
     def test_annotate_ninja_descriptions_handles_multiline_build_continuations(
         self,

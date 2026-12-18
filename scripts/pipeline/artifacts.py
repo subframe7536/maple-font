@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING, Any, Literal
 from fontTools.designspaceLib import DesignSpaceDocument
 from fontTools.feaLib.lexer import Lexer
 
+from scripts.pipeline.compile import resolve_config_compiler_route
+
 if TYPE_CHECKING:
     from scripts.config.base import ResolvedConfig
     from scripts.config.runtime import BuildRuntimeContext
@@ -357,6 +359,7 @@ def base_cache_identity(
     }
     return {
         "config": record,
+        "compiler_route": resolve_config_compiler_route(font_config, runtime_context),
         "production_names": not (
             bool(font_config.get_selected_cjk_entries())
             and font_config.cjk_output_format == "static"

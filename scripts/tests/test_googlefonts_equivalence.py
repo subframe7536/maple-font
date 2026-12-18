@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
 from typing import cast
+from unittest.mock import patch
 
 from scripts.compare_gftools import compare_font_pair
 from scripts.config.cli import parse_args
@@ -206,6 +208,23 @@ class GoogleFontsEquivalenceTest(unittest.TestCase):
             )
             diff_vf = compare_font_pair(alias_vf, explicit_vf)
             self.assertTrue(diff_vf["identical_semantics"], diff_vf["diffs"])
+
+    def test_compiler_route_is_fingerprinted_in_cache_identity(self) -> None:
+        _, fallback_tracker = _resolve_cli(["--googlefonts"], self.repo_root)
+        self.assertEqual(
+            fallback_tracker.current_build_identity()["compiler_route"],
+            "gftools-raw-recipe",
+        )
+        with patch.dict(os.environ, {"MAPLE_GFTOOLS_PROVIDER": "official"}):
+            _, provider_tracker = _resolve_cli(["--googlefonts"], self.repo_root)
+            self.assertEqual(
+                provider_tracker.current_build_identity()["compiler_route"],
+                "gftools-official-provider",
+            )
+        self.assertNotEqual(
+            fallback_tracker.current_build_identity(),
+            provider_tracker.current_build_identity(),
+        )
 
 
 if __name__ == "__main__":

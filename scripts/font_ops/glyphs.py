@@ -143,19 +143,75 @@ def _provider_extra_fontmake_args(
     return " ".join(args)
 
 
+_SHELL_OPERATOR_RE = re.compile(r"(&&|\|\||[>|&])")
+_WIN_STAT_STAMP_RE = re.compile(
+    r"\bcmd\s+/c\s+gftools-gen-stat\s+(.*?)\s*&&\s*(?:echo\.|type\s+nul)\s*>\s*(.+)$"
+)
+
+
+def _rewrite_windows_command_line(command_value: str, executable: str) -> str:
+    """Rewrite a single joined Ninja command value safely for Windows."""
+    python = subprocess.list2cmdline([executable]).replace("$", "$$")
+    stat_match = _WIN_STAT_STAMP_RE.search(command_value)
+    if stat_match:
+        gen_stat_args = stat_match.group(1).strip()
+        stamp_target = stat_match.group(2).strip()
+        prefix = command_value[: stat_match.start()]
+        return (
+            f"{prefix}{python} -m scripts.font_ops.glyphs "
+            f"--gen-stat-stamp {stamp_target} -- {gen_stat_args}"
+        )
+
+    has_shell_ops = bool(_SHELL_OPERATOR_RE.search(command_value))
+    updated = command_value
+    for tool_name, module_name in _WINDOWS_MODULE_LAUNCHERS:
+        if has_shell_ops:
+            # Preserve cmd /c when shell operators (&&, ||, >, |, &) are present.
+            pattern = re.compile(rf"(\bcmd\s+/c\s+){re.escape(tool_name)}(?= |$)")
+            updated = pattern.sub(
+                lambda m, mod=module_name: f"{m.group(1)}{python} -m {mod}",
+                updated,
+            )
+        else:
+            pattern = re.compile(rf"\bcmd\s+/c\s+{re.escape(tool_name)}(?= |$)")
+            updated = pattern.sub(
+                lambda _, mod=module_name: f"{python} -m {mod}",
+                updated,
+            )
+    return updated
+
+
 def _use_windows_module_launcher(graph: Path, executable: str) -> None:
     """Bypass uv console launchers in the Windows rules emitted by gftools."""
-    # Ninja wraps long commands with a dollar sign and a newline between words.
-    python = subprocess.list2cmdline([executable]).replace("$", "$$")
     text = graph.read_text(encoding="utf-8")
-    updated = text
-    for tool_name, module_name in _WINDOWS_MODULE_LAUNCHERS:
-        pattern = re.compile(
-            rf"\bcmd (?:\$\n +)?/c (?:\$\n +)?{re.escape(tool_name)}(?= |$)"
-        )
-        updated = pattern.sub(lambda _, mod=module_name: f"{python} -m {mod}", updated)
-    if updated != text:
-        graph.write_text(updated, encoding="utf-8", newline="\n")
+    raw_lines = text.splitlines()
+    out_lines: list[str] = []
+    idx = 0
+    changed = False
+    while idx < len(raw_lines):
+        line = raw_lines[idx]
+        if line.lstrip().startswith("command = "):
+            indent = line[: len(line) - len(line.lstrip())]
+            buf = [line]
+            while buf[-1].endswith("$") and idx + 1 < len(raw_lines):
+                idx += 1
+                buf.append(raw_lines[idx])
+            joined = "".join(
+                part.removesuffix("$") if i == 0 else part.lstrip().removesuffix("$")
+                for i, part in enumerate(buf)
+            )
+            value = joined.lstrip().removeprefix("command = ")
+            rewritten = _rewrite_windows_command_line(value, executable)
+            if rewritten != value:
+                out_lines.append(f"{indent}command = {rewritten}")
+                changed = True
+            else:
+                out_lines.extend(buf)
+        else:
+            out_lines.append(line)
+        idx += 1
+    if changed:
+        graph.write_text("\n".join(out_lines) + "\n", encoding="utf-8", newline="\n")
 
 
 def _select_same_drive_workspace(
@@ -265,6 +321,89 @@ def _join_ninja_lines(text: str) -> list[str]:
     return joined
 
 
+def _unescape_ninja_token(token: str) -> str:
+    """Unescape Ninja lexical escapes ($$, $ , $:)."""
+    out: list[str] = []
+    idx = 0
+    length = len(token)
+    while idx < length:
+        ch = token[idx]
+        if ch == "$" and idx + 1 < length:
+            nxt = token[idx + 1]
+            if nxt in ("$", " ", ":"):
+                out.append(nxt)
+                idx += 2
+                continue
+        out.append(ch)
+        idx += 1
+    return "".join(out)
+
+
+def _split_ninja_tokens(segment: str) -> list[str]:
+    """Split a Ninja token list on unescaped whitespace and unescape each token."""
+    tokens: list[str] = []
+    current: list[str] = []
+    idx = 0
+    length = len(segment)
+    while idx < length:
+        ch = segment[idx]
+        if ch == "$" and idx + 1 < length:
+            current.append(ch)
+            current.append(segment[idx + 1])
+            idx += 2
+            continue
+        if ch.isspace():
+            if current:
+                tokens.append(_unescape_ninja_token("".join(current)))
+                current.clear()
+            idx += 1
+            continue
+        current.append(ch)
+        idx += 1
+    if current:
+        tokens.append(_unescape_ninja_token("".join(current)))
+    return tokens
+
+
+def _split_ninja_build_line(line: str) -> tuple[list[str], str, list[str]] | None:
+    """Parse a joined Ninja `build ...: rule ...` line respecting `$` escapes."""
+    if not line.startswith("build "):
+        return None
+    rest = line[len("build ") :]
+    colon_idx = -1
+    idx = 0
+    length = len(rest)
+    while idx < length:
+        ch = rest[idx]
+        if ch == "$" and idx + 1 < length:
+            idx += 2
+            continue
+        if ch == ":":
+            colon_idx = idx
+            break
+        idx += 1
+    if colon_idx < 0:
+        return None
+    raw_outputs = _split_ninja_tokens(rest[:colon_idx])
+    outputs: list[str] = []
+    for tok in raw_outputs:
+        if tok == "|":
+            break
+        outputs.append(tok)
+    if not outputs:
+        return None
+    rhs_tokens = _split_ninja_tokens(rest[colon_idx + 1 :])
+    if not rhs_tokens:
+        return None
+    rule_name = rhs_tokens[0]
+    inputs: list[str] = []
+    for tok in rhs_tokens[1:]:
+        if tok in ("|", "||"):
+            break
+        inputs.append(tok)
+    return outputs, rule_name, inputs
+
+
 def _extract_ninja_build_edges(
     ninja_text: str,
 ) -> tuple[list[tuple[str, str, list[str]]], dict[str, str]]:
@@ -274,14 +413,12 @@ def _extract_ninja_build_edges(
     last_target: str | None = None
     for line in _join_ninja_lines(ninja_text):
         if line.startswith("build "):
-            match = re.match(r"^build\s+(.+?):\s+(\S+)\s*(.*)$", line)
-            if not match:
+            parsed = _split_ninja_build_line(line)
+            if parsed is None:
                 last_target = None
                 continue
-            outputs_part, rule_name, inputs_part = match.groups()
-            target = outputs_part.split()[0].replace("$:", ":")
-            raw_inputs = inputs_part.split("|", 1)[0].split()
-            inputs = [item.replace("$:", ":") for item in raw_inputs]
+            outputs, rule_name, inputs = parsed
+            target = outputs[0]
             edges.append((target, rule_name, inputs))
             last_target = target
         elif last_target and line.strip().startswith("instance_name = "):
@@ -302,8 +439,9 @@ def _format_edge_label(
         return f"instantiateUfo (UFO: {style})"
     if rule_name.startswith("buildSTAT"):
         return "buildStat (Variable: STAT)"
-    name = Path(final_target).name
-    suffix = Path(final_target).suffix.lower()
+    norm = final_target.replace("\\", "/")
+    name = norm.rsplit("/", 1)[-1]
+    suffix = Path(name).suffix.lower()
     if "[wght]" in name:
         fmt = "Variable"
     elif suffix == ".ttf":
@@ -356,10 +494,15 @@ def _annotate_ninja_descriptions(graph: Path) -> dict[str, int]:
             build_buf.append(raw_line)
             if not raw_line.endswith("$"):
                 out_lines.extend(build_buf)
-                joined = "".join(part.removesuffix("$") for part in build_buf)
-                match = re.match(r"^build\s+(.+?):", joined)
-                if match:
-                    target = match.group(1).split()[0].replace("$:", ":")
+                joined = "".join(
+                    part.removesuffix("$")
+                    if i == 0
+                    else part.lstrip().removesuffix("$")
+                    for i, part in enumerate(build_buf)
+                )
+                parsed = _split_ninja_build_line(joined)
+                if parsed is not None:
+                    target = parsed[0][0]
                     desc = target_desc.get(target)
                     if desc:
                         out_lines.append(f"  maple_desc = {desc.replace('$', '$$')}")
@@ -383,9 +526,9 @@ def _annotate_ninja_descriptions(graph: Path) -> dict[str, int]:
                 build_buf.append(raw_line)
                 continue
             out_lines.append(raw_line)
-            match = re.match(r"^build\s+(.+?):", raw_line)
-            if match:
-                target = match.group(1).split()[0].replace("$:", ":")
+            parsed = _split_ninja_build_line(raw_line)
+            if parsed is not None:
+                target = parsed[0][0]
                 desc = target_desc.get(target)
                 if desc:
                     out_lines.append(f"  maple_desc = {desc.replace('$', '$$')}")
@@ -402,23 +545,29 @@ def _select_ninja_targets(
     build_formats: tuple[FontmakeOutput, ...],
     target_styles: tuple[str, ...] | None,
 ) -> list[str]:
-    """Select exact Ninja targets so style filters skip unrequested static jobs."""
+    """Select exact Ninja targets so style filters never silently build everything."""
     if target_styles is None:
         return []
     edges, _ = _extract_ninja_build_edges(graph_text)
     style_set = set(target_styles)
     selected: list[str] = []
     has_stat_stamp = False
+    found_variable = False
+    found_static: dict[str, set[str]] = {
+        fmt: set() for fmt in ("ttf", "otf") if fmt in build_formats
+    }
 
     for target, rule_name, _inputs in edges:
         if "variable" in build_formats and rule_name.startswith("buildSTAT"):
             selected.append(target)
             has_stat_stamp = True
+            found_variable = True
 
     for target, _rule_name, _inputs in edges:
-        name = Path(target).name
+        parts = target.replace("\\", "/").rsplit("/", 2)
+        name = parts[-1]
+        parent_name = parts[-2] if len(parts) >= 2 else ""
         suffix = Path(name).suffix.lower()
-        parent_name = Path(target).parent.name
         if (
             "variable" in build_formats
             and not has_stat_stamp
@@ -427,18 +576,30 @@ def _select_ninja_targets(
             and suffix == ".ttf"
         ):
             selected.append(target)
+            found_variable = True
             continue
         if suffix not in {".ttf", ".otf"} or "[wght]" in name:
             continue
-        if (
-            suffix == ".ttf" and ("ttf" not in build_formats or parent_name != "ttf")
-        ) or (
-            suffix == ".otf" and ("otf" not in build_formats or parent_name != "otf")
-        ):
+        fmt = suffix.removeprefix(".")
+        if fmt not in found_static or parent_name != fmt:
             continue
         style_suffix = Path(name).stem.rsplit("-", 1)[-1]
         if style_suffix in style_set:
             selected.append(target)
+            found_static[fmt].add(style_suffix)
+
+    missing: list[str] = []
+    if "variable" in build_formats and not found_variable:
+        missing.append("variable")
+    for fmt, matched_styles in found_static.items():
+        missing.extend(
+            f"{fmt}:{style}" for style in target_styles if style not in matched_styles
+        )
+    if missing or not selected:
+        raise RuntimeError(
+            "Failed to resolve expected gftools Ninja targets "
+            f"(formats={build_formats}, styles={target_styles}, missing={missing})"
+        )
     return selected
 
 
@@ -714,3 +875,28 @@ __all__ = [
     "materialize_prepared_source",
     "prepare_designspace_source",
 ]
+
+
+def _run_gen_stat_with_stamp(argv: Sequence[str]) -> int:
+    """Run gftools-gen-stat and touch the Ninja stamp file without a Windows shell."""
+    if len(argv) < 4 or argv[0] != "--gen-stat-stamp" or argv[2] != "--":
+        raise SystemExit(
+            "Usage: python -m scripts.font_ops.glyphs --gen-stat-stamp <stamp> -- <gen_stat args>"
+        )
+    stamp_path = Path(argv[1])
+    gen_stat_args = list(argv[3:])
+    from gftools.scripts import gen_stat
+
+    old_argv = sys.argv
+    sys.argv = ["gftools-gen-stat", *gen_stat_args]
+    try:
+        gen_stat.main()
+    finally:
+        sys.argv = old_argv
+    stamp_path.parent.mkdir(parents=True, exist_ok=True)
+    stamp_path.write_text("", encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(_run_gen_stat_with_stamp(sys.argv[1:]))
