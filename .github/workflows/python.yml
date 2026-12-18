@@ -62,7 +62,5 @@ jobs:
           python-version: "3.12"
       - run: uv sync --locked --no-dev
       - run: uv run --no-sync python build.py --debug --format variable,ttf
-      - name: Verify opt-in official provider STAT on Windows
-        env:
-          MAPLE_GFTOOLS_PROVIDER: official
-        run: uv run --no-sync python build.py --debug --format variable,ttf --no-cache
+      - name: Verify --googlefonts official provider STAT on Windows
+        run: uv run --no-sync python build.py --googlefonts --debug --no-cache

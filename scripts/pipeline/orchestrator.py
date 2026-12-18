@@ -27,7 +27,10 @@ from scripts.pipeline.cjk_outputs import (
     build_cjk_extended_static_outputs,
     build_cjk_extended_variable_outputs,
 )
-from scripts.pipeline.compile import compile_fontmake_formats
+from scripts.pipeline.compile import (
+    compile_fontmake_formats,
+    resolve_config_compiler_route,
+)
 from scripts.pipeline.derived import build_base_fonts, build_woff2_fonts
 from scripts.pipeline.nerd_fonts import (
     build_nerd_font_variable_fonts,
@@ -262,9 +265,8 @@ class MapleBuildPipeline:
                 process_executor,
                 target_styles=self.target_styles,
                 production_names=self.plan.cjk_mode != "static",
-                config_yaml_path=Path(context.src_dir) / "config.yaml",
                 worker_budget=self.font_config.pool_size,
-                weight_mapping=self.font_config.weight_mapping,
+                compiler_route=resolve_config_compiler_route(self.font_config),
             )
             logger.info("Compiler route: %s", compiler_route)
             output_counts: list[tuple[str, int]] = []

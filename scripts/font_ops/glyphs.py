@@ -50,6 +50,7 @@ _WINDOWS_MODULE_LAUNCHERS: tuple[tuple[str, str], ...] = (
     ("fontmake", "fontmake"),
     ("gftools-fix-font", "gftools.scripts.fix_font"),
     ("gftools-gen-stat", "gftools.scripts.gen_stat"),
+    ("gftools-gen-fvar-instances", "gftools.scripts.gen_fvar_instances"),
     ("gftools-autohint", "gftools.scripts.autohint"),
     ("fonttools", "fontTools"),
 )
@@ -68,7 +69,6 @@ class FontmakeBranchJob:
 
 @dataclass(frozen=True, slots=True)
 class GoogleFontsProviderRequest:
-    config_yaml_path: Path
     sources: tuple[tuple[SourceStyle, Path], ...]
     build_formats: tuple[FontmakeOutput, ...]
     raw_variable_dir: Path
@@ -134,8 +134,7 @@ def _provider_extra_fontmake_args(
         "--no-generate-GDEF",
         "--no-subset",
     ]
-    if not production_names:
-        args.append("--no-production-names")
+    args.append("--production-names" if production_names else "--no-production-names")
     if width_transform is not None:
         width, reference = width_transform
         args.append(
@@ -170,7 +169,9 @@ def _rewrite_stat_postprocess_rules(
     idx = 0
     changed = False
     in_stat_rule = False
+    in_fvar_rule = False
     in_stat_build = False
+    in_fvar_build = False
 
     def _consume_continued(start_idx: int) -> tuple[list[str], str, int]:
         buf = [raw_lines[start_idx]]
@@ -187,22 +188,29 @@ def _rewrite_stat_postprocess_rules(
     while idx < len(raw_lines):
         line = raw_lines[idx]
         if line.startswith("rule "):
-            in_stat_rule = line.strip() == "rule buildSTAT-postprocess"
+            stripped_rule = line.strip()
+            in_stat_rule = stripped_rule == "rule buildSTAT-postprocess"
+            in_fvar_rule = stripped_rule == "rule buildFvarInstances"
             in_stat_build = False
+            in_fvar_build = False
             out_lines.append(line)
             idx += 1
             continue
         if line.startswith("build "):
             in_stat_rule = False
+            in_fvar_rule = False
             buf, joined, idx = _consume_continued(idx)
             parsed = _split_ninja_build_line(joined)
             in_stat_build = parsed is not None and parsed[1] == "buildSTAT-postprocess"
+            in_fvar_build = parsed is not None and parsed[1] == "buildFvarInstances"
             out_lines.extend(buf)
             idx += 1
             continue
         if not line.startswith((" ", "\t")):
             in_stat_rule = False
+            in_fvar_rule = False
             in_stat_build = False
+            in_fvar_build = False
             out_lines.append(line)
             idx += 1
             continue
@@ -213,6 +221,17 @@ def _rewrite_stat_postprocess_rules(
             out_lines.append(
                 f"{indent}command = {quoted_python} -m scripts.font_ops.glyphs "
                 "--gen-stat-stamp $out -- --inplace $maple_stat_args -- $in"
+            )
+            changed = True
+            idx += 1
+            continue
+
+        if in_fvar_rule and line.lstrip().startswith("command = "):
+            indent = line[: len(line) - len(line.lstrip())]
+            _buf, _joined, idx = _consume_continued(idx)
+            out_lines.append(
+                f"{indent}command = {quoted_python} -m scripts.font_ops.glyphs "
+                "--gen-fvar-stamp $out -- --inplace $in $maple_fvar_args"
             )
             changed = True
             idx += 1
@@ -239,7 +258,23 @@ def _rewrite_stat_postprocess_rules(
             idx += 1
             continue
 
-        if in_stat_build and line.lstrip().startswith("stamp = "):
+        if in_fvar_build and line.lstrip().startswith("args = "):
+            indent = line[: len(line) - len(line.lstrip())]
+            _buf, joined, idx = _consume_continued(idx)
+            raw_src = joined.lstrip().removeprefix("args = ").strip().replace("$$", "$")
+            if (
+                len(raw_src) >= 2
+                and raw_src[0] == raw_src[-1]
+                and raw_src[0] in ("'", '"')
+            ):
+                raw_src = raw_src[1:-1]
+            quoted_src = _quote_shell_arg(raw_src, is_windows=win)
+            out_lines.append(f"{indent}maple_fvar_args = {quoted_src}")
+            changed = True
+            idx += 1
+            continue
+
+        if (in_stat_build or in_fvar_build) and line.lstrip().startswith("stamp = "):
             indent = line[: len(line) - len(line.lstrip())]
             _buf, _joined, idx = _consume_continued(idx)
             out_lines.append(f"{indent}stamp =")
@@ -410,6 +445,106 @@ def _sync_stat_weight_values(
     return updated
 
 
+def _derive_family_name_from_designspaces(
+    documents: Mapping[SourceStyle, DesignSpaceDocument],
+) -> str:
+    for document in documents.values():
+        for source in document.sources:
+            if source.familyName:
+                return source.familyName
+        for instance in document.instances:
+            if instance.familyName:
+                return instance.familyName
+    return "Maple Mono"
+
+
+def _extract_designspace_weight_entries(
+    document: DesignSpaceDocument,
+) -> tuple[list[tuple[str, str, int]], int]:
+    weight_axis = document.getAxis("Weight")
+    default_weight = (
+        round(float(weight_axis.default))
+        if weight_axis is not None and weight_axis.default is not None
+        else 400
+    )
+    seen: dict[str, tuple[str, int]] = {}
+    for instance in document.instances:
+        if not instance.lib.get("com.schriftgestaltung.export", True):
+            continue
+        style_name = (instance.styleName or "").strip()
+        if not style_name:
+            continue
+        base_weight_name = style_name.removesuffix("Italic").strip() or "Regular"
+        if instance.location and "Weight" in instance.location:
+            raw_weight = instance.location["Weight"]
+            if isinstance(raw_weight, (int, float)):
+                user_weight = (
+                    weight_axis.map_backward(float(raw_weight))
+                    if weight_axis is not None
+                    else float(raw_weight)
+                )
+                seen[base_weight_name] = (style_name, round(float(user_weight)))
+    entries = sorted(
+        [
+            (base_name, style_name, weight)
+            for base_name, (style_name, weight) in seen.items()
+        ],
+        key=lambda item: item[2],
+    )
+    return entries, default_weight
+
+
+def _build_stat_config_from_designspaces(
+    documents: Mapping[SourceStyle, DesignSpaceDocument],
+) -> dict[str, list[dict[str, Any]]]:
+    """Derive official gftools STAT config directly from effective staged sources."""
+    stat_config: dict[str, list[dict[str, Any]]] = {}
+    for style, document in documents.items():
+        vf_name = _CANONICAL_VF_NAMES[style]
+        entries, default_weight = _extract_designspace_weight_entries(document)
+        bold_weight = next(
+            (
+                weight
+                for base_name, _style_name, weight in entries
+                if base_name == "Bold"
+            ),
+            None,
+        )
+        wght_values: list[dict[str, Any]] = []
+        for base_name, _style_name, weight in entries:
+            entry: dict[str, Any] = {"name": base_name, "value": weight}
+            if weight == default_weight:
+                if bold_weight is not None and bold_weight != default_weight:
+                    entry["linkedValue"] = bold_weight
+                entry["flags"] = 2
+            wght_values.append(entry)
+        ital_values: list[dict[str, Any]] = (
+            [{"name": "Italic", "value": 1}]
+            if style == "italic"
+            else [{"name": "Roman", "value": 0, "linkedValue": 1, "flags": 2}]
+        )
+        stat_config[vf_name] = [
+            {"name": "Weight", "tag": "wght", "values": wght_values},
+            {"name": "Italic", "tag": "ital", "values": ital_values},
+        ]
+    return stat_config
+
+
+def _build_fvar_instances_from_designspaces(
+    documents: Mapping[SourceStyle, DesignSpaceDocument],
+) -> dict[str, list[dict[str, Any]]]:
+    """Derive official gftools fvarInstances config so custom weight mappings survive fix."""
+    fvar_config: dict[str, list[dict[str, Any]]] = {}
+    for style, document in documents.items():
+        vf_name = _CANONICAL_VF_NAMES[style]
+        entries, _default_weight = _extract_designspace_weight_entries(document)
+        fvar_config[vf_name] = [
+            {"name": style_name, "coordinates": {"wght": weight}}
+            for _base_name, style_name, weight in entries
+        ]
+    return fvar_config
+
+
 def _join_ninja_lines(text: str) -> list[str]:
     joined: list[str] = []
     buffer = ""
@@ -546,6 +681,8 @@ def _format_edge_label(
         return f"instantiateUfo (UFO: {style})"
     if rule_name.startswith("buildSTAT"):
         return "buildStat (Variable: STAT)"
+    if rule_name.startswith("buildFvarInstances"):
+        return "buildFvarInstances (Variable: fvar)"
     norm = final_target.replace("\\", "/")
     name = norm.rsplit("/", 1)[-1]
     suffix = Path(name).suffix.lower()
@@ -578,7 +715,7 @@ def _annotate_ninja_descriptions(graph: Path) -> dict[str, int]:
         while current in downstream and current not in seen:
             seen.add(current)
             nxt = downstream[current]
-            if nxt.endswith(".buildStatstamp"):
+            if nxt.endswith((".buildStatstamp", ".buildFvarInstancesstamp")):
                 break
             current = nxt
         return current
@@ -664,6 +801,15 @@ def _select_ninja_targets(
         fmt: set() for fmt in ("ttf", "otf") if fmt in build_formats
     }
 
+    fvar_stamps = [
+        target
+        for target, rule_name, _inputs in edges
+        if "variable" in build_formats and rule_name.startswith("buildFvarInstances")
+    ]
+    if fvar_stamps:
+        selected.extend(fvar_stamps)
+        has_stat_stamp = True
+        found_variable = True
     for target, rule_name, _inputs in edges:
         if "variable" in build_formats and rule_name.startswith("buildSTAT"):
             selected.append(target)
@@ -767,10 +913,6 @@ def compile_googlefonts_provider(request: GoogleFontsProviderRequest) -> None:
     if not request.build_formats or not request.sources:
         return
     set_log_task("gftools")
-    base_config = yaml.safe_load(request.config_yaml_path.read_text(encoding="utf-8"))
-    if not isinstance(base_config, dict):
-        raise ValueError(f"Invalid gftools config: {request.config_yaml_path}")
-
     workspace = _select_same_drive_workspace(
         request.raw_variable_dir.parent,
         [path for _style, path in request.sources],
@@ -786,35 +928,39 @@ def compile_googlefonts_provider(request: GoogleFontsProviderRequest) -> None:
             )
             staged_source_names.append(canonical_name)
 
-        config = dict(base_config)
-        config.pop("recipe", None)
-        config["sources"] = staged_source_names
-        config["outputDir"] = "out"
-        config["vfDir"] = "$outputDir/variable"
-        config["ttDir"] = "$outputDir/ttf"
-        config["otDir"] = "$outputDir/otf"
-        config["woffDir"] = "$outputDir/webfonts"
-        config["buildVariable"] = "variable" in request.build_formats
-        config["buildStatic"] = (
-            "ttf" in request.build_formats or "otf" in request.build_formats
-        )
-        config["buildTTF"] = "ttf" in request.build_formats
-        config["buildOTF"] = "otf" in request.build_formats
-        config["buildWebfont"] = False
-        config["autohintTTF"] = False
-        config["autohintOTF"] = False
-        config["buildSmallCap"] = False
-        config["flattenComponents"] = True
-        config["decomposeTransformedComponents"] = True
-        config["extraFontmakeArgs"] = _provider_extra_fontmake_args(
-            production_names=request.production_names,
-            width_transform=request.width_transform,
-        )
-        config["extraStaticFontmakeArgs"] = (
-            "--overlaps-backend pathops --optimize-cff 2"
-        )
-        if "stat" in config:
-            config["stat"] = _sync_stat_weight_values(config["stat"], staged_docs)
+        config: dict[str, Any] = {
+            "sources": staged_source_names,
+            "axisOrder": ["wght", "ital"],
+            "familyName": _derive_family_name_from_designspaces(staged_docs),
+            "reverseOutlineDirection": True,
+            "outputDir": "out",
+            "vfDir": "$outputDir/variable",
+            "ttDir": "$outputDir/ttf",
+            "otDir": "$outputDir/otf",
+            "woffDir": "$outputDir/webfonts",
+            "buildVariable": "variable" in request.build_formats,
+            "buildStatic": (
+                "ttf" in request.build_formats or "otf" in request.build_formats
+            ),
+            "buildTTF": "ttf" in request.build_formats,
+            "buildOTF": "otf" in request.build_formats,
+            "buildWebfont": False,
+            "autohintTTF": False,
+            "autohintOTF": False,
+            "buildSmallCap": False,
+            "flattenComponents": True,
+            "decomposeTransformedComponents": True,
+            "extraFontmakeArgs": _provider_extra_fontmake_args(
+                production_names=request.production_names,
+                width_transform=request.width_transform,
+            ),
+            "extraStaticFontmakeArgs": "--overlaps-backend pathops --optimize-cff 2",
+        }
+        if "variable" in request.build_formats:
+            config["stat"] = _build_stat_config_from_designspaces(staged_docs)
+            config["fvarInstances"] = _build_fvar_instances_from_designspaces(
+                staged_docs
+            )
 
         (root / "config.yaml").write_text(
             yaml.safe_dump(config, sort_keys=False), encoding="utf-8"
@@ -986,21 +1132,32 @@ __all__ = [
 
 
 def _run_gen_stat_with_stamp(argv: Sequence[str]) -> int:
-    """Run gftools-gen-stat and touch the Ninja stamp file without a Windows shell."""
-    if len(argv) < 4 or argv[0] != "--gen-stat-stamp" or argv[2] != "--":
+    """Run gftools postprocess tool and touch the Ninja stamp file without a shell."""
+    if (
+        len(argv) < 4
+        or argv[0] not in {"--gen-stat-stamp", "--gen-fvar-stamp"}
+        or argv[2] != "--"
+    ):
         raise SystemExit(
-            "Usage: python -m scripts.font_ops.glyphs --gen-stat-stamp <stamp> -- <gen_stat args>"
+            "Usage: python -m scripts.font_ops.glyphs "
+            "{--gen-stat-stamp|--gen-fvar-stamp} <stamp> -- <args>"
         )
+    mode = argv[0]
     stamp_path = Path(argv[1])
-    gen_stat_args = list(argv[3:])
-    from gftools.scripts import gen_stat
+    tool_args = list(argv[3:])
+    if mode == "--gen-stat-stamp":
+        from gftools.scripts import gen_stat
 
-    old_argv = sys.argv
-    sys.argv = ["gftools-gen-stat", *gen_stat_args]
-    try:
-        gen_stat.main()
-    finally:
-        sys.argv = old_argv
+        old_argv = sys.argv
+        sys.argv = ["gftools-gen-stat", *tool_args]
+        try:
+            gen_stat.main()
+        finally:
+            sys.argv = old_argv
+    else:
+        from gftools.scripts import gen_fvar_instances
+
+        gen_fvar_instances.main(tool_args)
     stamp_path.parent.mkdir(parents=True, exist_ok=True)
     stamp_path.write_text("", encoding="utf-8")
     return 0

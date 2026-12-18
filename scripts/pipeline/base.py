@@ -112,6 +112,9 @@ def postprocess_static_font(
 
     if not is_ttf:
         font["CFF "].cff.topDictIndex[0].version = font_config.font_version
+        for tt_only_table in ("gasp", "prep"):
+            if tt_only_table in font:
+                del font[tt_only_table]
 
     sync_head_font_revision(font, font_config.font_version)
     set_meta_table(font, "Latn", "Latn, Cyrl, Grek")

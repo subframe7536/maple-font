@@ -127,16 +127,38 @@ def normalize_googlefonts_stat(font: TTFont, *, italic: bool = False) -> None:
     )
     if stat_table.AxisValueArray is not None and weight_axis_index is not None:
         values = stat_table.AxisValueArray.AxisValue
-        has_bold = any(
-            value.AxisIndex == weight_axis_index and float(value.Value) == 700.0
-            for value in values
+        wght_values = [
+            value for value in values if value.AxisIndex == weight_axis_index
+        ]
+        bold_value = next(
+            (
+                float(value.Value)
+                for value in wght_values
+                if (font["name"].getDebugName(value.ValueNameID) or "").strip()
+                == "Bold"
+            ),
+            None,
         )
-        if has_bold:
-            for value in values:
-                if value.AxisIndex == weight_axis_index and float(value.Value) == 400.0:
+        if bold_value is None:
+            bold_value = next(
+                (
+                    float(value.Value)
+                    for value in wght_values
+                    if float(value.Value) == 700.0
+                ),
+                None,
+            )
+        if bold_value is not None:
+            for value in wght_values:
+                val_name = (font["name"].getDebugName(value.ValueNameID) or "").strip()
+                if (
+                    bool(value.Flags & 2)
+                    or val_name == "Regular"
+                    or (val_name == "" and float(value.Value) == 400.0)
+                ) and float(value.Value) != bold_value:
                     value.Format = 3
                     value.Flags = 2
-                    value.LinkedValue = 700.0
+                    value.LinkedValue = bold_value
 
     if not italic and not any(axis.AxisTag == "ital" for axis in axes):
         italic_name_id = _find_or_add_name_id(font, "Italic")
