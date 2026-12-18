@@ -11,6 +11,8 @@ from scripts.font_ops.fonttools import load_font
 from scripts.font_ops.glyphs import (
     FontmakeBranchJob,
     _annotate_ninja_descriptions,
+    _build_fvar_instances_from_designspaces,
+    _build_stat_config_from_designspaces,
     _compile_fontmake_branch,
     _rewrite_stat_postprocess_rules,
     _select_ninja_targets,
@@ -359,15 +361,11 @@ class PipelineFontmakeTest(unittest.TestCase):
             self.assertIn("exit code 3", str(ctx.exception))
             self.assertIn("[1/2] step", str(ctx.exception))
 
-    def test_compile_fontmake_formats_defaults_to_fallback_and_supports_opt_in_provider(
+    def test_compile_fontmake_formats_routes_strictly_on_googlefonts_without_fallback(
         self,
     ) -> None:
-        import os
-
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            cfg = root / "config.yaml"
-            cfg.write_text("sources: []\n", encoding="utf-8")
             ctx = FontmakeBuildContext(
                 temp_path=root,
                 raw_variable_dir=root / "variable",
@@ -379,60 +377,95 @@ class PipelineFontmakeTest(unittest.TestCase):
                     ),
                 ),
             )
-            # Default: pre-provider raw recipe fallback
+            # Non-googlefonts builds always use Maple raw recipe
             with (
-                patch.dict(os.environ, {}, clear=False),
                 patch(
                     "scripts.pipeline.compile.compile_googlefonts_provider"
                 ) as provider,
-                patch("scripts.pipeline.compile.compile_fontmake_branches") as fallback,
+                patch("scripts.pipeline.compile.compile_fontmake_branches") as raw_fn,
             ):
-                os.environ.pop("MAPLE_GFTOOLS_PROVIDER", None)
                 route = compile_fontmake_formats(
                     ctx,
                     ("variable", "ttf"),
-                    config_yaml_path=cfg,
                     worker_budget=4,
+                    googlefonts=False,
                 )
                 self.assertEqual(route, "gftools-raw-recipe")
                 self.assertEqual(provider.call_count, 0)
-                self.assertEqual(fallback.call_count, 1)
+                self.assertEqual(raw_fn.call_count, 1)
 
-            # Explicit opt-in for controlled comparison
+            # Explicit --googlefonts always uses official provider with no silent fallback
             with (
-                patch.dict(os.environ, {"MAPLE_GFTOOLS_PROVIDER": "official"}),
                 patch(
                     "scripts.pipeline.compile.compile_googlefonts_provider"
                 ) as provider,
-                patch("scripts.pipeline.compile.compile_fontmake_branches") as fallback,
+                patch("scripts.pipeline.compile.compile_fontmake_branches") as raw_fn,
             ):
                 route = compile_fontmake_formats(
                     ctx,
                     ("variable", "ttf"),
-                    config_yaml_path=cfg,
                     worker_budget=4,
+                    googlefonts=True,
                 )
                 self.assertEqual(route, "gftools-official-provider")
                 self.assertEqual(provider.call_count, 1)
-                self.assertEqual(fallback.call_count, 0)
+                self.assertEqual(raw_fn.call_count, 0)
                 req = provider.call_args.args[0]
                 self.assertEqual(req.worker_budget, 4)
                 self.assertTrue(req.production_names)
 
-            # Missing config_yaml still falls back even if env opt-in is set
-            with (
-                patch.dict(os.environ, {"MAPLE_GFTOOLS_PROVIDER": "official"}),
-                patch(
-                    "scripts.pipeline.compile.compile_googlefonts_provider"
-                ) as provider,
-                patch("scripts.pipeline.compile.compile_fontmake_branches") as fallback,
-            ):
-                route = compile_fontmake_formats(
-                    ctx, ("variable",), config_yaml_path=None
+    def test_build_stat_and_fvar_config_from_designspaces_preserves_custom_weights(
+        self,
+    ) -> None:
+        from fontTools.designspaceLib import (
+            AxisDescriptor,
+            DesignSpaceDocument,
+            InstanceDescriptor,
+        )
+
+        doc = DesignSpaceDocument()
+        doc.addAxis(
+            AxisDescriptor(
+                tag="wght",
+                name="Weight",
+                minimum=100,
+                default=350,
+                maximum=800,
+                map=[(100, 100.0), (350, 400.0), (650, 700.0), (800, 800.0)],
+            )
+        )
+        for style_name, design_w in (
+            ("Thin", 100),
+            ("Regular", 400),
+            ("Bold", 700),
+            ("ExtraBold", 800),
+        ):
+            doc.addInstance(
+                InstanceDescriptor(
+                    familyName="Maple Mono",
+                    styleName=style_name,
+                    location={"Weight": design_w},
                 )
-                self.assertEqual(route, "gftools-raw-recipe")
-                self.assertEqual(provider.call_count, 0)
-                self.assertEqual(fallback.call_count, 1)
+            )
+        stat_cfg = _build_stat_config_from_designspaces({"regular": doc})
+        wght_vals = stat_cfg["MapleMono[wght].ttf"][0]["values"]
+        reg_entry = next(v for v in wght_vals if v["name"] == "Regular")
+        bold_entry = next(v for v in wght_vals if v["name"] == "Bold")
+        self.assertEqual(
+            reg_entry, {"name": "Regular", "value": 350, "linkedValue": 650, "flags": 2}
+        )
+        self.assertEqual(bold_entry, {"name": "Bold", "value": 650})
+
+        fvar_cfg = _build_fvar_instances_from_designspaces({"regular": doc})
+        self.assertEqual(
+            fvar_cfg["MapleMono[wght].ttf"],
+            [
+                {"name": "Thin", "coordinates": {"wght": 100}},
+                {"name": "Regular", "coordinates": {"wght": 350}},
+                {"name": "Bold", "coordinates": {"wght": 650}},
+                {"name": "ExtraBold", "coordinates": {"wght": 800}},
+            ],
+        )
 
     def test_select_ninja_targets_handles_spaces_windows_drives_and_fails_on_missing(
         self,
@@ -563,6 +596,98 @@ class PipelineFontmakeTest(unittest.TestCase):
         self.assertEqual(values[1]["value"], 400)
         self.assertEqual(values[1]["linkedValue"], 700)
         self.assertEqual(values[2]["value"], 700)
+
+    def test_rewrite_stat_postprocess_rules_rewrites_fvar_instances_with_spaces(
+        self,
+    ) -> None:
+        sample = (
+            "rule buildFvarInstances\n"
+            "  command = cmd /c gftools-add-fvar-instances $in $args --output $out $stamp\n"
+            "build /tmp/my$ dir/tmp1.buildFvarstamp: buildFvarInstances $\n"
+            "    out/variable/MapleMono[wght].ttf\n"
+            "  stamp =  && touch /tmp/my dir/tmp1.buildFvarstamp\n"
+            "  args = --config /tmp/my dir/config.yaml\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            graph_posix = Path(tmp) / "posix.ninja"
+            graph_posix.write_text(sample, encoding="utf-8")
+            _rewrite_stat_postprocess_rules(
+                graph_posix, "/opt/my python/bin/python", is_windows=False
+            )
+            posix_out = graph_posix.read_text(encoding="utf-8")
+            self.assertIn("--gen-fvar-stamp", posix_out)
+            self.assertNotIn("&& touch", posix_out)
+
+            graph_win = Path(tmp) / "win.ninja"
+            graph_win.write_text(
+                sample.replace("/tmp/my dir/", "D:\\my dir\\"), encoding="utf-8"
+            )
+            _rewrite_stat_postprocess_rules(
+                graph_win, r"C:\Program Files\Python\python.exe", is_windows=True
+            )
+            win_out = graph_win.read_text(encoding="utf-8")
+            self.assertIn("--gen-fvar-stamp", win_out)
+            self.assertNotIn("&& touch", win_out)
+
+    def test_postprocess_static_font_strips_stray_gasp_and_prep_from_otf(self) -> None:
+        from typing import Any
+
+        from fontTools.fontBuilder import FontBuilder
+        from fontTools.pens.t2CharStringPen import T2CharStringPen
+        from fontTools.ttLib import newTable
+        from fontTools.ttLib.tables import ttProgram
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            font_config = make_font_config()
+            runtime_context = make_runtime_context(root)
+            src = root / "raw" / "MapleMono-Regular.otf"
+            src.parent.mkdir(parents=True, exist_ok=True)
+            fb = FontBuilder(1000, isTTF=False)
+            fb.setupGlyphOrder([".notdef", "H"])
+            fb.setupCharacterMap({ord("H"): "H"})
+            pen = T2CharStringPen(600, None)
+            pen.moveTo((100, 0))
+            pen.lineTo((100, 700))
+            pen.lineTo((500, 700))
+            pen.lineTo((500, 0))
+            pen.closePath()
+            cs_a = pen.getCharString()
+            cs_nd = T2CharStringPen(600, None).getCharString()
+            fb.setupCFF(
+                psName="MapleMono-Regular",
+                fontInfo={"FullName": "Maple Mono Regular", "FamilyName": "Maple Mono"},
+                charStringsDict={".notdef": cs_nd, "H": cs_a},
+                privateDict={},
+            )
+            fb.setupHorizontalMetrics({".notdef": (600, 0), "H": (600, 100)})
+            fb.setupHorizontalHeader(ascent=800, descent=-200)
+            fb.setupNameTable({"familyName": "Maple Mono", "styleName": "Regular"})
+            fb.setupOS2(version=4, usWeightClass=400, fsSelection=0xC0)
+            fb.setupPost(italicAngle=0.0)
+            font = fb.font
+            gasp: Any = newTable("gasp")
+            gasp.gaspRange = {0xFFFF: 0x000F}
+            font["gasp"] = gasp
+            prep: Any = newTable("prep")
+            prep.program = ttProgram.Program()
+            prep.program.fromBytecode(b"\xb8\x01\xff\x85\xb0\x04\x8d")
+            font["prep"] = prep
+            font.save(src)
+            font.close()
+
+            out_path = postprocess_static_font(
+                src,
+                root / "out",
+                font_config,
+                runtime_context,
+            )
+            reloaded = load_font(out_path)
+            try:
+                self.assertNotIn("gasp", reloaded)
+                self.assertNotIn("prep", reloaded)
+            finally:
+                reloaded.close()
 
 
 if __name__ == "__main__":

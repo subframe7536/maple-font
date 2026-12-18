@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-import os
 import tempfile
 import unittest
 from pathlib import Path
 from typing import cast
-from unittest.mock import patch
 
 from scripts.compare_gftools import compare_font_pair
 from scripts.config.cli import parse_args
@@ -45,36 +43,78 @@ class GoogleFontsEquivalenceTest(unittest.TestCase):
     def setUp(self) -> None:
         self.repo_root = Path(__file__).resolve().parents[2]
 
-    def test_googlefonts_alias_matches_explicit_selection_plan_and_cache_identity(
+    def test_googlefonts_output_plan_matches_explicit_selection_with_isolated_route_cache(
         self,
     ) -> None:
-        alias_plan, alias_tracker = _resolve_cli(["--googlefonts"], self.repo_root)
+        gf_plan, gf_tracker = _resolve_cli(["--googlefonts"], self.repo_root)
         explicit_plan, explicit_tracker = _resolve_cli(
             ["--format", "variable,ttf,otf", "--no-hinted", "--no-nf"],
             self.repo_root,
         )
 
-        self.assertEqual(alias_plan, explicit_plan)
+        # Output plans match exactly: only Variable, TTF, OTF; no WOFF2/AutoHint/NF/CJK.
+        self.assertEqual(gf_plan, explicit_plan)
         self.assertEqual(
-            alias_plan.requested_stages(alias_tracker.font_config),
+            gf_plan.requested_stages(gf_tracker.font_config),
             ["variable", "ttf", "otf"],
         )
-        self.assertFalse(alias_plan.build_autohint)
-        self.assertFalse(alias_plan.build_woff2)
-        self.assertFalse(alias_plan.build_nerd_font)
-        self.assertFalse(alias_plan.build_nerd_font_variable)
-        self.assertIsNone(alias_plan.cjk_mode)
+        self.assertFalse(gf_plan.build_autohint)
+        self.assertFalse(gf_plan.expose_ttf_autohint)
+        self.assertFalse(gf_plan.build_woff2)
+        self.assertFalse(gf_plan.build_nerd_font)
+        self.assertFalse(gf_plan.build_nerd_font_variable)
+        self.assertIsNone(gf_plan.cjk_mode)
+
+        # Only explicit --googlefonts uses the official provider; explicit --format uses raw.
+        gf_id = gf_tracker.current_build_identity()
+        explicit_id = explicit_tracker.current_build_identity()
+        self.assertEqual(gf_id["compiler_route"], "gftools-official-provider")
+        self.assertEqual(explicit_id["compiler_route"], "gftools-raw-recipe")
+        self.assertNotEqual(gf_id, explicit_id)
+        self.assertEqual(
+            {k: v for k, v in gf_id.items() if k != "compiler_route"},
+            {k: v for k, v in explicit_id.items() if k != "compiler_route"},
+        )
+
+    def test_qa_flag_is_independent_of_recipe_and_preserves_cache_reuse(self) -> None:
+        _, gf_tracker = _resolve_cli(["--googlefonts"], self.repo_root)
+        _, gf_qa_tracker = _resolve_cli(["--googlefonts", "--qa"], self.repo_root)
+        _, raw_tracker = _resolve_cli(
+            ["--format", "variable,ttf,otf", "--no-hinted", "--no-nf"],
+            self.repo_root,
+        )
+        _, raw_qa_tracker = _resolve_cli(
+            ["--format", "variable,ttf,otf", "--no-hinted", "--no-nf", "--qa"],
+            self.repo_root,
+        )
+        _, standalone_qa_tracker = _resolve_cli(["--qa"], self.repo_root)
 
         self.assertEqual(
-            alias_tracker.current_build_identity(),
-            explicit_tracker.current_build_identity(),
+            gf_qa_tracker.current_build_identity()["compiler_route"],
+            "gftools-official-provider",
+        )
+        self.assertEqual(
+            gf_tracker.current_build_identity(),
+            gf_qa_tracker.current_build_identity(),
         )
         for stage in ("variable", "ttf", "otf"):
-            with self.subTest(stage=stage):
-                self.assertEqual(
-                    alias_tracker.stage_cache_identity(stage, []),
-                    explicit_tracker.stage_cache_identity(stage, []),
-                )
+            self.assertEqual(
+                gf_tracker.stage_cache_identity(stage, []),
+                gf_qa_tracker.stage_cache_identity(stage, []),
+            )
+
+        self.assertEqual(
+            raw_qa_tracker.current_build_identity()["compiler_route"],
+            "gftools-raw-recipe",
+        )
+        self.assertEqual(
+            standalone_qa_tracker.current_build_identity()["compiler_route"],
+            "gftools-raw-recipe",
+        )
+        self.assertEqual(
+            raw_tracker.current_build_identity(),
+            raw_qa_tracker.current_build_identity(),
+        )
 
     def test_googlefonts_preserves_customizations_identically_to_explicit_selection(
         self,
@@ -90,7 +130,7 @@ class GoogleFontsEquivalenceTest(unittest.TestCase):
             "cv01",
             "--least-styles",
         ]
-        alias_plan, alias_tracker = _resolve_cli(
+        gf_plan, gf_tracker = _resolve_cli(
             ["--googlefonts", *custom_flags], self.repo_root
         )
         explicit_plan, explicit_tracker = _resolve_cli(
@@ -98,18 +138,22 @@ class GoogleFontsEquivalenceTest(unittest.TestCase):
             self.repo_root,
         )
 
-        self.assertEqual(alias_plan, explicit_plan)
+        self.assertEqual(gf_plan, explicit_plan)
         self.assertEqual(
-            alias_tracker.current_build_identity(),
-            explicit_tracker.current_build_identity(),
+            gf_tracker.current_build_identity()["compiler_route"],
+            "gftools-official-provider",
         )
         self.assertEqual(
-            alias_tracker.font_config.family_name,
+            explicit_tracker.current_build_identity()["compiler_route"],
+            "gftools-raw-recipe",
+        )
+        self.assertEqual(
+            gf_tracker.font_config.family_name,
             explicit_tracker.font_config.family_name,
         )
-        self.assertEqual(alias_tracker.font_config.width, "slim")
-        self.assertTrue(alias_tracker.font_config.feature.normal)
-        self.assertFalse(alias_tracker.font_config.enable_ligature)
+        self.assertEqual(gf_tracker.font_config.width, "slim")
+        self.assertTrue(gf_tracker.font_config.feature.normal)
+        self.assertFalse(gf_tracker.font_config.enable_ligature)
 
     def test_static_cjk_disables_production_names_while_non_cjk_enables_them(
         self,
@@ -208,23 +252,6 @@ class GoogleFontsEquivalenceTest(unittest.TestCase):
             )
             diff_vf = compare_font_pair(alias_vf, explicit_vf)
             self.assertTrue(diff_vf["identical_semantics"], diff_vf["diffs"])
-
-    def test_compiler_route_is_fingerprinted_in_cache_identity(self) -> None:
-        _, fallback_tracker = _resolve_cli(["--googlefonts"], self.repo_root)
-        self.assertEqual(
-            fallback_tracker.current_build_identity()["compiler_route"],
-            "gftools-raw-recipe",
-        )
-        with patch.dict(os.environ, {"MAPLE_GFTOOLS_PROVIDER": "official"}):
-            _, provider_tracker = _resolve_cli(["--googlefonts"], self.repo_root)
-            self.assertEqual(
-                provider_tracker.current_build_identity()["compiler_route"],
-                "gftools-official-provider",
-            )
-        self.assertNotEqual(
-            fallback_tracker.current_build_identity(),
-            provider_tracker.current_build_identity(),
-        )
 
 
 if __name__ == "__main__":

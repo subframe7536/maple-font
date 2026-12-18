@@ -74,8 +74,7 @@ VALID_MODES: frozenset[str] = frozenset(
         "pre-provider-887",
         "matched-source-equal",
         "candidate",
-        "candidate-provider",
-        "candidate-fallback",
+        "candidate-raw",
         "warm-partial",
     }
 )
@@ -282,6 +281,25 @@ def validate_output_inventory(
             errors.append(f"{sub}: missing expected files: {missing}")
         if extra:
             errors.append(f"{sub}: unexpected extra files: {extra}")
+    if out_dir.is_dir():
+        expected_dirs = set(expected.keys())
+        for child in sorted(out_dir.iterdir()):
+            if (
+                not child.is_dir()
+                or child.name in expected_dirs
+                or child.name in {"temp", ".cjk-temp"}
+            ):
+                continue
+            extra_fonts = sorted(
+                f.name
+                for f in child.iterdir()
+                if f.is_file()
+                and f.suffix.lower() in {".ttf", ".otf", ".woff", ".woff2"}
+            )
+            if extra_fonts:
+                errors.append(
+                    f"Unexpected published font directory '{child.name}': {extra_fonts}"
+                )
     return {
         "valid": not errors,
         "errors": errors,
@@ -523,7 +541,6 @@ def _run_gftools_from_sources(
     )
 
     env = os.environ.copy()
-    env.pop("MAPLE_GFTOOLS_PROVIDER", None)
     env["PATH"] = os.pathsep.join(
         [str(Path(sys.executable).parent), env.get("PATH", "")]
     )
@@ -679,7 +696,6 @@ def _run_maple_build(
         cfg_path.write_text(json.dumps(cfg_data, indent=2), encoding="utf-8")
 
     env = os.environ.copy()
-    env.pop("MAPLE_GFTOOLS_PROVIDER", None)
     env["PATH"] = os.pathsep.join(
         [str(Path(sys.executable).parent), env.get("PATH", "")]
     )
@@ -884,7 +900,21 @@ def _extract_hint_payloads(font: TTFont) -> dict[str, dict[str, Any]]:
     if "CFF " in font:
         top_dict = font["CFF "].cff.topDictIndex[0]
         private = getattr(top_dict, "Private", None)
-        payloads["cff_subrs"] = {
+        payloads["cff_data"] = {
+            "version": getattr(top_dict, "version", None),
+            "isFixedPitch": getattr(top_dict, "isFixedPitch", None),
+            "ItalicAngle": getattr(top_dict, "ItalicAngle", None),
+            "BlueValues": list(getattr(private, "BlueValues", []))
+            if private is not None
+            else None,
+            "StemSnapH": list(getattr(private, "StemSnapH", []))
+            if private is not None
+            else None,
+            "StemSnapV": list(getattr(private, "StemSnapV", []))
+            if private is not None
+            else None,
+            "StdHW": getattr(private, "StdHW", None) if private is not None else None,
+            "StdVW": getattr(private, "StdVW", None) if private is not None else None,
             "global_subrs": len(font["CFF "].cff.GlobalSubrs),
             "local_subrs": len(private.Subrs)
             if private is not None and hasattr(private, "Subrs")
@@ -1289,11 +1319,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--modes",
         type=str,
-        default="legacy-variable,pre-provider-887,matched-source-equal,candidate,warm-partial",
+        default="legacy-variable,pre-provider-887,matched-source-equal,candidate,candidate-raw,warm-partial",
         help=(
             "Comma-separated modes: legacy-variable, legacy-variable-full, "
             "pre-provider-887, matched-source-equal, candidate, "
-            "candidate-provider, candidate-fallback, warm-partial"
+            "candidate-raw, warm-partial"
         ),
     )
     parser.add_argument(
@@ -1429,14 +1459,22 @@ def main(argv: list[str] | None = None) -> int:
                 measurements["matched-source-equal"] = m
                 out_dirs["matched-source-equal"] = d
 
-            for mode_name, env_override in (
-                ("candidate", None),
-                ("candidate-provider", {"MAPLE_GFTOOLS_PROVIDER": "official"}),
-                ("candidate-fallback", {"MAPLE_GFTOOLS_PROVIDER": "fallback"}),
+            for mode_name, base_cli in (
+                ("candidate", ["--googlefonts", "--no-cache"]),
+                (
+                    "candidate-raw",
+                    [
+                        "--format",
+                        "variable,ttf,otf",
+                        "--no-hinted",
+                        "--no-nf",
+                        "--no-cache",
+                    ],
+                ),
             ):
                 if mode_name not in modes:
                     continue
-                extra = ["--googlefonts", "--no-cache"]
+                extra = list(base_cli)
                 if is_ribbi:
                     extra.append("--least-styles")
                 m, d = _run_maple_build(
@@ -1448,45 +1486,12 @@ def main(argv: list[str] | None = None) -> int:
                     worker_budget=args.workers,
                     styles=styles,
                     extra_args=extra,
-                    extra_env=env_override,
                 )
                 report["runs"][mode_name] = asdict(m)
                 measurements[mode_name] = m
                 out_dirs[mode_name] = d
 
-            if "warm-partial" in modes and "candidate" in out_dirs:
-                warm_args = ["--googlefonts", "--cache"]
-                if is_ribbi:
-                    warm_args.append("--least-styles")
-                m_warm, _ = _run_maple_build(
-                    repo_root,
-                    tmp_root / "run-candidate",
-                    mode="candidate-warm",
-                    source_origin="current-worktree",
-                    git_sha=head_sha,
-                    worker_budget=args.workers,
-                    styles=styles,
-                    extra_args=warm_args,
-                    clean=False,
-                )
-                report["runs"]["candidate-warm"] = asdict(m_warm)
-                measurements["candidate-warm"] = m_warm
-
-                shutil.rmtree(out_dirs["candidate"] / "OTF", ignore_errors=True)
-                m_partial, _ = _run_maple_build(
-                    repo_root,
-                    tmp_root / "run-candidate",
-                    mode="candidate-partial-otf",
-                    source_origin="current-worktree",
-                    git_sha=head_sha,
-                    worker_budget=args.workers,
-                    styles=styles,
-                    extra_args=warm_args,
-                    clean=False,
-                )
-                report["runs"]["candidate-partial-otf"] = asdict(m_partial)
-                measurements["candidate-partial-otf"] = m_partial
-
+            # Compare cold benchmark artifacts BEFORE warm-partial mutates candidate outputs.
             maple_expected = expected_artifact_inventory(styles, layout="maple")
             gftools_expected = expected_artifact_inventory(styles, layout="gftools")
 
@@ -1501,17 +1506,17 @@ def main(argv: list[str] | None = None) -> int:
                 ]
             ] = [
                 (
-                    "candidate_vs_candidate_fallback",
-                    "candidate-fallback",
+                    "candidate_raw_vs_candidate",
+                    "candidate-raw",
                     "candidate",
                     (("Variable", "Variable"), ("TTF", "TTF"), ("OTF", "OTF")),
                     maple_expected,
                     True,
                 ),
                 (
-                    "candidate_vs_candidate_provider",
-                    "candidate",
-                    "candidate-provider",
+                    "pre_provider_887_vs_candidate_raw",
+                    "pre-provider-887",
+                    "candidate-raw",
                     (("Variable", "Variable"), ("TTF", "TTF"), ("OTF", "OTF")),
                     maple_expected,
                     True,
@@ -1522,7 +1527,7 @@ def main(argv: list[str] | None = None) -> int:
                     "candidate",
                     (("Variable", "Variable"), ("TTF", "TTF"), ("OTF", "OTF")),
                     maple_expected,
-                    True,
+                    False,
                 ),
                 (
                     "legacy_variable_vs_candidate",
@@ -1536,14 +1541,6 @@ def main(argv: list[str] | None = None) -> int:
                     "matched_source_equal_vs_candidate",
                     "matched-source-equal",
                     "candidate",
-                    (("variable", "Variable"), ("ttf", "TTF"), ("otf", "OTF")),
-                    gftools_expected,
-                    False,
-                ),
-                (
-                    "matched_source_equal_vs_candidate_provider",
-                    "matched-source-equal",
-                    "candidate-provider",
                     (("variable", "Variable"), ("ttf", "TTF"), ("otf", "OTF")),
                     gftools_expected,
                     False,
@@ -1578,6 +1575,39 @@ def main(argv: list[str] | None = None) -> int:
                     else "historical_diagnostic"
                 )
                 report["comparisons"][bucket][label] = comp
+
+            if "warm-partial" in modes and "candidate" in out_dirs:
+                warm_args = ["--googlefonts", "--cache"]
+                if is_ribbi:
+                    warm_args.append("--least-styles")
+                m_warm, _ = _run_maple_build(
+                    repo_root,
+                    tmp_root / "run-candidate",
+                    mode="candidate-warm",
+                    source_origin="current-worktree",
+                    git_sha=head_sha,
+                    worker_budget=args.workers,
+                    styles=styles,
+                    extra_args=warm_args,
+                    clean=False,
+                )
+                report["runs"]["candidate-warm"] = asdict(m_warm)
+                measurements["candidate-warm"] = m_warm
+
+                shutil.rmtree(out_dirs["candidate"] / "OTF", ignore_errors=True)
+                m_partial, _ = _run_maple_build(
+                    repo_root,
+                    tmp_root / "run-candidate",
+                    mode="candidate-partial-otf",
+                    source_origin="current-worktree",
+                    git_sha=head_sha,
+                    worker_budget=args.workers,
+                    styles=styles,
+                    extra_args=warm_args,
+                    clean=False,
+                )
+                report["runs"]["candidate-partial-otf"] = asdict(m_partial)
+                measurements["candidate-partial-otf"] = m_partial
         finally:
             for wt in worktrees:
                 _remove_temp_worktree(repo_root, wt)

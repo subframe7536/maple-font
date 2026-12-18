@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-import os
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Any, cast
-from unittest.mock import MagicMock, patch
 
 from fontTools.designspaceLib import AxisDescriptor, InstanceDescriptor
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
@@ -19,7 +17,6 @@ from scripts.compare_gftools import (
     RIBBI_STYLES,
     OperationTiming,
     _extract_compiler_route,
-    _run_maple_build,
     compare_artifact_dirs,
     compare_font_pair,
     expected_artifact_inventory,
@@ -322,7 +319,7 @@ class CompareGftoolsTest(unittest.TestCase):
             self.assertIn("colon_equal.liga", ref_glyphs)
             self.assertNotIn("colon_equal.liga", cand_glyphs)
 
-    def test_extract_compiler_route_and_clear_parent_provider_env(self) -> None:
+    def test_extract_compiler_route_and_reject_extra_published_font_dirs(self) -> None:
         self.assertEqual(
             _extract_compiler_route(
                 {"base": {"compiler_route": "gftools-raw-recipe"}, "stages": {}}, ""
@@ -335,41 +332,33 @@ class CompareGftoolsTest(unittest.TestCase):
             ),
             "gftools-official-provider",
         )
+        self.assertEqual(
+            parse_and_validate_modes("candidate,candidate-raw"),
+            ["candidate", "candidate-raw"],
+        )
+        with self.assertRaises(ValueError):
+            parse_and_validate_modes("candidate-provider")
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            code_root = root / "repo"
-            (code_root / "sources").mkdir(parents=True)
-            (code_root / "config.json").write_text('{"pool_size": 1}', encoding="utf-8")
-            (code_root / "build.py").write_text("", encoding="utf-8")
+            expected = {
+                "TTF": ["MapleMono-Regular.ttf"],
+            }
+            (root / "TTF").mkdir()
+            (root / "TTF" / "MapleMono-Regular.ttf").write_bytes(b"ttf")
+            self.assertTrue(validate_output_inventory(root, expected)["valid"])
 
-            captured_env: dict[str, str] = {}
-
-            def _fake_run(_cmd: list[str], **kwargs: object) -> MagicMock:
-                nonlocal captured_env
-                captured_env = dict(kwargs["env"])  # type: ignore[arg-type]
-                res = MagicMock()
-                res.returncode = 0
-                res.stdout = "Compiler route: gftools-raw-recipe\n"
-                res.stderr = ""
-                return res
-
-            with (
-                patch.dict(os.environ, {"MAPLE_GFTOOLS_PROVIDER": "official"}),
-                patch("scripts.compare_gftools.subprocess.run", side_effect=_fake_run),
-            ):
-                m, _ = _run_maple_build(
-                    code_root,
-                    root / "work",
-                    mode="candidate",
-                    source_origin="current-worktree",
-                    git_sha="deadbeef",
-                    worker_budget=1,
-                    styles=RIBBI_STYLES,
-                    extra_args=["--googlefonts", "--no-cache"],
+            # Publishing an unrequested WOFF2 directory must fail closed
+            (root / "WOFF2").mkdir()
+            (root / "WOFF2" / "MapleMono-Regular.woff2").write_bytes(b"woff2")
+            inv = validate_output_inventory(root, expected)
+            self.assertFalse(inv["valid"])
+            self.assertTrue(
+                any(
+                    "Unexpected published font directory 'WOFF2'" in e
+                    for e in inv["errors"]
                 )
-            self.assertNotIn("MAPLE_GFTOOLS_PROVIDER", captured_env)
-            self.assertEqual(m.compiler_route, "gftools-raw-recipe")
+            )
 
 
 if __name__ == "__main__":
