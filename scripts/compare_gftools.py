@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 from __future__ import annotations
 
 import argparse
@@ -16,7 +15,7 @@ import time
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 try:
     import resource
@@ -34,21 +33,62 @@ from scripts.font_ops.metadata import set_meta_table
 
 PINNED_PACKAGES: tuple[str, ...] = (
     "gftools",
-    "fonttools",
     "fontmake",
+    "fonttools",
     "ufo2ft",
     "ninja",
-    "skia-pathops",
     "ttfautohint-py",
     "fontbakery",
+    "brotli",
     "uharfbuzz",
 )
 
 KEY_NAME_IDS: tuple[int, ...] = (1, 2, 4, 5, 6, 16, 17, 25)
 HINT_TABLES: tuple[str, ...] = ("cvt ", "fpgm", "gasp", "prep")
-SHAPING_SAMPLE = "-> => != === <= >= Hello 0123 Привет Ω"
 DEFAULT_LEGACY_REF = "ca6ddbae9fddddb5ab906352ee35752ac8e9f420"
 DEFAULT_PRE_PROVIDER_REF = "972fb52cac7266522d43af048957b08a6d20b70d"
+
+ALL_STATIC_STYLES: tuple[str, ...] = (
+    "Thin",
+    "ExtraLight",
+    "Light",
+    "Regular",
+    "Medium",
+    "SemiBold",
+    "Bold",
+    "ExtraBold",
+    "ThinItalic",
+    "ExtraLightItalic",
+    "LightItalic",
+    "Italic",
+    "MediumItalic",
+    "SemiBoldItalic",
+    "BoldItalic",
+    "ExtraBoldItalic",
+)
+RIBBI_STYLES: tuple[str, ...] = ("Regular", "Bold", "Italic", "BoldItalic")
+VALID_MODES: frozenset[str] = frozenset(
+    {
+        "legacy-variable",
+        "legacy-variable-full",
+        "pre-provider-887",
+        "matched-source-equal",
+        "candidate",
+        "candidate-provider",
+        "candidate-fallback",
+        "warm-partial",
+    }
+)
+SHAPING_PROBES: tuple[tuple[str, str, dict[str, bool]], ...] = (
+    (
+        "default_calt",
+        "-> => != === <= >= := ::= ==: :== ::: <==> <-> Hello 0123 Привет Ω",
+        {},
+    ),
+    ("calt_off", "-> => != === := ::= ==: :==", {"calt": False}),
+    ("ss01_on", "== === != !==", {"ss01": True}),
+    ("cv01_on", "@ $ & % Q => ->", {"cv01": True}),
+)
 
 
 @dataclass(frozen=True)
@@ -57,7 +97,7 @@ class NinjaGraphSummary:
     rule_counts: dict[str, int]
     rules: dict[str, str]
     target_to_rule: dict[str, str]
-    sample_args_by_rule: dict[str, str]
+    sample_args_by_rule: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -77,8 +117,11 @@ class RunMeasurement:
     wall_seconds: float
     child_user_seconds: float | None
     child_system_seconds: float | None
+    compiler_route: str | None = None
+    sources_sha256: dict[str, str] = field(default_factory=dict)
     output_counts: dict[str, int] = field(default_factory=dict)
     output_files: dict[str, list[str]] = field(default_factory=dict)
+    inventory_validation: dict[str, Any] = field(default_factory=dict)
     graph_edges: int = 0
     rule_counts: dict[str, int] = field(default_factory=dict)
     operation_timings_ms: dict[str, dict[str, int]] = field(default_factory=dict)
@@ -148,7 +191,7 @@ def collect_environment_info(repo_root: Path, worker_budget: int) -> dict[str, A
     return {
         "head_sha": _git_output(repo_root, "rev-parse", "HEAD"),
         "variable_sha": _git_output(repo_root, "rev-parse", "origin/variable"),
-        "python": platform.python_version(),
+        "python": sys.version.split()[0],
         "platform": platform.platform(),
         "cpu_count": os.cpu_count(),
         "worker_budget": worker_budget,
@@ -157,17 +200,107 @@ def collect_environment_info(repo_root: Path, worker_budget: int) -> dict[str, A
     }
 
 
+def parse_and_validate_styles(raw_styles: str | None) -> tuple[tuple[str, ...], bool]:
+    """Validate requested styles: either full 16 styles or exact RIBBI set (any order)."""
+    if raw_styles is None:
+        return ALL_STATIC_STYLES, False
+    items = [item.strip() for item in raw_styles.split(",")]
+    if not items or any(not item for item in items):
+        raise ValueError(f"Invalid empty style entry in --styles={raw_styles!r}")
+    if len(items) != len(set(items)):
+        raise ValueError(f"Duplicate styles in --styles={raw_styles!r}")
+    item_set = set(items)
+    if item_set == set(RIBBI_STYLES):
+        return RIBBI_STYLES, True
+    if item_set == set(ALL_STATIC_STYLES):
+        return ALL_STATIC_STYLES, False
+    raise ValueError(
+        f"Unsupported style set {items!r}; must be full 16 styles or exact RIBBI set {list(RIBBI_STYLES)}"
+    )
+
+
+def parse_and_validate_modes(raw_modes: str) -> list[str]:
+    """Validate requested benchmark modes and their dependencies."""
+    items = [item.strip() for item in raw_modes.split(",")]
+    if not items or any(not item for item in items):
+        raise ValueError(f"Invalid empty mode entry in --modes={raw_modes!r}")
+    if len(items) != len(set(items)):
+        raise ValueError(f"Duplicate modes in --modes={raw_modes!r}")
+    unknown = sorted(set(items) - VALID_MODES)
+    if unknown:
+        raise ValueError(
+            f"Unknown mode(s): {unknown}. Valid modes: {sorted(VALID_MODES)}"
+        )
+    if "warm-partial" in items and "candidate" not in items:
+        raise ValueError("Mode 'warm-partial' requires 'candidate' to be included")
+    return items
+
+
+def expected_artifact_inventory(
+    styles: tuple[str, ...],
+    *,
+    layout: Literal["maple", "gftools"],
+    include_webfonts: bool = False,
+) -> dict[str, list[str]]:
+    vf_dir = "Variable" if layout == "maple" else "variable"
+    ttf_dir = "TTF" if layout == "maple" else "ttf"
+    otf_dir = "OTF" if layout == "maple" else "otf"
+    inventory: dict[str, list[str]] = {
+        vf_dir: ["MapleMono-Italic[wght].ttf", "MapleMono[wght].ttf"],
+        ttf_dir: sorted(f"MapleMono-{style}.ttf" for style in styles),
+        otf_dir: sorted(f"MapleMono-{style}.otf" for style in styles),
+    }
+    if include_webfonts:
+        inventory["webfonts"] = sorted(
+            [
+                "MapleMono[wght].woff2",
+                "MapleMono-Italic[wght].woff2",
+                *(f"MapleMono-{style}.woff2" for style in styles),
+            ]
+        )
+    return inventory
+
+
+def validate_output_inventory(
+    out_dir: Path,
+    expected: dict[str, list[str]],
+) -> dict[str, Any]:
+    errors: list[str] = []
+    actual_counts: dict[str, int] = {}
+    expected_counts = {sub: len(files) for sub, files in expected.items()}
+    for sub, expected_files in expected.items():
+        sub_dir = out_dir / sub
+        if not sub_dir.is_dir():
+            errors.append(f"Missing expected format directory: {sub}")
+            actual_counts[sub] = 0
+            continue
+        actual_files = sorted(p.name for p in sub_dir.iterdir() if p.is_file())
+        actual_counts[sub] = len(actual_files)
+        missing = sorted(set(expected_files) - set(actual_files))
+        extra = sorted(set(actual_files) - set(expected_files))
+        if missing:
+            errors.append(f"{sub}: missing expected files: {missing}")
+        if extra:
+            errors.append(f"{sub}: unexpected extra files: {extra}")
+    return {
+        "valid": not errors,
+        "errors": errors,
+        "expected_counts": expected_counts,
+        "actual_counts": actual_counts,
+    }
+
+
 def _join_ninja_continuations(text: str) -> list[str]:
     joined: list[str] = []
     buffer = ""
     for raw_line in text.splitlines():
-        if buffer:
-            line = buffer + raw_line.lstrip()
-            buffer = ""
-        else:
-            line = raw_line
+        line = raw_line.rstrip("\r")
         if line.endswith("$"):
-            buffer = line[:-1]
+            buffer += line[:-1]
+            continue
+        if buffer:
+            joined.append(buffer + line.lstrip())
+            buffer = ""
         else:
             joined.append(line)
     if buffer:
@@ -254,9 +387,9 @@ def parse_ninja_graph(ninja_text: str) -> NinjaGraphSummary:
     rule_counts: dict[str, int] = defaultdict(int)
     target_to_rule: dict[str, str] = {}
     sample_args_by_rule: dict[str, str] = {}
-
     current_rule: str | None = None
     current_build_rule: str | None = None
+
     for line in lines:
         if line.startswith("rule "):
             current_rule = line.split()[1]
@@ -278,8 +411,8 @@ def parse_ninja_graph(ninja_text: str) -> NinjaGraphSummary:
             rules[current_rule] = line.strip().removeprefix("command = ")
         elif (
             current_build_rule
-            and current_build_rule not in sample_args_by_rule
             and line.strip().startswith("args = ")
+            and current_build_rule not in sample_args_by_rule
         ):
             sample_args_by_rule[current_build_rule] = line.strip().removeprefix(
                 "args = "
@@ -295,32 +428,29 @@ def parse_ninja_graph(ninja_text: str) -> NinjaGraphSummary:
 
 
 def parse_ninja_log(
-    log_text: str,
+    ninja_log_text: str,
     target_to_rule: dict[str, str],
 ) -> dict[str, OperationTiming]:
-    durations_by_rule: dict[str, list[int]] = defaultdict(list)
-    for line in log_text.splitlines():
+    durations: dict[str, list[int]] = defaultdict(list)
+    for line in ninja_log_text.splitlines():
         if not line or line.startswith("#"):
             continue
         parts = line.split("\t")
         if len(parts) < 4:
             continue
-        try:
-            start_ms = int(parts[0])
-            end_ms = int(parts[1])
-        except ValueError:
-            continue
+        start_ms = int(parts[0])
+        end_ms = int(parts[1])
         target = parts[3]
         rule = target_to_rule.get(target, "unknown")
-        durations_by_rule[rule].append(max(0, end_ms - start_ms))
+        durations[rule].append(max(0, end_ms - start_ms))
 
     summary: dict[str, OperationTiming] = {}
-    for rule, durations in sorted(durations_by_rule.items()):
+    for rule, values in sorted(durations.items()):
         summary[rule] = OperationTiming(
-            count=len(durations),
-            total_ms=sum(durations),
-            min_ms=min(durations),
-            max_ms=max(durations),
+            count=len(values),
+            total_ms=sum(values),
+            min_ms=min(values),
+            max_ms=max(values),
         )
     return summary
 
@@ -335,12 +465,9 @@ def _measure_child_cpu() -> tuple[float, float] | None:
 def _apply_legacy_meta(output_root: Path) -> tuple[int, float]:
     t0 = time.perf_counter()
     updated = 0
-    for subdir in ("variable", "ttf", "otf", "webfonts"):
-        directory = output_root / subdir
-        if not directory.is_dir():
-            continue
-        for font_path in sorted(directory.iterdir()):
-            if font_path.suffix not in {".ttf", ".otf", ".woff2"}:
+    for ext in ("ttf", "otf", "woff2"):
+        for font_path in sorted(output_root.rglob(f"*.{ext}")):
+            if font_path.suffix == ".woff2":
                 continue
             font = load_font(font_path)
             try:
@@ -378,12 +505,14 @@ def _run_gftools_from_sources(
     worker_budget: int,
     build_webfont: bool,
     autohint_ttf: bool,
-    styles: list[str] | None = None,
+    styles: tuple[str, ...],
+    is_ribbi: bool,
 ) -> tuple[RunMeasurement, Path]:
     shutil.rmtree(work_dir, ignore_errors=True)
     src_dir = work_dir / "sources"
     out_dir = work_dir / "fonts"
     shutil.copytree(source_tree, src_dir, symlinks=True)
+    sources_pin = fingerprint_sources(src_dir)
 
     config = yaml.safe_load((src_dir / "config.yaml").read_text(encoding="utf-8"))
     config["outputDir"] = str(out_dir)
@@ -394,6 +523,7 @@ def _run_gftools_from_sources(
     )
 
     env = os.environ.copy()
+    env.pop("MAPLE_GFTOOLS_PROVIDER", None)
     env["PATH"] = os.pathsep.join(
         [str(Path(sys.executable).parent), env.get("PATH", "")]
     )
@@ -414,14 +544,14 @@ def _run_gftools_from_sources(
     gen_seconds = time.perf_counter() - gen_start
     if gen_res.returncode != 0:
         raise RuntimeError(
-            f"gftools.builder --no-ninja failed ({mode}): {gen_res.stdout}{gen_res.stderr}"
+            f"gftools.builder --no-ninja failed ({mode}): {gen_res.stderr}"
         )
 
-    ninja_path = src_dir / "build.ninja"
-    graph = parse_ninja_graph(ninja_path.read_text(encoding="utf-8"))
+    ninja_text = (src_dir / "build.ninja").read_text(encoding="utf-8")
+    graph = parse_ninja_graph(ninja_text)
 
     ninja_targets: list[str] = []
-    if styles is not None:
+    if is_ribbi:
         style_set = set(styles)
         for target, rule in graph.target_to_rule.items():
             parts = target.replace("\\", "/").rsplit("/", 2)
@@ -462,7 +592,8 @@ def _run_gftools_from_sources(
     ninja_log_path = src_dir / ".ninja_log"
     op_timings = (
         parse_ninja_log(
-            ninja_log_path.read_text(encoding="utf-8"), graph.target_to_rule
+            ninja_log_path.read_text(encoding="utf-8"),
+            graph.target_to_rule,
         )
         if ninja_log_path.is_file()
         else {}
@@ -470,6 +601,10 @@ def _run_gftools_from_sources(
     counts, files = _collect_output_inventory(
         out_dir, ("variable", "ttf", "otf", "webfonts")
     )
+    expected = expected_artifact_inventory(
+        styles, layout="gftools", include_webfonts=build_webfont
+    )
+    inventory_validation = validate_output_inventory(out_dir, expected)
     measurement = RunMeasurement(
         mode=mode,
         source_origin=source_origin,
@@ -478,15 +613,18 @@ def _run_gftools_from_sources(
         wall_seconds=round(wall_seconds, 3),
         child_user_seconds=round(cpu1[0] - cpu0[0], 3) if cpu0 and cpu1 else None,
         child_system_seconds=round(cpu1[1] - cpu0[1], 3) if cpu0 and cpu1 else None,
+        compiler_route="gftools-standalone",
+        sources_sha256=sources_pin,
         output_counts=counts,
         output_files=files,
+        inventory_validation=inventory_validation,
         graph_edges=graph.total_edges,
         rule_counts=graph.rule_counts,
         operation_timings_ms={k: asdict(v) for k, v in op_timings.items()},
         phase_timings_seconds={
-            "graph_generation": round(gen_seconds, 3),
-            "ninja_execution": round(ninja_seconds, 3),
-            "meta_postprocess": round(meta_seconds, 3),
+            "graph_gen": round(gen_seconds, 3),
+            "ninja": round(ninja_seconds, 3),
+            "meta": round(meta_seconds, 3),
         },
         notes=[f"meta_updated={meta_count}"],
     )
@@ -499,6 +637,20 @@ def _parse_cache_events(log_text: str) -> dict[str, Any]:
     return {"stage_hits": hits, "stage_misses": misses}
 
 
+def _extract_compiler_route(
+    cache_data: dict[str, Any] | None,
+    log_text: str,
+) -> str | None:
+    if isinstance(cache_data, dict):
+        base = cache_data.get("base")
+        if isinstance(base, dict) and isinstance(base.get("compiler_route"), str):
+            return cast("str", base["compiler_route"])
+    matches = re.findall(r"Compiler route:\s*([a-z0-9_-]+)", log_text)
+    if matches:
+        return matches[-1]
+    return None
+
+
 def _run_maple_build(
     code_root: Path,
     work_dir: Path,
@@ -507,6 +659,7 @@ def _run_maple_build(
     source_origin: str,
     git_sha: str,
     worker_budget: int,
+    styles: tuple[str, ...],
     extra_args: list[str],
     extra_env: dict[str, str] | None = None,
     clean: bool = True,
@@ -518,6 +671,7 @@ def _run_maple_build(
         link_path = work_dir / rel
         if not link_path.exists() and (code_root / rel).exists():
             link_path.symlink_to(code_root / rel)
+    sources_pin = fingerprint_sources(code_root / "sources")
     cfg_path = work_dir / "config.json"
     if not cfg_path.exists():
         cfg_data = json.loads((code_root / "config.json").read_text(encoding="utf-8"))
@@ -525,6 +679,7 @@ def _run_maple_build(
         cfg_path.write_text(json.dumps(cfg_data, indent=2), encoding="utf-8")
 
     env = os.environ.copy()
+    env.pop("MAPLE_GFTOOLS_PROVIDER", None)
     env["PATH"] = os.pathsep.join(
         [str(Path(sys.executable).parent), env.get("PATH", "")]
     )
@@ -554,18 +709,24 @@ def _run_maple_build(
     counts, files = _collect_output_inventory(
         out_dir, ("Variable", "TTF", "OTF", "TTF-AutoHint", "WOFF2")
     )
+    expected = expected_artifact_inventory(styles, layout="maple")
+    inventory_validation = validate_output_inventory(out_dir, expected)
     combined_log = f"{res.stdout}\n{res.stderr}"
     cache_summary = _parse_cache_events(combined_log)
+    cache_data: dict[str, Any] | None = None
     cache_file = out_dir / "build-cache.json"
     if cache_file.is_file():
         cache_data = json.loads(cache_file.read_text(encoding="utf-8"))
-        cache_summary["cache_schema"] = cache_data.get("version") or cache_data.get(
-            "schema"
-        )
-        cache_summary["recorded_stages"] = sorted(cache_data.get("stages", {}).keys())
-        base_id = cache_data.get("build_identity", {})
-        if isinstance(base_id, dict) and "compiler_route" in base_id:
-            cache_summary["compiler_route"] = base_id["compiler_route"]
+        if isinstance(cache_data, dict):
+            base = cache_data.get("base")
+            if isinstance(base, dict) and "schema" in base:
+                cache_summary["cache_schema"] = base["schema"]
+            cache_summary["recorded_stages"] = sorted(
+                cache_data.get("stages", {}).keys()
+            )
+    compiler_route = _extract_compiler_route(cache_data, combined_log)
+    if compiler_route is not None:
+        cache_summary["compiler_route"] = compiler_route
 
     notes = [f"command={' '.join(extra_args)}"]
     if extra_env:
@@ -581,8 +742,11 @@ def _run_maple_build(
             wall_seconds=round(wall_seconds, 3),
             child_user_seconds=round(cpu1[0] - cpu0[0], 3) if cpu0 and cpu1 else None,
             child_system_seconds=round(cpu1[1] - cpu0[1], 3) if cpu0 and cpu1 else None,
+            compiler_route=compiler_route,
+            sources_sha256=sources_pin,
             output_counts=counts,
             output_files=files,
+            inventory_validation=inventory_validation,
             cache_summary=cache_summary,
             notes=notes,
         ),
@@ -590,61 +754,68 @@ def _run_maple_build(
     )
 
 
-def _shape_sample(
-    font_path: Path, text: str = SHAPING_SAMPLE
-) -> list[tuple[int, int, int, int]]:
+def _shape_probes(font_path: Path, font: TTFont) -> dict[str, list[dict[str, Any]]]:
     blob = hb.Blob.from_file_path(str(font_path))
     face = hb.Face(blob)
     hb_font = hb.Font(face)
-    buf = hb.Buffer()
-    buf.add_str(text)
-    buf.guess_segment_properties()
-    hb.shape(hb_font, buf)
-    return [
-        (info.codepoint, pos.x_advance, pos.x_offset, pos.y_offset)
-        for info, pos in zip(buf.glyph_infos, buf.glyph_positions, strict=True)
-    ]
+    results: dict[str, list[dict[str, Any]]] = {}
+    for label, text, features in SHAPING_PROBES:
+        buf = hb.Buffer()
+        buf.add_str(text)
+        buf.guess_segment_properties()
+        hb.shape(hb_font, buf, features)
+        results[label] = [
+            {
+                "glyph": font.getGlyphName(info.codepoint),
+                "cluster": int(info.cluster),
+                "x_advance": int(pos.x_advance),
+                "y_advance": int(pos.y_advance),
+                "x_offset": int(pos.x_offset),
+                "y_offset": int(pos.y_offset),
+            }
+            for info, pos in zip(buf.glyph_infos, buf.glyph_positions, strict=True)
+        ]
+    return results
 
 
 def _extract_stat_summary(font: TTFont) -> dict[str, Any] | None:
     if "STAT" not in font:
         return None
-    stat = font["STAT"].table
+    table = font["STAT"].table
+    name_table = font["name"]
     axes = [
         {
             "tag": axis.AxisTag,
+            "name": name_table.getDebugName(axis.AxisNameID),
             "ordering": axis.AxisOrdering,
-            "name": font["name"].getDebugName(axis.AxisNameID),
         }
-        for axis in (stat.DesignAxisRecord.Axis if stat.DesignAxisRecord else [])
+        for axis in table.DesignAxisRecord.Axis
     ]
-    values = (
-        [
-            {
+    values = []
+    if table.AxisValueArray:
+        for val in table.AxisValueArray.AxisValue:
+            entry: dict[str, Any] = {
                 "format": val.Format,
-                "axisIndex": val.AxisIndex,
+                "axis_index": val.AxisIndex,
                 "flags": val.Flags,
-                "name": font["name"].getDebugName(val.ValueNameID),
-                "value": getattr(val, "Value", None),
-                "linkedValue": getattr(val, "LinkedValue", None),
+                "name": name_table.getDebugName(val.ValueNameID),
             }
-            for val in stat.AxisValueArray.AxisValue
-        ]
-        if stat.AxisValueArray
-        else []
-    )
+            if hasattr(val, "Value"):
+                entry["value"] = float(val.Value)
+            if hasattr(val, "LinkedValue"):
+                entry["linked_value"] = float(val.LinkedValue)
+            values.append(entry)
     return {"axes": axes, "values": values}
 
 
-def _extract_glyph_geometry(
-    font: TTFont,
+def _extract_glyph_geometry_from_set(
+    glyph_order: list[str],
+    glyph_set: Any,
 ) -> dict[str, tuple[tuple[float, float, float, float] | None, float, float, int]]:
-    """Return per-glyph (bbox, abs_area, signed_area, contour_count) from outlines."""
-    glyph_set = font.getGlyphSet()
     geometry: dict[
         str, tuple[tuple[float, float, float, float] | None, float, float, int]
     ] = {}
-    for gname in font.getGlyphOrder():
+    for gname in glyph_order:
         glyph = glyph_set[gname]
         bpen = BoundsPen(glyph_set)
         apen = AreaPen(glyph_set)
@@ -667,6 +838,39 @@ def _extract_glyph_geometry(
         contours = sum(1 for op, _ in rpen.value if op == "moveTo")
         geometry[gname] = (bbox, abs_area, signed_area, contours)
     return geometry
+
+
+def _extract_glyph_geometry(
+    font: TTFont,
+) -> dict[str, tuple[tuple[float, float, float, float] | None, float, float, int]]:
+    """Return per-glyph (bbox, abs_area, signed_area, contour_count) from outlines."""
+    return _extract_glyph_geometry_from_set(font.getGlyphOrder(), font.getGlyphSet())
+
+
+def _extract_vf_instance_geometry(font: TTFont) -> dict[str, str] | None:
+    """Sample non-default variable-axis instances into outline geometry digests."""
+    if "fvar" not in font:
+        return None
+    wght_axis = next((a for a in font["fvar"].axes if a.axisTag == "wght"), None)
+    if wght_axis is None:
+        return None
+    probe_weights = [
+        w
+        for w in (200.0, 700.0)
+        if wght_axis.minValue <= w <= wght_axis.maxValue and w != wght_axis.defaultValue
+    ]
+    if not probe_weights:
+        return None
+    glyph_order = font.getGlyphOrder()
+    sample_digests: dict[str, str] = {}
+    for weight in probe_weights:
+        var_glyph_set = font.getGlyphSet(location={"wght": weight})
+        geom = _extract_glyph_geometry_from_set(glyph_order, var_glyph_set)
+        payload = json.dumps(
+            [[g, geom[g]] for g in glyph_order], separators=(",", ":")
+        ).encode("utf-8")
+        sample_digests[f"wght={int(weight)}"] = _sha256_bytes(payload)
+    return sample_digests
 
 
 def _extract_hint_payloads(font: TTFont) -> dict[str, dict[str, Any]]:
@@ -693,13 +897,34 @@ def _extract_gvar_summary(font: TTFont) -> dict[str, Any] | None:
     if "gvar" not in font:
         return None
     gvar = font["gvar"]
-    non_empty = sorted(
-        (gname, len(variations))
-        for gname, variations in gvar.variations.items()
-        if variations
+    full_records: list[Any] = []
+    total_tuples = 0
+    for gname in font.getGlyphOrder():
+        variations = gvar.variations.get(gname) or []
+        if not variations:
+            continue
+        glyph_tuples = []
+        for var in variations:
+            axes_key = [
+                [axis, [round(float(x), 6) for x in tent]]
+                for axis, tent in sorted(var.axes.items())
+            ]
+            coords = [
+                None if pt is None else [int(pt[0]), int(pt[1])]
+                for pt in var.coordinates
+            ]
+            glyph_tuples.append([axes_key, coords])
+        glyph_tuples.sort(key=lambda item: item[0])
+        total_tuples += len(glyph_tuples)
+        full_records.append([gname, glyph_tuples])
+    digest = _sha256_bytes(
+        json.dumps(full_records, separators=(",", ":")).encode("utf-8")
     )
-    digest = _sha256_bytes(json.dumps(non_empty).encode("utf-8"))
-    return {"varied_glyphs": len(non_empty), "tuple_count_sha256": digest}
+    return {
+        "varied_glyphs": len(full_records),
+        "total_tuples": total_tuples,
+        "support_and_deltas_sha256": digest,
+    }
 
 
 def inspect_font_semantics(font_path: Path) -> dict[str, Any]:
@@ -717,10 +942,10 @@ def inspect_font_semantics(font_path: Path) -> dict[str, Any]:
             for name_id in KEY_NAME_IDS
             if font["name"].getDebugName(name_id) is not None
         }
-        os2 = font.table("OS/2")
-        head = font.table("head")
-        hhea = font.table("hhea")
-        post = font.table("post")
+        os2 = cast("Any", font["OS/2"])
+        head = cast("Any", font["head"])
+        hhea = cast("Any", font["hhea"])
+        post = cast("Any", font["post"])
         meta = dict(cast("MetaTable", font["meta"]).data) if "meta" in font else None
         fvar = (
             {
@@ -758,17 +983,17 @@ def inspect_font_semantics(font_path: Path) -> dict[str, Any]:
             "hmtx": hmtx,
             "widths_summary": sorted({w for w, _ in hmtx.values()}),
             "geometry": _extract_glyph_geometry(font),
+            "vf_instance_geometry": _extract_vf_instance_geometry(font),
             "names": names,
             "os2": {
                 "usWeightClass": os2.usWeightClass,
                 "fsSelection": os2.fsSelection,
-                "fsType": os2.fsType,
-                "xAvgCharWidth": os2.xAvgCharWidth,
-                "panose": (os2.panose.bFamilyType, os2.panose.bProportion),
                 "sTypoAscender": os2.sTypoAscender,
                 "sTypoDescender": os2.sTypoDescender,
                 "usWinAscent": os2.usWinAscent,
                 "usWinDescent": os2.usWinDescent,
+                "xAvgCharWidth": os2.xAvgCharWidth,
+                "panose_proportion": os2.panose.bProportion,
             },
             "head": {
                 "fontRevision": round(float(head.fontRevision), 3),
@@ -779,13 +1004,13 @@ def inspect_font_semantics(font_path: Path) -> dict[str, Any]:
             "hhea": {
                 "ascent": hhea.ascent,
                 "descent": hhea.descent,
-                "advanceWidthMax": hhea.advanceWidthMax,
-                "caretSlopeRise": hhea.caretSlopeRise,
-                "caretSlopeRun": hhea.caretSlopeRun,
+                "lineGap": hhea.lineGap,
             },
             "post": {
-                "isFixedPitch": bool(post.isFixedPitch),
+                "isFixedPitch": post.isFixedPitch,
                 "italicAngle": round(float(post.italicAngle), 3),
+                "underlinePosition": post.underlinePosition,
+                "underlineThickness": post.underlineThickness,
             },
             "stat": _extract_stat_summary(font),
             "fvar": fvar,
@@ -793,7 +1018,7 @@ def inspect_font_semantics(font_path: Path) -> dict[str, Any]:
             "gvar": _extract_gvar_summary(font),
             "meta": meta,
             "hint_payloads": _extract_hint_payloads(font),
-            "shaping_sample": _shape_sample(font_path),
+            "shaping_probes": _shape_probes(font_path, font),
         }
     finally:
         font.close()
@@ -816,12 +1041,23 @@ def compare_font_pair(ref_path: Path, cand_path: Path) -> dict[str, Any]:
         "fvar",
         "avar",
         "gvar",
+        "vf_instance_geometry",
         "meta",
         "hint_payloads",
-        "shaping_sample",
     ):
         if ref[key] != cand[key]:
             diffs[key] = {"ref": ref[key], "cand": cand[key]}
+
+    # Shaping probes (with glyph names, clusters, and positioning)
+    shaping_diffs: dict[str, Any] = {}
+    for probe_name in ref["shaping_probes"]:
+        if ref["shaping_probes"][probe_name] != cand["shaping_probes"].get(probe_name):
+            shaping_diffs[probe_name] = {
+                "ref": ref["shaping_probes"][probe_name],
+                "cand": cand["shaping_probes"].get(probe_name),
+            }
+    if shaping_diffs:
+        diffs["shaping_probes"] = shaping_diffs
 
     # Separate narrow version-only diffs in head/name from semantic diffs
     if ref["head"] != cand["head"]:
@@ -862,7 +1098,7 @@ def compare_font_pair(ref_path: Path, cand_path: Path) -> dict[str, Any]:
     if ref["glyph_order"] != cand["glyph_order"]:
         ref_set = set(ref["glyph_order"])
         cand_set = set(cand["glyph_order"])
-        diffs["glyph_names"] = {
+        diffs["glyph_order"] = {
             "ref_only_count": len(ref_set - cand_set),
             "cand_only_count": len(cand_set - ref_set),
             "sample_ref_only": sorted(ref_set - cand_set)[:8],
@@ -931,15 +1167,25 @@ def compare_artifact_dirs(
     ref_root: Path,
     cand_root: Path,
     dir_mapping: tuple[tuple[str, str], ...],
+    *,
+    expected_by_ref_dir: dict[str, list[str]] | None = None,
 ) -> dict[str, Any]:
     groups: dict[str, list[dict[str, Any]]] = {}
     validation_errors: list[str] = []
+    semantic_diff_files: list[str] = []
     for ref_sub, cand_sub in dir_mapping:
         ref_dir = ref_root / ref_sub
         cand_dir = cand_root / cand_sub
+        expected_names = (
+            expected_by_ref_dir.get(ref_sub)
+            if expected_by_ref_dir is not None
+            else None
+        )
         if not ref_dir.is_dir():
             validation_errors.append(f"Missing reference format dir: {ref_sub}")
             groups[ref_sub] = []
+            if not cand_dir.is_dir():
+                validation_errors.append(f"Missing candidate format dir: {cand_sub}")
             continue
         if not cand_dir.is_dir():
             validation_errors.append(f"Missing candidate format dir: {cand_sub}")
@@ -951,6 +1197,28 @@ def compare_artifact_dirs(
             validation_errors.append(f"Empty reference format dir: {ref_sub}")
         if not cand_files:
             validation_errors.append(f"Empty candidate format dir: {cand_sub}")
+        if expected_names is not None:
+            expected_set = set(expected_names)
+            ref_missing = sorted(expected_set - set(ref_files))
+            ref_extra = sorted(set(ref_files) - expected_set)
+            cand_missing = sorted(expected_set - set(cand_files))
+            cand_extra = sorted(set(cand_files) - expected_set)
+            if ref_missing:
+                validation_errors.append(
+                    f"{ref_sub}: reference missing expected files: {ref_missing}"
+                )
+            if ref_extra:
+                validation_errors.append(
+                    f"{ref_sub}: reference has unexpected files: {ref_extra}"
+                )
+            if cand_missing:
+                validation_errors.append(
+                    f"{cand_sub}: candidate missing expected files: {cand_missing}"
+                )
+            if cand_extra:
+                validation_errors.append(
+                    f"{cand_sub}: candidate has unexpected files: {cand_extra}"
+                )
         missing = sorted(set(ref_files) - set(cand_files))
         extra = sorted(set(cand_files) - set(ref_files))
         if missing:
@@ -961,16 +1229,25 @@ def compare_artifact_dirs(
             compare_font_pair(ref_files[name], cand_files[name])
             for name in sorted(set(ref_files) & set(cand_files))
         ]
+        semantic_diff_files.extend(
+            f"{ref_sub}/{item['file']}"
+            for item in group
+            if not item["identical_semantics"]
+        )
         groups[ref_sub] = group
     return {
         "artifact_set_valid": not validation_errors,
+        "all_identical_semantics": not semantic_diff_files and not validation_errors,
         "validation_errors": validation_errors,
+        "semantic_diff_files": semantic_diff_files,
         "formats": groups,
     }
 
 
 def _add_temp_worktree(repo_root: Path, git_ref: str, dest: Path) -> str:
     sha = _git_output(repo_root, "rev-parse", git_ref)
+    if sha == "unknown":
+        raise RuntimeError(f"Could not resolve git ref: {git_ref}")
     res = subprocess.run(
         ["git", "worktree", "add", "--detach", str(dest), sha],
         cwd=repo_root,
@@ -995,19 +1272,19 @@ def _remove_temp_worktree(repo_root: Path, dest: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Reproducible gftools vs Maple pipeline comparison & instrumentation."
+        description="Reproducible fail-closed gftools vs Maple build comparison."
     )
     parser.add_argument(
         "--workers",
         type=int,
-        default=os.cpu_count() or 2,
-        help="Pinned worker budget for Ninja and Maple pool_size.",
+        default=max(1, os.cpu_count() or 1),
+        help="Shared worker budget for Ninja and Maple ProcessPool.",
     )
     parser.add_argument(
         "--styles",
         type=str,
         default=None,
-        help="Optional comma-separated static style filter (e.g. Regular,Bold,Italic,BoldItalic).",
+        help="Optional comma-separated style set: full 16 styles or exact RIBBI set (any order).",
     )
     parser.add_argument(
         "--modes",
@@ -1035,30 +1312,38 @@ def main(argv: list[str] | None = None) -> int:
         "--output-json",
         type=Path,
         default=None,
-        help="Optional path to write full JSON measurement report.",
+        help="Optional path to write full JSON report.",
     )
     args = parser.parse_args(argv)
 
+    try:
+        styles, is_ribbi = parse_and_validate_styles(args.styles)
+        modes = parse_and_validate_modes(args.modes)
+    except ValueError as exc:
+        sys.stderr.write(f"Validation error: {exc}\n")
+        return 2
+
     repo_root = Path(__file__).resolve().parents[1]
     head_sha = _git_output(repo_root, "rev-parse", "HEAD")
-    styles = (
-        [item.strip() for item in args.styles.split(",") if item.strip()]
-        if args.styles
-        else None
-    )
-    modes = [m.strip() for m in args.modes.split(",") if m.strip()]
 
     report: dict[str, Any] = {
         "environment": collect_environment_info(repo_root, args.workers),
-        "styles_filter": styles,
+        "styles": list(styles),
+        "is_ribbi_subset": is_ribbi,
+        "modes": modes,
         "runs": {},
-        "comparisons": {},
+        "comparisons": {
+            "strict_same_source": {},
+            "historical_diagnostic": {},
+        },
+        "status": {"passed": False, "failures": []},
     }
 
     worktrees: list[Path] = []
     with tempfile.TemporaryDirectory(prefix="maple-compare-") as tmp:
         tmp_root = Path(tmp)
         out_dirs: dict[str, Path] = {}
+        measurements: dict[str, RunMeasurement] = {}
         try:
             if "legacy-variable" in modes or "legacy-variable-full" in modes:
                 wt_legacy = tmp_root / "wt-legacy-variable"
@@ -1079,8 +1364,10 @@ def main(argv: list[str] | None = None) -> int:
                         build_webfont=True,
                         autohint_ttf=True,
                         styles=styles,
+                        is_ribbi=is_ribbi,
                     )
                     report["runs"]["legacy-variable-full"] = asdict(m)
+                    measurements["legacy-variable-full"] = m
                     out_dirs["legacy-variable-full"] = d
                 if "legacy-variable" in modes:
                     m, d = _run_gftools_from_sources(
@@ -1094,16 +1381,21 @@ def main(argv: list[str] | None = None) -> int:
                         build_webfont=False,
                         autohint_ttf=False,
                         styles=styles,
+                        is_ribbi=is_ribbi,
                     )
                     report["runs"]["legacy-variable"] = asdict(m)
+                    measurements["legacy-variable"] = m
                     out_dirs["legacy-variable"] = d
 
             if "pre-provider-887" in modes:
                 wt_pre = tmp_root / "wt-pre-provider-887"
                 pre_sha = _add_temp_worktree(repo_root, args.pre_provider_ref, wt_pre)
                 worktrees.append(wt_pre)
+                report["environment"]["pre_provider_887_sources_sha256"] = (
+                    fingerprint_sources(wt_pre / "sources")
+                )
                 extra = ["--googlefonts", "--no-cache"]
-                if styles == ["Regular", "Bold", "Italic", "BoldItalic"]:
+                if is_ribbi:
                     extra.append("--least-styles")
                 m, d = _run_maple_build(
                     wt_pre,
@@ -1112,9 +1404,11 @@ def main(argv: list[str] | None = None) -> int:
                     source_origin="immutable-pre-provider-887",
                     git_sha=pre_sha,
                     worker_budget=args.workers,
+                    styles=styles,
                     extra_args=extra,
                 )
                 report["runs"]["pre-provider-887"] = asdict(m)
+                measurements["pre-provider-887"] = m
                 out_dirs["pre-provider-887"] = d
 
             if "matched-source-equal" in modes:
@@ -1129,8 +1423,10 @@ def main(argv: list[str] | None = None) -> int:
                     build_webfont=False,
                     autohint_ttf=False,
                     styles=styles,
+                    is_ribbi=is_ribbi,
                 )
                 report["runs"]["matched-source-equal"] = asdict(m)
+                measurements["matched-source-equal"] = m
                 out_dirs["matched-source-equal"] = d
 
             for mode_name, env_override in (
@@ -1141,7 +1437,7 @@ def main(argv: list[str] | None = None) -> int:
                 if mode_name not in modes:
                     continue
                 extra = ["--googlefonts", "--no-cache"]
-                if styles == ["Regular", "Bold", "Italic", "BoldItalic"]:
+                if is_ribbi:
                     extra.append("--least-styles")
                 m, d = _run_maple_build(
                     repo_root,
@@ -1150,15 +1446,17 @@ def main(argv: list[str] | None = None) -> int:
                     source_origin="current-worktree",
                     git_sha=head_sha,
                     worker_budget=args.workers,
+                    styles=styles,
                     extra_args=extra,
                     extra_env=env_override,
                 )
                 report["runs"][mode_name] = asdict(m)
+                measurements[mode_name] = m
                 out_dirs[mode_name] = d
 
             if "warm-partial" in modes and "candidate" in out_dirs:
                 warm_args = ["--googlefonts", "--cache"]
-                if styles == ["Regular", "Bold", "Italic", "BoldItalic"]:
+                if is_ribbi:
                     warm_args.append("--least-styles")
                 m_warm, _ = _run_maple_build(
                     repo_root,
@@ -1167,10 +1465,12 @@ def main(argv: list[str] | None = None) -> int:
                     source_origin="current-worktree",
                     git_sha=head_sha,
                     worker_budget=args.workers,
+                    styles=styles,
                     extra_args=warm_args,
                     clean=False,
                 )
                 report["runs"]["candidate-warm"] = asdict(m_warm)
+                measurements["candidate-warm"] = m_warm
 
                 shutil.rmtree(out_dirs["candidate"] / "OTF", ignore_errors=True)
                 m_partial, _ = _run_maple_build(
@@ -1180,58 +1480,138 @@ def main(argv: list[str] | None = None) -> int:
                     source_origin="current-worktree",
                     git_sha=head_sha,
                     worker_budget=args.workers,
+                    styles=styles,
                     extra_args=warm_args,
                     clean=False,
                 )
                 report["runs"]["candidate-partial-otf"] = asdict(m_partial)
+                measurements["candidate-partial-otf"] = m_partial
 
-            pairs: list[tuple[str, str, str, tuple[tuple[str, str], ...]]] = [
+            maple_expected = expected_artifact_inventory(styles, layout="maple")
+            gftools_expected = expected_artifact_inventory(styles, layout="gftools")
+
+            pair_specs: list[
+                tuple[
+                    str,
+                    str,
+                    str,
+                    tuple[tuple[str, str], ...],
+                    dict[str, list[str]],
+                    bool,
+                ]
+            ] = [
+                (
+                    "candidate_vs_candidate_fallback",
+                    "candidate-fallback",
+                    "candidate",
+                    (("Variable", "Variable"), ("TTF", "TTF"), ("OTF", "OTF")),
+                    maple_expected,
+                    True,
+                ),
+                (
+                    "candidate_vs_candidate_provider",
+                    "candidate",
+                    "candidate-provider",
+                    (("Variable", "Variable"), ("TTF", "TTF"), ("OTF", "OTF")),
+                    maple_expected,
+                    True,
+                ),
                 (
                     "pre_provider_887_vs_candidate",
                     "pre-provider-887",
                     "candidate",
                     (("Variable", "Variable"), ("TTF", "TTF"), ("OTF", "OTF")),
-                ),
-                (
-                    "pre_provider_887_vs_candidate_provider",
-                    "pre-provider-887",
-                    "candidate-provider",
-                    (("Variable", "Variable"), ("TTF", "TTF"), ("OTF", "OTF")),
+                    maple_expected,
+                    True,
                 ),
                 (
                     "legacy_variable_vs_candidate",
                     "legacy-variable",
                     "candidate",
                     (("variable", "Variable"), ("ttf", "TTF"), ("otf", "OTF")),
+                    gftools_expected,
+                    False,
+                ),
+                (
+                    "matched_source_equal_vs_candidate",
+                    "matched-source-equal",
+                    "candidate",
+                    (("variable", "Variable"), ("ttf", "TTF"), ("otf", "OTF")),
+                    gftools_expected,
+                    False,
                 ),
                 (
                     "matched_source_equal_vs_candidate_provider",
                     "matched-source-equal",
                     "candidate-provider",
                     (("variable", "Variable"), ("ttf", "TTF"), ("otf", "OTF")),
-                ),
-                (
-                    "candidate_fallback_vs_candidate_provider",
-                    "candidate-fallback",
-                    "candidate-provider",
-                    (("Variable", "Variable"), ("TTF", "TTF"), ("OTF", "OTF")),
+                    gftools_expected,
+                    False,
                 ),
             ]
-            for label, ref_key, cand_key, mapping in pairs:
-                if ref_key in out_dirs and cand_key in out_dirs:
-                    report["comparisons"][label] = compare_artifact_dirs(
-                        out_dirs[ref_key], out_dirs[cand_key], mapping
-                    )
+            for (
+                label,
+                ref_key,
+                cand_key,
+                mapping,
+                exp_map,
+                strict_if_same_src,
+            ) in pair_specs:
+                if ref_key not in out_dirs or cand_key not in out_dirs:
+                    continue
+                same_sources = (
+                    measurements[ref_key].sources_sha256
+                    == measurements[cand_key].sources_sha256
+                )
+                comp = compare_artifact_dirs(
+                    out_dirs[ref_key],
+                    out_dirs[cand_key],
+                    mapping,
+                    expected_by_ref_dir=exp_map,
+                )
+                comp["same_sources"] = same_sources
+                comp["ref_git_sha"] = measurements[ref_key].git_sha
+                comp["cand_git_sha"] = measurements[cand_key].git_sha
+                bucket = (
+                    "strict_same_source"
+                    if strict_if_same_src and same_sources
+                    else "historical_diagnostic"
+                )
+                report["comparisons"][bucket][label] = comp
         finally:
             for wt in worktrees:
                 _remove_temp_worktree(repo_root, wt)
 
+    failures: list[str] = []
+    if not report["runs"]:
+        failures.append("No benchmark runs were executed.")
+    for mode_name, run_data in report["runs"].items():
+        inv = run_data.get("inventory_validation", {})
+        if not inv.get("valid", False):
+            failures.append(
+                f"Run '{mode_name}' failed inventory validation: {inv.get('errors')}"
+            )
+    for bucket in ("strict_same_source", "historical_diagnostic"):
+        for label, comp in report["comparisons"][bucket].items():
+            if not comp.get("artifact_set_valid", False):
+                failures.append(
+                    f"Comparison '{label}' failed artifact set validation: {comp.get('validation_errors')}"
+                )
+            if bucket == "strict_same_source" and not comp.get(
+                "all_identical_semantics", False
+            ):
+                failures.append(
+                    f"Strict same-source comparison '{label}' detected semantic diffs: {comp.get('semantic_diff_files')}"
+                )
+
+    report["status"] = {"passed": not failures, "failures": failures}
     serialized = json.dumps(report, indent=2, sort_keys=False)
     if args.output_json:
         args.output_json.parent.mkdir(parents=True, exist_ok=True)
         args.output_json.write_text(serialized, encoding="utf-8")
-    sys.stdout.write(serialized + "\n")
-    return 0
+    else:
+        sys.stdout.write(serialized + "\n")
+    return 0 if not failures else 1
 
 
 if __name__ == "__main__":

@@ -256,7 +256,7 @@ class MapleBuildPipeline:
                 for item in base_formats
             )
             started_at = log_task(TaskName.GFTOOLS, "Build %s", format_labels)
-            compile_fontmake_formats(
+            compiler_route = compile_fontmake_formats(
                 fontmake_context,
                 base_formats,
                 process_executor,
@@ -266,6 +266,7 @@ class MapleBuildPipeline:
                 worker_budget=self.font_config.pool_size,
                 weight_mapping=self.font_config.weight_mapping,
             )
+            logger.info("Compiler route: %s", compiler_route)
             output_counts: list[tuple[str, int]] = []
             if "variable" in base_formats:
                 variable_paths = build_variable_fonts(
