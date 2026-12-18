@@ -14,9 +14,12 @@ from scripts.font_ops.glyphs import (
     _build_fvar_instances_from_designspaces,
     _build_stat_config_from_designspaces,
     _compile_fontmake_branch,
+    _order_fvar_after_stat_stamps,
     _rewrite_stat_postprocess_rules,
     _select_ninja_targets,
     _stream_command,
+    _strip_implicit_ufo_filter_arg,
+    _strip_implicit_ufo_filters_from_graph,
     _sync_stat_weight_values,
     _use_windows_module_launcher,
 )
@@ -688,6 +691,171 @@ class PipelineFontmakeTest(unittest.TestCase):
                 self.assertNotIn("prep", reloaded)
             finally:
                 reloaded.close()
+
+    def test_order_fvar_after_stat_stamps_executes_stat_before_fvar_parallel_and_incremental(
+        self,
+    ) -> None:
+        import subprocess
+        import time
+
+        with tempfile.TemporaryDirectory(prefix="maple stat race ") as tmp:
+            root = Path(tmp)
+            out_var = root / "out" / "variable"
+            out_var.mkdir(parents=True)
+            upright_vf = out_var / "MapleMono[wght].ttf"
+            italic_vf = out_var / "MapleMono-Italic[wght].ttf"
+            upright_vf.write_text("RAW", encoding="utf-8")
+            italic_vf.write_text("RAW", encoding="utf-8")
+
+            worker = root / "worker.py"
+            worker.write_text(
+                "import sys, time\n"
+                "from pathlib import Path\n"
+                "mode, stamp = sys.argv[1], Path(sys.argv[2])\n"
+                "targets = [Path(p) for p in sys.argv[3:]]\n"
+                "if mode == 'stat':\n"
+                "    time.sleep(0.15)\n"
+                "    for t in targets:\n"
+                "        cur = t.read_text()\n"
+                "        if '+STAT' not in cur:\n"
+                "            t.write_text(cur + '+STAT')\n"
+                "elif mode == 'fvar':\n"
+                "    for t in targets:\n"
+                "        cur = t.read_text()\n"
+                "        if '+STAT' not in cur:\n"
+                "            raise SystemExit(f'RACE: fvar ran before STAT on {t}: {cur}')\n"
+                "        t.write_text(cur + '+FVAR')\n"
+                "stamp.parent.mkdir(parents=True, exist_ok=True)\n"
+                "stamp.write_text('ok')\n",
+                encoding="utf-8",
+            )
+
+            py = subprocess.list2cmdline([sys.executable]).replace("$", "$$")
+            wk = subprocess.list2cmdline([str(worker)]).replace("$", "$$")
+            stat_stamp = "stamps/my$ dir/family.buildStatstamp"
+            up_stamp = "stamps/my$ dir/upright.buildFvarInstancesstamp"
+            it_stamp = "stamps/my$ dir/italic.buildFvarInstancesstamp"
+
+            graph_text = (
+                f"rule buildSTAT-postprocess\n"
+                f"  command = {py} {wk} stat $out $in\n"
+                f"rule buildFvarInstances\n"
+                f"  command = {py} {wk} fvar $out $in\n"
+                f"build {up_stamp}: buildFvarInstances $\n"
+                f"    out/variable/MapleMono[wght].ttf\n"
+                f"build {stat_stamp}: buildSTAT-postprocess $\n"
+                f"    out/variable/MapleMono[wght].ttf $\n"
+                f"    out/variable/MapleMono-Italic[wght].ttf\n"
+                f"build {it_stamp}: buildFvarInstances $\n"
+                f"    out/variable/MapleMono-Italic[wght].ttf | {stat_stamp}\n"
+            )
+            graph = root / "build.ninja"
+            graph.write_text(graph_text, encoding="utf-8")
+
+            _order_fvar_after_stat_stamps(graph)
+            rewritten = graph.read_text(encoding="utf-8")
+            # Upright gets order-only dep; italic keeps existing implicit dep without duplication
+            self.assertIn(
+                f"out/variable/MapleMono[wght].ttf || {stat_stamp}", rewritten
+            )
+            self.assertEqual(rewritten.count(stat_stamp), 3)
+
+            # Idempotent on second call
+            _order_fvar_after_stat_stamps(graph)
+            self.assertEqual(graph.read_text(encoding="utf-8"), rewritten)
+
+            # Real parallel Ninja execution must run STAT before both upright & italic fvar
+            targets = [
+                "stamps/my dir/upright.buildFvarInstancesstamp",
+                "stamps/my dir/italic.buildFvarInstancesstamp",
+                "stamps/my dir/family.buildStatstamp",
+            ]
+            run1 = subprocess.run(
+                [sys.executable, "-m", "ninja", "-j4", *targets],
+                cwd=root,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(run1.returncode, 0, run1.stdout + run1.stderr)
+            self.assertEqual(upright_vf.read_text(encoding="utf-8"), "RAW+STAT+FVAR")
+            self.assertEqual(italic_vf.read_text(encoding="utf-8"), "RAW+STAT+FVAR")
+
+            # Incremental rebuild requesting only upright fvar after VF update still runs STAT first
+            time.sleep(0.05)
+            upright_vf.write_text("RAW2", encoding="utf-8")
+            italic_vf.write_text("RAW2", encoding="utf-8")
+            (root / "stamps" / "my dir" / "family.buildStatstamp").unlink()
+            run2 = subprocess.run(
+                [sys.executable, "-m", "ninja", "-j4", targets[0]],
+                cwd=root,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(run2.returncode, 0, run2.stdout + run2.stderr)
+            self.assertEqual(upright_vf.read_text(encoding="utf-8"), "RAW2+STAT+FVAR")
+            self.assertEqual(italic_vf.read_text(encoding="utf-8"), "RAW2+STAT")
+
+            # Follow-up italic fvar incremental build reuses up-to-date STAT without re-running it
+            run3 = subprocess.run(
+                [sys.executable, "-m", "ninja", "-j4", targets[1]],
+                cwd=root,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(run3.returncode, 0, run3.stdout + run3.stderr)
+            self.assertEqual(italic_vf.read_text(encoding="utf-8"), "RAW2+STAT+FVAR")
+
+            # No-STAT graph and cyclic graph are handled safely without error or cycle
+            no_stat_graph = root / "no_stat.ninja"
+            no_stat_text = (
+                "rule buildFvarInstances\n"
+                "  command = echo $in\n"
+                "build a.stamp: buildFvarInstances out/variable/MapleMono[wght].ttf\n"
+            )
+            no_stat_graph.write_text(no_stat_text, encoding="utf-8")
+            _order_fvar_after_stat_stamps(no_stat_graph)
+            self.assertEqual(no_stat_graph.read_text(encoding="utf-8"), no_stat_text)
+
+    def test_strip_implicit_ufo_filters_removes_only_standalone_ellipsis_pair(
+        self,
+    ) -> None:
+        self.assertEqual(
+            _strip_implicit_ufo_filter_arg(
+                "--filter ...  --filter FlattenComponentsFilter "
+                '--filter "scripts.font_ops.glyph_transform::SmartWidthThickenFilter(target_width=500,original_ref_width=600)" '
+                '--filter "Custom...Filter" --output "C:\\my dir\\out...font.ttf"'
+            ),
+            "--filter FlattenComponentsFilter "
+            '--filter "scripts.font_ops.glyph_transform::SmartWidthThickenFilter(target_width=500,original_ref_width=600)" '
+            '--filter "Custom...Filter" --output "C:\\my dir\\out...font.ttf"',
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            graph = Path(tmp) / "build.ninja"
+            graph.write_text(
+                "rule buildVariable\n"
+                "  command = python -m gftools.builder.jobrunner fontmake -o variable $in $args\n"
+                "rule fix\n"
+                "  command = python -m gftools.builder.jobrunner gftools-fix-font -o $out $args $in\n"
+                "build out/variable/MapleMono[wght].ttf: buildVariable MapleMono.designspace\n"
+                "  args = --filter ...  --filter FlattenComponentsFilter --filter $\n"
+                "      DecomposeTransformedComponentsFilter --production-names --filter $\n"
+                '      "scripts.font_ops.glyph_transform::SmartWidthThickenFilter(target_width=500,original_ref_width=600)"\n'
+                "build out/fixed.ttf: fix out/variable/MapleMono[wght].ttf\n"
+                "  args = --filter ... --keep-me\n",
+                encoding="utf-8",
+            )
+            _strip_implicit_ufo_filters_from_graph(graph)
+            out = graph.read_text(encoding="utf-8")
+            self.assertNotIn("--filter ...  --filter FlattenComponentsFilter", out)
+            self.assertIn("--filter FlattenComponentsFilter", out)
+            self.assertIn("--filter DecomposeTransformedComponentsFilter", out)
+            self.assertIn(
+                '--filter "scripts.font_ops.glyph_transform::SmartWidthThickenFilter(target_width=500,original_ref_width=600)"',
+                out,
+            )
+            # Non-fontmake rule args are untouched
+            self.assertIn("  args = --filter ... --keep-me", out)
 
 
 if __name__ == "__main__":

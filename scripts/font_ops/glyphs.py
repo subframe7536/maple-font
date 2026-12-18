@@ -289,6 +289,278 @@ def _rewrite_stat_postprocess_rules(
         graph.write_text("\n".join(out_lines) + "\n", encoding="utf-8", newline="\n")
 
 
+def _escape_ninja_path(value: str) -> str:
+    """Escape a path token for Ninja build lines ($$, $ , $:)."""
+    return value.replace("$", "$$").replace(" ", "$ ").replace(":", "$:")
+
+
+def _split_ninja_build_sections(
+    line: str,
+) -> tuple[list[str], str, list[str], list[str], list[str]] | None:
+    """Parse a joined Ninja build line into outputs, rule, explicit, implicit, order-only."""
+    if not line.startswith("build "):
+        return None
+    rest = line[len("build ") :]
+    colon_idx = -1
+    idx = 0
+    length = len(rest)
+    while idx < length:
+        ch = rest[idx]
+        if ch == "$" and idx + 1 < length:
+            idx += 2
+            continue
+        if ch == ":":
+            colon_idx = idx
+            break
+        idx += 1
+    if colon_idx < 0:
+        return None
+    raw_outputs = _split_ninja_tokens(rest[:colon_idx])
+    outputs: list[str] = []
+    for tok in raw_outputs:
+        if tok == "|":
+            break
+        outputs.append(tok)
+    if not outputs:
+        return None
+    rhs_tokens = _split_ninja_tokens(rest[colon_idx + 1 :])
+    if not rhs_tokens:
+        return None
+    rule_name = rhs_tokens[0]
+    explicit_inputs: list[str] = []
+    implicit_inputs: list[str] = []
+    order_only_inputs: list[str] = []
+    bucket = explicit_inputs
+    for tok in rhs_tokens[1:]:
+        if tok == "|":
+            bucket = implicit_inputs
+            continue
+        if tok == "||":
+            bucket = order_only_inputs
+            continue
+        bucket.append(tok)
+    return outputs, rule_name, explicit_inputs, implicit_inputs, order_only_inputs
+
+
+def _consume_ninja_continued(
+    raw_lines: Sequence[str],
+    start_idx: int,
+) -> tuple[list[str], str, int]:
+    buf = [raw_lines[start_idx]]
+    cur = start_idx
+    while buf[-1].endswith("$") and cur + 1 < len(raw_lines):
+        cur += 1
+        buf.append(raw_lines[cur])
+    joined = "".join(
+        part.removesuffix("$") if i == 0 else part.lstrip().removesuffix("$")
+        for i, part in enumerate(buf)
+    )
+    return buf, joined, cur
+
+
+def _order_fvar_after_stat_stamps(graph: Path) -> None:
+    """Ensure every buildFvarInstances stamp waits on matching family STAT stamps.
+
+    gftools.builder can emit an upright buildFvarInstances edge without an ordering
+    edge to buildSTAT-postprocess even though both mutate the same variable font
+    in-place. Adding missing STAT stamps as Ninja order-only dependencies (``||``)
+    prevents concurrent writes without polluting ``$in``, duplicating existing deps,
+    or introducing cycles.
+    """
+    raw_lines = graph.read_text(encoding="utf-8").splitlines()
+    vf_to_stat_stamps: dict[str, list[str]] = {}
+    stat_deps: dict[str, set[str]] = {}
+
+    idx = 0
+    while idx < len(raw_lines):
+        if raw_lines[idx].startswith("build "):
+            _buf, joined, idx = _consume_ninja_continued(raw_lines, idx)
+            parsed = _split_ninja_build_sections(joined)
+            if parsed is not None:
+                outputs, rule_name, explicit, implicit, order_only = parsed
+                if rule_name == "buildSTAT-postprocess":
+                    stamp = outputs[0]
+                    stat_deps[stamp] = set(explicit) | set(implicit) | set(order_only)
+                    for vf in explicit:
+                        vf_to_stat_stamps.setdefault(vf, [])
+                        if stamp not in vf_to_stat_stamps[vf]:
+                            vf_to_stat_stamps[vf].append(stamp)
+        idx += 1
+
+    if not vf_to_stat_stamps:
+        return
+
+    out_lines: list[str] = []
+    changed = False
+    idx = 0
+    while idx < len(raw_lines):
+        line = raw_lines[idx]
+        if line.startswith("build "):
+            buf, joined, idx = _consume_ninja_continued(raw_lines, idx)
+            parsed = _split_ninja_build_sections(joined)
+            if parsed is not None and parsed[1] == "buildFvarInstances":
+                outputs, _rule_name, explicit, implicit, order_only = parsed
+                fvar_targets = set(outputs)
+                existing_deps = set(explicit) | set(implicit) | set(order_only)
+                needed_stamps: list[str] = []
+                for inp in explicit:
+                    for stamp in vf_to_stat_stamps.get(inp, ()):
+                        if (
+                            stamp in fvar_targets
+                            or stamp in existing_deps
+                            or stamp in needed_stamps
+                            or bool(fvar_targets & stat_deps.get(stamp, set()))
+                        ):
+                            continue
+                        needed_stamps.append(stamp)
+                if needed_stamps:
+                    escaped = " ".join(_escape_ninja_path(s) for s in needed_stamps)
+                    if order_only or " || " in joined or joined.endswith(" ||"):
+                        updated_line = f"{joined} {escaped}"
+                    else:
+                        updated_line = f"{joined} || {escaped}"
+                    out_lines.append(updated_line)
+                    changed = True
+                    idx += 1
+                    continue
+            out_lines.extend(buf)
+            idx += 1
+            continue
+        out_lines.append(line)
+        idx += 1
+
+    if changed:
+        graph.write_text("\n".join(out_lines) + "\n", encoding="utf-8", newline="\n")
+
+
+def _scan_shell_arg_tokens(text: str) -> list[tuple[int, int, str]]:
+    """Scan whitespace-delimited tokens preserving quotes and Windows backslashes."""
+    tokens: list[tuple[int, int, str]] = []
+    idx = 0
+    length = len(text)
+    while idx < length:
+        while idx < length and text[idx].isspace():
+            idx += 1
+        if idx >= length:
+            break
+        start = idx
+        unquoted: list[str] = []
+        quote: str | None = None
+        while idx < length:
+            ch = text[idx]
+            if quote is not None:
+                if ch == quote:
+                    quote = None
+                elif (
+                    quote == '"'
+                    and ch == "\\"
+                    and idx + 1 < length
+                    and text[idx + 1] == '"'
+                ):
+                    unquoted.append('"')
+                    idx += 1
+                else:
+                    unquoted.append(ch)
+                idx += 1
+                continue
+            if ch.isspace():
+                break
+            if ch in ("'", '"'):
+                quote = ch
+                idx += 1
+                continue
+            unquoted.append(ch)
+            idx += 1
+        tokens.append((start, idx, "".join(unquoted)))
+    return tokens
+
+
+def _strip_implicit_ufo_filter_arg(args_value: str) -> str:
+    """Remove standalone ``--filter ...`` (implicit UFO lib.plist filters) only."""
+    tokens = _scan_shell_arg_tokens(args_value)
+    kept: list[str] = []
+    idx = 0
+    while idx < len(tokens):
+        start, end, unquoted = tokens[idx]
+        if (
+            unquoted == "--filter"
+            and idx + 1 < len(tokens)
+            and tokens[idx + 1][2] == "..."
+        ):
+            idx += 2
+            continue
+        if unquoted == "--filter=...":
+            idx += 1
+            continue
+        kept.append(args_value[start:end])
+        idx += 1
+    return " ".join(kept)
+
+
+def _strip_implicit_ufo_filters_from_graph(graph: Path) -> None:
+    """Strip gftools' hardcoded standalone ``--filter ...`` on Fontmake edges only."""
+    raw_lines = graph.read_text(encoding="utf-8").splitlines()
+    fontmake_rules: set[str] = set()
+    current_rule: str | None = None
+    idx = 0
+    while idx < len(raw_lines):
+        line = raw_lines[idx]
+        if line.startswith("rule "):
+            current_rule = line.removeprefix("rule ").strip()
+            idx += 1
+            continue
+        if not line.startswith((" ", "\t")):
+            current_rule = None
+            idx += 1
+            continue
+        if current_rule is not None and line.lstrip().startswith("command = "):
+            _buf, joined, idx = _consume_ninja_continued(raw_lines, idx)
+            if re.search(r"\bfontmake\b", joined):
+                fontmake_rules.add(current_rule)
+            idx += 1
+            continue
+        idx += 1
+
+    if not fontmake_rules:
+        return
+
+    out_lines: list[str] = []
+    changed = False
+    in_fontmake_build = False
+    idx = 0
+    while idx < len(raw_lines):
+        line = raw_lines[idx]
+        if line.startswith("build "):
+            buf, joined, idx = _consume_ninja_continued(raw_lines, idx)
+            parsed = _split_ninja_build_line(joined)
+            in_fontmake_build = parsed is not None and parsed[1] in fontmake_rules
+            out_lines.extend(buf)
+            idx += 1
+            continue
+        if not line.startswith((" ", "\t")):
+            in_fontmake_build = False
+            out_lines.append(line)
+            idx += 1
+            continue
+        if in_fontmake_build and line.lstrip().startswith("args = "):
+            indent = line[: len(line) - len(line.lstrip())]
+            buf, joined, idx = _consume_ninja_continued(raw_lines, idx)
+            args_val = joined.lstrip().removeprefix("args = ")
+            cleaned = _strip_implicit_ufo_filter_arg(args_val)
+            if cleaned != args_val.strip():
+                out_lines.append(f"{indent}args = {cleaned}")
+                changed = True
+            else:
+                out_lines.extend(buf)
+            idx += 1
+            continue
+        out_lines.append(line)
+        idx += 1
+
+    if changed:
+        graph.write_text("\n".join(out_lines) + "\n", encoding="utf-8", newline="\n")
+
+
 def _rewrite_windows_command_line(command_value: str, executable: str) -> str:
     """Rewrite a single joined Ninja command value safely for Windows."""
     python = subprocess.list2cmdline([executable]).replace("$", "$$")
@@ -980,6 +1252,8 @@ def compile_googlefonts_provider(request: GoogleFontsProviderRequest) -> None:
         )
 
         ninja_graph = root / "build.ninja"
+        _order_fvar_after_stat_stamps(ninja_graph)
+        _strip_implicit_ufo_filters_from_graph(ninja_graph)
         _rewrite_stat_postprocess_rules(ninja_graph, sys.executable)
         if os.name == "nt":
             _use_windows_module_launcher(ninja_graph, sys.executable)

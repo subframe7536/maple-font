@@ -346,19 +346,32 @@ class CompareGftoolsTest(unittest.TestCase):
             }
             (root / "TTF").mkdir()
             (root / "TTF" / "MapleMono-Regular.ttf").write_bytes(b"ttf")
-            self.assertTrue(validate_output_inventory(root, expected)["valid"])
+            # Temporary trees and non-font metadata are allowed
+            (root / "temp" / "nested").mkdir(parents=True)
+            (root / "temp" / "nested" / "scratch.ttf").write_bytes(b"tmp")
+            (root / ".cjk-temp").mkdir()
+            (root / ".cjk-temp" / "scratch.otf").write_bytes(b"tmp")
+            (root / "report.md").write_text("# QA", encoding="utf-8")
 
-            # Publishing an unrequested WOFF2 directory must fail closed
-            (root / "WOFF2").mkdir()
-            (root / "WOFF2" / "MapleMono-Regular.woff2").write_bytes(b"woff2")
+            ok_inv = validate_output_inventory(root, expected)
+            self.assertTrue(ok_inv["valid"], ok_inv["errors"])
+            self.assertEqual(ok_inv["expected_inventory"], expected)
+
+            # Root-level, extra-dir, and deeply nested extra fonts must fail closed
+            (root / "stray-root.ttf").write_bytes(b"ttf")
+            (root / "WOFF2" / "deep").mkdir(parents=True)
+            (root / "WOFF2" / "deep" / "MapleMono-Regular.woff2").write_bytes(b"woff2")
+            (root / "TTF" / "nested").mkdir(parents=True)
+            (root / "TTF" / "nested" / "extra.ttf").write_bytes(b"ttf")
+
             inv = validate_output_inventory(root, expected)
             self.assertFalse(inv["valid"])
-            self.assertTrue(
-                any(
-                    "Unexpected published font directory 'WOFF2'" in e
-                    for e in inv["errors"]
-                )
-            )
+            joined_errors = " ".join(inv["errors"])
+            self.assertIn("stray-root.ttf", joined_errors)
+            self.assertIn("WOFF2/deep/MapleMono-Regular.woff2", joined_errors)
+            self.assertIn("TTF/nested/extra.ttf", joined_errors)
+            self.assertNotIn("scratch.ttf", joined_errors)
+            self.assertNotIn("scratch.otf", joined_errors)
 
 
 if __name__ == "__main__":

@@ -64,7 +64,8 @@ Build Options:
                         rebuild all requested outputs.
   --archive             Archive each existing non-JSON output directory with
                         config and license
-  --googlefonts         Select Google Fonts outputs (variable,ttf,otf) and
+  --googlefonts         Build Google Fonts outputs (variable,ttf,otf) using
+                        the official gftools recipe provider and
                         normalization, disabling NF, CJK, WOFF2, and AutoHint
   --qa                  Run FontBakery Google Fonts QA on the built variable
                         fonts and write fonts/report.md

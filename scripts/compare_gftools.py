@@ -266,8 +266,10 @@ def validate_output_inventory(
 ) -> dict[str, Any]:
     errors: list[str] = []
     actual_counts: dict[str, int] = {}
-    expected_counts = {sub: len(files) for sub, files in expected.items()}
-    for sub, expected_files in expected.items():
+    expected_inventory = {sub: sorted(files) for sub, files in expected.items()}
+    expected_counts = {sub: len(files) for sub, files in expected_inventory.items()}
+    reported_extra_rel: set[str] = set()
+    for sub, expected_files in expected_inventory.items():
         sub_dir = out_dir / sub
         if not sub_dir.is_dir():
             errors.append(f"Missing expected format directory: {sub}")
@@ -281,28 +283,36 @@ def validate_output_inventory(
             errors.append(f"{sub}: missing expected files: {missing}")
         if extra:
             errors.append(f"{sub}: unexpected extra files: {extra}")
+            reported_extra_rel.update(f"{sub}/{name}" for name in extra)
+
     if out_dir.is_dir():
-        expected_dirs = set(expected.keys())
-        for child in sorted(out_dir.iterdir()):
-            if (
-                not child.is_dir()
-                or child.name in expected_dirs
-                or child.name in {"temp", ".cjk-temp"}
-            ):
-                continue
-            extra_fonts = sorted(
-                f.name
-                for f in child.iterdir()
-                if f.is_file()
-                and f.suffix.lower() in {".ttf", ".otf", ".woff", ".woff2"}
-            )
-            if extra_fonts:
-                errors.append(
-                    f"Unexpected published font directory '{child.name}': {extra_fonts}"
-                )
+        expected_rel_paths = {
+            f"{sub}/{name}"
+            for sub, files in expected_inventory.items()
+            for name in files
+        }
+        unexpected_fonts: list[str] = []
+        for dirpath, dirnames, filenames in os.walk(out_dir):
+            dirnames[:] = sorted(d for d in dirnames if d not in {"temp", ".cjk-temp"})
+            cur = Path(dirpath)
+            for fname in sorted(filenames):
+                if Path(fname).suffix.lower() not in {
+                    ".ttf",
+                    ".otf",
+                    ".woff",
+                    ".woff2",
+                }:
+                    continue
+                rel = (cur / fname).relative_to(out_dir).as_posix()
+                if rel not in expected_rel_paths and rel not in reported_extra_rel:
+                    unexpected_fonts.append(rel)
+        if unexpected_fonts:
+            errors.append(f"Unexpected published font files: {unexpected_fonts}")
+
     return {
         "valid": not errors,
         "errors": errors,
+        "expected_inventory": expected_inventory,
         "expected_counts": expected_counts,
         "actual_counts": actual_counts,
     }
