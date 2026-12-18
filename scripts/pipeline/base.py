@@ -113,11 +113,10 @@ def postprocess_static_font(
     if not is_ttf:
         font["CFF "].cff.topDictIndex[0].version = font_config.font_version
 
-    if font_config.googlefonts:
-        sync_head_font_revision(font, font_config.font_version)
-        set_meta_table(font, "Latn", "Latn, Cyrl, Grek")
-        if is_ttf:
-            apply_unhinted_dropout_control(font)
+    sync_head_font_revision(font, font_config.font_version)
+    set_meta_table(font, "Latn", "Latn, Cyrl, Grek")
+    if is_ttf:
+        apply_unhinted_dropout_control(font)
 
     target_dir = Path(output_dir)
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -175,12 +174,11 @@ def postprocess_variable_font_job(job: VariablePostprocessJob) -> Path:
             expect_widths=job.font_config.get_valid_glyph_width_list(),
             file_name=output_name,
         )
-        if job.font_config.googlefonts:
-            sync_head_font_revision(font, job.font_config.font_version)
-            normalize_googlefonts_stat(font, italic=is_italic)
-            normalize_googlefonts_variable_names(font, italic=is_italic)
-            set_meta_table(font, "Latn", "Latn, Cyrl, Grek")
-            apply_unhinted_dropout_control(font)
+        sync_head_font_revision(font, job.font_config.font_version)
+        normalize_googlefonts_stat(font, italic=is_italic)
+        normalize_googlefonts_variable_names(font, italic=is_italic)
+        set_meta_table(font, "Latn", "Latn, Cyrl, Grek")
+        apply_unhinted_dropout_control(font)
         output_dir = Path(job.runtime_context.output_variable)
         output_dir.mkdir(parents=True, exist_ok=True)
         variable_path = output_dir / output_name

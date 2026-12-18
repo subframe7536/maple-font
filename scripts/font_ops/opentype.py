@@ -25,6 +25,9 @@ def add_ital_axis_to_stat(font: TTFont):
     ot_tables = cast("_OTTables", ot)
     name = font["name"]
     stat_table = font["STAT"].table
+    axes = stat_table.DesignAxisRecord.Axis if stat_table.DesignAxisRecord else []
+    if any(axis.AxisTag == "ital" for axis in axes):
+        return
     name_id = name._findUnusedNameID()
     set_font_name(font, "Italic", name_id, True)
 

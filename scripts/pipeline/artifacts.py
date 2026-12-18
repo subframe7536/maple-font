@@ -354,7 +354,10 @@ def base_cache_identity(
     }
     return {
         "config": record,
-        "googlefonts": font_config.googlefonts,
+        "production_names": not (
+            bool(font_config.get_selected_cjk_entries())
+            and font_config.cjk_output_format == "static"
+        ),
         "normal": font_config.feature.normal,
         "legacy_thin": font_config.legacy_thin_weight_class,
         "vertical_metric": list(font_config.vertical_metric),

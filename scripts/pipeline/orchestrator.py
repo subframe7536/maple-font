@@ -261,7 +261,7 @@ class MapleBuildPipeline:
                 base_formats,
                 process_executor,
                 target_styles=self.target_styles,
-                googlefonts=self.font_config.googlefonts,
+                production_names=self.plan.cjk_mode != "static",
             )
             output_counts: list[tuple[str, int]] = []
             if "variable" in base_formats:

@@ -18,7 +18,7 @@ def compile_fontmake_formats(
     executor: Executor | None = None,
     *,
     target_styles: list[str] | None = None,
-    googlefonts: bool = False,
+    production_names: bool = True,
 ) -> None:
     """Compile all requested Fontmake branches behind one shared adapter."""
     static_interpolate: bool | str = True
@@ -42,7 +42,7 @@ def compile_fontmake_formats(
                 interpolate=False if build_format == "variable" else static_interpolate,
                 source_label=source.style,
                 width_transform=context.width_transform,
-                googlefonts=googlefonts,
+                production_names=production_names,
             )
             for build_format in build_formats
             for source in context.sources

@@ -45,7 +45,7 @@ class FontmakeBranchJob:
     interpolate: bool | str = False
     source_label: str = ""
     width_transform: tuple[int, int] | None = None
-    googlefonts: bool = False
+    production_names: bool = False
 
 
 def compile_fontmake_branches(
@@ -74,7 +74,7 @@ def _compiler_args(job: FontmakeBranchJob) -> str:
         "--feature-writer None",
         "--no-generate-GDEF",
         "--no-subset",
-        "--production-names" if job.googlefonts else "--no-production-names",
+        "--production-names" if job.production_names else "--no-production-names",
     ]
     if job.output == "variable":
         args.append("--keep-overlaps --check-compatibility")
@@ -82,10 +82,8 @@ def _compiler_args(job: FontmakeBranchJob) -> str:
         args.append("--overlaps-backend pathops")
     if job.output == "otf":
         args.append("--optimize-cff 2")
-    if job.googlefonts:
-        args.append("--filter FlattenComponentsFilter")
-    if job.googlefonts or job.output != "variable":
-        args.append("--filter DecomposeTransformedComponentsFilter")
+    args.append("--filter FlattenComponentsFilter")
+    args.append("--filter DecomposeTransformedComponentsFilter")
     if job.width_transform:
         width, reference = job.width_transform
         args.append(
