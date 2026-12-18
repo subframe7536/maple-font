@@ -10,14 +10,20 @@ from unittest.mock import MagicMock, patch
 from scripts.font_ops.fonttools import load_font
 from scripts.font_ops.glyphs import (
     FontmakeBranchJob,
+    _annotate_ninja_descriptions,
     _compile_fontmake_branch,
+    _select_ninja_targets,
+    _stream_command,
+    _sync_stat_weight_values,
     _use_windows_module_launcher,
 )
+from scripts.pipeline.compile import compile_fontmake_formats
 from scripts.pipeline.fontmake import (
     PreparedFontmakeSource,
     postprocess_static_font,
     prepare_fontmake_sources,
 )
+from scripts.pipeline.sources import FontmakeBuildContext
 from scripts.tests.pipeline_fixtures import (
     make_font_config,
     make_runtime_context,
@@ -204,6 +210,224 @@ class PipelineFontmakeTest(unittest.TestCase):
                     for source in context.sources
                 )
             )
+
+    def test_windows_launcher_rewrites_gftools_and_fonttools_commands(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            graph = Path(tmp) / "build.ninja"
+            graph.write_text(
+                "  command = python -m gftools.builder.jobrunner cmd /c fontmake -o ttf $in\n"
+                "  command = python -m gftools.builder.jobrunner cmd /c gftools-fix-font -o $out $in\n"
+                "  command = cmd /c gftools-gen-stat --inplace -- $in\n"
+                "  command = python -m gftools.builder.jobrunner cmd /c gftools-autohint -o $out $in\n"
+                "  command = python -m gftools.builder.jobrunner cmd /c fonttools ttLib.woff2 compress -o $out $in\n"
+                "  command = cmd /c copy $in $out\n",
+                encoding="utf-8",
+            )
+            _use_windows_module_launcher(graph, r"C:\Python\python.exe")
+            updated = graph.read_text(encoding="utf-8")
+            self.assertIn(r"C:\Python\python.exe -m fontmake", updated)
+            self.assertIn(r"C:\Python\python.exe -m gftools.scripts.fix_font", updated)
+            self.assertIn(r"C:\Python\python.exe -m gftools.scripts.gen_stat", updated)
+            self.assertIn(r"C:\Python\python.exe -m gftools.scripts.autohint", updated)
+            self.assertIn(r"C:\Python\python.exe -m fontTools", updated)
+            self.assertIn("cmd /c copy $in $out", updated)
+
+    def test_annotate_ninja_descriptions_and_select_targets(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            graph = Path(tmp) / "build.ninja"
+            graph.write_text(
+                "rule buildVariable\n"
+                "  command = fontmake -o variable\n"
+                "  description = buildVariable\n"
+                "rule instantiateUfo\n"
+                "  command = fontmake -o ufo\n"
+                "  description = instantiateUfo\n"
+                "rule buildTTF\n"
+                "  command = fontmake -o ttf\n"
+                "  description = buildTTF\n"
+                "rule fix\n"
+                "  command = gftools-fix-font\n"
+                "  description = fix\n"
+                "rule buildSTAT-postprocess\n"
+                "  command = gftools-gen-stat\n"
+                "build /tmp/vf1: buildVariable MapleMono.designspace\n"
+                "build out/variable/MapleMono[wght].ttf: fix /tmp/vf1\n"
+                "build /tmp/stat.buildStatstamp: buildSTAT-postprocess out/variable/MapleMono[wght].ttf\n"
+                "build instance_ufos/MapleMono-Regular.ufo.json: instantiateUfo MapleMono.designspace\n"
+                "  instance_name = Maple Mono Regular\n"
+                "build instance_ufos/MapleMono-Bold.ufo.json: instantiateUfo MapleMono.designspace\n"
+                "  instance_name = Maple Mono Bold\n"
+                "build /tmp/ttf1: buildTTF instance_ufos/MapleMono-Regular.ufo.json\n"
+                "build out/ttf/MapleMono-Regular.ttf: fix /tmp/ttf1\n"
+                "build /tmp/ttf2: buildTTF instance_ufos/MapleMono-Bold.ufo.json\n"
+                "build out/ttf/MapleMono-Bold.ttf: fix /tmp/ttf2\n",
+                encoding="utf-8",
+            )
+            counts = _annotate_ninja_descriptions(graph)
+            self.assertEqual(counts["instantiateUfo"], 2)
+            annotated = graph.read_text(encoding="utf-8")
+            self.assertIn("maple_desc = buildTTF (TTF: MapleMono-Regular)", annotated)
+            self.assertIn(
+                "maple_desc = instantiateUfo (UFO: Maple Mono Regular)", annotated
+            )
+            self.assertIn("maple_desc = buildStat (Variable: STAT)", annotated)
+
+            targets = _select_ninja_targets(
+                annotated,
+                build_formats=("variable", "ttf"),
+                target_styles=("Regular",),
+            )
+            self.assertEqual(
+                targets,
+                ["/tmp/stat.buildStatstamp", "out/ttf/MapleMono-Regular.ttf"],
+            )
+
+    def test_stream_command_reports_failure_exit_code_and_output(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(RuntimeError) as ctx:
+                _stream_command(
+                    [
+                        sys.executable,
+                        "-c",
+                        "import sys; print('[1/2] step'); sys.exit(3)",
+                    ],
+                    cwd=Path(tmp),
+                    env={},
+                    label="ninja",
+                )
+            self.assertIn("exit code 3", str(ctx.exception))
+            self.assertIn("[1/2] step", str(ctx.exception))
+
+    def test_compile_fontmake_formats_routes_provider_vs_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cfg = root / "config.yaml"
+            cfg.write_text("sources: []\n", encoding="utf-8")
+            ctx = FontmakeBuildContext(
+                temp_path=root,
+                raw_variable_dir=root / "variable",
+                raw_ttf_dir=root / "ttf",
+                raw_otf_dir=root / "otf",
+                sources=(
+                    PreparedFontmakeSource(
+                        "regular", str(root / "r.designspace"), (1020, -300)
+                    ),
+                ),
+            )
+            with (
+                patch(
+                    "scripts.pipeline.compile.compile_googlefonts_provider"
+                ) as provider,
+                patch("scripts.pipeline.compile.compile_fontmake_branches") as fallback,
+            ):
+                compile_fontmake_formats(
+                    ctx,
+                    ("variable", "ttf"),
+                    config_yaml_path=cfg,
+                    worker_budget=4,
+                )
+                self.assertEqual(provider.call_count, 1)
+                self.assertEqual(fallback.call_count, 0)
+                req = provider.call_args.args[0]
+                self.assertEqual(req.worker_budget, 4)
+                self.assertTrue(req.production_names)
+
+            with (
+                patch(
+                    "scripts.pipeline.compile.compile_googlefonts_provider"
+                ) as provider,
+                patch("scripts.pipeline.compile.compile_fontmake_branches") as fallback,
+            ):
+                compile_fontmake_formats(ctx, ("variable",), config_yaml_path=None)
+                self.assertEqual(provider.call_count, 0)
+                self.assertEqual(fallback.call_count, 1)
+
+    def test_annotate_ninja_descriptions_handles_multiline_build_continuations(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            graph = Path(tmp) / "build.ninja"
+            graph.write_text(
+                "rule instantiateUfo\n"
+                "  command = fontmake -o ufo\n"
+                "  description = instantiateUfo\n"
+                "rule buildTTF\n"
+                "  command = fontmake -o ttf\n"
+                "  description = buildTTF\n"
+                "rule fix\n"
+                "  command = gftools-fix-font\n"
+                "  description = fix\n"
+                "build $\n"
+                "    instance_ufos/MapleMono-Regular.ufo.json: instantiateUfo $\n"
+                "    MapleMono.designspace\n"
+                "  instance_name = Maple Mono Regular\n"
+                "build /tmp/MapleMono-Regular.ttf: buildTTF $\n"
+                "    instance_ufos/MapleMono-Regular.ufo.json\n"
+                "build out/ttf/MapleMono-Regular.ttf: fix /tmp/MapleMono-Regular.ttf\n",
+                encoding="utf-8",
+            )
+            _annotate_ninja_descriptions(graph)
+            lines = graph.read_text(encoding="utf-8").splitlines()
+            # Ensure maple_desc never breaks a trailing-$ continuation line.
+            for idx, line in enumerate(lines[:-1]):
+                if line.endswith("$"):
+                    self.assertFalse(lines[idx + 1].strip().startswith("maple_desc ="))
+            annotated = "\n".join(lines)
+            self.assertIn(
+                "maple_desc = instantiateUfo (UFO: Maple Mono Regular)", annotated
+            )
+            # Intermediate /tmp/MapleMono-Regular.ttf must not be selected as final target.
+            targets = _select_ninja_targets(
+                annotated,
+                build_formats=("ttf",),
+                target_styles=("Regular",),
+            )
+            self.assertEqual(targets, ["out/ttf/MapleMono-Regular.ttf"])
+
+    def test_sync_stat_weight_values_uses_user_space_coordinates(self) -> None:
+        from fontTools.designspaceLib import (
+            AxisDescriptor,
+            DesignSpaceDocument,
+            InstanceDescriptor,
+        )
+
+        doc = DesignSpaceDocument()
+        axis = AxisDescriptor(
+            name="Weight",
+            tag="wght",
+            minimum=100,
+            default=400,
+            maximum=800,
+            map=[(100, 100), (200, 210), (400, 400), (700, 680), (800, 800)],
+        )
+        doc.addAxis(axis)
+        for style, design_w in (("ExtraLight", 210), ("Regular", 400), ("Bold", 680)):
+            inst = InstanceDescriptor(
+                familyName="Maple Mono",
+                styleName=style,
+                location={"Weight": design_w},
+            )
+            doc.addInstance(inst)
+
+        stat_cfg = {
+            "MapleMono[wght].ttf": [
+                {
+                    "name": "Weight",
+                    "tag": "wght",
+                    "values": [
+                        {"name": "ExtraLight", "value": 200},
+                        {"name": "Regular", "value": 400, "linkedValue": 700},
+                        {"name": "Bold", "value": 700},
+                    ],
+                }
+            ]
+        }
+        synced = _sync_stat_weight_values(stat_cfg, {"regular": doc})
+        values = synced["MapleMono[wght].ttf"][0]["values"]
+        self.assertEqual(values[0]["value"], 200)
+        self.assertEqual(values[1]["value"], 400)
+        self.assertEqual(values[1]["linkedValue"], 700)
+        self.assertEqual(values[2]["value"], 700)
 
 
 if __name__ == "__main__":

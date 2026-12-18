@@ -262,6 +262,8 @@ class MapleBuildPipeline:
                 process_executor,
                 target_styles=self.target_styles,
                 production_names=self.plan.cjk_mode != "static",
+                config_yaml_path=Path(context.src_dir) / "config.yaml",
+                worker_budget=self.font_config.pool_size,
             )
             output_counts: list[tuple[str, int]] = []
             if "variable" in base_formats:

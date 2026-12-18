@@ -304,6 +304,9 @@ def fea_tree_times(entry_path: Path, root: Path) -> dict[str, int | None]:
 
 def _sources_identity(source_dir: Path) -> dict[str, object]:
     sources: dict[str, object] = {}
+    config_yaml = source_dir / "config.yaml"
+    if config_yaml.is_file():
+        sources["config.yaml"] = file_time(config_yaml)
     for name in ("MapleMono.designspace", "MapleMono-Italic.designspace"):
         path = source_dir / name
         sources[name] = file_time(path)
