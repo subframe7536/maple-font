@@ -150,10 +150,11 @@ def _add_build_arguments(parser: argparse.ArgumentParser) -> None:
         help="Only build Regular / Bold / Italic / BoldItalic style",
     )
     build_group.add_argument(
-        "--cache",
-        action=argparse.BooleanOptionalAction,
+        "--no-cache",
+        action="store_false",
+        dest="cache",
         default=True,
-        help="Reuse valid stages automatically. Use --no-cache to rebuild all requested outputs.",
+        help="Disable build cache and rebuild all requested outputs",
     )
     build_group.add_argument(
         "--archive",

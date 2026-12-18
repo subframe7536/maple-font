@@ -83,7 +83,7 @@ Caching is enabled by default. `prepare_output_root` reads `fonts/build-cache.js
 
 Each requested stage is validated after its task log section starts, then reports `Cache hit` or `Cache miss` (`missing-cache-record`, `build-identity-mismatch`, `stage-identity-mismatch`, etc.).
 
-With `--no-cache`, existing public output directories are cleared before the build. Regardless of `--cache`, `fonts/temp/` (including `fonts/temp/internal/...` and `fonts/temp/fontmake/`) is cleaned in `finally`.
+With `--no-cache`, existing public output directories are cleared before the build. In all builds, `fonts/temp/` (including `fonts/temp/internal/...` and `fonts/temp/fontmake/`) is cleaned in `finally`.
 
 `build-config.json` is written before work starts and rewritten by successful finalization. `build-cache.json` is written only by successful `write_build_record()`. If compilation or a later stage fails, `build-config.json` can reflect the failed run while invalidated stage records stay absent from `build-cache.json`.
 
@@ -93,7 +93,7 @@ Stage identities record the related resolved configuration, target styles, regul
 
 Worker functions and job dataclasses stay at module scope so process spawning can pickle them. Pool size one uses `SynchronousExecutor`; larger pools use the process executor with thread fallback. Temporary workspaces are cleaned in `finally` blocks, while domain exceptions propagate so callers and tests can identify the failing stage. Only `BuildDependencyError` is converted by `main()` to a logged exit status.
 
-The scheduler walks `BuildPlan.dependencies` from requested outputs and stops at validated hits. Cache keys follow the same edges. A change to an AutoHint option therefore leaves plain TTF and WOFF2 reusable. Logs identify changed input groups and dependency keys. Private intermediates have separate snapshots under `fonts/.cache/<stage>/` and can be restored for later builds. The public manifest and ZIP files include only public outputs. The legacy `--cache` flag remains accepted.
+The scheduler walks `BuildPlan.dependencies` from requested outputs and stops at validated hits. Cache keys follow the same edges. A change to an AutoHint option therefore leaves plain TTF and WOFF2 reusable. Logs identify changed input groups and dependency keys. Private intermediates have separate snapshots under `fonts/.cache/<stage>/` and can be restored for later builds. The public manifest and ZIP files include only public outputs.
 
 The manifest stores shared inputs once under `base`, using the same resolved configuration as `build-config.json`. Stage records store local options, dependency keys and output paths mapped to modification times in nanoseconds. UFO directories track entry counts, latest timestamps and the sum of modification times. Use `--no-cache` after restoring files with preserved timestamps. An incompatible manifest is discarded as a whole. There is no manual cache version.
 

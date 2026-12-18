@@ -374,7 +374,6 @@ class BuildConfigResolverJsonTest(unittest.TestCase):
                 "--format",
                 "ttf,woff2",
                 "--least-styles",
-                "--cache",
                 "--archive",
                 "--nf-mono",
                 "--nf-propo",
