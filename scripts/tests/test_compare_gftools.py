@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import tempfile
 import unittest
+from pathlib import Path
 
 from scripts.compare_gftools import (
     OperationTiming,
+    compare_artifact_dirs,
     parse_ninja_graph,
     parse_ninja_log,
 )
@@ -88,6 +91,39 @@ class CompareGftoolsTest(unittest.TestCase):
             timings["buildOTF"],
             OperationTiming(count=1, total_ms=1700, min_ms=1700, max_ms=1700),
         )
+
+    def test_parse_ninja_graph_handles_escaped_spaces_and_windows_colons(self) -> None:
+        ninja = (
+            "rule buildTTF\n"
+            "  command = fontmake -o ttf\n"
+            "build D$:\\my$ work\\out/ttf\\MapleMono-Regular.ttf: buildTTF $\n"
+            "    D$:\\my$ work\\instance_ufos\\MapleMono-Regular.ufo.json\n"
+        )
+        summary = parse_ninja_graph(ninja)
+        self.assertEqual(summary.total_edges, 1)
+        self.assertEqual(
+            summary.target_to_rule[r"D:\my work\out/ttf\MapleMono-Regular.ttf"],
+            "buildTTF",
+        )
+
+    def test_compare_artifact_dirs_fails_on_missing_format_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ref = root / "ref"
+            cand = root / "cand"
+            (ref / "TTF").mkdir(parents=True)
+            (ref / "OTF").mkdir(parents=True)
+            (cand / "TTF").mkdir(parents=True)
+            (ref / "TTF" / "a.ttf").write_bytes(b"")
+            (ref / "OTF" / "a.otf").write_bytes(b"")
+            res = compare_artifact_dirs(ref, cand, (("TTF", "TTF"), ("OTF", "OTF")))
+            self.assertFalse(res["artifact_set_valid"])
+            self.assertTrue(
+                any(
+                    "Missing candidate format dir: OTF" in err
+                    for err in res["validation_errors"]
+                )
+            )
 
 
 if __name__ == "__main__":
