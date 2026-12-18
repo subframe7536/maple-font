@@ -50,7 +50,7 @@ def get_calt_lookup(
         )
 
     lookup: list[ast.FeatureContent] = [
-        whitespace.get_lookup(cls_var, options.infinite_options),
+        whitespace.get_lookup(cls_var),
         asciitilde.get_lookup(),
         cross.get_lookup(cls_hex_letter),
         markup_like.get_lookup(),
