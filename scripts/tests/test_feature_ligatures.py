@@ -57,15 +57,18 @@ class InfiniteLigaturePriorityTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.font = hb.Font(hb.Face(cls._build_font_data()))
+        cls.font = hb.Font(hb.Face(cls._build_font_data(InfiniteOptions(enabled=True))))
+        cls.font_without_infinite = hb.Font(
+            hb.Face(cls._build_font_data(InfiniteOptions(enabled=False)))
+        )
 
     @staticmethod
-    def _build_font_data() -> bytes:
+    def _build_font_data(options: InfiniteOptions) -> bytes:
         cls_var = ast.Clazz("Var", ["A"])
         lookups = [
-            *colon_lookup.get_lookup(),
-            *equal_arrow.get_lookup(cls_var, InfiniteOptions(enabled=True)),
-            *hyphen_arrow.get_lookup(cls_var, InfiniteOptions(enabled=True)),
+            *colon_lookup.get_lookup(options),
+            *equal_arrow.get_lookup(cls_var, options),
+            *hyphen_arrow.get_lookup(cls_var, options),
         ]
         source = ast.create(
             [
@@ -73,7 +76,7 @@ class InfiniteLigaturePriorityTest(unittest.TestCase):
                 ast.Clazz("Digit", ["zero"]),
                 cls_var,
                 ast.Feature("calt", lookups, "test"),
-                cv01.cv01_feat(InfiniteOptions(enabled=True)),
+                cv01.cv01_feat(options),
                 ss08.ss08_feat,
             ]
         )
@@ -118,12 +121,19 @@ class InfiniteLigaturePriorityTest(unittest.TestCase):
         builder.font.save(buffer)
         return buffer.getvalue()
 
-    def _shape(self, text: str, features: dict[str, bool] | None = None) -> list[str]:
+    def _shape(
+        self,
+        text: str,
+        features: dict[str, bool] | None = None,
+        *,
+        infinite: bool = True,
+    ) -> list[str]:
+        font = self.font if infinite else self.font_without_infinite
         buffer = hb.Buffer()
         buffer.add_str(text)
         buffer.guess_segment_properties()
-        hb.shape(self.font, buffer, {"calt": True, **(features or {})})
-        return [self.font.get_glyph_name(info.codepoint) for info in buffer.glyph_infos]
+        hb.shape(font, buffer, {"calt": True, **(features or {})})
+        return [font.get_glyph_name(info.codepoint) for info in buffer.glyph_infos]
 
     def test_static_arrow_ligatures_win_before_dynamic_expansion(self) -> None:
         for text, static_glyph in self.static_cases:
@@ -222,6 +232,43 @@ class InfiniteLigaturePriorityTest(unittest.TestCase):
         for text, expected_glyphs in cases.items():
             with self.subTest(text=text):
                 self.assertEqual(self._shape(text), expected_glyphs)
+
+    def test_colon_equal_guards_see_preceding_and_following_colon_ligatures(
+        self,
+    ) -> None:
+        double = ["SPC", "colon_colon.liga"]
+        triple = ["SPC", "SPC", "colon_colon_colon.liga"]
+        cases = {
+            "::=:": [*double, "equal", "colon.case"],
+            ":::=:": [*triple, "equal", "colon.case"],
+            "::=:=": [*double, "equal", "colon.case", "equal"],
+            "=:=::": ["equal", "colon.case", "equal", *double],
+            "=:=:::": ["equal", "colon.case", "equal", *triple],
+            ":=::": ["colon.case", "equal", *double],
+            ":=:::": ["colon.case", "equal", *triple],
+            "::=": [*double, "equal"],
+        }
+        for text, expected_glyphs in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(self._shape(text), expected_glyphs)
+
+    def test_without_infinite_expansion_retains_static_colon_equal_priorities(
+        self,
+    ) -> None:
+        cases = {
+            "/=:": ["slash", "SPC", "equal_colon.liga"],
+            "/=:=": ["slash", "SPC", "SPC", "equal_colon_equal.liga"],
+            "|=:": ["bar", "SPC", "equal_colon.liga"],
+            "!=:=": ["exclam", "SPC", "SPC", "equal_colon_equal.liga"],
+            ":=:=": ["colon", "SPC", "SPC", "equal_colon_equal.liga"],
+            "=:=:": ["SPC", "SPC", "equal_colon_equal.liga", "colon"],
+            "::=:": ["SPC", "colon_colon.liga", "SPC", "equal_colon.liga"],
+            ":=::": ["SPC", "colon_equal.liga", "SPC", "colon_colon.liga"],
+            "::=": ["SPC", "colon_colon.liga", "equal"],
+        }
+        for text, expected_glyphs in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(self._shape(text, infinite=False), expected_glyphs)
 
     def test_overlapping_operators_keep_their_own_ligatures(self) -> None:
         # Fira Code gives the arrow/operator around the colon precedence over a
