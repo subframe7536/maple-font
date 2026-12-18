@@ -1,6 +1,6 @@
 # Maple Build Pipeline
 
-[`orchestrator.py`](orchestrator.py) coordinates stage selection, cache transitions, cleanup, and archiving using [`plan.py`](plan.py) (`BuildPlan`) and [`artifacts.py`](artifacts.py). Base and derived execution is split across [`sources.py`](sources.py) (Designspace/UFO preparation), [`compile.py`](compile.py) (gftools recipes), [`base.py`](base.py) (Variable/TTF/OTF normalization and Google Fonts adaptation), [`derived.py`](derived.py) (AutoHint and WOFF2), and [`qa.py`](qa.py) (FontBakery validation). [`fontmake.py`](fontmake.py) and [`base_fonts.py`](base_fonts.py) remain thin compatibility facades.
+[`orchestrator.py`](orchestrator.py) coordinates stage selection, cache transitions, cleanup, and archiving using [`plan.py`](plan.py) (`BuildPlan`), [`artifacts.py`](artifacts.py), and [`reporting.py`](reporting.py). Base and derived execution is split across [`sources.py`](sources.py) (Designspace/UFO preparation), [`compile.py`](compile.py) and `compiler/` (gftools recipes and Ninja orchestration), [`base.py`](base.py) (Variable/TTF/OTF normalization and Google Fonts adaptation), [`derived.py`](derived.py) (AutoHint and WOFF2), and [`qa.py`](qa.py) (FontBakery validation).
 
 Read this document with [`scripts/README.md`](../README.md), which defines package ownership and output layout. Follow [`scripts/maintenance.md`](../maintenance.md) for source, generated-file, CJK, and release procedures.
 
@@ -14,7 +14,7 @@ Read this document with [`scripts/README.md`](../README.md), which defines packa
 | `BuildRuntimeContext` | `config/runtime.py` | Filesystem paths, resolved vertical metrics, and mutable upstream-output flags.                                                       |
 | `CJKBaseResolver`     | `cjk/resolver.py`   | Resolves and validates local/remote static or variable CJK bases before source rebuild fallback.                                      |
 | `BuildPlan`           | `pipeline/plan.py`  | Pure derived stage policy: explicit formats, target styles, public vs internal upstream dirs, NF/CJK/QA/archive selection.            |
-| Cache record          | `pipeline/cache.py` | Per-stage identities, exact output snapshots, and modification times persisted in `fonts/build-cache.json`.                      |
+| Cache record          | `pipeline/cache/`   | Per-stage identities (`identity.py`), manifest I/O (`manifest.py`), and tracker (`tracker.py`) persisted in `fonts/build-cache.json`. |
 
 `BuildPlan` is derived once for a normal build. Dry-run resolves and prints the config/runtime view, then returns without creating one. Local dry-run stdout has two labeled JSON objects, while CI stdout is only the resolved config JSON; warnings are logged to stderr.
 

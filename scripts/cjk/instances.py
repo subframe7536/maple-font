@@ -7,14 +7,13 @@ from typing import TYPE_CHECKING, ClassVar, cast
 from fontTools.ttLib.scaleUpem import scale_upem
 
 from scripts.cjk.config import CJKBuildConfig, CJKMasterLocations, CJKWeightInstance
+from scripts.cjk.italic import skew_glyphs, update_italic_metadata
 from scripts.cjk.masters import ordered_master_locations
 from scripts.cjk.outlines import convert_cff_static_to_glyf
 from scripts.cjk.postprocess import finalize_static_font_instance
 from scripts.cjk.variable import (
     drop_font_tables,
     recalculate_font_metrics,
-    skew_glyphs,
-    update_italic_metadata,
 )
 from scripts.font_ops.fonttools import (
     HeadTable,

@@ -11,7 +11,7 @@ from ttfautohint import StemWidthMode
 from scripts.config.resolver import BuildConfigResolver
 from scripts.font_ops.fonttools import load_font
 from scripts.font_ops.hinting import get_ttfautohint_options
-from scripts.pipeline.base_fonts import build_mono_autohint
+from scripts.pipeline.derived import build_mono_autohint
 
 
 class StaticAutoHintTest(unittest.TestCase):

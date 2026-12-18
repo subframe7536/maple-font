@@ -22,8 +22,14 @@ class ModuleBoundaryTest(unittest.TestCase):
     def test_base_font_pipeline_has_no_cjk_dependency(self) -> None:
         for module_name in (
             "base.py",
-            "base_fonts.py",
             "compile.py",
+            "compiler/__init__.py",
+            "compiler/branches.py",
+            "compiler/googlefonts.py",
+            "compiler/ninja/__init__.py",
+            "compiler/ninja/parse.py",
+            "compiler/ninja/rewrite.py",
+            "compiler/stat_stamp.py",
             "derived.py",
             "sources.py",
         ):
@@ -38,7 +44,7 @@ class ModuleBoundaryTest(unittest.TestCase):
         self.assertFalse(any(module.startswith("scripts.cjk") for module in modules))
 
     def test_cjk_builder_has_no_config_resolver_dependency(self) -> None:
-        modules = imported_modules(SCRIPTS_DIR / "cjk" / "builder.py")
+        modules = imported_modules(SCRIPTS_DIR / "cjk" / "builder" / "runner.py")
         self.assertNotIn("scripts.config.resolver", modules)
 
     def test_config_base_has_no_browser_dependency(self) -> None:
@@ -51,7 +57,9 @@ class ModuleBoundaryTest(unittest.TestCase):
 
     def test_cjk_config_modules_do_not_depend_on_building(self) -> None:
         for path in (
-            SCRIPTS_DIR / "cjk" / "config.py",
+            SCRIPTS_DIR / "cjk" / "config" / "__init__.py",
+            SCRIPTS_DIR / "cjk" / "config" / "models.py",
+            SCRIPTS_DIR / "cjk" / "config" / "parser.py",
             SCRIPTS_DIR / "cjk" / "cli.py",
             SCRIPTS_DIR / "cjk" / "masters.py",
             SCRIPTS_DIR / "cjk" / "paths.py",

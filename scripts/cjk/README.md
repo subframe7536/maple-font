@@ -44,7 +44,7 @@ For a main-pipeline static merge, the actual resolution order is:
 6. **Remote variable archive.** If the local variable archive is unavailable or invalid and the locale has a matching `cjk-base` variable archive, download it, validate its two exact members, `fvar` tables, ZIP integrity, and committed variable hash, then instantiate the requested static styles.
 7. **Source rebuild.** If the remote variable archive is unavailable or invalid, resolve the configured sources/download and rebuild the regular and italic variable bases with `vf_only=True`, then instantiate and validate the static styles.
 
-An existing but invalid static directory is never silently removed, and a failed fallback raises `CJKBaseUnavailable` after the available sources have been tried. Variable-mode release output uses the same local-file, local-archive, validated remote-archive, or source-rebuild rule, without requiring a static directory.
+An existing but invalid static directory is replaced atomically only after a valid static archive is verified; if no valid static archive is available, the existing directory is preserved and a failed fallback raises `CJKBaseUnavailable` after the available sources have been tried. Variable-mode release output uses the same local-file, local-archive, validated remote-archive, or source-rebuild rule, without requiring a static directory.
 
 ## System shape
 

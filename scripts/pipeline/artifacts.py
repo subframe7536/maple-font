@@ -40,16 +40,26 @@ DEFAULT_STATIC_STYLES: tuple[str, ...] = (
 
 _SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 _BASE_TRANSFORM_FILES: tuple[str, ...] = (
-    "feature/apply.py",
+    "feature/apply/__init__.py",
+    "feature/apply/fonts.py",
+    "feature/apply/source.py",
     "font_ops/designspace.py",
-    "font_ops/glyphs.py",
-    "font_ops/glyph_transform.py",
+    "font_ops/transform/__init__.py",
+    "font_ops/transform/cjk.py",
+    "font_ops/transform/glyph.py",
     "font_ops/metadata.py",
     "font_ops/metrics.py",
     "font_ops/names.py",
     "font_ops/opentype.py",
     "pipeline/base.py",
     "pipeline/compile.py",
+    "pipeline/compiler/__init__.py",
+    "pipeline/compiler/branches.py",
+    "pipeline/compiler/googlefonts.py",
+    "pipeline/compiler/ninja/__init__.py",
+    "pipeline/compiler/ninja/parse.py",
+    "pipeline/compiler/ninja/rewrite.py",
+    "pipeline/compiler/stat_stamp.py",
     "pipeline/sources.py",
 )
 _COMPILER_PACKAGES: tuple[str, ...] = (
@@ -352,7 +362,15 @@ def base_cache_identity(
     record = {
         k: v
         for k, v in build_record.items()
-        if k not in {"formats", "use_hinted", "nerd_font", "cjk", "cjk_format"}
+        if k
+        not in {
+            "formats",
+            "use_hinted",
+            "nerd_font",
+            "cjk",
+            "cjk_format",
+            "family_name",
+        }
     }
     return {
         "config": record,

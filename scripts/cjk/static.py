@@ -12,11 +12,6 @@ from scripts.feature.apply import (
     apply_ttfont_substitutions,
 )
 from scripts.feature.compiler import CJK_FEATURES
-from scripts.font_ops.glyph_transform import (
-    change_glyph_width_or_scale,
-    smart_change_width,
-    update_advance_width_max,
-)
 from scripts.font_ops.metadata import set_meta_table, sync_ribbi_style_metadata
 from scripts.font_ops.metrics import adjust_line_height, verify_glyph_width
 from scripts.font_ops.names import (
@@ -25,6 +20,11 @@ from scripts.font_ops.names import (
     update_font_names,
 )
 from scripts.font_ops.opentype import remove_target_glyph
+from scripts.font_ops.transform import (
+    change_glyph_width_or_scale,
+    smart_change_width,
+    update_advance_width_max,
+)
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:

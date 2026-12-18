@@ -8,28 +8,30 @@ from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock, patch
 
 from scripts.font_ops.fonttools import load_font
-from scripts.font_ops.glyphs import (
-    FontmakeBranchJob,
-    _annotate_ninja_descriptions,
+from scripts.pipeline.base import postprocess_static_font
+from scripts.pipeline.compile import compile_fontmake_formats
+from scripts.pipeline.compiler import FontmakeBranchJob
+from scripts.pipeline.compiler.branches import _compile_fontmake_branch
+from scripts.pipeline.compiler.googlefonts import (
     _build_fvar_instances_from_designspaces,
     _build_stat_config_from_designspaces,
-    _compile_fontmake_branch,
+    _stream_command,
+    _sync_stat_weight_values,
+)
+from scripts.pipeline.compiler.ninja import (
+    _annotate_ninja_descriptions,
     _order_fvar_after_stat_stamps,
     _rewrite_stat_postprocess_rules,
     _select_ninja_targets,
-    _stream_command,
     _strip_implicit_ufo_filter_arg,
     _strip_implicit_ufo_filters_from_graph,
-    _sync_stat_weight_values,
     _use_windows_module_launcher,
 )
-from scripts.pipeline.compile import compile_fontmake_formats
-from scripts.pipeline.fontmake import (
+from scripts.pipeline.sources import (
+    FontmakeBuildContext,
     PreparedFontmakeSource,
-    postprocess_static_font,
     prepare_fontmake_sources,
 )
-from scripts.pipeline.sources import FontmakeBuildContext
 from scripts.tests.pipeline_fixtures import (
     make_font_config,
     make_runtime_context,
@@ -75,11 +77,13 @@ class PipelineFontmakeTest(unittest.TestCase):
             )
             output = project / "build" / "variable.ttf"
             with (
-                patch("scripts.font_ops.glyphs.subprocess.run") as run,
-                patch("scripts.font_ops.glyphs._use_windows_module_launcher"),
+                patch("scripts.pipeline.compiler.branches.subprocess.run") as run,
+                patch(
+                    "scripts.pipeline.compiler.branches._use_windows_module_launcher"
+                ),
             ):
                 run.return_value.returncode = 0
-                with patch("scripts.font_ops.glyphs.shutil.copyfile"):
+                with patch("scripts.pipeline.compiler.branches.shutil.copyfile"):
                     _compile_fontmake_branch(
                         FontmakeBranchJob(source, "variable", output)
                     )
@@ -236,7 +240,7 @@ class PipelineFontmakeTest(unittest.TestCase):
             )
             posix_out = graph_posix.read_text(encoding="utf-8")
             self.assertIn(
-                "'/opt/my python/bin/python' -m scripts.font_ops.glyphs "
+                "'/opt/my python/bin/python' -m scripts.pipeline.compiler.stat_stamp "
                 "--gen-stat-stamp $out -- --inplace $maple_stat_args -- $in",
                 posix_out,
             )
@@ -254,7 +258,7 @@ class PipelineFontmakeTest(unittest.TestCase):
             )
             win_out = graph_win.read_text(encoding="utf-8")
             self.assertIn(
-                r'"C:\Program Files\Python\python.exe" -m scripts.font_ops.glyphs '
+                r'"C:\Program Files\Python\python.exe" -m scripts.pipeline.compiler.stat_stamp '
                 "--gen-stat-stamp $out -- --inplace $maple_stat_args -- $in",
                 win_out,
             )
@@ -286,7 +290,7 @@ class PipelineFontmakeTest(unittest.TestCase):
             )
             # STAT compound command rewritten to shell-free stamp runner (no literal && passed to gen_stat)
             self.assertIn(
-                r'"C:\Program Files\Python\python.exe" -m scripts.font_ops.glyphs '
+                r'"C:\Program Files\Python\python.exe" -m scripts.pipeline.compiler.stat_stamp '
                 "--gen-stat-stamp $out -- --inplace --src $src -- $in",
                 updated,
             )
@@ -822,11 +826,11 @@ class PipelineFontmakeTest(unittest.TestCase):
         self.assertEqual(
             _strip_implicit_ufo_filter_arg(
                 "--filter ...  --filter FlattenComponentsFilter "
-                '--filter "scripts.font_ops.glyph_transform::SmartWidthThickenFilter(target_width=500,original_ref_width=600)" '
+                '--filter "scripts.font_ops.transform::SmartWidthThickenFilter(target_width=500,original_ref_width=600)" '
                 '--filter "Custom...Filter" --output "C:\\my dir\\out...font.ttf"'
             ),
             "--filter FlattenComponentsFilter "
-            '--filter "scripts.font_ops.glyph_transform::SmartWidthThickenFilter(target_width=500,original_ref_width=600)" '
+            '--filter "scripts.font_ops.transform::SmartWidthThickenFilter(target_width=500,original_ref_width=600)" '
             '--filter "Custom...Filter" --output "C:\\my dir\\out...font.ttf"',
         )
 
@@ -840,7 +844,7 @@ class PipelineFontmakeTest(unittest.TestCase):
                 "build out/variable/MapleMono[wght].ttf: buildVariable MapleMono.designspace\n"
                 "  args = --filter ...  --filter FlattenComponentsFilter --filter $\n"
                 "      DecomposeTransformedComponentsFilter --production-names --filter $\n"
-                '      "scripts.font_ops.glyph_transform::SmartWidthThickenFilter(target_width=500,original_ref_width=600)"\n'
+                '      "scripts.font_ops.transform::SmartWidthThickenFilter(target_width=500,original_ref_width=600)"\n'
                 "build out/fixed.ttf: fix out/variable/MapleMono[wght].ttf\n"
                 "  args = --filter ... --keep-me\n",
                 encoding="utf-8",
@@ -851,7 +855,7 @@ class PipelineFontmakeTest(unittest.TestCase):
             self.assertIn("--filter FlattenComponentsFilter", out)
             self.assertIn("--filter DecomposeTransformedComponentsFilter", out)
             self.assertIn(
-                '--filter "scripts.font_ops.glyph_transform::SmartWidthThickenFilter(target_width=500,original_ref_width=600)"',
+                '--filter "scripts.font_ops.transform::SmartWidthThickenFilter(target_width=500,original_ref_width=600)"',
                 out,
             )
             # Non-fontmake rule args are untouched

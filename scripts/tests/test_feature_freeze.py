@@ -60,7 +60,7 @@ class FeatureFreezeConfigTest(unittest.TestCase):
                 config = ResolvedConfig()
                 config.feature_freeze.update(freeze)
                 with patch(
-                    "scripts.feature.apply.generate_fea_string", return_value=""
+                    "scripts.feature.apply.source.generate_fea_string", return_value=""
                 ) as mock_gen:
                     _feature_source(config, is_italic=True, is_cn=False, fea_path="")
                 self.assertEqual(

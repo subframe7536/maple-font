@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from scripts.font_ops.glyphs import (
+from scripts.pipeline.compiler import (
     FontmakeBranchJob,
     GoogleFontsProviderRequest,
     compile_fontmake_branches,

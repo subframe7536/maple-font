@@ -157,6 +157,11 @@ def _add_build_arguments(parser: argparse.ArgumentParser) -> None:
         help="Disable build cache and rebuild all requested outputs",
     )
     build_group.add_argument(
+        "--cleanup",
+        action="store_true",
+        help="Clean up cached intermediate outputs after the build finishes",
+    )
+    build_group.add_argument(
         "--archive",
         action="store_true",
         help="Archive each existing non-JSON output directory with config and license",

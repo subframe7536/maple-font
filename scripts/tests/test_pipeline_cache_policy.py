@@ -291,7 +291,7 @@ class PipelineCachePolicyTest(unittest.TestCase):
         from scripts.cjk.assets import static_base_dir
         from scripts.cjk.cache import variable_paths
         from scripts.cjk.resolver import CJKBaseResolver
-        from scripts.pipeline.cjk_outputs import ensure_cjk_variable_fonts
+        from scripts.pipeline.cjk.variable import ensure_cjk_variable_fonts
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -319,7 +319,7 @@ class PipelineCachePolicyTest(unittest.TestCase):
 
             pipeline = MapleBuildPipeline(config, runtime)
             cache = pipeline._cache_tracker
-            with patch("scripts.pipeline.cjk_outputs.build_cjk_fonts") as generate:
+            with patch("scripts.pipeline.cjk.variable.build_cjk_fonts") as generate:
                 ensure_cjk_variable_fonts(entry, config, "", cache=cache)
                 generate.assert_called_once()
             resolver = CJKBaseResolver(runtime, config, cache=cache)
@@ -441,7 +441,7 @@ class PipelineCachePolicyTest(unittest.TestCase):
             both_config.behavior.debug = True
             both_config.behavior.formats = ["variable", "ttf"]
             both_pipeline = MapleBuildPipeline(both_config, runtime_context)
-            self.assertEqual(both_pipeline.base_formats_to_build(), ())
+            self.assertEqual(both_pipeline._prepare_execution_plan()[0], ())
             data = json.loads(
                 (Path(runtime_context.output_root) / "build-cache.json").read_text()
             )

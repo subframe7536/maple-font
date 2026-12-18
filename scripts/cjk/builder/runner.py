@@ -14,6 +14,10 @@ from scripts.cjk.instances import (
     instantiate_static_font_job,
     map_weight_coordinate,
 )
+from scripts.cjk.italic import (
+    make_italic_master_file,
+    make_italic_variable_font,
+)
 from scripts.cjk.outlines import detect_outline_format
 from scripts.cjk.postprocess import finalize_variable_font, load_feature_variable_font
 from scripts.cjk.source import (
@@ -25,8 +29,6 @@ from scripts.cjk.source import (
 from scripts.cjk.variable import (
     get_cmap_codepoints,
     get_unicode_cmap,
-    make_italic_master_file,
-    make_italic_variable_font,
     merge_masters_into_vf,
     weight_axis,
 )
@@ -478,40 +480,3 @@ class CJKBuilder:
             lambda path: path.endswith(".ttf"),
         )
         logger.debug("CJK static font archive ready: path=%s", archive_path)
-
-
-def instantiate_cjk_static_from_variable(
-    config: CJKBuildConfig,
-    font_config: FontNameConfig,
-    executor: Executor | None = None,
-    required_styles: Collection[str] | None = None,
-) -> Path:
-    """Instantiate a static base from already-generated CJK variable fonts."""
-    owns_executor = executor is None
-    process_pool = executor or create_font_executor(
-        getattr(font_config, "pool_size", 4)
-    )
-    builder = CJKBuilder(config, font_config, process_pool)
-    try:
-        static_dir = builder._build_static_fonts(
-            (config.output.regular_variable, config.output.italic_variable),
-            required_styles,
-        )
-        write_static_hash(config, static_dir)
-        return static_dir
-    finally:
-        if owns_executor:
-            process_pool.shutdown(wait=True, cancel_futures=True)
-
-
-def build_cjk_fonts(
-    build_config: CJKBuildConfig,
-    name_config: FontNameConfig,
-    vf_only: bool = False,
-    executor: Executor | None = None,
-    github_mirror: str = "github.com",
-) -> None:
-    """Build regular, italic, and optionally static CJK fonts."""
-    CJKBuilder(build_config, name_config, executor, github_mirror).build(
-        vf_only=vf_only
-    )

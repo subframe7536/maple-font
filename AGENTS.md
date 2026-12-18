@@ -21,7 +21,7 @@ Maple Mono is an open-source monospace font project. Keep changes small, determi
 - `task.py`: Public task-runner CLI.
 - `scripts/`: Python implementation package. Use `scripts.*` imports for cross-module imports.
   - `scripts/config/`: Build configuration, CLI parsing, and output paths.
-  - `scripts/pipeline/`: Public build entrypoint, `BuildPlan` (`plan.py`), source preparation (`sources.py`), compilation (`compile.py`), base/derived builders (`base.py`, `derived.py`), Google Fonts QA (`qa.py`), stage orchestration (`orchestrator.py`), and output/cache lifecycle (`artifacts.py`, `cache.py`).
+  - `scripts/pipeline/`: Public build entrypoint, `BuildPlan` (`plan.py`), source preparation (`sources.py`), compilation (`compile.py`, `compiler/`), base/derived builders (`base.py`, `derived.py`), Google Fonts QA (`qa.py`), stage orchestration (`orchestrator.py`, `reporting.py`), and output/cache lifecycle (`artifacts.py`, `cache/`).
   - `scripts/config/resolver.py`: Build configuration and runtime resolution.
   - `scripts/cjk/cache.py`: CJK variable cache identity and manifest validation.
   - `scripts/utils/`: Filesystem, process, archive, download, errors, and version helpers.

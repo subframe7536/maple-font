@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from scripts.cjk.italic import update_italic_metadata
 from scripts.cjk.outlines import convert_cff_static_to_glyf
 from scripts.cjk.variable import (
     drop_font_tables,
     recalculate_font_metrics,
-    update_italic_metadata,
     weight_axis,
 )
 from scripts.font_ops.fonttools import load_font

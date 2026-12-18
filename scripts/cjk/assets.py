@@ -78,7 +78,16 @@ class CJKBaseArchiveStore:
             ):
                 return False
             verify_static_archive(archive, expected_hash, extracted_dir=extracted_dir)
-            extracted_dir.replace(output_dir)
+            if output_dir.exists():
+                backup_dir = Path(temporary_dir) / "backup"
+                output_dir.replace(backup_dir)
+                try:
+                    extracted_dir.replace(output_dir)
+                except Exception:
+                    backup_dir.replace(output_dir)
+                    raise
+            else:
+                extracted_dir.replace(output_dir)
         return True
 
     def _install_variable_archive(
@@ -132,7 +141,7 @@ class CJKBaseArchiveStore:
         self, locale: BuiltinCJKLocaleId, config: CJKBuildConfig
     ) -> bool:
         output_dir = static_base_dir(config)
-        if locale not in CJK_BASE_DOWNLOAD_LOCALES or output_dir.exists():
+        if locale not in CJK_BASE_DOWNLOAD_LOCALES:
             return False
         output_dir.parent.mkdir(parents=True, exist_ok=True)
         archive_name = self._archive_name(locale, "static")

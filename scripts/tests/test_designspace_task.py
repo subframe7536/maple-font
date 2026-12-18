@@ -8,7 +8,7 @@ from fontTools.designspaceLib import AxisDescriptor, SourceDescriptor
 from ufoLib2 import Font as UFOFont
 
 from scripts.config.base import INSTANCE_WEIGHT_MAPPING
-from scripts.font_ops.glyphs import (
+from scripts.font_ops.designspace import (
     prepare_designspace_source,
 )
 from scripts.task.designspace import (

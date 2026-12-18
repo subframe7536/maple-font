@@ -6,16 +6,16 @@ from pathlib import Path
 
 from fontTools.ttLib import newTable
 
+from scripts.cjk.italic import skew_glyphs
 from scripts.cjk.variable import (
     get_unicode_cmap,
     merge_masters_into_vf,
     merge_vf,
     rebuild_weight_masters_with_regular_default,
-    skew_glyphs,
     variation_scalar,
 )
 from scripts.font_ops.fonttools import instantiate_variable_font
-from scripts.font_ops.glyph_transform import reduce_glyph_side_bearings
+from scripts.font_ops.transform import reduce_glyph_side_bearings
 from scripts.tests.cjk_font_fixtures import (
     CMAP,
     GLYPH_ORDER,

@@ -12,7 +12,6 @@ from scripts.cjk.builder import build_cjk_fonts, instantiate_cjk_static_from_var
 from scripts.cjk.cache import (
     has_valid_cjk_static_cache,
     variable_paths,
-    write_static_hash,
 )
 from scripts.utils.errors import CJKBaseUnavailable
 from scripts.utils.logging import logger
@@ -28,7 +27,11 @@ if TYPE_CHECKING:
 
 
 CJKStaticBaseSource = Literal[
-    "local-static", "remote-static", "local-variable", "remote-variable"
+    "local-static",
+    "remote-static",
+    "local-variable",
+    "remote-variable",
+    "source-rebuild",
 ]
 
 
@@ -96,11 +99,13 @@ class CJKBaseResolver:
         static_dir = static_base_dir(config)
         if static_dir.exists():
             logger.warning(
-                "Cached CJK static fonts are invalid; preserving cache: locale=%s",
+                "Cached CJK static fonts are invalid; attempting refresh: locale=%s",
                 config.locale_name,
             )
-        if entry.download_locale and self.archive_store.install_static_base(
-            entry.download_locale, config
+        if (
+            not entry.common_options.clean_cache
+            and entry.download_locale
+            and self.archive_store.install_static_base(entry.download_locale, config)
         ):
             missing = [
                 style
@@ -109,7 +114,6 @@ class CJKBaseResolver:
                 not in static_style_names(static_dir, config.naming.static_file_prefix)
             ]
             if not missing:
-                write_static_hash(config, static_dir)
                 return self._resolution(config, "remote-static")
             logger.warning(
                 "Downloaded CJK static fonts are incomplete; locale=%s",
@@ -137,7 +141,7 @@ class CJKBaseResolver:
                 executor=self.executor,
                 required_styles=required_styles,
             )
-            return self._resolution(config, "remote-variable")
+            return self._resolution(config, "source-rebuild")
         except Exception as error:
             failures.append(f"remote variable source: {error}")
             raise CJKBaseUnavailable(

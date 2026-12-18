@@ -1,0 +1,216 @@
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import yaml
+from fontTools.designspaceLib import DesignSpaceDocument
+
+from scripts.pipeline.compiler.ninja import (
+    FontmakeOutput,
+    _use_windows_module_launcher,
+)
+from scripts.utils.logging import logger, set_log_task
+from scripts.utils.process import (
+    create_process_executor,
+    create_thread_executor,
+    run_jobs,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from concurrent.futures import Executor
+
+
+@dataclass(frozen=True, slots=True)
+class FontmakeBranchJob:
+    designspace_path: Path
+    output: FontmakeOutput
+    target: Path
+    interpolate: bool | str = False
+    source_label: str = ""
+    width_transform: tuple[int, int] | None = None
+    production_names: bool = False
+
+
+def select_same_drive_workspace(
+    preferred_workspace: Path,
+    source_paths: Sequence[Path],
+) -> Path:
+    """Keep temporary Designspace workspaces on the same Windows drive as inputs."""
+    workspace = preferred_workspace.resolve()
+    source_dirs = [path.resolve().parent for path in source_paths]
+    if source_dirs and any(
+        workspace.drive.casefold() != src_dir.drive.casefold()
+        for src_dir in source_dirs
+    ):
+        workspace = source_dirs[0]
+    workspace.mkdir(parents=True, exist_ok=True)
+    return workspace
+
+
+def gftools_env(root: Path) -> dict[str, str]:
+    env = os.environ.copy()
+    for key in ("TMPDIR", "TEMP", "TMP"):
+        env[key] = str(root)
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(Path(__file__).resolve().parents[3]), env.get("PYTHONPATH", "")]
+    )
+    env["PATH"] = os.pathsep.join(
+        [str(Path(sys.executable).parent), env.get("PATH", "")]
+    )
+    env["PYTHONUTF8"] = "1"
+    env["NINJA_STATUS"] = "[%f/%t] "
+    return env
+
+
+def compile_fontmake_branches(
+    jobs: list[FontmakeBranchJob],
+    use_processes: bool = False,
+    executor: Executor | None = None,
+) -> None:
+    """Compile one output format for all prepared sources in parallel."""
+    if not jobs:
+        return
+    summary = ", ".join(f"{job.output}:{job.source_label or 'default'}" for job in jobs)
+    logger.info("Compile %d gftools branch job(s): %s", len(jobs), summary)
+    if executor is not None:
+        run_jobs(executor, _compile_fontmake_branch, jobs)
+        return
+    if use_processes:
+        with create_process_executor(
+            len(jobs), fallback_to_threads=True
+        ) as process_executor:
+            run_jobs(process_executor, _compile_fontmake_branch, jobs)
+        return
+    with create_thread_executor(len(jobs)) as thread_executor:
+        run_jobs(thread_executor, _compile_fontmake_branch, jobs)
+
+
+def _compiler_args(job: FontmakeBranchJob) -> str:
+    args = [
+        "--feature-writer None",
+        "--no-generate-GDEF",
+        "--no-subset",
+        "--production-names" if job.production_names else "--no-production-names",
+    ]
+    if job.output == "variable":
+        args.append("--keep-overlaps --check-compatibility")
+    else:
+        args.append("--overlaps-backend pathops")
+    if job.output == "otf":
+        args.append("--optimize-cff 2")
+    args.append("--filter FlattenComponentsFilter")
+    args.append("--filter DecomposeTransformedComponentsFilter")
+    if job.width_transform:
+        width, reference = job.width_transform
+        args.append(
+            f'--filter "scripts.font_ops.transform::SmartWidthThickenFilter(target_width={width},original_ref_width={reference})"'
+        )
+    return " ".join(args)
+
+
+def _compile_fontmake_branch(job: FontmakeBranchJob) -> None:
+    """Minimal fallback: run a per-branch gftools recipe when provider config is absent."""
+    set_log_task(job.output)
+    logger.debug("gftools fallback: %s (%s)", job.output, job.source_label)
+    workspace = select_same_drive_workspace(
+        job.target.parent,
+        [job.designspace_path],
+    )
+    with tempfile.TemporaryDirectory(dir=workspace, prefix="gf-") as tmp:
+        root = Path(tmp)
+        source = "source.designspace"
+        document = DesignSpaceDocument.fromfile(job.designspace_path)
+        recipe: dict[str, list[dict[str, str]]] = {}
+        outputs: dict[str, Path] = {}
+        args = _compiler_args(job)
+        if job.output == "variable":
+            recipe["variable.ttf"] = [
+                {"source": source},
+                {"operation": "buildVariable", "args": args},
+            ]
+            outputs["variable.ttf"] = job.target
+        else:
+            for index, instance in enumerate(document.instances):
+                name = instance.name or f"{instance.familyName} {instance.styleName}"
+                if isinstance(job.interpolate, str) and not re.fullmatch(
+                    job.interpolate, name
+                ):
+                    continue
+                if not instance.lib.get("com.schriftgestaltung.export", True):
+                    continue
+                # Recipe arguments enter Ninja shell commands. Use local identifiers only.
+                instance.name = f"instance{index}"
+                instance.path = str(root / "instance_ufos" / f"instance{index}.ufo")
+                target = f"instance{index}.{job.output}"
+                recipe[target] = [
+                    {"source": source},
+                    {
+                        "operation": "instantiateUfo",
+                        "instance_name": instance.name,
+                        "args": "--check-compatibility",
+                    },
+                    {
+                        "operation": "buildTTF" if job.output == "ttf" else "buildOTF",
+                        "args": args,
+                    },
+                ]
+                stem = f"{instance.familyName}-{instance.styleName}".replace(" ", "")
+                outputs[target] = job.target / Path(f"{stem}.{job.output}").name
+        if not recipe:
+            raise ValueError(f"No matching instances in {job.designspace_path}")
+        document.write(root / source)
+        (root / "config.yaml").write_text(
+            yaml.safe_dump({"sources": [source], "recipe": recipe}), encoding="utf-8"
+        )
+        env = gftools_env(root)
+        label = job.source_label or "default"
+        for command in (
+            [sys.executable, "-m", "gftools.builder", "--no-ninja", "config.yaml"],
+            [sys.executable, "-m", "ninja", "-j1"],
+        ):
+            if command[2] == "gftools.builder":
+                logger.info(
+                    "Generate gftools recipe (%s/%s, %d target(s))",
+                    job.output,
+                    label,
+                    len(outputs),
+                )
+            else:
+                logger.info(
+                    "Run gftools Ninja build (%s/%s, %d target(s))",
+                    job.output,
+                    label,
+                    len(outputs),
+                )
+            if os.name == "nt" and command[2] == "ninja":
+                _use_windows_module_launcher(root / "build.ninja", sys.executable)
+            result = subprocess.run(
+                command,
+                cwd=root,
+                env=env,
+                capture_output=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+            if result.returncode:
+                raise RuntimeError(
+                    f"gftools {job.output} failed: {result.stdout}{result.stderr}"
+                )
+        for name, path in outputs.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(root / name, path)
+        logger.info(
+            "Built gftools %s (%s, %d file(s))",
+            job.output,
+            label,
+            len(outputs),
+        )

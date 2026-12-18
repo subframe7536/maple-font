@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 from fontTools.ttLib.tables.ttProgram import Program
 
 from scripts.font_ops.fonttools import load_font, newTable
-from scripts.pipeline.cjk_outputs import (
+from scripts.pipeline.cjk.static import (
     CJKStaticMergeJob,
     cjk_static_base_profiles,
     merge_cached_cjk_static_font_job,
@@ -45,13 +45,13 @@ class PipelineCJKOutputsTest(unittest.TestCase):
 
             with (
                 patch(
-                    "scripts.pipeline.cjk_outputs.merge_ttfonts", return_value=font
+                    "scripts.pipeline.cjk.static.merge_ttfonts", return_value=font
                 ) as merge,
                 patch(
-                    "scripts.pipeline.cjk_outputs.postprocess_cjk_extended_static_font",
+                    "scripts.pipeline.cjk.static.postprocess_cjk_extended_static_font",
                     return_value="MapleMono-JP-Regular",
                 ),
-                patch("scripts.pipeline.cjk_outputs.save_font_atomic"),
+                patch("scripts.pipeline.cjk.static.save_font_atomic"),
             ):
                 merge_cached_cjk_static_font_job(job)
 
@@ -321,7 +321,7 @@ class PipelineCJKOutputsTest(unittest.TestCase):
 
     @staticmethod
     def _build_composite_hinted_font(raw_path: Path, hinted_path: Path) -> None:
-        from scripts.pipeline.base_fonts import build_mono_autohint
+        from scripts.pipeline.derived import build_mono_autohint
 
         comp_cfg = make_font_config()
         comp_cfg.metrics.ttfautohint_param = {"hint_composites": True}
@@ -358,7 +358,7 @@ class PipelineCJKOutputsTest(unittest.TestCase):
             autohint_static_fonts,
             has_ttfautohint_composite_bookkeeping,
         )
-        from scripts.pipeline.base_fonts import build_mono_autohint
+        from scripts.pipeline.derived import build_mono_autohint
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -497,11 +497,11 @@ class PipelineCJKOutputsTest(unittest.TestCase):
     def test_post3_composite_hinted_preflight_rejects_without_mutating_font(
         self,
     ) -> None:
-        from scripts.font_ops.glyph_transform import change_glyph_width_or_scale
         from scripts.font_ops.hinting import (
             autohint_static_fonts,
             has_ttfautohint_composite_bookkeeping,
         )
+        from scripts.font_ops.transform import change_glyph_width_or_scale
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -549,8 +549,8 @@ class PipelineCJKOutputsTest(unittest.TestCase):
     def test_special_quote_translation_preflight_on_composite_hinted_font(
         self,
     ) -> None:
-        from scripts.font_ops.glyph_transform import change_glyph_width_or_scale
         from scripts.font_ops.hinting import has_ttfautohint_composite_bookkeeping
+        from scripts.font_ops.transform import change_glyph_width_or_scale
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

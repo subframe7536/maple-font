@@ -17,6 +17,7 @@ from scripts.cjk.config import (
     CJKNarrowedGlyphWidthRule,
     CJKSourceConfig,
 )
+from scripts.cjk.italic import update_italic_metadata
 from scripts.cjk.postprocess import finalize_static_font_instance
 from scripts.cjk.presets import build_preset_config, get_preset
 from scripts.cjk.static import (
@@ -27,16 +28,12 @@ from scripts.cjk.static import (
     resolve_narrowed_glyph_widths,
     verify_cjk_widths,
 )
-from scripts.cjk.variable import update_italic_metadata
 from scripts.config.base import (
     CJKCommonBuildOptions,
     ResolvedCJKBuildEntry,
     ResolvedConfig,
 )
 from scripts.font_ops.fonttools import MetaTable, TTFont, load_font
-from scripts.font_ops.glyph_transform import (
-    change_glyph_width_or_scale,
-)
 from scripts.font_ops.metadata import (
     OBLIQUE_BIT,
     apply_unhinted_dropout_control,
@@ -54,7 +51,10 @@ from scripts.font_ops.opentype import (
     add_weight_axis_values_to_stat,
     normalize_googlefonts_stat,
 )
-from scripts.pipeline.cjk_outputs import _update_cjk_variable_names
+from scripts.font_ops.transform import (
+    change_glyph_width_or_scale,
+)
+from scripts.pipeline.cjk.variable import _update_cjk_variable_names
 from scripts.pipeline.nerd_fonts import build_nf
 from scripts.pipeline.qa import run_googlefonts_qa
 from scripts.tests.cjk_font_fixtures import (
@@ -1466,7 +1466,7 @@ class FontMetadataTest(unittest.TestCase):
         from fontTools.ttLib.tables.ttProgram import Program
 
         from scripts.font_ops.fonttools import load_font, newTable
-        from scripts.font_ops.glyph_transform import change_glyph_width_or_scale
+        from scripts.font_ops.transform import change_glyph_width_or_scale
 
         def make_rect(x0: int, y0: int, x1: int, y1: int):
             pen = TTGlyphPen(None)
