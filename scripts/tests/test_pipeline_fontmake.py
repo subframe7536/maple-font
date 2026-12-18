@@ -12,6 +12,7 @@ from scripts.font_ops.glyphs import (
     FontmakeBranchJob,
     _annotate_ninja_descriptions,
     _compile_fontmake_branch,
+    _rewrite_stat_postprocess_rules,
     _select_ninja_targets,
     _stream_command,
     _sync_stat_weight_values,
@@ -210,6 +211,50 @@ class PipelineFontmakeTest(unittest.TestCase):
                     for source in context.sources
                 )
             )
+
+    def test_rewrite_stat_postprocess_rules_quotes_spaces_cross_platform(self) -> None:
+        sample = (
+            "rule buildSTAT-postprocess\n"
+            "  command = cmd /c gftools-gen-stat --inplace $args -- $in $stamp\n"
+            "build /tmp/my$ dir/tmp1.buildStatstamp: buildSTAT-postprocess $\n"
+            "    out/variable/MapleMono[wght].ttf out/variable/MapleMono-Italic[wght].ttf\n"
+            "  stamp =  && touch /tmp/my dir/tmp1.buildStatstamp\n"
+            "  postprocess = buildStat\n"
+            "  args = --src /tmp/my dir/tmpsrc$\n"
+            "    _file\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            graph_posix = Path(tmp) / "posix.ninja"
+            graph_posix.write_text(sample, encoding="utf-8")
+            _rewrite_stat_postprocess_rules(
+                graph_posix, "/opt/my python/bin/python", is_windows=False
+            )
+            posix_out = graph_posix.read_text(encoding="utf-8")
+            self.assertIn(
+                "'/opt/my python/bin/python' -m scripts.font_ops.glyphs "
+                "--gen-stat-stamp $out -- --inplace $maple_stat_args -- $in",
+                posix_out,
+            )
+            self.assertIn(
+                "maple_stat_args = --src '/tmp/my dir/tmpsrc_file'", posix_out
+            )
+            self.assertNotIn("&& touch", posix_out)
+
+            graph_win = Path(tmp) / "win.ninja"
+            graph_win.write_text(
+                sample.replace("/tmp/my dir/", "D:\\my dir\\"), encoding="utf-8"
+            )
+            _rewrite_stat_postprocess_rules(
+                graph_win, r"C:\Program Files\Python\python.exe", is_windows=True
+            )
+            win_out = graph_win.read_text(encoding="utf-8")
+            self.assertIn(
+                r'"C:\Program Files\Python\python.exe" -m scripts.font_ops.glyphs '
+                "--gen-stat-stamp $out -- --inplace $maple_stat_args -- $in",
+                win_out,
+            )
+            self.assertIn(r'maple_stat_args = --src "D:\my dir\tmpsrc_file"', win_out)
+            self.assertNotIn("&& touch", win_out)
 
     def test_windows_launcher_rewrites_gftools_and_preserves_compound_commands(
         self,

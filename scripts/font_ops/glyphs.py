@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -147,6 +148,110 @@ _SHELL_OPERATOR_RE = re.compile(r"(&&|\|\||[>|&])")
 _WIN_STAT_STAMP_RE = re.compile(
     r"\bcmd\s+/c\s+gftools-gen-stat\s+(.*?)\s*&&\s*(?:echo\.|type\s+nul)\s*>\s*(.+)$"
 )
+_STAT_SRC_ARG_RE = re.compile(r"^--src\s+(.+)$")
+
+
+def _quote_shell_arg(value: str, *, is_windows: bool) -> str:
+    quoted = subprocess.list2cmdline([value]) if is_windows else shlex.quote(value)
+    return quoted.replace("$", "$$")
+
+
+def _rewrite_stat_postprocess_rules(
+    graph: Path,
+    executable: str,
+    *,
+    is_windows: bool | None = None,
+) -> None:
+    """Rewrite buildSTAT-postprocess to the shell-free wrapper with quoted --src."""
+    win = os.name == "nt" if is_windows is None else is_windows
+    quoted_python = _quote_shell_arg(executable, is_windows=win)
+    raw_lines = graph.read_text(encoding="utf-8").splitlines()
+    out_lines: list[str] = []
+    idx = 0
+    changed = False
+    in_stat_rule = False
+    in_stat_build = False
+
+    def _consume_continued(start_idx: int) -> tuple[list[str], str, int]:
+        buf = [raw_lines[start_idx]]
+        cur = start_idx
+        while buf[-1].endswith("$") and cur + 1 < len(raw_lines):
+            cur += 1
+            buf.append(raw_lines[cur])
+        joined = "".join(
+            part.removesuffix("$") if i == 0 else part.lstrip().removesuffix("$")
+            for i, part in enumerate(buf)
+        )
+        return buf, joined, cur
+
+    while idx < len(raw_lines):
+        line = raw_lines[idx]
+        if line.startswith("rule "):
+            in_stat_rule = line.strip() == "rule buildSTAT-postprocess"
+            in_stat_build = False
+            out_lines.append(line)
+            idx += 1
+            continue
+        if line.startswith("build "):
+            in_stat_rule = False
+            buf, joined, idx = _consume_continued(idx)
+            parsed = _split_ninja_build_line(joined)
+            in_stat_build = parsed is not None and parsed[1] == "buildSTAT-postprocess"
+            out_lines.extend(buf)
+            idx += 1
+            continue
+        if not line.startswith((" ", "\t")):
+            in_stat_rule = False
+            in_stat_build = False
+            out_lines.append(line)
+            idx += 1
+            continue
+
+        if in_stat_rule and line.lstrip().startswith("command = "):
+            indent = line[: len(line) - len(line.lstrip())]
+            _buf, _joined, idx = _consume_continued(idx)
+            out_lines.append(
+                f"{indent}command = {quoted_python} -m scripts.font_ops.glyphs "
+                "--gen-stat-stamp $out -- --inplace $maple_stat_args -- $in"
+            )
+            changed = True
+            idx += 1
+            continue
+
+        if in_stat_build and line.lstrip().startswith("args = "):
+            indent = line[: len(line) - len(line.lstrip())]
+            _buf, joined, idx = _consume_continued(idx)
+            args_val = joined.lstrip().removeprefix("args = ").strip()
+            src_match = _STAT_SRC_ARG_RE.match(args_val)
+            if src_match:
+                raw_src = src_match.group(1).strip().replace("$$", "$")
+                if (
+                    len(raw_src) >= 2
+                    and raw_src[0] == raw_src[-1]
+                    and raw_src[0] in ("'", '"')
+                ):
+                    raw_src = raw_src[1:-1]
+                quoted_src = _quote_shell_arg(raw_src, is_windows=win)
+                out_lines.append(f"{indent}maple_stat_args = --src {quoted_src}")
+            else:
+                out_lines.append(f"{indent}maple_stat_args = {args_val}")
+            changed = True
+            idx += 1
+            continue
+
+        if in_stat_build and line.lstrip().startswith("stamp = "):
+            indent = line[: len(line) - len(line.lstrip())]
+            _buf, _joined, idx = _consume_continued(idx)
+            out_lines.append(f"{indent}stamp =")
+            changed = True
+            idx += 1
+            continue
+
+        out_lines.append(line)
+        idx += 1
+
+    if changed:
+        graph.write_text("\n".join(out_lines) + "\n", encoding="utf-8", newline="\n")
 
 
 def _rewrite_windows_command_line(command_value: str, executable: str) -> str:
@@ -162,7 +267,9 @@ def _rewrite_windows_command_line(command_value: str, executable: str) -> str:
             f"--gen-stat-stamp {stamp_target} -- {gen_stat_args}"
         )
 
-    has_shell_ops = bool(_SHELL_OPERATOR_RE.search(command_value))
+    has_shell_ops = (
+        bool(_SHELL_OPERATOR_RE.search(command_value)) or "$stamp" in command_value
+    )
     updated = command_value
     for tool_name, module_name in _WINDOWS_MODULE_LAUNCHERS:
         if has_shell_ops:
@@ -682,7 +789,7 @@ def compile_googlefonts_provider(request: GoogleFontsProviderRequest) -> None:
         config = dict(base_config)
         config.pop("recipe", None)
         config["sources"] = staged_source_names
-        config["outputDir"] = str(root / "out")
+        config["outputDir"] = "out"
         config["vfDir"] = "$outputDir/variable"
         config["ttDir"] = "$outputDir/ttf"
         config["otDir"] = "$outputDir/otf"
@@ -727,6 +834,7 @@ def compile_googlefonts_provider(request: GoogleFontsProviderRequest) -> None:
         )
 
         ninja_graph = root / "build.ninja"
+        _rewrite_stat_postprocess_rules(ninja_graph, sys.executable)
         if os.name == "nt":
             _use_windows_module_launcher(ninja_graph, sys.executable)
         rule_counts = _annotate_ninja_descriptions(ninja_graph)
