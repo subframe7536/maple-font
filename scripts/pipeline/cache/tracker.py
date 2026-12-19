@@ -5,7 +5,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from scripts.cjk.assets import static_base_dir
+from scripts.cjk.assets import static_base_dir, static_style_names
 from scripts.cjk.cache import variable_paths
 from scripts.pipeline.cache.identity import (
     cjk_base_identity,
@@ -222,23 +222,70 @@ class StageCacheTracker:
         self._validated_stage_records.pop(stage, None)
         self._rebuilt_stage_paths[stage] = list(paths)
 
+    def _official_variable(self, entry: ResolvedCJKBuildEntry) -> bool:
+        record = self._cjk_bases.get(f"{entry.locale_name.lower()}-variable-base")
+        return bool(record and record["key"]["inputs"].get("origin") == "official")
+
+    def missing_static_styles(
+        self, entry: ResolvedCJKBuildEntry, styles: list[str]
+    ) -> list[str]:
+        """Only extend a locally generated set from the same variable pair."""
+        key = cjk_base_identity(
+            self.font_config,
+            entry,
+            "static",
+            official_variable=self._official_variable(entry),
+        )
+        previous = self._cjk_bases.get(key["stage"])
+        if not previous or previous["key"] != key or entry.common_options.clean_cache:
+            return styles
+        config = entry.build_config
+        files = previous["snapshot"]["files"]
+        missing = []
+        for style in styles:
+            path = (
+                static_base_dir(config)
+                / f"{config.naming.static_file_prefix}-{style}.ttf"
+            )
+            name = path.relative_to(config.output.dir).as_posix()
+            if (
+                not path.is_file()
+                or not path.stat().st_size
+                or path.stat().st_mtime_ns != files.get(name)
+            ):
+                missing.append(style)
+        return missing
+
     def cjk_base(
         self,
         entry: ResolvedCJKBuildEntry,
         styles: list[str] | None = None,
         *,
         rebuilt: bool = False,
+        official: bool = False,
     ) -> bool:
         """Validate or record a base relative to its configured asset directory."""
         self.cache_matches_build()
         config = entry.build_config
         root = config.output.dir
+        mode = "static" if styles is not None else "variable"
+        stage = f"{entry.locale_name.lower()}-{mode}-base"
+        previous = self._cjk_bases.get(stage)
+        if not rebuilt and previous:
+            official = previous["key"]["inputs"].get("origin") == "official"
         key = cjk_base_identity(
             self.font_config,
             entry,
-            "static" if styles is not None else "variable",
+            mode,
+            official=official,
+            official_variable=self._official_variable(entry),
         )
-        stage = key["stage"]
+        if rebuilt and official and styles is not None:
+            styles = sorted(
+                static_style_names(
+                    static_base_dir(config), config.naming.static_file_prefix
+                )
+            )
         paths = (
             list(variable_paths(config))
             if styles is None
@@ -251,17 +298,42 @@ class StageCacheTracker:
         if rebuilt:
             if not paths or any(not p.is_file() or not p.stat().st_size for p in paths):
                 raise FileNotFoundError(f"Incomplete CJK base: {stage}")
+            snapshot = output_snapshot(root, stage, paths)
+            new_files = snapshot["files"]
+            if (
+                styles is not None
+                and not official
+                and previous
+                and previous["key"] == key
+                and isinstance(new_files, dict)
+            ):
+                snapshot = {"files": {**previous["snapshot"]["files"], **new_files}}
             self._cjk_bases[stage] = {
                 "key": key,
-                "snapshot": output_snapshot(root, stage, paths),
+                "snapshot": snapshot,
             }
             self._fresh_bases.add(stage)
             return True
         can_reuse = stage in self._fresh_bases or (
             self.should_use_cache and not entry.common_options.clean_cache
         )
-        if can_reuse and validated_stage_record(
-            root, {"stages": self._cjk_bases}, stage, key, paths
+        if styles is not None and previous and previous["key"] == key:
+            files = previous["snapshot"]["files"]
+            names = [p.relative_to(root).as_posix() for p in paths]
+            if can_reuse and not set(names).issubset(files):
+                return False
+            previous = {
+                "key": key,
+                "snapshot": {
+                    "files": {name: files[name] for name in names if name in files}
+                },
+            }
+        if (
+            can_reuse
+            and previous
+            and validated_stage_record(
+                root, {"stages": {stage: previous}}, stage, key, paths
+            )
         ):
             return True
         self._cjk_bases.pop(stage, None)
@@ -269,6 +341,15 @@ class StageCacheTracker:
         return False
 
     def stage_cache_identity(self, stage: str) -> dict[str, Any]:
+        official = False
+        official_variable = False
+        if target := self.plan.cjk_targets.get(stage):
+            official_variable = self._official_variable(target.entry)
+            name = f"{target.entry.locale_name.lower()}-{self.plan.cjk_mode}-base"
+            record = self._cjk_bases.get(name)
+            official = bool(
+                record and record["key"]["inputs"].get("origin") == "official"
+            )
         dependencies = {
             name: self.stage_cache_identity(name)
             for name in self.plan.dependencies(self.font_config, stage)
@@ -280,6 +361,8 @@ class StageCacheTracker:
             self.build_record,
             stage,
             dependencies,
+            official_base=official,
+            official_variable=official_variable,
         )
 
     def write_cache_record(

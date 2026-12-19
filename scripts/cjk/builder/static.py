@@ -1,9 +1,11 @@
 from __future__ import annotations
 
-from os import makedirs
+from concurrent.futures import wait
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
-from scripts.cjk.assets import static_base_dir
+from scripts.cjk.assets import install_files, static_base_dir
 from scripts.cjk.config import CJKBuildConfig, CJKWeightInstance
 from scripts.cjk.instances import (
     StaticInstanceJob,
@@ -21,7 +23,6 @@ from scripts.utils.logging import logger
 if TYPE_CHECKING:
     from collections.abc import Collection
     from concurrent.futures import Executor
-    from pathlib import Path
 
     from scripts.font_ops.names import FontNameConfig
 
@@ -35,7 +36,30 @@ def build_static_fonts(
     """Map feature weights onto both variable bases and instantiate selected styles."""
     static_dir = static_base_dir(config)
     var_font_names = (config.output.regular_variable, config.output.italic_variable)
-    makedirs(static_dir, exist_ok=True)
+    static_dir.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=static_dir.parent) as tmp:
+        staged = Path(tmp)
+        _generate_instances(
+            config, font_config, executor, required_styles, staged, var_font_names
+        )
+        targets = [static_dir / p.name for p in sorted(staged.glob("*.ttf"))]
+        if required_styles is not None:
+            targets = [
+                static_dir / f"{config.naming.static_file_prefix}-{style}.ttf"
+                for style in sorted(set(required_styles))
+            ]
+        install_files(staged, targets)
+    return static_dir
+
+
+def _generate_instances(
+    config: CJKBuildConfig,
+    font_config: FontNameConfig,
+    executor: Executor,
+    required_styles: Collection[str] | None,
+    static_dir: Path,
+    var_font_names: tuple[str, str],
+) -> None:
     futures = []
     feature_font = load_feature_variable_font(config.feature_font_path)
     try:
@@ -100,14 +124,7 @@ def build_static_fonts(
                 )
     finally:
         feature_font.close()
+        wait(futures)
 
     for future in futures:
         future.result()
-    if required_styles is not None:
-        static_prefix = f"{config.naming.static_file_prefix}-"
-        for static_path in static_dir.glob(f"{static_prefix}*.ttf"):
-            style_name = static_path.stem.removeprefix(static_prefix)
-            if style_name not in required_styles:
-                static_path.unlink()
-    logger.debug("CJK static fonts ready: output_dir=%s", static_dir)
-    return static_dir

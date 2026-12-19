@@ -3,7 +3,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from scripts.cjk.builder import build_cjk_fonts
 from scripts.cjk.resolver import CJKBaseResolver
 from scripts.cjk.static import (
     apply_cjk_meta_table,
@@ -42,53 +41,9 @@ def ensure_cjk_variable_fonts(
     runtime_context: BuildRuntimeContext | None = None,
     cache: StageCacheTracker | None = None,
 ) -> tuple[Path, Path]:
-    preset_config = entry.build_config
-    regular_path = preset_config.output.dir / preset_config.output.regular_variable
-    italic_path = preset_config.output.dir / preset_config.output.italic_variable
-
-    if (
-        cache.cjk_base(entry)
-        if cache
-        else (
-            not entry.common_options.clean_cache
-            and regular_path.is_file()
-            and italic_path.is_file()
-        )
-    ):
-        logger.info("Reuse cached CJK variable fonts: %s", entry.display_name)
-        logger.debug(
-            "Cached CJK variable paths: regular=%s, italic=%s",
-            regular_path,
-            italic_path,
-        )
-        return regular_path, italic_path
-
-    if (
-        not entry.common_options.clean_cache
-        and runtime_context is not None
-        and CJKBaseResolver(
-            runtime_context, font_config, executor
-        ).ensure_variable_base(entry)
-        and regular_path.is_file()
-        and italic_path.is_file()
-    ):
-        logger.info("Reuse downloaded CJK variable fonts: %s", entry.display_name)
-        if cache:
-            cache.cjk_base(entry, rebuilt=True)
-        return regular_path, italic_path
-
-    logger.info("Build CJK variable fonts: %s", entry.display_name)
-    build_cjk_fonts(
-        preset_config,
-        font_config,
-        vf_only=True,
-        executor=executor,
-        github_mirror=github_mirror,
-    )
-    if cache:
-        cache.cjk_base(entry, rebuilt=True)
-
-    return regular_path, italic_path
+    return CJKBaseResolver(
+        runtime_context, font_config, executor, cache, github_mirror=github_mirror
+    ).resolve_variable_base(entry)
 
 
 def build_cjk_extended_variable_fonts(

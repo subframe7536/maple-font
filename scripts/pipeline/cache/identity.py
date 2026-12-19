@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from scripts.cjk.assets import static_base_dir
-from scripts.cjk.cache import variable_paths
+from scripts.cjk.cache import published_digest, variable_paths
 from scripts.cjk.config import serialize_cjk_build_config
 from scripts.pipeline.cache.inputs import (
     fea_tree_times,
@@ -77,10 +77,29 @@ def cjk_base_identity(
     font_config: ResolvedConfig,
     entry: ResolvedCJKBuildEntry,
     mode: str,
+    *,
+    official: bool = False,
+    official_variable: bool = False,
 ) -> dict[str, Any]:
     config = entry.build_config
-    source = Path(config.source.path)
+    digest = published_digest(config, mode) if entry.download_locale else None
+    if official and digest:
+        return stage_identity(
+            {
+                "origin": "official",
+                "published": digest,
+                "root": str(config.output.dir.resolve()),
+            },
+            f"{entry.locale_name.lower()}-{mode}-base",
+        )
     inputs: dict[str, object] = {
+        "published": digest,
+        "variable_digest": published_digest(config, "variable")
+        if mode == "static" and entry.download_locale
+        else None,
+        "variable_inputs": [file_time(p) for p in variable_paths(config)]
+        if mode == "static"
+        else None,
         "entry": serialize_cjk_build_config(config),
         "naming": asdict(config.naming),
         "version": font_config.version_str,
@@ -88,18 +107,13 @@ def cjk_base_identity(
         "freeze": font_config.freeze_config_str,
         "metrics": [config.hhea_metrics, config.os2_metrics, config.post_metrics],
         "root": str(config.output.dir.resolve()),
-        "source": tree_times(source) if source.is_dir() else file_time(source),
         "feature_font": {
             str(config.feature_font_path): file_time(config.feature_font_path)
         },
         "transforms": module_times(
             (
                 "cjk/builder/__init__.py",
-                "cjk/builder/runner.py",
-                "cjk/builder/static.py",
-                "cjk/italic.py",
-                "cjk/source.py",
-                "cjk/masters.py",
+                *(("cjk/builder/static.py",) if mode == "static" else ()),
                 "cjk/variable.py",
                 "cjk/instances.py",
                 "cjk/postprocess.py",
@@ -109,6 +123,20 @@ def cjk_base_identity(
         ),
         "versions": package_version_map(("fontTools",)),
     }
+    if mode == "static" and official_variable:
+        inputs["origin"] = "published-variable"
+        inputs["entry"] = {"locale_name": config.locale_name}
+    else:
+        source = Path(config.source.path)
+        inputs["source"] = tree_times(source) if source.is_dir() else file_time(source)
+        inputs["source_transforms"] = module_times(
+            (
+                "cjk/builder/runner.py",
+                "cjk/italic.py",
+                "cjk/source.py",
+                "cjk/masters.py",
+            )
+        )
     return stage_identity(inputs, f"{entry.locale_name.lower()}-{mode}-base")
 
 
@@ -139,6 +167,9 @@ def compute_stage_cache_identity(
     build_record: dict[str, Any],
     stage: str,
     dependencies: dict[str, Any],
+    *,
+    official_base: bool = False,
+    official_variable: bool = False,
 ) -> dict[str, Any]:
     target_styles = plan.target_styles
     if stage in {"variable", "ttf", "otf"}:
@@ -180,7 +211,13 @@ def compute_stage_cache_identity(
         }
     elif plan.cjk_mode and stage in plan.cjk_targets:
         target = plan.cjk_targets[stage]
-        base = cjk_base_identity(font_config, target.entry, plan.cjk_mode)
+        base = cjk_base_identity(
+            font_config,
+            target.entry,
+            plan.cjk_mode,
+            official=official_base,
+            official_variable=official_variable,
+        )
         dependencies = {**dependencies, base["stage"]: base}
         inputs = _cjk_inputs(font_config, runtime_context, plan, build_record, target)
     else:
@@ -198,12 +235,19 @@ def _cjk_inputs(
     config = target.entry.build_config
     options = target.entry.common_options
     static = plan.cjk_mode == "static"
-    assets = (
-        sorted(static_base_dir(config).glob("*.ttf"))
-        if static
-        else variable_paths(config)
-    )
+    if static and plan.target_styles:
+        assets = [
+            static_base_dir(config) / f"{config.naming.static_file_prefix}-{style}.ttf"
+            for style in plan.target_styles
+        ]
+    elif static:
+        assets = sorted(static_base_dir(config).glob("*.ttf"))
+    else:
+        assets = variable_paths(config)
     return {
+        "entry": serialize_cjk_build_config(config),
+        "naming": asdict(config.naming),
+        "metrics": [config.hhea_metrics, config.os2_metrics, config.post_metrics],
         "common_options": options.to_dict(),
         "output_locale": target.output_locale,
         "cjk_format": plan.cjk_mode,

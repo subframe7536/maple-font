@@ -8,7 +8,6 @@ from scripts.cjk.builder.runner import (
     create_font_executor,
 )
 from scripts.cjk.builder.static import build_static_fonts
-from scripts.cjk.cache import write_static_hash
 
 if TYPE_CHECKING:
     from collections.abc import Collection
@@ -34,7 +33,6 @@ def instantiate_cjk_static_from_variable(
         static_dir = build_static_fonts(
             config, font_config, process_pool, required_styles
         )
-        write_static_hash(config, static_dir)
         return static_dir
     finally:
         if owns_executor:
@@ -47,10 +45,12 @@ def build_cjk_fonts(
     vf_only: bool = False,
     executor: Executor | None = None,
     github_mirror: str = "github.com",
+    *,
+    publish: bool = True,
 ) -> None:
     """Build regular, italic, and optionally static CJK fonts."""
     CJKBuilder(build_config, name_config, executor, github_mirror).build(
-        vf_only=vf_only
+        vf_only=vf_only, publish=publish
     )
 
 

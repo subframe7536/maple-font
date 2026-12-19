@@ -351,8 +351,6 @@ def download_zip_and_extract(
     if archive_path.exists():
         try:
             with ZipFile(archive_path, "r") as zip_file:
-                if zip_file.testzip() is not None:
-                    raise ValueError("archive contains a corrupt member")
                 _validate_zip_resources(zip_file)
         except Exception:
             logger.warning("Remove invalid cached archive: path=%s", archive_path)
@@ -368,8 +366,6 @@ def download_zip_and_extract(
         try:
             download_file(url, temporary_archive, github_mirror)
             with ZipFile(temporary_archive, "r") as zip_file:
-                if zip_file.testzip() is not None:
-                    raise ValueError("downloaded archive contains a corrupt member")
                 _validate_zip_resources(zip_file)
             temporary_archive.replace(archive_path)
         except Exception as error:

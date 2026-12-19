@@ -30,21 +30,23 @@ The default NF profile uses `NF-*` and `Variable-NF-*` directories. `--nf-mono` 
 
 The global `use_hinted` setting, exposed by `--hinted` and `--no-hinted`, chooses the Latin static base and the NF static base used before a static CJK merge. It does not itself AutoHint the merged CJK files. The CJK-specific `cjk.use_hinted` setting controls a second step: after the final plain or NF CJK static fonts are instantiated or merged, it runs AutoHint on those files. These settings are independent; variable CJK outputs are not selected by either static AutoHint step.
 
-`task.py cjk` always rebuilds regular and italic variable bases. `build.py` records `<locale>-variable-base` and `<locale>-static-base` stages shared by plain and NF profiles. Their snapshots use paths relative to the configured base output directory. Reuse requires matching inputs and nonempty files with matching modification times. `clean_cache` bypasses prior records for that entry without deleting the base directory. SHA-256 files verify archives independently of local stage reuse.
+Only `task.py cjk` writes release hashes and ZIPs. `build.py` records `<locale>-variable-base` and `<locale>-static-base` stages shared by plain and NF profiles. Verified preset assets are keyed by the committed digest. Generated instances track the variable inputs and instantiation settings. Static snapshots support subsets and retain other valid styles when new instances are added.
+
+`--no-cache` bypasses prior build records but still accepts local preset assets verified against committed hashes. `cjk.clean_cache` forces a source rebuild for the selected entry, bypassing base files and archives. Profiles can share a base generated during the same invocation. Custom entries require matching build records to reuse generated files.
 
 ## Source and fallback order
 
 For a main-pipeline static merge, the actual resolution order is:
 
-1. **Valid local static directory.** Reuse the requested styles on a static base stage hit.
+1. **Valid local static directory.** Check the requested styles against the manifest. On a miss, verify the complete preset directory against its committed digest and adopt all styles.
 2. **Valid local static archive.** If the directory cache is unavailable, validate and extract the generated `<locale>-base-static.zip` before considering any network source.
-3. **Remote static archive.** If the local static archive is unavailable or invalid and the locale has a supported release archive, download and validate it. An incomplete or invalid archive is preserved and resolution continues.
-4. **Local variable bases.** On a variable base stage hit, instantiate the requested static styles locally.
-5. **Valid local variable archive.** If the variable files are unavailable, validate and install the generated `<locale>-base-variable.zip` before considering any network source.
+3. **Local variable bases.** Check the manifest or verify the pair against its committed digest, then instantiate missing styles.
+4. **Valid local variable archive.** Validate and install `<locale>-base-variable.zip` and instantiate the requested styles.
+5. **Remote static archive.** Download and validate the digest and required members before replacing the directory.
 6. **Remote variable archive.** If the local variable archive is unavailable or invalid and the locale has a matching `cjk-base` variable archive, download it, validate its two exact members, `fvar` tables, ZIP integrity, and committed variable hash, then instantiate the requested static styles.
 7. **Source rebuild.** If the remote variable archive is unavailable or invalid, resolve the configured sources/download and rebuild the regular and italic variable bases with `vf_only=True`, then instantiate and validate the static styles.
 
-An existing but invalid static directory is replaced atomically only after a valid static archive is verified; if no valid static archive is available, the existing directory is preserved and a failed fallback raises `CJKBaseUnavailable` after the available sources have been tried. Variable-mode release output uses the same local-file, local-archive, validated remote-archive, or source-rebuild rule, without requiring a static directory.
+Variable mode follows the same order with the static steps omitted. Generated instances and variable pairs are staged before installation; failed swaps roll back the batch. Source downloads are validated for variable axes and outline format before installation. A hidden `.origin` file tracks the configured URL and archive member. Existing valid sources without a marker are adopted on first use.
 
 ## System shape
 

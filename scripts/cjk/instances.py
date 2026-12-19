@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import threading
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, cast
@@ -67,22 +68,37 @@ class StaticInstanceJob:
 class StaticFontCache:
     """Worker-local cache for repeated variable font instantiation."""
 
-    _fonts: ClassVar[dict[tuple[str, int], TTFont]] = {}
+    _worker: ClassVar[threading.local] = threading.local()
+
+    @classmethod
+    def _fonts(cls) -> dict[str, tuple[tuple[int, ...], TTFont]]:
+        if not hasattr(cls._worker, "fonts"):
+            cls._worker.fonts = {}
+        return cls._worker.fonts
 
     @classmethod
     def get(cls, input_path: str) -> TTFont:
-        cache_key = (input_path, threading.get_ident())
-        font = cls._fonts.get(cache_key)
-        if font is None:
-            font = load_font(input_path, decompile=True)
-            drop_font_tables(font, ("STAT",))
-            cls._fonts[cache_key] = font
+        fonts = cls._fonts()
+        info = os.stat(input_path)
+        signature = (info.st_ino, info.st_mtime_ns, info.st_size, info.st_ctime_ns)
+        cached = fonts.get(input_path)
+        if cached and cached[0] == signature:
+            return cached[1]
+        if cached:
+            fonts.pop(input_path)[1].close()
+        # Keep at most one regular/italic pair per worker across locales.
+        if len(fonts) >= 2:
+            fonts.pop(next(iter(fonts)))[1].close()
+        font = load_font(input_path, decompile=True)
+        drop_font_tables(font, ("STAT",))
+        fonts[input_path] = (signature, font)
         return font
 
     @classmethod
     def clear(cls) -> None:
-        while cls._fonts:
-            _, font = cls._fonts.popitem()
+        fonts = cls._fonts()
+        while fonts:
+            _, (_, font) = fonts.popitem()
             font.close()
 
 

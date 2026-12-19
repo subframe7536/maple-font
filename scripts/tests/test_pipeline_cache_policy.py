@@ -320,9 +320,10 @@ class PipelineCachePolicyTest(unittest.TestCase):
 
             pipeline = MapleBuildPipeline(config, runtime)
             cache = pipeline.cache
-            with patch("scripts.pipeline.cjk.variable.build_cjk_fonts") as generate:
+            with patch("scripts.cjk.resolver.build_cjk_fonts") as generate:
                 ensure_cjk_variable_fonts(entry, config, "", cache=cache)
                 generate.assert_called_once()
+                self.assertFalse(generate.call_args.kwargs["publish"])
             resolver = CJKBaseResolver(runtime, config, cache=cache)
             with patch.object(
                 resolver,
