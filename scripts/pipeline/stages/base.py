@@ -1,12 +1,18 @@
 from __future__ import annotations
 
 import shutil
+from concurrent.futures import Future, as_completed
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from scripts.font_ops.metrics import read_font_vertical_metric
-from scripts.pipeline.artifacts import prune_stale_outputs
-from scripts.pipeline.base import build_static_fonts, build_variable_fonts
+from scripts.pipeline.artifacts import is_target_style_file, prune_stale_outputs
+from scripts.pipeline.base import (
+    StaticPostprocessJob,
+    VariablePostprocessJob,
+    postprocess_static_font_job,
+    postprocess_variable_font_job,
+)
 from scripts.pipeline.cache.identity import compilation_identity
 from scripts.pipeline.cache.instances import InstanceCache
 from scripts.pipeline.compile import (
@@ -60,21 +66,58 @@ def build_base_stage(
         fontmake_context = _prepare_raw_fonts(
             session, execution, process_executor, temp_path
         )
+        # Submit all independent base postprocessing jobs together so variable,
+        # TTF, and OTF share the executor without sequential barriers.
+        futures_by_format: dict[BaseCompileFormat, list[Future[Path]]] = {}
+        all_futures: list[Future[Path]] = []
+        for fmt in base_formats:
+            fmt_futures: list[Future[Path]] = []
+            if fmt == "variable":
+                for source in fontmake_context.sources:
+                    job = VariablePostprocessJob(
+                        raw_path=str(
+                            fontmake_context.raw_variable_dir / f"{source.style}.ttf"
+                        ),
+                        style=source.style,
+                        font_config=session.font_config,
+                        runtime_context=context,
+                    )
+                    fmt_futures.append(
+                        process_executor.submit(postprocess_variable_font_job, job)
+                    )
+            else:
+                raw_dir = (
+                    fontmake_context.raw_ttf_dir
+                    if fmt == "ttf"
+                    else fontmake_context.raw_otf_dir
+                )
+                for font_path in sorted(raw_dir.glob(f"*.{fmt}")):
+                    if not is_target_style_file(font_path.name, session.target_styles):
+                        continue
+                    job = StaticPostprocessJob(
+                        input_path=str(font_path),
+                        output_dir=str(directories[fmt]),
+                        font_config=session.font_config,
+                        runtime_context=context,
+                    )
+                    fmt_futures.append(
+                        process_executor.submit(postprocess_static_font_job, job)
+                    )
+            futures_by_format[fmt] = fmt_futures
+            all_futures.extend(fmt_futures)
+
+        try:
+            for future in as_completed(all_futures):
+                future.result()
+        except BaseException:
+            for future in all_futures:
+                if not future.done():
+                    future.cancel()
+            raise
+
         summary = []
         for fmt in base_formats:
-            if fmt == "variable":
-                built = build_variable_fonts(
-                    session.font_config, context, fontmake_context, process_executor
-                )
-            else:
-                built = build_static_fonts(
-                    session.font_config,
-                    context,
-                    fontmake_context,
-                    fmt,
-                    session.target_styles,
-                    process_executor,
-                )
+            built = [future.result() for future in futures_by_format[fmt]]
             expected = session.base_paths(fmt, context)
             prune_stale_outputs(directories[fmt], expected)
             if fmt in session.requested_stages:

@@ -67,13 +67,15 @@ class PipelineFontmakeTest(unittest.TestCase):
                     worker_budget=7,
                     target_styles=["Regular", "Italic"],
                 )
-            jobs = raw.call_args.args[0]
-            self.assertEqual(
-                [j.label for j in jobs], ["variable", "variable", "ttf+otf", "ttf+otf"]
-            )
-            self.assertEqual([j.ninja_workers for j in jobs], [1, 1, 3, 2])
-            self.assertEqual(jobs[2].otf_target, ctx.raw_otf_dir)
-            self.assertEqual(jobs[2].target, ctx.raw_ttf_dir)
+            self.assertEqual(raw.call_count, 2)
+            var_jobs = raw.call_args_list[0].args[0]
+            static_jobs = raw.call_args_list[1].args[0]
+            self.assertEqual([j.label for j in var_jobs], ["variable", "variable"])
+            self.assertEqual([j.ninja_workers for j in var_jobs], [1, 1])
+            self.assertEqual([j.label for j in static_jobs], ["ttf+otf", "ttf+otf"])
+            self.assertEqual([j.ninja_workers for j in static_jobs], [4, 3])
+            self.assertEqual(static_jobs[0].otf_target, ctx.raw_otf_dir)
+            self.assertEqual(static_jobs[0].target, ctx.raw_ttf_dir)
             with patch("scripts.pipeline.compile.compile_fontmake_branches") as raw:
                 compile_fontmake_formats(ctx, ("otf",), worker_budget=1)
             self.assertEqual([j.label for j in raw.call_args.args[0]], ["otf", "otf"])
@@ -438,7 +440,7 @@ class PipelineFontmakeTest(unittest.TestCase):
                 )
                 self.assertEqual(route, "gftools-raw-recipe")
                 self.assertEqual(provider.call_count, 0)
-                self.assertEqual(raw_fn.call_count, 1)
+                self.assertEqual(raw_fn.call_count, 2)
 
             # Explicit --googlefonts always uses official provider with no silent fallback
             with (

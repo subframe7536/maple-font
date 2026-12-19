@@ -175,6 +175,8 @@ def merge_masters_into_vf(
     reg_glyf = regular_master["glyf"]
     reg_hmtx = regular_master["hmtx"]
 
+    # Composite component name collisions are intentionally not renamed or
+    # decomposed here because current sources do not produce them.
     for glyph_name in glyphs_to_add:
         _copy_glyph_outline_and_metrics(
             glyph_name, base_glyf, base_hmtx, reg_glyf, reg_hmtx
@@ -244,17 +246,44 @@ def _interpolated_coordinates(
     font: TTFont, glyph_name: str, axis_tag: str, normalized_position: float
 ) -> GlyphCoordinates:
     coordinates = _glyph_coordinates(font, glyph_name)
+    glyf_table = font["glyf"]
+    glyph = glyf_table[glyph_name]
+    end_points = (
+        list(glyph.endPtsOfContours)
+        if getattr(glyph, "numberOfContours", 0) > 0
+        else None
+    )
     for variation in font["gvar"].variations.get(glyph_name, []):
-        support = variation.axes.get(axis_tag)
-        if not support or variation.coordinates is None:
+        if not variation.axes or variation.coordinates is None:
+            continue
+        if axis_tag not in variation.axes:
             continue
 
-        scalar = variation_scalar(support, normalized_position)
-
-        if scalar == 0:
+        # Evaluate every axis in multi-axis tuples (other axes sit at default 0.0).
+        scalar = 1.0
+        for other_tag, other_support in variation.axes.items():
+            pos = normalized_position if other_tag == axis_tag else 0.0
+            scalar *= variation_scalar(other_support, pos)
+            if scalar == 0.0:
+                break
+        if scalar == 0.0:
             continue
 
-        for index, delta in enumerate(variation.coordinates):
+        deltas = list(variation.coordinates)
+        if any(delta is None for delta in deltas) and end_points is not None:
+            from fontTools.varLib.iup import iup_delta
+
+            point_count = end_points[-1] + 1
+            outline_deltas = deltas[:point_count]
+            outline_coords = cast(
+                "list[tuple[Any, Any]]", list(coordinates[:point_count])
+            )
+            if any(delta is None for delta in outline_deltas):
+                deltas[:point_count] = iup_delta(
+                    outline_deltas, outline_coords, end_points
+                )
+
+        for index, delta in enumerate(deltas):
             if delta is None:
                 continue
             dx, dy = delta
@@ -314,6 +343,17 @@ def _build_weight_variations(
     return variations
 
 
+def _normalized_avar_segments(font: TTFont) -> dict[str, dict[float, float]]:
+    if "avar" not in font:
+        return {}
+    segments = getattr(font["avar"], "segments", {}) or {}
+    return {
+        tag: dict(mapping)
+        for tag, mapping in segments.items()
+        if any(key != value for key, value in mapping.items())
+    }
+
+
 def _validate_merge_inputs(base: TTFont, extra: TTFont) -> None:
     required_tables = (*VARIABLE_GLYF_TABLES, "cmap", "fvar", "head", "maxp")
     _require_tables(base, required_tables, "Base font")
@@ -341,6 +381,14 @@ def _validate_merge_inputs(base: TTFont, extra: TTFont) -> None:
             f"{base_axes} != {extra_axes}"
         )
 
+    base_avar = _normalized_avar_segments(base)
+    extra_avar = _normalized_avar_segments(extra)
+    if base_avar != extra_avar:
+        raise ValueError(
+            "Cannot merge fonts with incompatible avar mappings: "
+            f"{base_avar} != {extra_avar}"
+        )
+
 
 def _merge_glyph_tables(base: TTFont, extra: TTFont) -> list[str]:
     base_glyph_order = base.getGlyphOrder()
@@ -357,6 +405,8 @@ def _merge_glyph_tables(base: TTFont, extra: TTFont) -> list[str]:
     base_gvar = base["gvar"]
     extra_gvar = extra["gvar"]
 
+    # Composite component name collisions are intentionally not renamed or
+    # decomposed here because current CJK/Nerd Font sources do not produce them.
     for glyph_name in glyphs_to_add:
         _copy_glyph_outline_and_metrics(
             glyph_name, base_glyf, base_hmtx, extra_glyf, extra_hmtx

@@ -121,6 +121,8 @@ def merge_ttfonts(
             (tag in base_font) != (tag in extra_font)
             for tag in ("fpgm", "cvt ", "prep")
         )
+        # Composite component name collisions are intentionally not renamed or
+        # decomposed here because current sources do not produce them.
         for glyph_name in glyphs_to_add:
             glyph = extra_glyf.glyphs[glyph_name]
             if strip_foreign_hints:

@@ -76,9 +76,9 @@ def compile_fontmake_formats(
         style_pattern = "|".join(re.escape(style) for style in target_styles)
         static_interpolate = rf"^.* (?:{style_pattern})$"
 
-    jobs: list[FontmakeBranchJob] = []
+    variable_jobs: list[FontmakeBranchJob] = []
     if "variable" in build_formats:
-        jobs = [
+        variable_jobs = [
             FontmakeBranchJob(
                 designspace_path=Path(source.designspace_path),
                 output="variable",
@@ -90,15 +90,17 @@ def compile_fontmake_formats(
             for source in context.sources
         ]
 
+    static_jobs: list[FontmakeBranchJob] = []
     if "ttf" in build_formats or "otf" in build_formats:
-        # Each variable job uses one worker. Split the remaining capacity
-        # across static graphs, even when only one format needs compilation.
-        budget = max(0, (worker_budget or 1) - len(jobs))
+        # Allocate the full worker budget to static Ninja graphs; variable jobs
+        # run in their own short phase first so static builds never stay locked
+        # to a reduced -j budget after variable compilation finishes.
+        budget = max(1, worker_budget or 1)
         workers, extra = divmod(budget, max(1, len(context.sources)))
         build_ttf = "ttf" in build_formats
         combined = build_ttf and "otf" in build_formats
         for index, source in enumerate(context.sources):
-            jobs.append(
+            static_jobs.append(
                 FontmakeBranchJob(
                     designspace_path=Path(source.designspace_path),
                     output="ttf" if build_ttf else "otf",
@@ -112,7 +114,10 @@ def compile_fontmake_formats(
                     ninja_workers=max(1, workers + (index < extra)),
                 )
             )
-    compile_fontmake_branches(jobs, use_processes=True, executor=executor)
+    if variable_jobs:
+        compile_fontmake_branches(variable_jobs, use_processes=True, executor=executor)
+    if static_jobs:
+        compile_fontmake_branches(static_jobs, use_processes=True, executor=executor)
     return "gftools-raw-recipe"
 
 
