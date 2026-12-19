@@ -155,7 +155,7 @@ def build_nf_by_font_patcher(
     font = load_font(generated_path)
     remove(generated_path)
     if "nonmarkingreturn" in font.getGlyphNames():
-        font["hmtx"]["nonmarkingreturn"] = (600, 0)
+        font["hmtx"]["nonmarkingreturn"] = (font_config.get_cell_width(), 0)
     return font
 
 
@@ -245,6 +245,13 @@ def build_nf(
                 font_config.line_height,
                 runtime_context.resolved_vertical_metric,
             )
+        if font_config.get_nf_suffix() == "Propo":
+            if "post" in font:
+                font.table("post").isFixedPitch = False
+            if "OS/2" in font:
+                panose = font.table("OS/2").panose
+                panose.bProportion = 0
+                panose.bSpacing = 0
         if not (use_font_patcher or font_config.get_nf_suffix() == "Propo"):
             verify_glyph_width(
                 font=font,
@@ -310,6 +317,13 @@ def build_nf_variable_job(job: NerdFontVariableBuildJob) -> Path:
             add_weight_axis_values_to_stat(font, italic=job.is_italic)
             if job.is_italic:
                 add_ital_axis_to_stat(font)
+            if job.font_config.get_nf_suffix() == "Propo":
+                if "post" in font:
+                    font.table("post").isFixedPitch = False
+                if "OS/2" in font:
+                    panose = font.table("OS/2").panose
+                    panose.bProportion = 0
+                    panose.bSpacing = 0
             save_font_atomic(font, job.output_path)
             logger.info("Saved variable Nerd Font to %s", job.output_path)
         finally:

@@ -56,20 +56,40 @@ def nf_asset_identity(
 ) -> dict[str, object]:
     src_dir = Path(runtime_context.src_dir)
     variant = font_config.get_nf_variant()
-    asset = variant.base_path(src_dir)
-    base_assets = {asset.name: file_time(asset) if asset.is_file() else "missing"}
     use_patcher = should_use_font_patcher(font_config)
-    patcher_script = src_dir.parent / "FontPatcher" / "font-patcher"
+    asset = variant.base_path(src_dir)
+    base_assets = (
+        {}
+        if use_patcher
+        else {asset.name: file_time(asset) if asset.is_file() else "missing"}
+    )
+    patcher_dir = src_dir.parent / "FontPatcher"
+    patcher_script = patcher_dir / "font-patcher"
+    glyphnames_json = patcher_dir / "glyphnames.json"
     return {
         "variant": variant.symbol,
         "use_font_patcher": use_patcher,
+        "font_forge_bin": runtime_context.font_forge_bin if use_patcher else None,
         "base_assets": base_assets,
         "font_patcher": (
             file_time(patcher_script)
             if use_patcher and patcher_script.is_file()
             else None
         ),
-        "transforms": module_times(("font_ops/nerd_font.py", "pipeline/nerd_fonts.py")),
+        "glyphnames_json": (
+            file_time(glyphnames_json)
+            if use_patcher and glyphnames_json.is_file()
+            else None
+        ),
+        "transforms": module_times(
+            (
+                "font_ops/nerd_font.py",
+                "font_ops/merge.py",
+                "font_ops/subset.py",
+                "cjk/variable.py",
+                "pipeline/nerd_fonts.py",
+            )
+        ),
     }
 
 
@@ -244,15 +264,19 @@ def _cjk_inputs(
         assets = sorted(static_base_dir(config).glob("*.ttf"))
     else:
         assets = variable_paths(config)
+    options_dict = {k: v for k, v in options.to_dict().items() if k != "clean_cache"}
     return {
         "entry": serialize_cjk_build_config(config),
         "naming": asdict(config.naming),
         "metrics": [config.hhea_metrics, config.os2_metrics, config.post_metrics],
-        "common_options": options.to_dict(),
+        "common_options": options_dict,
         "output_locale": target.output_locale,
         "cjk_format": plan.cjk_mode,
         "target_styles": plan.target_styles if static else None,
         "ttfautohint_param": font_config.ttfautohint_param
+        if static and options.use_hinted
+        else None,
+        "ttfautohint_versions": package_version_map(("ttfautohint-py",))
         if static and options.use_hinted
         else None,
         "bases": {
@@ -271,6 +295,7 @@ def _cjk_inputs(
                 "pipeline/cjk/static.py",
                 "pipeline/cjk/variable.py",
                 "font_ops/merge.py",
+                "font_ops/hinting.py",
                 "cjk/postprocess.py",
                 "cjk/instances.py",
             )

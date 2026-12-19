@@ -11,6 +11,7 @@ from fontTools.varLib.instancer import otRound
 
 from scripts.font_ops.fonttools import TTFont, load_font
 from scripts.font_ops.merge import merge_cmap_entries
+from scripts.font_ops.transform.glyph import _clear_glyph_program
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -145,6 +146,20 @@ def merge_masters_into_vf(
     _require_tables(min_master, CORE_GLYF_TABLES, "Min master")
     _require_tables(regular_master, (*CORE_GLYF_TABLES, "cmap"), "Regular master")
     _require_tables(max_master, CORE_GLYF_TABLES, "Max master")
+    base_upem = base.table("head").unitsPerEm
+    for label, master in (
+        ("Min master", min_master),
+        ("Regular master", regular_master),
+        ("Max master", max_master),
+    ):
+        master_upem = master.table("head").unitsPerEm
+        if master_upem != base_upem:
+            raise ValueError(
+                f"{label} unitsPerEm mismatch: base={base_upem}, master={master_upem}"
+            )
+    strip_foreign_hints = any(
+        (tag in base) != (tag in regular_master) for tag in ("fpgm", "cvt ", "prep")
+    )
 
     base_glyph_order = base.getGlyphOrder()
     base_glyphs = set(base_glyph_order)
@@ -164,6 +179,8 @@ def merge_masters_into_vf(
         _copy_glyph_outline_and_metrics(
             glyph_name, base_glyf, base_hmtx, reg_glyf, reg_hmtx
         )
+        if strip_foreign_hints:
+            _clear_glyph_program(base_glyf.glyphs[glyph_name])
 
         reg_coords = _glyph_coordinates(regular_master, glyph_name)
         min_coords = _glyph_coordinates(min_master, glyph_name)
@@ -360,7 +377,7 @@ def _copy_glyph_outline_and_metrics(
     source_hmtx: Any,
 ) -> None:
     target_glyf.glyphs[glyph_name] = deepcopy(source_glyf.glyphs[glyph_name])
-    target_hmtx.metrics[glyph_name] = source_hmtx.metrics[glyph_name]
+    target_hmtx.metrics[glyph_name] = source_hmtx.metrics.get(glyph_name, (0, 0))
 
 
 def _append_glyph_order(

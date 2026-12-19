@@ -14,18 +14,25 @@ def _escape_ninja_path(value: str) -> str:
     return value.replace("$", "$$").replace(" ", "$ ").replace(":", "$:")
 
 
+def _has_ninja_continuation(line: str) -> bool:
+    """Return True only when a line ends with an odd number of '$' characters."""
+    trailing = len(line) - len(line.rstrip("$"))
+    return trailing % 2 == 1
+
+
 def _consume_ninja_continued(
     raw_lines: Sequence[str],
     start_idx: int,
 ) -> tuple[list[str], str, int]:
     buf = [raw_lines[start_idx]]
     cur = start_idx
-    while buf[-1].endswith("$") and cur + 1 < len(raw_lines):
+    while _has_ninja_continuation(buf[-1]) and cur + 1 < len(raw_lines):
         cur += 1
         buf.append(raw_lines[cur])
     joined = "".join(
-        part.removesuffix("$") if i == 0 else part.lstrip().removesuffix("$")
-        for i, part in enumerate(buf)
+        part[:-1] if _has_ninja_continuation(part) else part
+        for i, raw in enumerate(buf)
+        for part in (raw if i == 0 else raw.lstrip(),)
     )
     return buf, joined, cur
 
@@ -39,7 +46,7 @@ def _join_ninja_lines(text: str) -> list[str]:
             buffer = ""
         else:
             line = raw_line
-        if line.endswith("$"):
+        if _has_ninja_continuation(line):
             buffer = line[:-1]
         else:
             joined.append(line)
@@ -239,13 +246,12 @@ def _annotate_ninja_descriptions(graph: Path) -> dict[str, int]:
     for raw_line in text.splitlines():
         if build_buf:
             build_buf.append(raw_line)
-            if not raw_line.endswith("$"):
+            if not _has_ninja_continuation(raw_line):
                 out_lines.extend(build_buf)
                 joined = "".join(
-                    part.removesuffix("$")
-                    if i == 0
-                    else part.lstrip().removesuffix("$")
-                    for i, part in enumerate(build_buf)
+                    part[:-1] if _has_ninja_continuation(part) else part
+                    for i, raw in enumerate(build_buf)
+                    for part in (raw if i == 0 else raw.lstrip(),)
                 )
                 parsed = _split_ninja_build_line(joined)
                 if parsed is not None:
@@ -269,7 +275,7 @@ def _annotate_ninja_descriptions(graph: Path) -> dict[str, int]:
                 out_lines.append("  description = $maple_desc")
             in_rule = False
         if raw_line.startswith("build "):
-            if raw_line.endswith("$"):
+            if _has_ninja_continuation(raw_line):
                 build_buf.append(raw_line)
                 continue
             out_lines.append(raw_line)

@@ -419,7 +419,6 @@ class CJKBuilder:
         logger.info("Saved CJK variable font to %s", self.italic_output)
 
     def _write_variable_artifacts(self) -> None:
-        write_variable_hash(self.config)
         archive_path = self.config.output.dir / self.config.output.variable_archive_name
         variable_names = {
             self.config.output.regular_variable,
@@ -431,10 +430,10 @@ class CJKBuilder:
             str(archive_path),
             lambda path: Path(path).name in variable_names,
         )
+        write_variable_hash(self.config)
         logger.debug("CJK variable font archive ready: path=%s", archive_path)
 
     def _write_static_artifacts(self, static_dir: Path) -> None:
-        write_static_hash(self.config, static_dir)
         archive_path = self.config.output.dir / self.config.output.archive_name
         logger.debug("Archive CJK static fonts: path=%s", archive_path)
         archive(
@@ -442,4 +441,5 @@ class CJKBuilder:
             str(archive_path),
             lambda path: path.endswith(".ttf"),
         )
+        write_static_hash(self.config, static_dir)
         logger.debug("CJK static font archive ready: path=%s", archive_path)

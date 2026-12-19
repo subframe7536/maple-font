@@ -24,6 +24,7 @@ from scripts.pipeline.cache.internal import (
 from scripts.pipeline.cache.manifest import (
     output_snapshot,
     read_cache_record,
+    relative_cache_path,
     validated_stage_record,
     write_cache_record,
 )
@@ -247,7 +248,7 @@ class StageCacheTracker:
                 static_base_dir(config)
                 / f"{config.naming.static_file_prefix}-{style}.ttf"
             )
-            name = path.relative_to(config.output.dir).as_posix()
+            name = relative_cache_path(config.output.dir, path)
             if (
                 not path.is_file()
                 or not path.stat().st_size
@@ -319,7 +320,7 @@ class StageCacheTracker:
         )
         if styles is not None and previous and previous["key"] == key:
             files = previous["snapshot"]["files"]
-            names = [p.relative_to(root).as_posix() for p in paths]
+            names = [relative_cache_path(root, p) for p in paths]
             if can_reuse and not set(names).issubset(files):
                 return False
             previous = {

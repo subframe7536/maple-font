@@ -63,17 +63,25 @@ class MapleBuildPipeline:
         self.prepare_output_root()
         self.write_build_config()
 
-        process_executor = (
-            SynchronousExecutor()
-            if self.font_config.pool_size <= 1
-            else create_process_executor(
-                max_workers=self.font_config.pool_size,
-                fallback_to_threads=True,
-            )
-        )
         try:
+            execution = self.session.schedule()
+            needs_executor = bool(
+                execution.base_formats
+                or execution.build_autohint
+                or any(
+                    stage not in execution.reused
+                    for stage in self.session.requested_stages
+                )
+            )
+            process_executor = (
+                SynchronousExecutor()
+                if self.font_config.pool_size <= 1 or not needs_executor
+                else create_process_executor(
+                    max_workers=self.font_config.pool_size,
+                    fallback_to_threads=True,
+                )
+            )
             with process_executor:
-                execution = self.session.schedule()
                 build_base_stage(self.session, execution, process_executor)
                 build_derived_stage(self.session, execution, process_executor)
                 build_cjk_stage(self.session, execution, process_executor)
@@ -88,9 +96,8 @@ class MapleBuildPipeline:
                     Path(self.runtime_context.output_root) / ".cache",
                     ignore_errors=True,
                 )
-
-        if not self.should_use_cache and self.plan.cleanup_base_static:
-            cleanup_unselected_base_formats(self.font_config, self.runtime_context)
+            if not self.should_use_cache and self.plan.cleanup_base_static:
+                cleanup_unselected_base_formats(self.font_config, self.runtime_context)
 
         self.write_build_record()
 

@@ -78,7 +78,7 @@ def apply_cjk_meta_table(
     code_page_range1: int | None = None,
 ) -> None:
     if code_page_range1 is not None:
-        font.table("OS/2").ulCodePageRange1 = code_page_range1
+        font.table("OS/2").ulCodePageRange1 |= code_page_range1
     if language_tag:
         set_meta_table(font, language_tag, language_tag)
 

@@ -175,6 +175,13 @@ def _postprocess_cjk_variable_font(
         )
     recalculate_font_metrics(merged_font)
     merged_font.table("OS/2").xAvgCharWidth = font_config.get_target_width()
+    if font_config.get_nf_suffix() == "Propo":
+        if "post" in merged_font:
+            merged_font.table("post").isFixedPitch = False
+        if "OS/2" in merged_font:
+            panose = merged_font.table("OS/2").panose
+            panose.bProportion = 0
+            panose.bSpacing = 0
     drop_font_tables(merged_font, ("HVAR", "VVAR"))
 
 

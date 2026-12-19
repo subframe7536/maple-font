@@ -87,7 +87,7 @@ def _validate_root_level_ttf_members(
 ) -> list[str]:
     """Validate archive member shape shared by static and variable bases."""
     names = [member.filename for member in members]
-    if len(names) != len(set(names)):
+    if len(names) != len({name.lower() for name in names}):
         raise ValueError(f"{archive_label} archive contains duplicate members")
     for member in members:
         member_path = PurePosixPath(member.filename)

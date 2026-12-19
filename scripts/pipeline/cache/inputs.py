@@ -21,6 +21,7 @@ _BASE_TRANSFORM_FILES: tuple[str, ...] = (
     "feature/apply/fonts.py",
     "feature/apply/source.py",
     "font_ops/designspace.py",
+    "font_ops/fonttools.py",
     "font_ops/transform/__init__.py",
     "font_ops/transform/cjk.py",
     "font_ops/transform/glyph.py",
@@ -83,7 +84,9 @@ def tree_times(root: Path, pattern: str = "*") -> dict[str, int] | None:
                     if entry.is_dir(follow_symlinks=False):
                         directories.append(entry.path)
     else:
-        times = [path.stat().st_mtime_ns for path in root.rglob(pattern)]
+        times = [
+            path.stat().st_mtime_ns for path in root.rglob(pattern) if path.is_file()
+        ]
     return {
         "count": len(times),
         "latest_ns": max(times, default=0),
@@ -116,7 +119,11 @@ def fea_tree_times(entry_path: Path, root: Path) -> dict[str, int | None]:
         times[key] = file_time(current)
         for kind, token, _ in Lexer(text, str(current)):
             if kind == Lexer.FILENAME:
-                stack.append(entry_path.parent / str(token))
+                include_name = str(token)
+                candidate = entry_path.parent / include_name
+                if not candidate.is_file():
+                    candidate = current.parent / include_name
+                stack.append(candidate)
     return dict(sorted(times.items()))
 
 

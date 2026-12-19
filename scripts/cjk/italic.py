@@ -41,8 +41,9 @@ def update_italic_metadata(
     )
     if "hhea" in font:
         hhea = font.table("hhea")
-        hhea.caretSlopeRise = 1000
-        hhea.caretSlopeRun = otRound(math.tan(math.radians(italic_angle_deg)) * 1000)
+        rise = font.table("head").unitsPerEm if "head" in font else 1000
+        hhea.caretSlopeRise = rise
+        hhea.caretSlopeRun = otRound(math.tan(math.radians(italic_angle_deg)) * rise)
 
 
 def skew_glyphs(font: TTFont, italic_angle_deg: float) -> None:
@@ -50,7 +51,7 @@ def skew_glyphs(font: TTFont, italic_angle_deg: float) -> None:
     skew_factor = math.tan(math.radians(italic_angle_deg))
     glyf_table = font["glyf"]
     hmtx = font["hmtx"]
-    original_metrics = hmtx.metrics
+    original_metrics = dict(hmtx.metrics)
     composite_glyphs: list[str] = []
 
     for glyph_name in font.getGlyphOrder():
@@ -59,25 +60,31 @@ def skew_glyphs(font: TTFont, italic_angle_deg: float) -> None:
         if getattr(glyph, "numberOfContours", 0) == 0:
             continue
         if glyph.isComposite():
+            # Referenced simple glyphs are already skewed and centered in place,
+            # so only skew XY component offsets to avoid double-skewing outlines.
             for component in glyph.components:
-                transform = getattr(component, "transform", None)
-                if transform is None:
-                    component.transform = [[1, 0], [skew_factor, 1]]
-                else:
-                    xx, xy = transform[0]
-                    yx, yy = transform[1]
-                    component.transform = [
-                        [xx, xy],
-                        [yx + skew_factor * xx, yy + skew_factor * xy],
-                    ]
+                flags = getattr(component, "flags", 0)
+                if (
+                    (flags & 0x0002)
+                    and hasattr(component, "x")
+                    and hasattr(component, "y")
+                ):
+                    comp_advance, _ = original_metrics.get(
+                        component.glyphName, (advance_width, 0)
+                    )
+                    component.x = otRound(
+                        component.x
+                        + skew_factor * component.y
+                        - skew_factor * (advance_width - comp_advance) / 2
+                    )
             composite_glyphs.append(glyph_name)
             continue
         if not hasattr(glyph, "coordinates") or glyph.coordinates is None:
             coordinates, _, _ = glyph.getCoordinates(glyf_table)
             glyph.coordinates = coordinates
-        glyph.coordinates.transform(
-            ((1, 0), (skew_factor, 1), (-otRound(skew_factor * advance_width / 2), 0))
-        )
+        glyph.coordinates.transform(((1, 0), (skew_factor, 1)))
+        glyph.coordinates.translate((-otRound(skew_factor * advance_width / 2), 0))
+        glyph.coordinates.toInt()
         glyph.xMin, glyph.yMin, glyph.xMax, glyph.yMax = (
             glyph.coordinates.calcIntBounds()
         )

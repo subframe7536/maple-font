@@ -85,7 +85,11 @@ def archive_build_outputs(
     nf_cjk_archive_dirs = {
         f"{nf_directory_name}-{locale_name}".upper() for locale_name in cjk_locale_names
     }
-    unhinted_dirs = {nf_directory_name, *cjk_archive_dirs, *nf_cjk_archive_dirs}
+    unhinted_dirs = {
+        nf_directory_name.upper(),
+        *cjk_archive_dirs,
+        *nf_cjk_archive_dirs,
+    }
 
     groups: dict[Path, list[Path]] = {}
     for stage in requested_stages:
@@ -96,7 +100,7 @@ def archive_build_outputs(
     for output_path, files in sorted(groups.items()):
         suffix = (
             "-unhinted"
-            if output_path.name in unhinted_dirs and not font_config.use_hinted
+            if output_path.name.upper() in unhinted_dirs and not font_config.use_hinted
             else ""
         )
         _, zip_file_name_without_ext = archive_fonts(

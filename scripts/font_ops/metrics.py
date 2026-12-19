@@ -81,15 +81,13 @@ def adjust_line_height(
         new_ascender,
         new_descender,
     )
-    font.table("head").yMax = new_ascender
-    font.table("head").yMin = new_descender
     font.table("hhea").ascent = new_ascender
     font.table("hhea").descent = new_descender
     os2 = font.table("OS/2")
     os2.sTypoAscender = new_ascender
     os2.sTypoDescender = new_descender
-    os2.usWinAscent = new_ascender
-    os2.usWinDescent = -new_descender
+    os2.usWinAscent = max(0, new_ascender)
+    os2.usWinDescent = max(0, -new_descender)
 
 
 def calculate_line_height_metrics(

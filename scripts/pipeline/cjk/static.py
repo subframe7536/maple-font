@@ -105,8 +105,11 @@ def instantiate_cjk_extended_static_fonts(
         try:
             instances = feature_weight_instances(var_font)
             for instance in instances:
+                base_name = instance.name.replace(" ", "")
+                if base_name.endswith("Italic"):
+                    base_name = base_name.removesuffix("Italic") or "Regular"
                 style_compact = (
-                    f"{instance.name}Italic" if is_italic else instance.name
+                    f"{base_name}Italic" if is_italic else base_name
                 ).replace("RegularItalic", "Italic")
                 if target_styles and style_compact not in target_styles:
                     continue
@@ -409,63 +412,65 @@ def build_cjk_extended_static_outputs(
 
     temp_root = Path(runtime_context.output_dir) / ".cjk-temp"
     built_any = False
-    for entry in entries:
-        task_started_at = (
-            started_at
-            if started_at is not None
-            else log_task(
-                TaskName.CJK,
-                "Build CJK static outputs (%s)",
-                entry.display_name,
-                task_label=entry.locale_name.lower(),
-            )
-        )
-        started_at = None
-        built_from_cache = build_cjk_extended_static_fonts_from_cache(
-            entry,
-            font_config,
-            runtime_context,
-            target_styles,
-            executor,
-            output_locales,
-            cache,
-        )
-        if built_from_cache:
-            built_any = True
-            output_locales_for_count = output_locales or {
-                entry.locale_name,
-                font_config.get_nf_variant().cjk_directory_name(entry.locale_name),
-            }
-            output_count = sum(
-                len(
-                    list(
-                        static_output_dir(
-                            runtime_context.output_dir,
-                            locale,
-                        ).glob("*.ttf")
-                    )
+    try:
+        for entry in entries:
+            task_started_at = (
+                started_at
+                if started_at is not None
+                else log_task(
+                    TaskName.CJK,
+                    "Build CJK static outputs (%s)",
+                    entry.display_name,
+                    task_label=entry.locale_name.lower(),
                 )
-                for locale in output_locales_for_count
             )
-            log_task_complete(task_started_at, f"{output_count} fonts")
-            continue
-
-        output_count, built_profile = (
-            _build_static_profiles_from_variable_instantiation(
+            started_at = None
+            built_from_cache = build_cjk_extended_static_fonts_from_cache(
                 entry,
                 font_config,
                 runtime_context,
                 target_styles,
                 executor,
                 output_locales,
-                temp_root,
                 cache,
             )
-        )
-        built_any = built_any or built_profile
-        log_task_complete(task_started_at, f"{output_count} fonts")
+            if built_from_cache:
+                built_any = True
+                output_locales_for_count = output_locales or {
+                    entry.locale_name,
+                    font_config.get_nf_variant().cjk_directory_name(entry.locale_name),
+                }
+                output_count = sum(
+                    len(
+                        list(
+                            static_output_dir(
+                                runtime_context.output_dir,
+                                locale,
+                            ).glob("*.ttf")
+                        )
+                    )
+                    for locale in output_locales_for_count
+                )
+                log_task_complete(task_started_at, f"{output_count} fonts")
+                continue
 
-    shutil.rmtree(temp_root, ignore_errors=True)
+            output_count, built_profile = (
+                _build_static_profiles_from_variable_instantiation(
+                    entry,
+                    font_config,
+                    runtime_context,
+                    target_styles,
+                    executor,
+                    output_locales,
+                    temp_root,
+                    cache,
+                )
+            )
+            built_any = built_any or built_profile
+            log_task_complete(task_started_at, f"{output_count} fonts")
+    finally:
+        shutil.rmtree(temp_root, ignore_errors=True)
+
     runtime_context.is_cjk_built = built_any
     if not built_any:
         logger.warning(

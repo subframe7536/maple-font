@@ -133,8 +133,12 @@ def strip_name_whitespace(font: TTFont) -> None:
     """Remove leading and trailing whitespace from every name record."""
     name_table = font["name"]
     for record in list(name_table.names):
+        try:
+            text = record.toUnicode().strip()
+        except UnicodeDecodeError:
+            continue
         name_table.setName(
-            record.toUnicode().strip(),
+            text,
             record.nameID,
             record.platformID,
             record.platEncID,

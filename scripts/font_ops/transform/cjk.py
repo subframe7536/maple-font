@@ -237,6 +237,7 @@ def change_glyph_width_or_scale(
         for name in glyph_order
         if name not in special_name_set
         and name in glyf
+        and name in hmtx.metrics
         and hmtx[name][0] == match_width
     }
     cjk_count = 0

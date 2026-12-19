@@ -79,8 +79,9 @@ def apply_feature_cli(config: ResolvedConfig, args: argparse.Namespace) -> None:
     if args.legacy_thin_weight_class:
         config.feature.legacy_thin_weight_class = True
     if args.feat:
-        config.feature.feat = list(args.feat)
-        for feature in args.feat:
+        normalized_feat = [item.strip() for item in args.feat if item.strip()]
+        config.feature.feat = normalized_feat
+        for feature in normalized_feat:
             if feature in config.feature_freeze:
                 config.feature_freeze[feature] = "enable"
     if args.hinted is not None:
@@ -157,6 +158,9 @@ def apply_cli_overrides(config: ResolvedConfig, args: argparse.Namespace) -> Non
         config.cjk.locales.set_builtin_enabled(locale, locale in enabled_locales)
     if config.behavior.googlefonts:
         config.cjk.entries = []
+        config.cjk.locales.custom = [
+            entry for entry in config.cjk.locales.custom if not entry.enable
+        ]
     else:
         config.cjk.entries = build_cjk_entries(
             config.cjk.locales,

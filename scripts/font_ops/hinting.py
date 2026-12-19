@@ -91,9 +91,11 @@ def autohint_static_fonts(
 
 
 def autohint_static_font_job(job: AutoHintJob) -> None:
-    """Top-level process-pool entrypoint for in-place static font hinting."""
+    """Top-level process-pool entrypoint for atomic in-place static font hinting."""
+    target_path = Path(job.input_path)
+    temp_path = target_path.with_name(f".{target_path.name}.autohint.tmp")
     options: dict[str, Any] = {
-        "out_file": job.input_path,
+        "out_file": str(temp_path),
         "no_info": True,
     }
     options.update(get_ttfautohint_options(job.params))
@@ -114,7 +116,12 @@ def autohint_static_font_job(job: AutoHintJob) -> None:
         font.close()
 
     options["in_buffer"] = buffer.getvalue()
-    ttfautohint(**options)
+    try:
+        ttfautohint(**options)
+        temp_path.replace(target_path)
+    except BaseException:
+        temp_path.unlink(missing_ok=True)
+        raise
 
 
 def _stem_width_mode(mode: str) -> StemWidthMode:

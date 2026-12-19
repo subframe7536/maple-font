@@ -34,15 +34,37 @@ def remove_mac_name_records(font: TTFont) -> bool:
 
 
 def prune_stat(font: TTFont) -> None:
-    """Prune STAT table to weight axis only."""
+    """Prune STAT table to weight axis only, remapping AxisValue references."""
     if "STAT" not in font:
         return
     stat = font["STAT"].table
-    if getattr(stat, "DesignAxisRecord", None):
-        axes = [axis for axis in stat.DesignAxisRecord.Axis if axis.AxisTag == "wght"]
-        stat.DesignAxisRecord.Axis = axes
-        stat.DesignAxisRecord.AxisCount = len(axes)
-        stat.DesignAxisCount = len(axes)
+    if not getattr(stat, "DesignAxisRecord", None):
+        return
+    old_axes = list(stat.DesignAxisRecord.Axis)
+    index_map: dict[int, int] = {}
+    axes = []
+    for old_index, axis in enumerate(old_axes):
+        if axis.AxisTag == "wght":
+            index_map[old_index] = len(axes)
+            axes.append(axis)
+    stat.DesignAxisRecord.Axis = axes
+    stat.DesignAxisRecord.AxisCount = len(axes)
+    stat.DesignAxisCount = len(axes)
+    axis_value_array = getattr(stat, "AxisValueArray", None)
+    if axis_value_array is not None:
+        kept_values = []
+        for axis_value in axis_value_array.AxisValue:
+            if getattr(axis_value, "Format", None) == 4:
+                records = list(getattr(axis_value, "AxisValueRecord", ()))
+                if all(r.AxisIndex in index_map for r in records):
+                    for r in records:
+                        r.AxisIndex = index_map[r.AxisIndex]
+                    kept_values.append(axis_value)
+            elif getattr(axis_value, "AxisIndex", None) in index_map:
+                axis_value.AxisIndex = index_map[axis_value.AxisIndex]
+                kept_values.append(axis_value)
+        axis_value_array.AxisValue = kept_values
+        stat.AxisValueCount = len(kept_values)
 
 
 def recalculate_font(font: TTFont, config: CJKBuildConfig) -> None:
@@ -103,19 +125,22 @@ def move_fvar_instances_from_reserved_name_ids(font: TTFont) -> None:
     if "fvar" not in font or "name" not in font:
         return
     name_table = font["name"]
-    next_name_id = max(record.nameID for record in name_table.names) + 1
+    next_name_id = max((record.nameID for record in name_table.names), default=255)
+    next_name_id = max(next_name_id, 255) + 1
     for instance in font["fvar"].instances:
-        if instance.subfamilyNameID not in RESERVED_NAME_IDS:
-            continue
-        name = name_table.getDebugName(instance.subfamilyNameID)
-        if not name:
-            continue
-        replacement = find_name_id(name_table, name, RESERVED_NAME_IDS)
-        if replacement is None:
-            replacement = next_name_id
-            next_name_id += 1
-            name_table.setName(name, replacement, 3, 1, 0x409)
-        instance.subfamilyNameID = replacement
+        for attr in ("subfamilyNameID", "postscriptNameID"):
+            current_id = getattr(instance, attr, 0xFFFF)
+            if current_id not in RESERVED_NAME_IDS:
+                continue
+            name = name_table.getDebugName(current_id)
+            if not name:
+                continue
+            replacement = find_name_id(name_table, name, RESERVED_NAME_IDS)
+            if replacement is None:
+                replacement = next_name_id
+                next_name_id += 1
+                name_table.setName(name, replacement, 3, 1, 0x409)
+            setattr(instance, attr, replacement)
 
 
 def find_name_id(name_table: Any, value: str, excluded: set[int]) -> int | None:

@@ -126,10 +126,14 @@ def transform_glyph(
     glyph = glyf[glyph_name]
     if glyph.isComposite():
         for component in glyph.components:
-            if hasattr(component, "x"):
-                component.x += transform.x_shift
-            elif hasattr(component, "arg1") and not component.flags & 0x0002:
-                component.arg1 += transform.x_shift
+            # Never shift arg1 when ARGS_ARE_XY_VALUES (0x0002) is unset,
+            # because arg1/arg2 are contour point indices rather than offsets.
+            if (getattr(component, "flags", 0) & 0x0002) and hasattr(component, "x"):
+                component.x = round(component.x * transform.x_scale + transform.x_shift)
+                if hasattr(component, "y"):
+                    component.y = round(
+                        component.y * transform.y_scale + transform.y_shift
+                    )
     elif getattr(glyph, "numberOfContours", 0) > 0:
         coordinates = glyph.coordinates
         if coordinates is None:
@@ -194,17 +198,21 @@ def apply_source_master_transform(font: TTFont, config: CJKBuildConfig) -> None:
 
     if "CFF " in font or "CFF2" in font:
         transform_cff_source_glyphs(font, config.transform, transform_glyphs)
+        if config.transform.x_shift:
+            for glyph_name in transform_glyphs:
+                advance_width, lsb = font["hmtx"].metrics[glyph_name]
+                font["hmtx"].metrics[glyph_name] = (
+                    advance_width,
+                    lsb + config.transform.x_shift,
+                )
     else:
+        glyf = font["glyf"]
         for glyph_name in transform_glyphs:
             transform_glyph(font, glyph_name, config.transform)
-
-    if config.transform.x_shift:
-        for glyph_name in transform_glyphs:
-            advance_width, lsb = font["hmtx"].metrics[glyph_name]
-            font["hmtx"].metrics[glyph_name] = (
-                advance_width,
-                lsb + config.transform.x_shift,
-            )
+            glyph = glyf[glyph_name]
+            if getattr(glyph, "numberOfContours", 0) != 0 and hasattr(glyph, "xMin"):
+                advance_width, _ = font["hmtx"].metrics[glyph_name]
+                font["hmtx"].metrics[glyph_name] = (advance_width, glyph.xMin)
 
 
 def transform_cff_source_glyphs(

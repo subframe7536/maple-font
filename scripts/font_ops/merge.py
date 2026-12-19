@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, cast
 from fontTools.fontBuilder import buildCmapSubTable
 
 from scripts.font_ops.fonttools import TTFont, load_font, remove_overlaps
+from scripts.font_ops.transform.glyph import _clear_glyph_program
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
@@ -62,7 +63,7 @@ def merge_cmap_entries(
 
     merged_codepoints: set[int] = set()
     for table in tables:
-        if not table.isUnicode():
+        if not table.isUnicode() or table.isSymbol() or table.format == 14:
             continue
         supported_entries = {
             codepoint: glyph_name
@@ -86,6 +87,16 @@ def merge_ttfonts(
     try:
         base_font = load_font(base_font_path)
         extra_font = load_font(extra_font_path)
+        if "head" in base_font and "head" in extra_font:
+            base_upem = base_font.table("head").unitsPerEm
+            extra_upem = extra_font.table("head").unitsPerEm
+            if base_upem != extra_upem:
+                raise ValueError(
+                    f"Cannot merge fonts with mismatched unitsPerEm: "
+                    f"base={base_upem}, extra={extra_upem}"
+                )
+        if "glyf" not in base_font or "glyf" not in extra_font:
+            raise ValueError("merge_ttfonts requires glyf tables in both fonts")
         base_glyf = base_font["glyf"]
         extra_glyf = extra_font["glyf"]
         base_glyph_order = base_font.getGlyphOrder()
@@ -106,8 +117,15 @@ def merge_ttfonts(
         if remove_extra_overlaps:
             remove_overlaps(extra_font, glyphs_to_add)
 
+        strip_foreign_hints = any(
+            (tag in base_font) != (tag in extra_font)
+            for tag in ("fpgm", "cvt ", "prep")
+        )
         for glyph_name in glyphs_to_add:
-            base_glyf.glyphs[glyph_name] = extra_glyf.glyphs[glyph_name]
+            glyph = extra_glyf.glyphs[glyph_name]
+            if strip_foreign_hints:
+                _clear_glyph_program(glyph)
+            base_glyf.glyphs[glyph_name] = glyph
             if base_hmtx and extra_hmtx and glyph_name in extra_hmtx.metrics:
                 base_hmtx.metrics[glyph_name] = extra_hmtx.metrics[glyph_name]
             elif base_hmtx:

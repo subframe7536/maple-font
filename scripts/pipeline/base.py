@@ -63,69 +63,75 @@ def postprocess_static_font(
     source_path = Path(input_path)
     logger.debug("Postprocess static font: source=%s", source_path.name)
     font = load_font(source_path)
-    is_ttf = source_path.suffix.lower() == ".ttf"
+    try:
+        is_ttf = source_path.suffix.lower() == ".ttf"
 
-    style_compact = source_path.stem.split("-")[-1]
-    style_with_prefix_space, style_in_2, style_in_17, is_skip_subfamily, _ = (
-        parse_style_name(style_name_compact=style_compact)
-    )
-    postscript_name = f"{font_config.family_name_compact}-{style_compact}"
+        style_compact = source_path.stem.split("-")[-1]
+        style_with_prefix_space, style_in_2, style_in_17, is_skip_subfamily, _ = (
+            parse_style_name(style_name_compact=style_compact)
+        )
+        postscript_name = f"{font_config.family_name_compact}-{style_compact}"
 
-    fix_italic_metadata(font, is_bold=style_in_2 in {"Bold", "Bold Italic"})
-    set_monospace_metadata(font)
-    strip_name_whitespace(font)
+        fix_italic_metadata(font, is_bold=style_in_2 in {"Bold", "Bold Italic"})
+        set_monospace_metadata(font)
+        strip_name_whitespace(font)
 
-    update_font_names(
-        font=font,
-        font_config=font_config,
-        family_name=font_config.family_name + style_with_prefix_space,
-        style_name=style_in_2,
-        full_name=f"{font_config.family_name} {style_in_17}",
-        postscript_name=postscript_name,
-        is_skip_subfamily=is_skip_subfamily,
-        preferred_family_name=font_config.family_name,
-        preferred_style_name=style_in_17,
-    )
-
-    # Optional legacy weight class override for Thin and ExtraLight static fonts.
-    # When enabled (legacy_thin_weight_class=True): uses OS/2.usWeightClass 250 (Thin) and 275 (ExtraLight).
-    # When disabled (default): uses spec-compliant values 100 (Thin) and 200 (ExtraLight).
-    if font_config.legacy_thin_weight_class:
-        if style_with_prefix_space == " Thin":
-            font.table("OS/2").usWeightClass = 250
-        elif style_with_prefix_space == " ExtraLight":
-            font.table("OS/2").usWeightClass = 275
-
-    if font_config.line_height != 1:
-        adjust_line_height(
-            font,
-            font_config.line_height,
-            runtime_context.resolved_vertical_metric,
+        update_font_names(
+            font=font,
+            font_config=font_config,
+            family_name=font_config.family_name + style_with_prefix_space,
+            style_name=style_in_2,
+            full_name=f"{font_config.family_name} {style_in_17}",
+            postscript_name=postscript_name,
+            is_skip_subfamily=is_skip_subfamily,
+            preferred_family_name=font_config.family_name,
+            preferred_style_name=style_in_17,
         )
 
-    alias_codepoints(font, font_config.codepoint_alias)
-    verify_glyph_width(
-        font=font,
-        expect_widths=font_config.get_valid_glyph_width_list(),
-        file_name=postscript_name,
-    )
+        # Optional legacy weight class override for Thin and ExtraLight static fonts.
+        # When enabled (legacy_thin_weight_class=True): uses OS/2.usWeightClass 250 (Thin) and 275 (ExtraLight).
+        # When disabled (default): uses spec-compliant values 100 (Thin) and 200 (ExtraLight).
+        if font_config.legacy_thin_weight_class:
+            if style_with_prefix_space == " Thin":
+                font.table("OS/2").usWeightClass = 250
+            elif style_with_prefix_space == " ExtraLight":
+                font.table("OS/2").usWeightClass = 275
 
-    if not is_ttf:
-        font["CFF "].cff.topDictIndex[0].version = font_config.font_version
-        for tt_only_table in ("gasp", "prep"):
-            if tt_only_table in font:
-                del font[tt_only_table]
+        if font_config.line_height != 1:
+            adjust_line_height(
+                font,
+                font_config.line_height,
+                runtime_context.resolved_vertical_metric,
+            )
 
-    sync_head_font_revision(font, font_config.font_version)
-    set_meta_table(font, "Latn", "Latn, Cyrl, Grek")
-    if is_ttf:
-        apply_unhinted_dropout_control(font)
+        alias_codepoints(font, font_config.codepoint_alias)
+        verify_glyph_width(
+            font=font,
+            expect_widths=font_config.get_valid_glyph_width_list(),
+            file_name=postscript_name,
+        )
 
-    target_dir = Path(output_dir)
-    target_dir.mkdir(parents=True, exist_ok=True)
-    target_path = target_dir / f"{postscript_name}{source_path.suffix.lower()}"
-    try:
-        font.save(target_path)
+        if not is_ttf:
+            font["CFF "].cff.topDictIndex[0].version = font_config.font_version
+            for tt_only_table in ("gasp", "prep"):
+                if tt_only_table in font:
+                    del font[tt_only_table]
+
+        sync_head_font_revision(font, font_config.font_version)
+        set_meta_table(font, "Latn", "Latn, Cyrl, Grek")
+        if is_ttf:
+            apply_unhinted_dropout_control(font)
+
+        target_dir = Path(output_dir)
+        target_dir.mkdir(parents=True, exist_ok=True)
+        target_path = target_dir / f"{postscript_name}{source_path.suffix.lower()}"
+        temp_path = target_path.with_name(f".{target_path.name}.tmp")
+        try:
+            font.save(temp_path)
+            temp_path.replace(target_path)
+        except BaseException:
+            temp_path.unlink(missing_ok=True)
+            raise
     finally:
         font.close()
     return target_path
@@ -185,7 +191,13 @@ def postprocess_variable_font_job(job: VariablePostprocessJob) -> Path:
         output_dir = Path(job.runtime_context.output_variable)
         output_dir.mkdir(parents=True, exist_ok=True)
         variable_path = output_dir / output_name
-        font.save(variable_path)
+        temp_path = variable_path.with_name(f".{variable_path.name}.tmp")
+        try:
+            font.save(temp_path)
+            temp_path.replace(variable_path)
+        except BaseException:
+            temp_path.unlink(missing_ok=True)
+            raise
         logger.info("Saved variable font to %s", variable_path)
     finally:
         font.close()

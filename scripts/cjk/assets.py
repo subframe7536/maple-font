@@ -111,7 +111,7 @@ class CJKBaseArchiveStore:
                 output_dir.replace(backup_dir)
                 try:
                     extracted_dir.replace(output_dir)
-                except Exception:
+                except BaseException:
                     backup_dir.replace(output_dir)
                     raise
             else:
@@ -128,7 +128,7 @@ class CJKBaseArchiveStore:
         url: str | None,
     ) -> bool:
         with tempfile.TemporaryDirectory(
-            prefix=f".{output_dir.name}-variable-", dir=output_dir.parent
+            prefix=f".{output_dir.name}-variable-", dir=output_dir
         ) as temporary_dir:
             extracted_dir = Path(temporary_dir) / "files"
             if not download_zip_and_extract(
@@ -175,37 +175,44 @@ class CJKBaseArchiveStore:
         required = tuple(
             f"{config.naming.static_file_prefix}-{style}.ttf" for style in styles or ()
         )
-        local_archive = Path.cwd() / config.output.archive_name
-        if not local_archive.is_file():
-            local_archive = config.output.dir / config.output.archive_name
-        try:
-            if (
-                remote is not True
-                and local_archive.is_file()
-                and self._install_local_archive(
-                    local_archive,
-                    archive_name,
-                    output_dir,
-                    lambda archive: self._install_static_archive(
-                        archive,
-                        expected_hash,
-                        output_dir,
-                        f"{config.locale_name} local static CJK base font",
-                        None,
-                        required,
-                    ),
-                )
-            ):
-                logger.info(
-                    "Reuse local CJK static base archive: locale=%s", config.locale_name
-                )
-                return True
-        except (OSError, ValueError) as error:
-            logger.warning(
-                "Local CJK static base archive is invalid; locale=%s, error=%s",
-                config.locale_name,
-                error,
+        candidates = list(
+            dict.fromkeys(
+                [
+                    Path.cwd() / config.output.archive_name,
+                    config.output.dir / config.output.archive_name,
+                ]
             )
+        )
+        if remote is not True:
+            for local_archive in candidates:
+                if not local_archive.is_file():
+                    continue
+                try:
+                    if self._install_local_archive(
+                        local_archive,
+                        archive_name,
+                        output_dir,
+                        lambda archive: self._install_static_archive(
+                            archive,
+                            expected_hash,
+                            output_dir,
+                            f"{config.locale_name} local static CJK base font",
+                            None,
+                            required,
+                        ),
+                    ):
+                        logger.info(
+                            "Reuse local CJK static base archive: locale=%s",
+                            config.locale_name,
+                        )
+                        return True
+                except (OSError, ValueError) as error:
+                    logger.warning(
+                        "Local CJK static base archive is invalid; locale=%s, path=%s, error=%s",
+                        config.locale_name,
+                        local_archive,
+                        error,
+                    )
         if remote is False or not published_digest(config, "static"):
             return False
         try:
@@ -248,54 +255,63 @@ class CJKBaseArchiveStore:
         output_dir = config.output.dir
         output_dir.mkdir(parents=True, exist_ok=True)
         archive_name = self._archive_name(locale, "variable")
-        archive = output_dir / f".{archive_name}.download.zip"
         expected_paths = variable_paths(config)
 
-        try:
-            local_archive = Path.cwd() / config.output.variable_archive_name
-            if not local_archive.is_file():
-                local_archive = output_dir / config.output.variable_archive_name
-            if (
-                remote is not True
-                and local_archive.is_file()
-                and self._install_local_archive(
-                    local_archive,
-                    archive_name,
-                    output_dir,
-                    lambda copy: self._install_variable_archive(
-                        copy,
-                        expected_hash,
-                        expected_paths,
-                        output_dir,
-                        config.locale_name,
-                        None,
-                    ),
-                )
-            ):
-                logger.info(
-                    "Reuse local CJK variable base archive: locale=%s",
-                    config.locale_name,
-                )
-                return True
-        except (OSError, ValueError) as error:
-            logger.warning(
-                "Local CJK variable base archive is invalid; locale=%s, error=%s",
-                config.locale_name,
-                error,
+        candidates = list(
+            dict.fromkeys(
+                [
+                    Path.cwd() / config.output.variable_archive_name,
+                    output_dir / config.output.variable_archive_name,
+                ]
             )
+        )
+        if remote is not True:
+            for local_archive in candidates:
+                if not local_archive.is_file():
+                    continue
+                try:
+                    if self._install_local_archive(
+                        local_archive,
+                        archive_name,
+                        output_dir,
+                        lambda copy: self._install_variable_archive(
+                            copy,
+                            expected_hash,
+                            expected_paths,
+                            output_dir,
+                            config.locale_name,
+                            None,
+                        ),
+                    ):
+                        logger.info(
+                            "Reuse local CJK variable base archive: locale=%s",
+                            config.locale_name,
+                        )
+                        return True
+                except (OSError, ValueError) as error:
+                    logger.warning(
+                        "Local CJK variable base archive is invalid; locale=%s, path=%s, error=%s",
+                        config.locale_name,
+                        local_archive,
+                        error,
+                    )
 
         if remote is False:
             return False
         try:
-            if not self._install_variable_archive(
-                archive,
-                expected_hash,
-                expected_paths,
-                output_dir,
-                config.locale_name,
-                self._download_url(locale, "variable"),
-            ):
-                return False
+            with tempfile.TemporaryDirectory(
+                prefix=f".{output_dir.name}-remote-variable-", dir=output_dir
+            ) as temporary_dir:
+                archive = Path(temporary_dir) / archive_name
+                if not self._install_variable_archive(
+                    archive,
+                    expected_hash,
+                    expected_paths,
+                    output_dir,
+                    config.locale_name,
+                    self._download_url(locale, "variable"),
+                ):
+                    return False
             logger.info("Downloaded CJK variable base: locale=%s", config.locale_name)
             return True
         except (OSError, ValueError) as error:
@@ -305,5 +321,3 @@ class CJKBaseArchiveStore:
                 error,
             )
             return False
-        finally:
-            archive.unlink(missing_ok=True)

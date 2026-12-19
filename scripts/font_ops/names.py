@@ -215,7 +215,7 @@ def ensure_variable_instance_names(
         for name, value in INSTANCE_WEIGHT_MAPPING.items()
     }
     used_name_ids = {record.nameID for record in name_table.names}
-    next_name_id = max(used_name_ids, default=255) + 1
+    next_name_id = max((*used_name_ids, 255)) + 1
     instance_names: set[str] = set()
 
     for instance_index, instance in enumerate(font["fvar"].instances, start=1):
@@ -247,7 +247,10 @@ def ensure_variable_instance_names(
             set_font_name(font, name, name_id)
         instance.subfamilyNameID = name_id
 
-        postscript_name = f"{postscript_prefix}-{name}" if postscript_prefix else name
+        ps_style = name.replace(" ", "")
+        postscript_name = (
+            f"{postscript_prefix}-{ps_style}" if postscript_prefix else ps_style
+        )
         postscript_name_id = _find_variable_instance_name_id(
             name_table, postscript_name
         )
@@ -328,7 +331,7 @@ def normalize_googlefonts_variable_names(
         return
 
     used_name_ids = {record.nameID for record in name_table.names}
-    next_name_id = max(used_name_ids, default=255) + 1
+    next_name_id = max((*used_name_ids, 255)) + 1
     for instance in font["fvar"].instances:
         current_name = name_table.getDebugName(instance.subfamilyNameID)
         if (

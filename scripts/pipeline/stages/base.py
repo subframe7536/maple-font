@@ -111,8 +111,8 @@ def _prepare_raw_fonts(
             ),
         )
         if session.font_config.line_height != 1:
-            context.resolved_vertical_metric = read_font_vertical_metric(
-                cached[execution.base_formats[0]][0]
+            context.resolved_vertical_metric = _unscaled_vertical_metric(
+                session, cached[execution.base_formats[0]][0]
             )
 
     raw_dirs: dict[BaseCompileFormat, tuple[Path, str]] = {
@@ -161,7 +161,50 @@ def _prepare_raw_fonts(
     return fontmake_context
 
 
+def _unscaled_vertical_metric(
+    session: BuildSession,
+    fallback_font: Path | None = None,
+) -> tuple[int, int]:
+    """Return the unscaled source vertical metric when line_height != 1.
+
+    Raw and base fonts already have line_height baked into their hhea tables,
+    so reading hhea from them during cache reuse would scale line_height twice.
+    """
+    src_dir = Path(session.runtime_context.src_dir)
+    designspace_path = src_dir / "MapleMono.designspace"
+    if designspace_path.is_file():
+        from fontTools.designspaceLib import DesignSpaceDocument
+        from ufoLib2 import Font as UfoFont
+
+        from scripts.font_ops.designspace import _resolve_default_source_vertical_metric
+
+        document = DesignSpaceDocument.fromfile(designspace_path)
+        default_source = document.findDefault()
+        if default_source is not None:
+            ufo_path = (
+                Path(default_source.path)
+                if default_source.path is not None
+                else (
+                    src_dir / default_source.filename
+                    if default_source.filename
+                    else None
+                )
+            )
+            if ufo_path is not None and ufo_path.is_dir():
+                default_source.font = UfoFont.open(ufo_path)
+                try:
+                    return _resolve_default_source_vertical_metric(default_source)
+                finally:
+                    default_source.font = None
+    if fallback_font is not None and session.font_config.line_height == 1:
+        return read_font_vertical_metric(fallback_font)
+    return session.runtime_context.resolved_vertical_metric
+
+
 def _reuse_metrics(session: BuildSession, execution: ExecutionPlan) -> None:
+    if session.font_config.line_height != 1:
+        execution.context.resolved_vertical_metric = _unscaled_vertical_metric(session)
+        return
     context = execution.context
     candidate_paths = [
         path
