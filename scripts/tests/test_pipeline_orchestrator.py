@@ -7,7 +7,8 @@ from pathlib import Path
 
 from scripts.config.cli import parse_args
 from scripts.config.resolver import BuildConfigResolver
-from scripts.pipeline.orchestrator import BuildPlan
+from scripts.pipeline.plan import BuildPlan, CJKTarget
+from scripts.tests.pipeline_fixtures import make_builtin_entry
 
 
 class BuildPlanResolutionTest(unittest.TestCase):
@@ -117,6 +118,9 @@ class BuildPlanResolutionTest(unittest.TestCase):
                     build_nerd_font=False,
                     build_nerd_font_variable=False,
                     cjk_mode="variable",
+                    cjk_targets={
+                        "jp-variable": CJKTarget(make_builtin_entry("jp"), "JP", False)
+                    },
                     cleanup_base_static=True,
                     archive=False,
                     requested_formats=("otf",),

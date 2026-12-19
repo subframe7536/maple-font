@@ -1,18 +1,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from os import cpu_count, makedirs
+from os import cpu_count
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from scripts.cjk.builder.static import build_static_fonts
 from scripts.cjk.cache import write_static_hash, write_variable_hash
-from scripts.cjk.config import CJKBuildConfig, CJKWeightInstance
 from scripts.cjk.instances import (
-    StaticInstanceJob,
-    feature_weight_instances,
     instantiate_italic_masters_from_vf,
-    instantiate_static_font_job,
-    map_weight_coordinate,
 )
 from scripts.cjk.italic import (
     make_italic_master_file,
@@ -40,9 +36,9 @@ from scripts.utils.logging import logger, set_log_task
 from scripts.utils.process import SynchronousExecutor, create_process_executor, is_ci
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Iterable
     from concurrent.futures import Executor
 
+    from scripts.cjk.config import CJKBuildConfig
     from scripts.font_ops.names import FontNameConfig
 
 
@@ -81,7 +77,6 @@ class CJKBuilder:
         self.github_mirror = github_mirror
         self.regular_output = config.output.dir / config.output.regular_variable
         self.italic_output = config.output.dir / config.output.italic_variable
-        self.static_dir = config.output.dir / config.output.static_dir
 
     def build(self, vf_only: bool = False) -> None:
         task = self.config.locale_name.lower()
@@ -121,11 +116,8 @@ class CJKBuilder:
                 return
 
             logger.info(f"Instantiate {self.config.locale_name} static fonts")
-            static_dir = self._build_static_fonts(
-                (
-                    self.config.output.regular_variable,
-                    self.config.output.italic_variable,
-                )
+            static_dir = build_static_fonts(
+                self.config, self.font_config, self._require_process_pool()
             )
             self._write_static_artifacts(static_dir)
             logger.debug("CJK build complete")
@@ -380,95 +372,6 @@ class CJKBuilder:
             lambda path: Path(path).name in variable_names,
         )
         logger.debug("CJK variable font archive ready: path=%s", archive_path)
-
-    def _build_static_fonts(
-        self,
-        var_font_names: Iterable[str],
-        required_styles: Collection[str] | None = None,
-    ) -> Path:
-        static_dir = self.static_dir
-        makedirs(static_dir, exist_ok=True)
-        var_font_names = tuple(var_font_names)
-        futures = []
-        feature_font = load_feature_variable_font(self.config.feature_font_path)
-        try:
-            feature_axis = weight_axis(feature_font)
-            if feature_axis is None:
-                raise ValueError("Feature font is missing wght axis")
-            feature_instances = feature_weight_instances(feature_font)
-            logger.debug(
-                "Generate CJK static fonts: variable_fonts=%s, instances=%s, output_dir=%s",
-                len(var_font_names),
-                len(var_font_names) * len(feature_instances),
-                static_dir,
-            )
-            for font_name in var_font_names:
-                is_italic = "Italic" in font_name
-                input_path = self.config.output.dir / font_name
-                var_font = load_font(input_path, decompile=True)
-                try:
-                    var_axis = weight_axis(var_font)
-                    if var_axis is None:
-                        raise ValueError(
-                            "Both variable and feature fonts must contain wght axis"
-                        )
-                    mapped_instances = tuple(
-                        CJKWeightInstance(
-                            instance.name,
-                            map_weight_coordinate(
-                                instance.coordinate,
-                                float(feature_axis.minValue),
-                                float(feature_axis.defaultValue),
-                                float(feature_axis.maxValue),
-                                float(var_axis.minValue),
-                                float(var_axis.defaultValue),
-                                float(var_axis.maxValue),
-                            ),
-                        )
-                        for instance in feature_instances
-                    )
-                finally:
-                    var_font.close()
-
-                for instance in mapped_instances:
-                    style_name = f"{instance.name}{'Italic' if is_italic else ''}"
-                    style_name = style_name.replace("RegularItalic", "Italic")
-                    if (
-                        required_styles is not None
-                        and style_name not in required_styles
-                    ):
-                        continue
-                    output_name = (
-                        f"{self.config.naming.static_file_prefix}-{style_name}.ttf"
-                    )
-                    job = StaticInstanceJob(
-                        input_path=str(input_path),
-                        output_path=str(static_dir / output_name),
-                        coordinate=instance.coordinate,
-                        name=instance.name,
-                        is_italic=is_italic,
-                        config=self.config,
-                        font_config=self.font_config,
-                    )
-                    futures.append(
-                        self._require_process_pool().submit(
-                            instantiate_static_font_job,
-                            job,
-                        )
-                    )
-        finally:
-            feature_font.close()
-
-        for future in futures:
-            future.result()
-        if required_styles is not None:
-            static_prefix = f"{self.config.naming.static_file_prefix}-"
-            for static_path in static_dir.glob(f"{static_prefix}*.ttf"):
-                style_name = static_path.stem.removeprefix(static_prefix)
-                if style_name not in required_styles:
-                    static_path.unlink()
-        logger.debug("CJK static fonts ready: output_dir=%s", static_dir)
-        return static_dir
 
     def _write_static_artifacts(self, static_dir: Path) -> None:
         write_static_hash(self.config, static_dir)

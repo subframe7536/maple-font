@@ -19,17 +19,23 @@ This directory implements `build.py` and `task.py`. The build pipeline is determ
 
 ## Ownership map
 
+For a build, follow [`config/resolver.py`](config/resolver.py) → [`pipeline/plan.py`](pipeline/plan.py) → [`pipeline/session.py`](pipeline/session.py) → [`pipeline/stages/`](pipeline/stages/). The resolver combines project settings and CLI options. The plan describes requested outputs and dependencies. The session checks the cache and selects work. Stage functions call the font builders.
+
+For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For example, `task.py designspace` uses [`convert.py`](task/designspace/convert.py) to read Glyphs exports, [`stabilize.py`](task/designspace/stabilize.py) to reconcile masters, and the [task entry point](task/designspace/__init__.py) to validate and install the generated sources.
+
 | Area                   | Source of truth                                                    | Responsibility                                                                                                                               |
 | ---------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Configuration          | `config/base.py`, `config/resolver.py`, `config/cli.py`            | Parse JSON and CLI values, normalize defaults, validate selections (including `--googlefonts` and `--qa`), and derive the resolved build model. |
+| Configuration          | `config/base.py`, `config/resolver.py`, `config/normalize.py` | Define the build model, load JSON and normalize values. |
+| CLI and selection      | `config/cli.py`, `config/overrides.py`, `config/cjk.py` | Parse flags, apply overrides, check conflicts and resolve built-in or custom CJK entries. |
 | Runtime decisions      | `config/runtime.py`                                                | Resolve output paths and runtime flags.                                                                                                      |
-| CJK configuration      | `cjk/config.py`, `cjk/cli.py`, `cjk/masters.py`, `cjk/paths.py`    | Parse CJK JSON and CLI inputs, validate source masters, and derive locale-specific paths.                                                    |
+| CJK configuration      | `cjk/config/`, `cjk/cli.py`, `cjk/masters.py`, `cjk/paths.py` | Parse a CJK base definition, validate source masters and derive locale-specific paths. |
 | CJK base resolution    | `cjk/resolver.py`, `cjk/assets.py`, `cjk/cache.py`                 | Resolve reusable bases with validated archive installation and static/variable/source fallback.                                              |
-| Build orchestration    | [`pipeline/orchestrator.py`](pipeline/orchestrator.py), `pipeline/plan.py` | Derive explicit `BuildPlan` stage policy, stage dependencies, internal workspace paths, cache state, and archives.                        |
+| Build orchestration    | [`pipeline/orchestrator.py`](pipeline/orchestrator.py), `pipeline/session.py` | Schedule stages, manage the executor and workspace, finalize records, archive and run QA. |
+| Outputs and cache      | `pipeline/artifacts.py`, `pipeline/cache/` | Define expected output paths, compare inputs and snapshots, and persist public and private cache records. |
 | Base & derived builds  | `pipeline/{sources,compile,base,derived}.py`                       | Prepare Designspace/UFO sources, compile gftools recipes, post-process Variable/TTF/OTF (and Google Fonts rules), and run AutoHint/WOFF2.  |
 | Google Fonts QA        | `pipeline/qa.py`                                                   | Run FontBakery Google Fonts checks on validated Variable artifacts and emit `fonts/report.md`.                                               |
 | Nerd Font              | `pipeline/nerd_fonts.py`, `font_ops/nerd_font.py`                  | Build from prebuilt Nerd Font assets or Font Patcher, then apply Maple naming and metrics.                                                  |
-| CJK integration        | `pipeline/cjk_outputs.py`, `cjk/`                                  | Resolve CJK bases, merge them with Maple or NF fonts, and publish static or variable profiles.                                               |
+| CJK integration        | `pipeline/stages/cjk.py`, `pipeline/cjk/`, `cjk/` | Resolve CJK bases, merge them with Maple or NF fonts, and publish static or variable profiles. |
 | Shared font operations | `font_ops/` (`designspace.py`, etc.)                               | Keep Designspace prep, naming, hinting, metrics, glyph transforms, OpenType edits, merging, subsetting, and FontTools boundaries reusable.   |
 | OpenType features      | `feature/`                                                         | Generate and apply rules; checked-in `.fea` files live under `sources/features/`.                                                            |
 | Task adapters          | `task/` (`matrix.py`, etc.)                                        | Keep repository maintenance workflows (`nf`, `fea`, `designspace`, `release`, `cjk`, `publish`) and the release matrix separate from builds. |
@@ -41,8 +47,8 @@ This directory implements `build.py` and `task.py`. The build pipeline is determ
 2. **Handle dry-run early.** `main()` resolves `ResolvedConfig` and `BuildRuntimeContext`, then prints and exits for `--dry`; it does not create `BuildPlan`. Local stdout contains labeled `resolved_config` and `runtime_context` JSON, while CI stdout contains only the resolved config JSON so it can be parsed directly. Warnings remain on stderr.
 3. **Create the plan.** A normal build constructs `BuildPlan`, which maps explicit formats (`variable`, `ttf`, `ttf-autohint`, `otf`, `woff2`), target styles, Nerd Font, CJK profiles, internal-only upstream dependencies (`fonts/temp/internal/...`), QA, and archive policy once.
 4. **Prepare and compile base fonts.** `pipeline/sources.py` prepares Designspace/UFO sources (using committed canonical sources directly when no custom transform is needed); `pipeline/compile.py` and `pipeline/base.py` compile and post-process only requested or internally required formats.
-5. **Build derived outputs & QA.** `pipeline/derived.py` produces AutoHint and WOFF2. Nerd Font and CJK stages consume only the public or internal paths selected by `BuildPlan`. When `--qa` is enabled, `pipeline/qa.py` validates built or cached Variable fonts and writes `fonts/report.md`.
-6. **Finalize.** Unrequested internal upstream artifacts under `fonts/temp/` are deleted in `finally`, while requested output directories remain untouched. `build-config.json` is written before work starts and rewritten on completion; `build-cache.json` refreshes only after full pipeline success. If `--archive` is enabled, only the current plan's validated or rebuilt files are archived.
+5. **Build derived outputs.** `stages/derived.py` coordinates AutoHint, WOFF2 and Nerd Font outputs. `stages/cjk.py` groups missing profiles by locale.
+6. **Finalize.** Save reusable intermediates, clean `fonts/temp/` in `finally`, then write completed stage records. Optional archiving includes only validated or rebuilt files from this plan. Finally, `--qa` checks Variable fonts and writes `fonts/report.md`.
 
 ## Output layout
 
@@ -64,7 +70,7 @@ This directory implements `build.py` and `task.py`. The build pipeline is determ
 | `fonts/Variable-NFMono-<LOCALE>/`, `fonts/Variable-NFPropo-<LOCALE>/` | Custom NF-CJK variable stages | Local Mono/Propo CJK variable builds; these variants are not published. |
 | `fonts/report.md`             | `--qa` stage (`pipeline/qa.py`)         | FontBakery Google Fonts validation report.                   |
 | `fonts/build-config.json`     | Build start and successful finalization | Reproducing the resolved build inputs.                       |
-| `fonts/build-cache.json`      | Successful finalization only            | Independent stage reuse on the next cached build.            |
+| `fonts/build-cache.json`      | Invalidation and successful stage finalization | Independent stage reuse on the next cached build. |
 
 Everything under `fonts/` is generated output. Change sources, configuration, or generators instead of editing generated files by hand.
 

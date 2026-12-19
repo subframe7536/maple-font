@@ -77,6 +77,10 @@ class PipelineFontmakeTest(unittest.TestCase):
             with patch("scripts.pipeline.compile.compile_fontmake_branches") as raw:
                 compile_fontmake_formats(ctx, ("otf",), worker_budget=1)
             self.assertEqual([j.label for j in raw.call_args.args[0]], ["otf", "otf"])
+            self.assertEqual([j.ninja_workers for j in raw.call_args.args[0]], [1, 1])
+            with patch("scripts.pipeline.compile.compile_fontmake_branches") as raw:
+                compile_fontmake_formats(ctx, ("ttf",), worker_budget=5)
+            self.assertEqual([j.ninja_workers for j in raw.call_args.args[0]], [3, 2])
 
     def test_windows_gftools_rules_skip_console_launchers(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

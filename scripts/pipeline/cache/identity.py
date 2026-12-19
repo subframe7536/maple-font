@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 from scripts.cjk.assets import static_base_dir
 from scripts.cjk.cache import variable_paths
 from scripts.cjk.config import serialize_cjk_build_config
-from scripts.pipeline.artifacts import (
+from scripts.pipeline.cache.inputs import (
     fea_tree_times,
     file_time,
     module_times,
@@ -18,11 +18,9 @@ from scripts.pipeline.cache.manifest import stage_identity
 from scripts.pipeline.nerd_fonts import should_use_font_patcher
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
     from scripts.config.runtime import BuildRuntimeContext
-    from scripts.pipeline.plan import BuildPlan
+    from scripts.pipeline.plan import BuildPlan, CJKTarget
 
 
 def compilation_identity(
@@ -98,6 +96,7 @@ def cjk_base_identity(
             (
                 "cjk/builder/__init__.py",
                 "cjk/builder/runner.py",
+                "cjk/builder/static.py",
                 "cjk/italic.py",
                 "cjk/source.py",
                 "cjk/masters.py",
@@ -139,28 +138,9 @@ def compute_stage_cache_identity(
     plan: BuildPlan,
     build_record: dict[str, Any],
     stage: str,
-    cjk_targets: list[tuple[str, ResolvedCJKBuildEntry, str]] | None = None,
-    resolve_dependency: Callable[
-        [str, list[tuple[str, ResolvedCJKBuildEntry, str]] | None], dict[str, Any]
-    ]
-    | None = None,
+    dependencies: dict[str, Any],
 ) -> dict[str, Any]:
-    dep_fn = resolve_dependency or (
-        lambda name, targets: compute_stage_cache_identity(
-            font_config,
-            runtime_context,
-            plan,
-            build_record,
-            name,
-            targets,
-            resolve_dependency=resolve_dependency,
-        )
-    )
-    dependencies = {
-        name: dep_fn(name, cjk_targets)
-        for name in plan.dependencies(font_config, stage, cjk_targets)
-    }
-    target_styles = list(plan.target_styles) if plan.target_styles is not None else None
+    target_styles = plan.target_styles
     if stage in {"variable", "ttf", "otf"}:
         inputs: dict[str, object] = {
             "family_name": font_config.family_name,
@@ -198,66 +178,57 @@ def compute_stage_cache_identity(
             "nerd_font": build_record.get("nerd_font"),
             "assets": nf_asset_identity(font_config, runtime_context),
         }
-    elif plan.cjk_mode and (
-        cjk_targets is None
-        or stage in {target_stage for target_stage, _entry, _locale in cjk_targets}
-    ):
-        cjk_target = (
-            next(
-                (
-                    (entry, output_locale)
-                    for target_stage, entry, output_locale in cjk_targets
-                    if target_stage == stage
-                ),
-                None,
-            )
-            if cjk_targets
-            else None
-        )
-        if cjk_target is not None:
-            entry, output_locale = cjk_target
-            config = entry.build_config
-            assets = (
-                variable_paths(config)
-                if plan.cjk_mode == "variable"
-                else tuple(sorted(static_base_dir(config).glob("*.ttf")))
-            )
-            include_nf = output_locale.startswith(
-                f"{font_config.get_nf_variant().directory_name}-"
-            )
-            base = cjk_base_identity(font_config, entry, plan.cjk_mode)
-            dependencies[base["stage"]] = base
-            inputs = {
-                "common_options": entry.common_options.to_dict(),
-                "output_locale": output_locale,
-                "cjk_format": plan.cjk_mode,
-                "target_styles": (target_styles if plan.cjk_mode == "static" else None),
-                "ttfautohint_param": font_config.ttfautohint_param
-                if plan.cjk_mode == "static" and entry.common_options.use_hinted
-                else None,
-                "bases": {
-                    path.name: file_time(path) if path.is_file() else "missing"
-                    for path in assets
-                },
-                "nf_assets": nf_asset_identity(font_config, runtime_context)
-                if include_nf
-                else None,
-                "nf_config": build_record.get("nerd_font") if include_nf else None,
-                "features": cjk_feature_identity(font_config, runtime_context),
-                "transforms": module_times(
-                    (
-                        "cjk/static.py",
-                        "cjk/variable.py",
-                        "pipeline/cjk/static.py",
-                        "pipeline/cjk/variable.py",
-                        "font_ops/merge.py",
-                        "cjk/postprocess.py",
-                        "cjk/instances.py",
-                    )
-                ),
-            }
-        else:
-            inputs = {"record": build_record}
+    elif plan.cjk_mode and stage in plan.cjk_targets:
+        target = plan.cjk_targets[stage]
+        base = cjk_base_identity(font_config, target.entry, plan.cjk_mode)
+        dependencies = {**dependencies, base["stage"]: base}
+        inputs = _cjk_inputs(font_config, runtime_context, plan, build_record, target)
     else:
         inputs = {"record": build_record}
     return stage_identity(inputs, stage, dependencies)
+
+
+def _cjk_inputs(
+    font_config: ResolvedConfig,
+    runtime_context: BuildRuntimeContext,
+    plan: BuildPlan,
+    build_record: dict[str, Any],
+    target: CJKTarget,
+) -> dict[str, object]:
+    config = target.entry.build_config
+    options = target.entry.common_options
+    static = plan.cjk_mode == "static"
+    assets = (
+        sorted(static_base_dir(config).glob("*.ttf"))
+        if static
+        else variable_paths(config)
+    )
+    return {
+        "common_options": options.to_dict(),
+        "output_locale": target.output_locale,
+        "cjk_format": plan.cjk_mode,
+        "target_styles": plan.target_styles if static else None,
+        "ttfautohint_param": font_config.ttfautohint_param
+        if static and options.use_hinted
+        else None,
+        "bases": {
+            path.name: file_time(path) if path.is_file() else "missing"
+            for path in assets
+        },
+        "nf_assets": nf_asset_identity(font_config, runtime_context)
+        if target.include_nf
+        else None,
+        "nf_config": build_record.get("nerd_font") if target.include_nf else None,
+        "features": cjk_feature_identity(font_config, runtime_context),
+        "transforms": module_times(
+            (
+                "cjk/static.py",
+                "cjk/variable.py",
+                "pipeline/cjk/static.py",
+                "pipeline/cjk/variable.py",
+                "font_ops/merge.py",
+                "cjk/postprocess.py",
+                "cjk/instances.py",
+            )
+        ),
+    }

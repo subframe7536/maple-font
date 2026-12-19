@@ -13,17 +13,17 @@ from glyphsLib.classes import GSFont, GSFontMaster, GSGlyph, GSLayer
 from glyphsLib.classes import load as load_glyphs
 from ufoLib2 import Font as UFOFont
 
-from scripts.config.base import INSTANCE_WEIGHT_MAPPING
 from scripts.font_ops.designspace import (
     prepare_designspace_source,
 )
+from scripts.font_ops.names import INSTANCE_WEIGHT_MAPPING
 from scripts.task.designspace import (
-    _canonicalize_platform_sensitive_glyphs,
-    _validate_master_names,
     convert_glyphs_source,
     prepare_static_source,
     write_designspace_source,
 )
+from scripts.task.designspace.convert import _validate_master_names
+from scripts.task.designspace.stabilize import _canonicalize_platform_sensitive_glyphs
 from scripts.tests.test_font_generation import write_glyphs_fixture
 
 

@@ -9,29 +9,20 @@ from typing import TYPE_CHECKING
 
 from scripts.config.resolver import BuildConfigResolver
 from scripts.config.runtime import BuildRuntimeContext
-from scripts.font_ops.metrics import read_font_vertical_metric
 from scripts.pipeline.artifacts import (
     cleanup_unselected_base_formats,
     ensure_base_output_dirs,
-    expected_base_stage_paths,
-    expected_cjk_stage_paths,
-    expected_nf_stage_paths,
-    expected_nf_variable_stage_paths,
 )
-from scripts.pipeline.cache import StageCacheTracker
-from scripts.pipeline.plan import BaseCompileFormat, BuildPlan
 from scripts.pipeline.qa import run_googlefonts_qa
 from scripts.pipeline.reporting import (
     archive_build_outputs,
     log_build_finish,
     log_build_start,
 )
-from scripts.pipeline.stage_runners import (
-    build_base_stage,
-    build_cjk_stage,
-    build_derived_stage,
-    prepare_execution_plan,
-)
+from scripts.pipeline.session import BuildSession
+from scripts.pipeline.stages.base import build_base_stage
+from scripts.pipeline.stages.cjk import build_cjk_stage
+from scripts.pipeline.stages.derived import build_derived_stage
 from scripts.utils.errors import BuildDependencyError
 from scripts.utils.files import write_json
 from scripts.utils.logging import (
@@ -47,9 +38,7 @@ from scripts.utils.process import (
 from scripts.utils.version import version_tag
 
 if TYPE_CHECKING:
-    from concurrent.futures import Executor
-
-    from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
+    from scripts.config.base import ResolvedConfig
 
 
 class MapleBuildPipeline:
@@ -63,11 +52,11 @@ class MapleBuildPipeline:
         self.font_config = font_config
         self.runtime_context = runtime_context
         self.should_use_cache = font_config.cache
-        self._reused_bases: set[str] = set()
-        self.plan = BuildPlan.from_config(font_config)
+        self.session = BuildSession(font_config, runtime_context)
+        self.plan = self.session.plan
+        self.cache = self.session.cache
         self.target_styles = self.plan.target_styles
         self.start_time = 0.0
-        self._cache_tracker = StageCacheTracker(font_config, runtime_context, self.plan)
 
     def build(self) -> None:
         self.start_build_timer()
@@ -84,46 +73,11 @@ class MapleBuildPipeline:
         )
         try:
             with process_executor:
-                (
-                    base_formats,
-                    build_autohint,
-                    stage_runtime_context,
-                    reused_stages,
-                ) = self._prepare_execution_plan()
-                self._build_base_outputs(
-                    base_formats,
-                    process_executor,
-                    stage_runtime_context=stage_runtime_context,
-                )
-                self._build_derived_outputs(
-                    base_formats,
-                    process_executor,
-                    stage_runtime_context=stage_runtime_context,
-                    build_autohint=build_autohint,
-                    reused_stages=reused_stages,
-                )
-                self._build_cjk_outputs(
-                    process_executor,
-                    stage_runtime_context=stage_runtime_context,
-                    reused_stages=reused_stages,
-                )
-                if self.should_use_cache and not self.font_config.cleanup:
-                    for stage in (
-                        *base_formats,
-                        *(("ttf-autohint",) if build_autohint else ()),
-                    ):
-                        if stage not in self._requested_cache_stages():
-                            self._cache_tracker.save_internal(
-                                stage,
-                                self._base_stage_expected_paths(
-                                    stage, stage_runtime_context
-                                ),
-                            )
-                self.runtime_context.resolved_vertical_metric = (
-                    stage_runtime_context.resolved_vertical_metric
-                )
-                self.runtime_context.is_nf_built = stage_runtime_context.is_nf_built
-                self.runtime_context.is_cjk_built = stage_runtime_context.is_cjk_built
+                execution = self.session.schedule()
+                build_base_stage(self.session, execution, process_executor)
+                build_derived_stage(self.session, execution, process_executor)
+                build_cjk_stage(self.session, execution, process_executor)
+                self.session.finish_stages(execution)
         finally:
             shutil.rmtree(
                 Path(self.runtime_context.output_dir) / "temp",
@@ -148,178 +102,22 @@ class MapleBuildPipeline:
 
         self.finish_build()
 
-    def _prepare_execution_plan(
-        self,
-    ) -> tuple[
-        tuple[BaseCompileFormat, ...],
-        bool,
-        BuildRuntimeContext,
-        dict[str, bool],
-    ]:
-        return prepare_execution_plan(self)
-
-    def _build_base_outputs(
-        self,
-        base_formats: tuple[BaseCompileFormat, ...],
-        process_executor: Executor,
-        *,
-        stage_runtime_context: BuildRuntimeContext | None = None,
-    ) -> None:
-        build_base_stage(
-            self,
-            base_formats,
-            process_executor,
-            stage_runtime_context=stage_runtime_context,
-        )
-
-    def _build_derived_outputs(
-        self,
-        base_formats: tuple[BaseCompileFormat, ...],
-        process_executor: Executor,
-        *,
-        stage_runtime_context: BuildRuntimeContext | None = None,
-        build_autohint: bool | None = None,
-        reused_stages: dict[str, bool] | None = None,
-    ) -> None:
-        build_derived_stage(
-            self,
-            base_formats,
-            process_executor,
-            stage_runtime_context=stage_runtime_context,
-            build_autohint=build_autohint,
-            reused_stages=reused_stages,
-        )
-
-    def _cjk_stage_targets(
-        self,
-    ) -> list[tuple[str, ResolvedCJKBuildEntry, str]]:
-        return self.plan.cjk_stage_targets(self.font_config)
-
-    def _cjk_stage_expected_paths(self, output_locale: str) -> list[Path]:
-        return expected_cjk_stage_paths(
-            output_locale,
-            self.plan.cjk_mode,
-            self.font_config,
-            self.runtime_context,
-            self.target_styles,
-        )
-
-    def _cjk_stage_paths(self, output_locale: str) -> list[Path]:
-        return [
-            path
-            for path in self._cjk_stage_expected_paths(output_locale)
-            if path.is_file()
-        ]
-
-    def _build_cjk_outputs(
-        self,
-        process_executor: Executor,
-        *,
-        stage_runtime_context: BuildRuntimeContext | None = None,
-        reused_stages: dict[str, bool] | None = None,
-    ) -> None:
-        build_cjk_stage(
-            self,
-            process_executor,
-            stage_runtime_context=stage_runtime_context,
-            reused_stages=reused_stages,
-        )
-
     def prepare_output_root(self) -> None:
         if not self.should_use_cache:
             logger.info("Cache disabled: rebuild requested")
             shutil.rmtree(self.runtime_context.output_dir, ignore_errors=True)
             shutil.rmtree(self.runtime_context.output_woff2, ignore_errors=True)
         else:
-            self._cache_matches_build()
+            self.cache.cache_matches_build()
         ensure_base_output_dirs(self.runtime_context, self.plan)
 
     def start_build_timer(self) -> None:
         self.start_time = log_build_start(self.font_config, self.target_styles)
 
-    def _cache_matches_build(self) -> bool:
-        return self._cache_tracker.cache_matches_build()
-
-    def _base_stage_expected_paths(
-        self,
-        stage: str,
-        runtime_context: BuildRuntimeContext | None = None,
-    ) -> list[Path]:
-        return expected_base_stage_paths(
-            stage,
-            self.font_config,
-            runtime_context or self.runtime_context,
-            self.target_styles,
-        )
-
-    def _validate_cached_stage(
-        self,
-        stage: str,
-        paths: list[Path],
-    ) -> bool:
-        return self._cache_tracker.validate_cached_stage(stage, paths)
-
-    def _validate_recorded_stage(self, stage: str) -> bool:
-        return self._cache_tracker.validate_recorded_stage(
-            stage,
-            self._cjk_stage_targets(),
-            self._nf_stage_expected_paths(),
-            self._nf_variable_stage_expected_paths(),
-            self._cjk_stage_expected_paths,
-        )
-
-    def _nf_stage_expected_paths(self) -> list[Path]:
-        return expected_nf_stage_paths(
-            self.font_config,
-            self.runtime_context,
-            self.target_styles,
-        )
-
-    def _nf_variable_stage_expected_paths(self) -> list[Path]:
-        return expected_nf_variable_stage_paths(
-            self.font_config,
-            self.runtime_context,
-        )
-
-    def _invalidate_recorded_stage(self, stage: str) -> None:
-        self._cache_tracker.invalidate_recorded_stage(stage)
-
-    def _mark_stage_rebuilt(self, stage: str, paths: list[Path]) -> None:
-        self._cache_tracker.mark_stage_rebuilt(stage, paths)
-
-    def _stage_cache_identity(self, stage: str) -> dict[str, object]:
-        return self._cache_tracker.stage_cache_identity(
-            stage, self._cjk_stage_targets()
-        )
-
-    def reuse_base_output_cache(
-        self,
-        runtime_context: BuildRuntimeContext | None = None,
-    ) -> None:
-        context = runtime_context or self.runtime_context
-        candidate_paths = [
-            path
-            for stage in ("variable", "ttf", "otf", "ttf-autohint")
-            if stage in self._reused_bases
-            for path in self._base_stage_expected_paths(stage, context)
-        ]
-        for candidate in candidate_paths:
-            if candidate.is_file():
-                self.runtime_context.resolved_vertical_metric = (
-                    read_font_vertical_metric(candidate)
-                )
-                if context is not self.runtime_context:
-                    context.resolved_vertical_metric = (
-                        self.runtime_context.resolved_vertical_metric
-                    )
-                logger.debug("Reuse cached base font outputs from %s", candidate)
-                return
-        logger.debug("Reuse cached downstream outputs without materialized base fonts")
-
     def write_build_config(self) -> None:
         write_json(
             Path(self.runtime_context.output_dir) / "build-config.json",
-            self._cache_tracker.build_record,
+            self.cache.build_record,
             indent=4,
             atomic=True,
         )
@@ -329,21 +127,15 @@ class MapleBuildPipeline:
         self.write_build_config()
         self.write_cache_record()
 
-    def _requested_cache_stages(self) -> list[str]:
-        return self.plan.requested_stages(self.font_config)
-
     def write_cache_record(self) -> None:
-        self._cache_tracker.write_cache_record(
-            self._requested_cache_stages(),
-            self._cjk_stage_targets(),
-        )
+        self.cache.write_cache_record(self.session.requested_stages)
 
     def archive_outputs(self) -> None:
         archive_build_outputs(
             self.font_config,
             self.runtime_context,
-            self._cache_tracker,
-            self._requested_cache_stages(),
+            self.cache,
+            self.session.requested_stages,
         )
 
     def finish_build(self) -> None:

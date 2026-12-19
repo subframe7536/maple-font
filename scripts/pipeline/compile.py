@@ -76,38 +76,42 @@ def compile_fontmake_formats(
         style_pattern = "|".join(re.escape(style) for style in target_styles)
         static_interpolate = rf"^.* (?:{style_pattern})$"
 
-    combine_static = "ttf" in build_formats and "otf" in build_formats
-    static_budget = (worker_budget or 1) - (
-        len(context.sources) if "variable" in build_formats else 0
-    )
-    workers, extra = divmod(max(0, static_budget), max(1, len(context.sources)))
-    jobs = [
-        FontmakeBranchJob(
-            designspace_path=Path(source.designspace_path),
-            output=build_format,
-            target=(
-                context.raw_variable_dir / f"{source.style}.ttf"
-                if build_format == "variable"
-                else context.raw_ttf_dir
-                if build_format == "ttf"
-                else context.raw_otf_dir
-            ),
-            interpolate=False if build_format == "variable" else static_interpolate,
-            source_label=source.style,
-            instance_cache=instance_cache if build_format != "variable" else None,
-            width_transform=context.width_transform,
-            production_names=production_names,
-            otf_target=context.raw_otf_dir
-            if combine_static and build_format == "ttf"
-            else None,
-            ninja_workers=max(1, workers + (index < extra))
-            if combine_static and build_format == "ttf"
-            else 1,
-        )
-        for build_format in build_formats
-        if not (combine_static and build_format == "otf")
-        for index, source in enumerate(context.sources)
-    ]
+    jobs: list[FontmakeBranchJob] = []
+    if "variable" in build_formats:
+        jobs = [
+            FontmakeBranchJob(
+                designspace_path=Path(source.designspace_path),
+                output="variable",
+                target=context.raw_variable_dir / f"{source.style}.ttf",
+                source_label=source.style,
+                width_transform=context.width_transform,
+                production_names=production_names,
+            )
+            for source in context.sources
+        ]
+
+    if "ttf" in build_formats or "otf" in build_formats:
+        # Each variable job uses one worker. Split the remaining capacity
+        # across static graphs, even when only one format needs compilation.
+        budget = max(0, (worker_budget or 1) - len(jobs))
+        workers, extra = divmod(budget, max(1, len(context.sources)))
+        build_ttf = "ttf" in build_formats
+        combined = build_ttf and "otf" in build_formats
+        for index, source in enumerate(context.sources):
+            jobs.append(
+                FontmakeBranchJob(
+                    designspace_path=Path(source.designspace_path),
+                    output="ttf" if build_ttf else "otf",
+                    target=context.raw_ttf_dir if build_ttf else context.raw_otf_dir,
+                    otf_target=context.raw_otf_dir if combined else None,
+                    interpolate=static_interpolate,
+                    source_label=source.style,
+                    instance_cache=instance_cache,
+                    width_transform=context.width_transform,
+                    production_names=production_names,
+                    ninja_workers=max(1, workers + (index < extra)),
+                )
+            )
     compile_fontmake_branches(jobs, use_processes=True, executor=executor)
     return "gftools-raw-recipe"
 

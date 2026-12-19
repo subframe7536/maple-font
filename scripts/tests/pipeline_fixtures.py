@@ -88,7 +88,7 @@ def make_stage_record(
     paths: list[Path],
 ) -> dict[str, object]:
     return {
-        "key": pipeline._stage_cache_identity(stage),
+        "key": pipeline.cache.stage_cache_identity(stage),
         "snapshot": output_snapshot(
             Path(pipeline.runtime_context.output_root),
             stage,
@@ -135,6 +135,6 @@ def write_cjk_profile_outputs(
     output_locales: set[str],
 ) -> None:
     for output_locale in output_locales:
-        for path in pipeline._cjk_stage_expected_paths(output_locale):
+        for path in pipeline.session.cjk_paths(output_locale):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"font")

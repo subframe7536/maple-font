@@ -24,7 +24,6 @@ from scripts.config.normalize import (
     parse_scale_factor,
     serialize_codepoint_alias,
 )
-from scripts.font_ops.names import INSTANCE_WEIGHT_MAPPING  # noqa: F401
 from scripts.font_ops.nerd_font import NerdFontVariant
 
 if TYPE_CHECKING:

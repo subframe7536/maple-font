@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import stat
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -67,7 +68,11 @@ def relative_cache_path(root: Path, path: Path) -> str:
 
 
 def output_snapshot(root: Path, stage: str, paths: list[Path]) -> dict[str, object]:
-    files = {relative_cache_path(root, path): path.stat().st_mtime_ns for path in paths}
+    resolved_root = root.resolve()
+    files = {
+        path.resolve().relative_to(resolved_root).as_posix(): path.stat().st_mtime_ns
+        for path in paths
+    }
     logger.debug("Cache stage: stage=%s, files=%s", stage, len(files))
     return {"files": files}
 
@@ -124,15 +129,25 @@ def validated_stage_record(
     if not isinstance(files, dict) or not all(isinstance(item, str) for item in files):
         logger.info("Cache miss: stage=%s, reason=invalid-record", stage)
         return None
-    expected = {relative_cache_path(root, path) for path in expected_paths}
-    if expected != set(files):
+    resolved_root = root.resolve()
+    expected = {
+        path.resolve().relative_to(resolved_root).as_posix(): path
+        for path in expected_paths
+    }
+    if expected.keys() != files.keys():
         logger.info("Cache miss: stage=%s, reason=missing-output", stage)
         return None
-    if any(not path.is_file() or path.stat().st_size == 0 for path in expected_paths):
-        logger.info("Cache miss: stage=%s, reason=missing-output", stage)
-        return None
-    if snapshot != output_snapshot(root, stage, expected_paths):
-        logger.info("Cache miss: stage=%s, reason=output-time-changed", stage)
-        return None
+    for name, path in expected.items():
+        try:
+            info = path.stat()
+        except (FileNotFoundError, NotADirectoryError):
+            logger.info("Cache miss: stage=%s, reason=missing-output", stage)
+            return None
+        if not stat.S_ISREG(info.st_mode) or info.st_size == 0:
+            logger.info("Cache miss: stage=%s, reason=missing-output", stage)
+            return None
+        if info.st_mtime_ns != files[name]:
+            logger.info("Cache miss: stage=%s, reason=output-time-changed", stage)
+            return None
     logger.info("Cache hit: stage=%s", stage)
     return deepcopy(stage_record)

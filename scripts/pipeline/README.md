@@ -4,6 +4,13 @@
 
 Read this document with [`scripts/README.md`](../README.md), which defines package ownership and output layout. Follow [`scripts/maintenance.md`](../maintenance.md) for source, generated-file, CJK, and release procedures.
 
+## Reading the pipeline
+
+1. [`plan.py`](plan.py) lists requested stages and dependency edges. For example, WOFF2 needs TTF.
+2. [`session.py`](session.py) walks those edges until it finds a cache hit. `ExecutionPlan` carries the remaining base formats, AutoHint decision, runtime paths and reused stage names. A WOFF2 hit can skip TTF entirely.
+3. [`stages/base.py`](stages/base.py) selects cached raw files before source preparation and restores them once the workspace is ready. [`stages/derived.py`](stages/derived.py) and [`stages/cjk.py`](stages/cjk.py) consume the same scheduling decisions.
+4. For a cache miss, inspect [`cache/inputs.py`](cache/inputs.py) for shared source inputs, [`cache/identity.py`](cache/identity.py) for stage-specific keys and [`cache/manifest.py`](cache/manifest.py) for file validation. [`cache/tracker.py`](cache/tracker.py) records invalidations and completed outputs.
+
 ## Entry points and state
 
 `main(args, version)` parses CLI arguments, resolves `ResolvedConfig`, creates a `BuildRuntimeContext`, and handles `--dry` before constructing a `BuildPlan`. For a normal build it constructs `MapleBuildPipeline` and calls `build()`.
@@ -28,24 +35,25 @@ flowchart TD
     DRY -->|no| PLAN["construct BuildPlan"]
     PLAN --> ROOT["prepare output root"]
     ROOT --> CONFIG["write build-config.json"]
-    CONFIG --> SOURCES["prepare Designspace/UFO sources"]
+    CONFIG --> SCHEDULE["schedule cache misses"]
+    SCHEDULE --> SOURCES["prepare Designspace/UFO sources if needed"]
     SOURCES --> COMPILE["compile needed gftools recipes"]
     COMPILE --> BASE["post-process Variable/TTF/OTF"]
     BASE --> DERIVED["AutoHint and WOFF2"]
     DERIVED --> NF["Nerd Font stage"]
     NF --> CJK["CJK profile stages"]
-    CJK --> QA{"--qa?"}
-    QA -->|yes| REPORT["write fonts/report.md"]
-    QA -->|no| CLEAN["clean fonts/temp in finally"]
-    REPORT --> CLEAN
+    CJK --> CLEAN["save intermediates and clean fonts/temp"]
     CLEAN --> RECORD["write config and cache after success"]
     RECORD --> ARCHIVE{"--archive?"}
-    ARCHIVE -->|yes| ZIP["archive existing output directories"]
-    ARCHIVE -->|no| DONE["finish"]
-    ZIP --> DONE
+    ARCHIVE -->|yes| ZIP["archive selected files"]
+    ARCHIVE -->|no| QA{"--qa?"}
+    ZIP --> QA
+    QA -->|yes| REPORT["write fonts/report.md"]
+    QA -->|no| DONE["finish"]
+    REPORT --> DONE
 ```
 
-The normal pipeline creates one shared executor for preparation, compilation, post-processing, derived stages, and QA. Temporary compiler workspaces (`fonts/temp/fontmake/`) and unrequested internal upstream directories (`fonts/temp/internal/...`) are cleaned up in `finally`, including on the failure path.
+Preparation, compilation, post-processing and derived stages share an executor. Temporary workspaces under `fonts/temp/` are cleaned in `finally`, including on failure. QA runs after the executor closes.
 
 ## BuildPlan decisions
 
@@ -73,9 +81,9 @@ The normal pipeline creates one shared executor for preparation, compilation, po
 
 AutoHint consumes static TTFs (from `fonts/TTF/` or `fonts/temp/internal/TTF/`) and writes `fonts/TTF-AutoHint/` (or `fonts/temp/internal/TTF-AutoHint/`). Its `build_mono_autohint()` defaults keep Windows compatibility enabled and set `fallback_scaling: true` so unclassified fallback glyphs do not reference unallocated blue-zone control values; explicit `ttfautohint_param` options take precedence. Final static CJK auto-hinting (`--cjk-hinted`, via `autohint_static_font_job()`) keeps its separate defaults (`no_info: true` plus `ttfautohint_param`). WOFF2 conversion reads static TTFs and writes `fonts/Woff2/`. `qa.py` validates Variable fonts against FontBakery's Google Fonts profile (excluding `family/win_ascent_and_descent`) and emits `fonts/report.md`.
 
-### CJK stages (`cjk_outputs.py`)
+### CJK stages (`stages/cjk.py`, `cjk/static.py`, `cjk/variable.py`)
 
-`BuildPlan.cjk_stage_targets` records separate locale/profile stages such as `cn-static`, `nf-cn-static`, `cn-variable`, and `nf-cn-variable`. Static output goes to `fonts/<LOCALE>/` or a variant directory such as `fonts/NF-<LOCALE>/`, `fonts/NFMono-<LOCALE>/`, or `fonts/NFPropo-<LOCALE>/`; variable output uses the matching `Variable-*` directory. A CJK cache miss invalidates only the selected stage record before rebuilding, leaving unrelated locale and profile records intact. Release jobs publish the default NF profile only; Mono and Propo CJK/VF outputs are supported for custom builds but are not release targets.
+`BuildPlan.cjk_targets` maps stage names such as `cn-static` and `nf-cn-static` to their locale, output directory label and Nerd Font selection. The scheduler, cache and builders share this mapping. Profiles for a locale stay adjacent so they can share one base build. Static output goes to `fonts/<LOCALE>/` or a variant directory such as `fonts/NF-<LOCALE>/`, `fonts/NFMono-<LOCALE>/`, or `fonts/NFPropo-<LOCALE>/`; variable output uses the matching `Variable-*` directory. Release jobs publish the default NF profile only.
 
 ## Cache lifecycle and failure state
 
@@ -85,7 +93,7 @@ Each requested stage is validated after its task log section starts, then report
 
 With `--no-cache`, existing public output directories are cleared before the build. In all builds, `fonts/temp/` (including `fonts/temp/internal/...` and `fonts/temp/fontmake/`) is cleaned in `finally`.
 
-`build-config.json` is written before work starts and rewritten by successful finalization. `build-cache.json` is written only by successful `write_build_record()`. If compilation or a later stage fails, `build-config.json` can reflect the failed run while invalidated stage records stay absent from `build-cache.json`.
+`build-config.json` is written before work starts and rewritten by successful finalization. The tracker persists invalidations before rebuilding. `write_build_record()` records successful outputs before archiving and QA. A failed compilation can leave the attempted configuration on disk with the invalidated stages absent from `build-cache.json`.
 
 Stage identities record the related resolved configuration, target styles, regular and italic Designspace/UFO files, generated feature files and includes, relevant transform/compiler module sources, key tool versions (`fonttools`, `ufo2ft`, `gftools`, `fontmake`, `ttfautohint`), Nerd Font/CJK base assets, and upstream stage identities. `qa` is excluded from build artifact cache identities so `--qa` validates cached Variable artifacts without triggering recompilation.
 
@@ -101,4 +109,6 @@ The scheduler walks `BuildPlan.dependencies` from requested outputs and stops at
 
 The manifest stores shared inputs once under `base`, using the same resolved configuration as `build-config.json`. Stage records store local options, dependency keys and output paths mapped to modification times in nanoseconds. UFO directories track entry counts, latest timestamps and the sum of modification times. Use `--no-cache` after restoring files with preserved timestamps. An incompatible manifest is discarded as a whole. There is no manual cache version.
 
-The default compiler runs a private gftools Builder recipe per source and shares each interpolated UFO between TTF and OTF when both formats need compilation. Combined static Ninja graphs split the worker budget remaining after variable jobs, with at least one worker per active graph. The outer executor limits concurrent graphs. Single-format jobs use one Ninja worker. Variable jobs retain all named instances.
+For a downstream-only request such as WOFF2, the scheduler first validates the public TTF files. On a hit it reads them in place without adding them to the archive. Otherwise it restores or builds TTF under `fonts/temp/internal/` and preserves any public record for a different style selection.
+
+The default compiler runs a private gftools Builder recipe per source and shares each interpolated UFO between TTF and OTF when both formats need compilation. Each variable graph uses one worker and retains all named instances. Static Ninja graphs split the remaining worker budget even for a single requested format, with at least one worker per active graph. The outer executor limits concurrent graphs.

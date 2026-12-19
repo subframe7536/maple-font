@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.pipeline.artifacts import tree_times
 from scripts.pipeline.cache import stage_identity
+from scripts.pipeline.cache.inputs import tree_times
 from scripts.utils.hashing import (
     hash_bytes,
     hash_directory,
@@ -115,10 +115,15 @@ class HashingTest(unittest.TestCase):
     def test_tree_times_detect_changes_to_older_children(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            child = root / "A.glif"
+            child = root / "glyphs" / "A.glif"
+            child.parent.mkdir()
             child.touch()
             os.utime(child, (1000000000, 1000000000))
             first = tree_times(root)
+            times = [p.stat().st_mtime_ns for p in (root, child.parent, child)]
+            self.assertEqual(
+                first, {"count": 3, "latest_ns": max(times), "total_ns": sum(times)}
+            )
             os.utime(child, (1000000010, 1000000010))
             self.assertNotEqual(first, tree_times(root))
 

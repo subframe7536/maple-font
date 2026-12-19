@@ -8,8 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from scripts.config.base import INSTANCE_WEIGHT_MAPPING
 from scripts.font_ops.conversion import convert_to_web
+from scripts.font_ops.names import INSTANCE_WEIGHT_MAPPING
 from scripts.pipeline import main as build_main
 from scripts.utils.files import join_path
 from scripts.utils.logging import logger

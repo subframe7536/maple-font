@@ -20,7 +20,7 @@ from glyphsLib.classes import (
 )
 from ufo2ft.filters import loadFilterFromString
 
-from scripts.config.base import INSTANCE_WEIGHT_MAPPING, ResolvedConfig
+from scripts.config.base import ResolvedConfig
 from scripts.feature.apply import apply_binary_features
 from scripts.font_ops.designspace import (
     SourceStyle,
@@ -28,7 +28,10 @@ from scripts.font_ops.designspace import (
     prepare_designspace_source,
 )
 from scripts.font_ops.fonttools import instantiate_variable_font, load_font
-from scripts.font_ops.names import ensure_variable_instance_names
+from scripts.font_ops.names import (
+    INSTANCE_WEIGHT_MAPPING,
+    ensure_variable_instance_names,
+)
 from scripts.font_ops.opentype import (
     add_ital_axis_to_stat,
     add_weight_axis_values_to_stat,

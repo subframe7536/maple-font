@@ -67,7 +67,7 @@ flowchart LR
 
 | Module                    | Responsibility                                                                                                                        |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `config.py`               | Typed CJK configuration, Unicode presets, JSON parsing, strict validation, config-file loading, and stable serialization.            |
+| `config/models.py`, `config/parser.py` | Typed CJK configuration, Unicode presets, JSON parsing, validation and serialization. |
 | `cli.py`                  | CJK CLI arguments and direct-CLI overrides.                                                                                            |
 | `masters.py`              | Unicode override, axis parsing, source master validation, and stable master ordering.                                                 |
 | `paths.py`                | Locale validation plus derived output, naming, temporary, and config-relative paths.                                                  |
@@ -75,14 +75,15 @@ flowchart LR
 | `source.py`               | Source validation, subsetting, outline/metric transforms, CFF2 conversion, and source-master preparation.                             |
 | `instances.py`            | Variable, master, italic, and static instance jobs; worker font cache; and weight-instance mapping.                                    |
 | `postprocess.py`          | Variable/static naming, table cleanup, metric finalization, and Name ID management.                                                    |
-| `builder.py`              | Standalone CJK build orchestration, executor lifecycle, output hashes, and archives.                                                  |
+| `builder/runner.py` | Standalone CJK build orchestration, executor lifecycle, output hashes and archives. |
+| `builder/static.py` | Map feature weights onto variable bases and submit static instance jobs for the selected styles. |
 | `assets.py`               | Verified local/remote static and variable base archive installation.                                                                   |
 | `resolver.py`             | Main-build fallback order: cached static base, installed archive, variable base, then source rebuild.                                  |
 | `outlines.py`             | Glyph command replay, compatibility checks, and CFF/CFF2-to-glyf conversion.                                                          |
 | `variable.py`             | Variable-font loading, master merging, `gvar` construction, italic transforms, and table cleanup.                                     |
 | `cache.py`                | Static-directory and variable-file digest creation, archive validation, and cache checks for standalone CJK assets.                 |
 | `static.py`               | Main-build CJK static naming, metrics, metadata, feature application, and width processing.                                           |
-| `pipeline/cjk_outputs.py` | Merge CJK bases with Maple and Nerd Font outputs and publish final stages.                                                            |
+| `pipeline/stages/cjk.py`, `pipeline/cjk/` | Select missing profiles and merge CJK bases with Maple and Nerd Font outputs. |
 | `config/runtime.py`       | Resolved paths, immutable runtime choices, and mutable upstream-output flags for the main build.                                      |
 | `task/cjk.py`             | Register `task.py cjk` and dispatch preset, JSON, or direct-CLI builds.                                                               |
 

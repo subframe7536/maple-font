@@ -7,6 +7,7 @@ from scripts.cjk.builder.runner import (
     CJKBuilder,
     create_font_executor,
 )
+from scripts.cjk.builder.static import build_static_fonts
 from scripts.cjk.cache import write_static_hash
 
 if TYPE_CHECKING:
@@ -29,11 +30,9 @@ def instantiate_cjk_static_from_variable(
     process_pool = executor or create_font_executor(
         getattr(font_config, "pool_size", 4)
     )
-    builder = CJKBuilder(config, font_config, process_pool)
     try:
-        static_dir = builder._build_static_fonts(
-            (config.output.regular_variable, config.output.italic_variable),
-            required_styles,
+        static_dir = build_static_fonts(
+            config, font_config, process_pool, required_styles
         )
         write_static_hash(config, static_dir)
         return static_dir

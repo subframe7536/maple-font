@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -58,7 +59,7 @@ class RawCacheAndCleanupTest(unittest.TestCase):
             pipeline = MapleBuildPipeline(
                 _make_config(), make_runtime_context(Path(tmp))
             )
-            base = pipeline._cache_tracker.current_build_identity()
+            base = pipeline.cache.current_build_identity()
             raw = compilation_identity(base)
             instances = compilation_identity(base, instances=True)
             updated = {
@@ -103,12 +104,16 @@ class RawCacheAndCleanupTest(unittest.TestCase):
                 )
 
             def fake_compile(fm_ctx, _formats, *_args, **_kwargs):
-                for style in ("regular", "italic"):
-                    (fm_ctx.raw_variable_dir / f"{style}.ttf").write_bytes(b"raw-vf")
-                for style in ("Regular", "Bold", "Italic", "BoldItalic"):
-                    (fm_ctx.raw_ttf_dir / f"MapleMono-{style}.ttf").write_bytes(
-                        b"raw-ttf"
-                    )
+                if "variable" in _formats:
+                    for style in ("regular", "italic"):
+                        (fm_ctx.raw_variable_dir / f"{style}.ttf").write_bytes(
+                            b"raw-vf"
+                        )
+                if "ttf" in _formats:
+                    for style in ("Regular", "Bold", "Italic", "BoldItalic"):
+                        (fm_ctx.raw_ttf_dir / f"MapleMono-{style}.ttf").write_bytes(
+                            b"raw-ttf"
+                        )
                 return "gftools-raw-recipe"
 
             def fake_var(cfg, ctx, _fm_ctx, _exec):
@@ -137,19 +142,19 @@ class RawCacheAndCleanupTest(unittest.TestCase):
 
             with (
                 patch(
-                    "scripts.pipeline.stage_runners.prepare_fontmake_sources",
+                    "scripts.pipeline.stages.base.prepare_fontmake_sources",
                     side_effect=fake_prepare,
                 ) as prepare_mock,
                 patch(
-                    "scripts.pipeline.stage_runners.compile_fontmake_formats",
+                    "scripts.pipeline.stages.base.compile_fontmake_formats",
                     side_effect=fake_compile,
                 ) as compile_mock,
                 patch(
-                    "scripts.pipeline.stage_runners.build_variable_fonts",
+                    "scripts.pipeline.stages.base.build_variable_fonts",
                     side_effect=fake_var,
                 ),
                 patch(
-                    "scripts.pipeline.stage_runners.build_static_fonts",
+                    "scripts.pipeline.stages.base.build_static_fonts",
                     side_effect=fake_static,
                 ),
             ):
@@ -174,6 +179,18 @@ class RawCacheAndCleanupTest(unittest.TestCase):
                     ["MapleMonoDebug-Italic.ttf", "MapleMonoDebug-Regular.ttf"],
                 )
 
+                # A mixed hit must restore each cached TTF once, after preparation.
+                (cache_dir / "raw-variable" / "regular.ttf").unlink()
+                with patch("shutil.copyfile", wraps=shutil.copyfile) as copy:
+                    MapleBuildPipeline(normal_cfg, normal_ctx).build()
+                self.assertEqual(compile_mock.call_args.args[1], ("variable",))
+                restored = [
+                    call
+                    for call in copy.call_args_list
+                    if Path(call.args[0]).parent == cache_dir / "raw-ttf"
+                ]
+                self.assertEqual(len(restored), 4)
+
     def test_cleanup_flag_removes_intermediate_cache_dir(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -184,15 +201,9 @@ class RawCacheAndCleanupTest(unittest.TestCase):
             (cache_dir / "raw-variable" / "dummy.ttf").write_bytes(b"x")
 
             with (
-                patch(
-                    "scripts.pipeline.orchestrator.MapleBuildPipeline._build_base_outputs"
-                ),
-                patch(
-                    "scripts.pipeline.orchestrator.MapleBuildPipeline._build_derived_outputs"
-                ),
-                patch(
-                    "scripts.pipeline.orchestrator.MapleBuildPipeline._build_cjk_outputs"
-                ),
+                patch("scripts.pipeline.orchestrator.build_base_stage"),
+                patch("scripts.pipeline.orchestrator.build_derived_stage"),
+                patch("scripts.pipeline.orchestrator.build_cjk_stage"),
                 patch(
                     "scripts.pipeline.orchestrator.MapleBuildPipeline.write_build_record"
                 ),

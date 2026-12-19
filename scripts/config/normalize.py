@@ -241,3 +241,15 @@ def normalize_cjk_locale_list(value: Any) -> list[BuiltinCJKLocaleId]:
         if locale not in normalized:
             normalized.append(locale)
     return normalized
+
+
+def require_bool(value: Any, field: str) -> bool:
+    if not isinstance(value, bool):
+        raise ValueError(f"{field} must be a boolean")
+    return value
+
+
+def require_string_list(value: Any, field: str) -> list[str]:
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise ValueError(f"{field} must be an array of strings")
+    return list(value)

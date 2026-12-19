@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
@@ -11,6 +11,13 @@ if TYPE_CHECKING:
     )
 
 BaseCompileFormat = Literal["variable", "ttf", "otf"]
+
+
+@dataclass(frozen=True)
+class CJKTarget:
+    entry: ResolvedCJKBuildEntry
+    output_locale: str
+    include_nf: bool
 
 
 @dataclass(frozen=True)
@@ -31,6 +38,7 @@ class BuildPlan:
     expose_ttf: bool = False
     expose_ttf_autohint: bool = False
     expose_otf: bool = False
+    cjk_targets: dict[str, CJKTarget] = field(default_factory=dict)
 
     @classmethod
     def from_config(cls, config: ResolvedConfig) -> BuildPlan:
@@ -85,40 +93,13 @@ class BuildPlan:
             expose_ttf=expose_ttf,
             expose_ttf_autohint=expose_ttf_autohint,
             expose_otf=expose_otf,
+            cjk_targets=_cjk_targets(config, cjk_entries),
         )
-
-    def cjk_stage_targets(
-        self,
-        config: ResolvedConfig,
-    ) -> list[tuple[str, ResolvedCJKBuildEntry, str]]:
-        if not self.cjk_mode:
-            return []
-
-        targets: list[tuple[str, ResolvedCJKBuildEntry, str]] = []
-        nf_available = (
-            config.nerd_font.enable
-            if self.cjk_mode == "variable"
-            else self.build_nerd_font
-        )
-        for entry in config.get_selected_cjk_entries():
-            include_nf = nf_available and entry.common_options.with_nerd_font
-            output_locales: list[str] = []
-            if include_nf:
-                output_locales.append(
-                    config.get_nf_variant().cjk_directory_name(entry.locale_name)
-                )
-            if not include_nf or config.use_cjk_both:
-                output_locales.append(entry.locale_name)
-            for output_locale in output_locales:
-                stage = f"{output_locale.lower()}-{self.cjk_mode}"
-                targets.append((stage, entry, output_locale))
-        return targets
 
     def dependencies(
         self,
         config: ResolvedConfig,
         stage: str,
-        targets: list[tuple[str, ResolvedCJKBuildEntry, str]] | None = None,
     ) -> tuple[str, ...]:
         static = "ttf-autohint" if config.use_hinted else "ttf"
         if stage in {"ttf-autohint", "woff2"}:
@@ -131,22 +112,16 @@ class BuildPlan:
                 if config.nerd_font.uses_font_patcher()
                 else ("variable",)
             )
-        for name, _, locale in (
-            targets if targets is not None else self.cjk_stage_targets(config)
-        ):
-            if name == stage:
-                nf = locale.startswith(f"{config.get_nf_variant().directory_name}-")
-                if self.cjk_mode == "static":
-                    return ("nf" if nf else static,)
-                if nf and config.nerd_font.uses_font_patcher():
-                    return (
-                        "variable",
-                        static if self.build_nerd_font_variable else "nf",
-                    )
-                return ("variable",)
-        return ()
+        target = self.cjk_targets.get(stage)
+        if target is None:
+            return ()
+        if self.cjk_mode == "static":
+            return ("nf" if target.include_nf else static,)
+        if target.include_nf and config.nerd_font.uses_font_patcher():
+            return ("variable", static if self.build_nerd_font_variable else "nf")
+        return ("variable",)
 
-    def requested_stages(self, config: ResolvedConfig) -> list[str]:
+    def requested_stages(self) -> list[str]:
         stages: list[str] = []
         if self.expose_variable:
             stages.append("variable")
@@ -162,10 +137,27 @@ class BuildPlan:
             stages.append("nf")
         if self.build_nerd_font_variable:
             stages.append("nf-variable")
-        stages.extend(
-            stage for stage, _entry, _locale in self.cjk_stage_targets(config)
-        )
+        stages.extend(self.cjk_targets)
         return stages
 
 
-__all__ = ["BaseCompileFormat", "BuildPlan"]
+def _cjk_targets(
+    config: ResolvedConfig, entries: list[ResolvedCJKBuildEntry]
+) -> dict[str, CJKTarget]:
+    mode = config.cjk_output_format
+    nf_available = config.nerd_font.enable and (
+        mode == "variable" or not config.nerd_font.variable
+    )
+    targets: dict[str, CJKTarget] = {}
+    for entry in entries:
+        locale = entry.locale_name
+        include_nf = nf_available and entry.common_options.with_nerd_font
+        if include_nf:
+            nf_locale = config.get_nf_variant().cjk_directory_name(locale)
+            targets[f"{nf_locale.lower()}-{mode}"] = CJKTarget(entry, nf_locale, True)
+        if not include_nf or config.use_cjk_both:
+            targets[f"{locale.lower()}-{mode}"] = CJKTarget(entry, locale, False)
+    return targets
+
+
+__all__ = ["BaseCompileFormat", "BuildPlan", "CJKTarget"]

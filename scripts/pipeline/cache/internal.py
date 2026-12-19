@@ -108,39 +108,38 @@ def _matches_raw_key(
     )
 
 
-def restore_internal_dir(
+def cached_raw_paths(
     tracker: StageCacheTracker,
     stage: str,
-    target_dir: Path,
     *,
     required_styles: list[str] | None = None,
-) -> bool:
-    """Restore cached intermediate files into target_dir, supporting style subsets."""
+) -> list[Path]:
+    """Select validated raw files before source preparation resets the workspace."""
     root = internal_stage_root(tracker, stage)
     if not tracker.should_use_cache or not root.is_dir():
-        return False
+        return []
     record = read_cache_record(root)
     if not record or record["base"] != _internal_base(tracker, stage):
-        return False
+        return []
     stage_record = record["stages"].get(stage)
     if not isinstance(stage_record, dict):
-        return False
+        return []
     files = stage_record.get("snapshot", {}).get("files")
     if not isinstance(files, dict) or not files:
-        return False
+        return []
     if not _matches_raw_key(
         stage_record.get("key"),
         tracker.stage_cache_identity(stage),
         stage,
         required_styles,
     ):
-        return False
+        return []
 
     cached_files = [root / Path(rel).name for rel in sorted(files)]
     if any(not p.is_file() or p.stat().st_size == 0 for p in cached_files):
-        return False
+        return []
     if stage_record.get("snapshot") != output_snapshot(root, stage, cached_files):
-        return False
+        return []
 
     if required_styles:
         selected: list[Path] = []
@@ -150,13 +149,7 @@ def restore_internal_dir(
                 None,
             )
             if match is None:
-                return False
+                return []
             selected.append(match)
-        to_copy = selected
-    else:
-        to_copy = cached_files
-
-    target_dir.mkdir(parents=True, exist_ok=True)
-    for source in to_copy:
-        shutil.copyfile(source, target_dir / source.name)
-    return True
+        return selected
+    return cached_files

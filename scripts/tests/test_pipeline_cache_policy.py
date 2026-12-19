@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 
 class PipelineCachePolicyTest(unittest.TestCase):
     def test_nested_include_uses_entry_directory(self) -> None:
-        from scripts.pipeline.artifacts import fea_tree_times
+        from scripts.pipeline.cache.inputs import fea_tree_times
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -47,7 +47,8 @@ class PipelineCachePolicyTest(unittest.TestCase):
                 config.behavior.formats = ["otf"]
                 config.cjk.entries = [make_builtin_entry("cn")]
                 pipeline = MapleBuildPipeline(config, make_runtime_context(Path(tmp)))
-                _, hint, context, _ = pipeline._prepare_execution_plan()
+                execution = pipeline.session.schedule()
+                hint, context = execution.build_autohint, execution.context
                 self.assertEqual(hint, hinted)
                 self.assertEqual(
                     context.ttf_base_dir,
@@ -75,11 +76,11 @@ class PipelineCachePolicyTest(unittest.TestCase):
             pipeline = MapleBuildPipeline(config, make_runtime_context(root))
             asset = variable_paths(build)[0]
             asset.write_bytes(b"first")
-            cn = pipeline._stage_cache_identity("cn-variable")
-            jp = pipeline._stage_cache_identity("jp-variable")
+            cn = pipeline.cache.stage_cache_identity("cn-variable")
+            jp = pipeline.cache.stage_cache_identity("jp-variable")
             os.utime(asset, (1000000000, 1000000000))
-            self.assertNotEqual(cn, pipeline._stage_cache_identity("cn-variable"))
-            self.assertEqual(jp, pipeline._stage_cache_identity("jp-variable"))
+            self.assertNotEqual(cn, pipeline.cache.stage_cache_identity("cn-variable"))
+            self.assertEqual(jp, pipeline.cache.stage_cache_identity("jp-variable"))
 
     def test_private_ttf_restored_and_archive_excludes_old_outputs(self) -> None:
         from zipfile import ZipFile
@@ -91,14 +92,14 @@ class PipelineCachePolicyTest(unittest.TestCase):
             config.behavior.formats = ["ttf"]
             config.behavior.debug = True
             pipeline = MapleBuildPipeline(config, context)
-            paths = pipeline._base_stage_expected_paths("ttf")
+            paths = pipeline.session.base_paths("ttf")
             internal = [root / "internal" / path.name for path in paths]
             for path in internal:
                 write_test_font(path)
-            pipeline._cache_tracker.save_internal("ttf", internal)
+            pipeline.cache.save_internal("ttf", internal)
             write_test_font(Path(context.output_ttf) / "old.ttf")
             write_test_font(Path(context.output_otf) / "old.otf")
-            self.assertEqual(pipeline._prepare_execution_plan()[0], ())
+            self.assertEqual(pipeline.session.schedule().base_formats, ())
             self.assertEqual(
                 [p.read_bytes() for p in internal], [p.read_bytes() for p in paths]
             )
@@ -161,8 +162,8 @@ class PipelineCachePolicyTest(unittest.TestCase):
         )
 
         self.assertTrue(font_config.needs_hinted_ttf())
-        self.assertNotIn("ttf", pipeline._requested_cache_stages())
-        self.assertNotIn("ttf-autohint", pipeline._requested_cache_stages())
+        self.assertNotIn("ttf", pipeline.session.requested_stages)
+        self.assertNotIn("ttf-autohint", pipeline.session.requested_stages)
 
     def test_shared_inputs_track_designspace_mtime_but_not_runtime_controls(
         self,
@@ -199,7 +200,7 @@ class PipelineCachePolicyTest(unittest.TestCase):
             font_config.behavior.archive = not font_config.behavior.archive
             font_config.metrics.pool_size += 1
             unchanged = MapleBuildPipeline(font_config, runtime_context)
-            self.assertTrue(unchanged._cache_matches_build())
+            self.assertTrue(unchanged.cache.cache_matches_build())
             before = designspace.stat().st_mtime_ns
 
             designspace.write_text(
@@ -208,7 +209,7 @@ class PipelineCachePolicyTest(unittest.TestCase):
             )
             os.utime(designspace, ns=(before, before + 2_000_000_000))
             changed = MapleBuildPipeline(font_config, runtime_context)
-            self.assertFalse(changed._cache_matches_build())
+            self.assertFalse(changed.cache.cache_matches_build())
 
     def test_base_cache_identity_ignores_hinting_but_downstream_does_not(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -222,32 +223,32 @@ class PipelineCachePolicyTest(unittest.TestCase):
             unhinted_pipeline = MapleBuildPipeline(unhinted, runtime_context)
 
             self.assertEqual(
-                hinted_pipeline._stage_cache_identity("variable"),
-                unhinted_pipeline._stage_cache_identity("variable"),
+                hinted_pipeline.cache.stage_cache_identity("variable"),
+                unhinted_pipeline.cache.stage_cache_identity("variable"),
             )
             self.assertEqual(
-                hinted_pipeline._stage_cache_identity("ttf"),
-                unhinted_pipeline._stage_cache_identity("ttf"),
+                hinted_pipeline.cache.stage_cache_identity("ttf"),
+                unhinted_pipeline.cache.stage_cache_identity("ttf"),
             )
             self.assertEqual(
-                hinted_pipeline._stage_cache_identity("ttf-autohint"),
-                unhinted_pipeline._stage_cache_identity("ttf-autohint"),
+                hinted_pipeline.cache.stage_cache_identity("ttf-autohint"),
+                unhinted_pipeline.cache.stage_cache_identity("ttf-autohint"),
             )
             self.assertNotEqual(
-                hinted_pipeline._stage_cache_identity("nf"),
-                unhinted_pipeline._stage_cache_identity("nf"),
+                hinted_pipeline.cache.stage_cache_identity("nf"),
+                unhinted_pipeline.cache.stage_cache_identity("nf"),
             )
 
             custom_param = make_font_config()
             custom_param.metrics.ttfautohint_param = {"Regular": "-f -W"}
             custom_pipeline = MapleBuildPipeline(custom_param, runtime_context)
             self.assertEqual(
-                hinted_pipeline._stage_cache_identity("ttf"),
-                custom_pipeline._stage_cache_identity("ttf"),
+                hinted_pipeline.cache.stage_cache_identity("ttf"),
+                custom_pipeline.cache.stage_cache_identity("ttf"),
             )
             self.assertNotEqual(
-                hinted_pipeline._stage_cache_identity("ttf-autohint"),
-                custom_pipeline._stage_cache_identity("ttf-autohint"),
+                hinted_pipeline.cache.stage_cache_identity("ttf-autohint"),
+                custom_pipeline.cache.stage_cache_identity("ttf-autohint"),
             )
 
     def test_cache_record_excludes_archive_outputs(self) -> None:
@@ -264,9 +265,9 @@ class PipelineCachePolicyTest(unittest.TestCase):
             (archive_dir / "release.zip").write_bytes(b"archive")
 
             pipeline = MapleBuildPipeline(font_config, runtime_context)
-            pipeline._mark_stage_rebuilt(
+            pipeline.cache.mark_stage_rebuilt(
                 "variable",
-                pipeline._base_stage_expected_paths("variable"),
+                pipeline.session.base_paths("variable"),
             )
             pipeline.write_build_record()
 
@@ -318,7 +319,7 @@ class PipelineCachePolicyTest(unittest.TestCase):
                 path.write_bytes(b"untracked")
 
             pipeline = MapleBuildPipeline(config, runtime)
-            cache = pipeline._cache_tracker
+            cache = pipeline.cache
             with patch("scripts.pipeline.cjk.variable.build_cjk_fonts") as generate:
                 ensure_cjk_variable_fonts(entry, config, "", cache=cache)
                 generate.assert_called_once()
@@ -340,7 +341,7 @@ class PipelineCachePolicyTest(unittest.TestCase):
                 set(record["stages"]), {"jp-variable-base", "jp-static-base"}
             )
 
-            cache = MapleBuildPipeline(config, runtime)._cache_tracker
+            cache = MapleBuildPipeline(config, runtime).cache
             self.assertTrue(cache.cjk_base(entry))
             self.assertEqual(
                 CJKBaseResolver(runtime, config, cache=cache)
@@ -374,11 +375,11 @@ class PipelineCachePolicyTest(unittest.TestCase):
             source_marker.write_bytes(b"source-cache")
             font_config.behavior.debug = True
             pipeline = MapleBuildPipeline(font_config, runtime_context)
-            for final_output in pipeline._cjk_stage_expected_paths("JP"):
+            for final_output in pipeline.session.cjk_paths("JP"):
                 write_test_font(final_output)
-            pipeline._mark_stage_rebuilt(
+            pipeline.cache.mark_stage_rebuilt(
                 "jp-static",
-                pipeline._cjk_stage_expected_paths("JP"),
+                pipeline.session.cjk_paths("JP"),
             )
             pipeline.write_build_record()
 
@@ -412,11 +413,11 @@ class PipelineCachePolicyTest(unittest.TestCase):
             var_config.behavior.debug = True
             var_config.behavior.formats = ["variable"]
             var_pipeline = MapleBuildPipeline(var_config, runtime_context)
-            for path in var_pipeline._base_stage_expected_paths("variable"):
+            for path in var_pipeline.session.base_paths("variable"):
                 write_test_font(path)
-            var_pipeline._mark_stage_rebuilt(
+            var_pipeline.cache.mark_stage_rebuilt(
                 "variable",
-                var_pipeline._base_stage_expected_paths("variable"),
+                var_pipeline.session.base_paths("variable"),
             )
             var_pipeline.write_build_record()
 
@@ -426,12 +427,12 @@ class PipelineCachePolicyTest(unittest.TestCase):
             ttf_config.behavior.debug = True
             ttf_config.behavior.formats = ["ttf"]
             ttf_pipeline = MapleBuildPipeline(ttf_config, runtime_context)
-            ttf_pipeline._cache_matches_build()
-            for path in ttf_pipeline._base_stage_expected_paths("ttf"):
+            ttf_pipeline.cache.cache_matches_build()
+            for path in ttf_pipeline.session.base_paths("ttf"):
                 write_test_font(path)
-            ttf_pipeline._mark_stage_rebuilt(
+            ttf_pipeline.cache.mark_stage_rebuilt(
                 "ttf",
-                ttf_pipeline._base_stage_expected_paths("ttf"),
+                ttf_pipeline.session.base_paths("ttf"),
             )
             ttf_pipeline.write_build_record()
 
@@ -441,7 +442,7 @@ class PipelineCachePolicyTest(unittest.TestCase):
             both_config.behavior.debug = True
             both_config.behavior.formats = ["variable", "ttf"]
             both_pipeline = MapleBuildPipeline(both_config, runtime_context)
-            self.assertEqual(both_pipeline._prepare_execution_plan()[0], ())
+            self.assertEqual(both_pipeline.session.schedule().base_formats, ())
             data = json.loads(
                 (Path(runtime_context.output_root) / "build-cache.json").read_text()
             )
@@ -450,7 +451,7 @@ class PipelineCachePolicyTest(unittest.TestCase):
             both_config.feature.width = "slim"
             changed = MapleBuildPipeline(both_config, runtime_context)
             changed.write_build_config()
-            self.assertFalse(changed._cache_matches_build())
+            self.assertFalse(changed.cache.cache_matches_build())
 
     def test_internal_woff2_cache_hit_skips_unexposed_ttf_rebuild(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -462,21 +463,50 @@ class PipelineCachePolicyTest(unittest.TestCase):
             font_config.behavior.cache = True
             font_config.behavior.formats = ["woff2"]
             first_pipeline = MapleBuildPipeline(font_config, runtime_context)
-            for path in first_pipeline._base_stage_expected_paths("woff2"):
+            for path in first_pipeline.session.base_paths("woff2"):
                 write_test_font(path)
-            first_pipeline._mark_stage_rebuilt(
+            first_pipeline.cache.mark_stage_rebuilt(
                 "woff2",
-                first_pipeline._base_stage_expected_paths("woff2"),
+                first_pipeline.session.base_paths("woff2"),
             )
             first_pipeline.write_build_record()
 
             second_pipeline = MapleBuildPipeline(font_config, runtime_context)
-            base_formats, build_autohint, _ctx, reused = (
-                second_pipeline._prepare_execution_plan()
+            execution = second_pipeline.session.schedule()
+            self.assertEqual(execution.base_formats, ())
+            self.assertFalse(execution.build_autohint)
+            self.assertIn("woff2", execution.reused)
+
+    def test_woff2_reuses_public_ttf_without_republishing_it(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = make_runtime_context(Path(tmp))
+            config = make_font_config()
+            config.behavior.formats = ["ttf"]
+            config.behavior.least_styles = True
+            first = MapleBuildPipeline(config, runtime)
+            paths = first.session.base_paths("ttf")
+            for path in paths:
+                write_test_font(path)
+            first.cache.mark_stage_rebuilt("ttf", paths)
+            first.write_build_record()
+
+            config.behavior.formats = ["woff2"]
+            second = MapleBuildPipeline(config, runtime)
+            execution = second.session.schedule()
+            self.assertEqual(execution.base_formats, ())
+            self.assertIn("ttf", execution.reused)
+            self.assertEqual(execution.context.output_ttf, runtime.output_ttf)
+            self.assertEqual(second.session.requested_stages, ["woff2"])
+
+            # A different style selection needs private intermediates, but the
+            # original public files and their manifest are still valid.
+            config.behavior.least_styles = False
+            third = MapleBuildPipeline(config, runtime)
+            self.assertEqual(third.session.schedule().base_formats, ("ttf",))
+            config.behavior.least_styles = True
+            self.assertIn(
+                "ttf", MapleBuildPipeline(config, runtime).session.schedule().reused
             )
-            self.assertEqual(base_formats, ())
-            self.assertFalse(build_autohint)
-            self.assertTrue(reused["woff2"])
 
     def test_unexposed_ttf_stages_into_temp_internal_dir_on_miss(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -488,14 +518,12 @@ class PipelineCachePolicyTest(unittest.TestCase):
             font_config.behavior.cache = True
             font_config.behavior.formats = ["woff2"]
             pipeline = MapleBuildPipeline(font_config, runtime_context)
-            base_formats, build_autohint, stage_ctx, reused = (
-                pipeline._prepare_execution_plan()
-            )
-            self.assertEqual(base_formats, ("ttf",))
-            self.assertFalse(build_autohint)
-            self.assertFalse(reused["woff2"])
+            execution = pipeline.session.schedule()
+            self.assertEqual(execution.base_formats, ("ttf",))
+            self.assertFalse(execution.build_autohint)
+            self.assertNotIn("woff2", execution.reused)
             self.assertEqual(
-                Path(stage_ctx.output_ttf),
+                Path(execution.context.output_ttf),
                 Path(runtime_context.output_dir) / "temp" / "internal" / "TTF",
             )
 
