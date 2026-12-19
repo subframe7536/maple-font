@@ -4,6 +4,7 @@ import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from scripts.pipeline.cache.identity import compilation_identity
 from scripts.pipeline.cache.manifest import (
     output_snapshot,
     read_cache_record,
@@ -17,6 +18,11 @@ if TYPE_CHECKING:
 
 def internal_stage_root(tracker: StageCacheTracker, stage: str) -> Path:
     return Path(tracker.runtime_context.output_root) / ".cache" / stage
+
+
+def _internal_base(tracker: StageCacheTracker, stage: str) -> dict[str, object]:
+    base = tracker.current_build_identity()
+    return compilation_identity(base) if stage.startswith("raw-") else base
 
 
 def save_internal_paths(
@@ -35,7 +41,7 @@ def save_internal_paths(
         "snapshot": output_snapshot(root, stage, copies),
     }
     write_cache_record(
-        root, {"base": tracker.current_build_identity(), "stages": {stage: record}}
+        root, {"base": _internal_base(tracker, stage), "stages": {stage: record}}
     )
 
 
@@ -47,7 +53,7 @@ def restore_internal_paths(
         return False
     copies = [root / path.name for path in paths]
     record = read_cache_record(root)
-    if not record or record["base"] != tracker.current_build_identity():
+    if not record or record["base"] != _internal_base(tracker, stage):
         return False
     if not validated_stage_record(
         root,
@@ -114,7 +120,7 @@ def restore_internal_dir(
     if not tracker.should_use_cache or not root.is_dir():
         return False
     record = read_cache_record(root)
-    if not record or record["base"] != tracker.current_build_identity():
+    if not record or record["base"] != _internal_base(tracker, stage):
         return False
     stage_record = record["stages"].get(stage)
     if not isinstance(stage_record, dict):

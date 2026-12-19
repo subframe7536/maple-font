@@ -7,6 +7,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from scripts.config.base import ResolvedConfig
+from scripts.pipeline.cache.identity import compilation_identity
+from scripts.pipeline.cache.instances import InstanceCache
 from scripts.pipeline.orchestrator import MapleBuildPipeline
 from scripts.tests.pipeline_fixtures import make_runtime_context
 
@@ -28,6 +30,51 @@ def _make_config(*, debug: bool = False, cleanup: bool = False) -> ResolvedConfi
 
 
 class RawCacheAndCleanupTest(unittest.TestCase):
+    def test_instance_cache_retains_subsets_and_rejects_stale_inputs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cache = InstanceCache(root / "instances", {"source": 1})
+            paths = [root / f"instance{i}.ufo.json" for i in range(2)]
+            for path in paths:
+                path.write_bytes(b"test")
+                cache.open("regular", "args").save([path])
+                path.unlink()
+            store = cache.open("regular", "args")
+            for path in paths:
+                self.assertTrue(store.restore(path))
+                self.assertEqual(path.read_bytes(), b"test")
+            self.assertFalse(cache.open("italic", "args").restore(paths[0]))
+            self.assertFalse(cache.open("regular", "new").restore(paths[0]))
+            changed = InstanceCache(cache.root, {"source": 2})
+            self.assertFalse(changed.open("regular", "args").restore(paths[0]))
+            (store.root / paths[0].name).write_bytes(b"")
+            self.assertFalse(store.restore(paths[0]))
+            self.assertTrue(store.restore(paths[1]))
+
+    def test_cache_keys_separate_interpolation_compilation_and_postprocessing(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pipeline = MapleBuildPipeline(
+                _make_config(), make_runtime_context(Path(tmp))
+            )
+            base = pipeline._cache_tracker.current_build_identity()
+            raw = compilation_identity(base)
+            instances = compilation_identity(base, instances=True)
+            updated = {
+                **base,
+                "version_str": "changed",
+                "config": {**raw["config"], "codepoint_alias": {"A": "B"}},
+            }
+            self.assertEqual(raw, compilation_identity(updated))
+            updated["production_names"] = not base["production_names"]
+            self.assertNotEqual(raw, compilation_identity(updated))
+            self.assertEqual(instances, compilation_identity(updated, instances=True))
+            updated["sources"] = {"changed": True}
+            self.assertNotEqual(
+                instances, compilation_identity(updated, instances=True)
+            )
+
     def test_debug_build_reuses_raw_gftools_cache_without_recompiling(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

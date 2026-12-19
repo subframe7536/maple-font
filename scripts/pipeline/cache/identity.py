@@ -25,6 +25,33 @@ if TYPE_CHECKING:
     from scripts.pipeline.plan import BuildPlan
 
 
+def compilation_identity(
+    base: dict[str, Any], *, instances: bool = False
+) -> dict[str, Any]:
+    """Project the shared snapshot onto inputs consumed before post-processing."""
+    excluded = {"version_str", "legacy_thin"}
+    if instances:
+        excluded.add("production_names")
+    inputs = {k: v for k, v in base.items() if k not in excluded}
+    inputs["config"] = {
+        k: v
+        for k, v in base["config"].items()
+        if k not in {"version", "font_version", "codepoint_alias"}
+    }
+    postprocess = {
+        "pipeline/base.py",
+        "font_ops/metadata.py",
+        "font_ops/names.py",
+        "font_ops/opentype.py",
+    }
+    inputs["transforms"] = {
+        k: v
+        for k, v in base["transforms"].items()
+        if k not in postprocess and not (instances and k.startswith("pipeline/compile"))
+    }
+    return inputs
+
+
 def nf_asset_identity(
     font_config: ResolvedConfig,
     runtime_context: BuildRuntimeContext,

@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING
 
 from scripts.font_ops.metrics import read_font_vertical_metric
 from scripts.pipeline.base import build_static_fonts, build_variable_fonts
+from scripts.pipeline.cache.identity import compilation_identity
+from scripts.pipeline.cache.instances import InstanceCache
 from scripts.pipeline.cjk.static import build_cjk_extended_static_outputs
 from scripts.pipeline.cjk.variable import build_cjk_extended_variable_outputs
 from scripts.pipeline.compile import (
@@ -233,6 +235,19 @@ def build_base_stage(
         )
         started_at = log_task(TaskName.GFTOOLS, "Build %s", format_labels)
         if formats_to_compile:
+            instance_cache = None
+            if (
+                pipeline.should_use_cache
+                and not pipeline.font_config.cleanup
+                and not pipeline.font_config.googlefonts
+                and any(fmt != "variable" for fmt in formats_to_compile)
+            ):
+                instance_cache = InstanceCache(
+                    pipeline._cache_tracker.internal_root("instances"),
+                    compilation_identity(
+                        pipeline._cache_tracker.current_build_identity(), instances=True
+                    ),
+                )
             compiler_route = compile_fontmake_formats(
                 fontmake_context,
                 tuple(formats_to_compile),
@@ -241,6 +256,7 @@ def build_base_stage(
                 production_names=pipeline.plan.cjk_mode != "static",
                 worker_budget=pipeline.font_config.pool_size,
                 compiler_route=resolve_config_compiler_route(pipeline.font_config),
+                instance_cache=instance_cache,
             )
             logger.info("Compiler route: %s", compiler_route)
             if pipeline.should_use_cache and not pipeline.font_config.cleanup:

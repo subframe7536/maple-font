@@ -43,6 +43,41 @@ if TYPE_CHECKING:
 
 
 class PipelineFontmakeTest(unittest.TestCase):
+    def test_static_formats_share_one_interpolation_per_source(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            ctx = FontmakeBuildContext(
+                root,
+                root / "variable",
+                root / "ttf",
+                root / "otf",
+                (
+                    PreparedFontmakeSource(
+                        "regular", "sources/MapleMono.designspace", (0, 0)
+                    ),
+                    PreparedFontmakeSource(
+                        "italic", "sources/MapleMono-Italic.designspace", (0, 0)
+                    ),
+                ),
+            )
+            with patch("scripts.pipeline.compile.compile_fontmake_branches") as raw:
+                compile_fontmake_formats(
+                    ctx,
+                    ("variable", "otf", "ttf"),
+                    worker_budget=7,
+                    target_styles=["Regular", "Italic"],
+                )
+            jobs = raw.call_args.args[0]
+            self.assertEqual(
+                [j.label for j in jobs], ["variable", "variable", "ttf+otf", "ttf+otf"]
+            )
+            self.assertEqual([j.ninja_workers for j in jobs], [1, 1, 3, 2])
+            self.assertEqual(jobs[2].otf_target, ctx.raw_otf_dir)
+            self.assertEqual(jobs[2].target, ctx.raw_ttf_dir)
+            with patch("scripts.pipeline.compile.compile_fontmake_branches") as raw:
+                compile_fontmake_formats(ctx, ("otf",), worker_budget=1)
+            self.assertEqual([j.label for j in raw.call_args.args[0]], ["otf", "otf"])
+
     def test_windows_gftools_rules_skip_console_launchers(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             graph = Path(tmp) / "build.ninja"

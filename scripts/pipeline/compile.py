@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from concurrent.futures import Executor
 
     from scripts.config.base import ResolvedConfig
+    from scripts.pipeline.cache.instances import InstanceCache
     from scripts.pipeline.sources import FontmakeBuildContext
 
 CompilerRoute = Literal["gftools-raw-recipe", "gftools-official-provider"]
@@ -45,6 +46,7 @@ def compile_fontmake_formats(
     worker_budget: int | None = None,
     googlefonts: bool = False,
     compiler_route: CompilerRoute | None = None,
+    instance_cache: InstanceCache | None = None,
 ) -> CompilerRoute:
     """Compile all requested formats via the selected compiler route."""
     route = compiler_route or resolve_compiler_route(googlefonts=googlefonts)
@@ -74,6 +76,11 @@ def compile_fontmake_formats(
         style_pattern = "|".join(re.escape(style) for style in target_styles)
         static_interpolate = rf"^.* (?:{style_pattern})$"
 
+    combine_static = "ttf" in build_formats and "otf" in build_formats
+    static_budget = (worker_budget or 1) - (
+        len(context.sources) if "variable" in build_formats else 0
+    )
+    workers, extra = divmod(max(0, static_budget), max(1, len(context.sources)))
     jobs = [
         FontmakeBranchJob(
             designspace_path=Path(source.designspace_path),
@@ -87,11 +94,19 @@ def compile_fontmake_formats(
             ),
             interpolate=False if build_format == "variable" else static_interpolate,
             source_label=source.style,
+            instance_cache=instance_cache if build_format != "variable" else None,
             width_transform=context.width_transform,
             production_names=production_names,
+            otf_target=context.raw_otf_dir
+            if combine_static and build_format == "ttf"
+            else None,
+            ninja_workers=max(1, workers + (index < extra))
+            if combine_static and build_format == "ttf"
+            else 1,
         )
         for build_format in build_formats
-        for source in context.sources
+        if not (combine_static and build_format == "otf")
+        for index, source in enumerate(context.sources)
     ]
     compile_fontmake_branches(jobs, use_processes=True, executor=executor)
     return "gftools-raw-recipe"

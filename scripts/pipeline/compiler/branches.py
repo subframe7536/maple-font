@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -28,6 +28,8 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from concurrent.futures import Executor
 
+    from scripts.pipeline.cache.instances import InstanceCache
+
 
 @dataclass(frozen=True, slots=True)
 class FontmakeBranchJob:
@@ -38,6 +40,13 @@ class FontmakeBranchJob:
     source_label: str = ""
     width_transform: tuple[int, int] | None = None
     production_names: bool = False
+    otf_target: Path | None = None
+    ninja_workers: int = 1
+    instance_cache: InstanceCache | None = None
+
+    @property
+    def label(self) -> str:
+        return "ttf+otf" if self.otf_target is not None else self.output
 
 
 def select_same_drive_workspace(
@@ -76,10 +85,10 @@ def compile_fontmake_branches(
     use_processes: bool = False,
     executor: Executor | None = None,
 ) -> None:
-    """Compile one output format for all prepared sources in parallel."""
+    """Compile independent source branches in parallel."""
     if not jobs:
         return
-    summary = ", ".join(f"{job.output}:{job.source_label or 'default'}" for job in jobs)
+    summary = ", ".join(f"{job.label}:{job.source_label or 'default'}" for job in jobs)
     logger.info("Compile %d gftools branch job(s): %s", len(jobs), summary)
     if executor is not None:
         run_jobs(executor, _compile_fontmake_branch, jobs)
@@ -120,7 +129,7 @@ def _compiler_args(job: FontmakeBranchJob) -> str:
 def _compile_fontmake_branch(job: FontmakeBranchJob) -> None:
     """Minimal fallback: run a per-branch gftools recipe when provider config is absent."""
     set_log_task(job.output)
-    logger.debug("gftools fallback: %s (%s)", job.output, job.source_label)
+    logger.debug("gftools fallback: %s (%s)", job.label, job.source_label)
     workspace = select_same_drive_workspace(
         job.target.parent,
         [job.designspace_path],
@@ -131,14 +140,23 @@ def _compile_fontmake_branch(job: FontmakeBranchJob) -> None:
         document = DesignSpaceDocument.fromfile(job.designspace_path)
         recipe: dict[str, list[dict[str, str]]] = {}
         outputs: dict[str, Path] = {}
-        args = _compiler_args(job)
+        store = None
+        missing: list[Path] = []
         if job.output == "variable":
             recipe["variable.ttf"] = [
                 {"source": source},
-                {"operation": "buildVariable", "args": args},
+                {"operation": "buildVariable", "args": _compiler_args(job)},
             ]
             outputs["variable.ttf"] = job.target
         else:
+            interpolate_args = "--check-compatibility"
+            if job.instance_cache:
+                store = job.instance_cache.open(job.source_label, interpolate_args)
+            static_jobs = [job]
+            if job.otf_target is not None:
+                static_jobs.append(
+                    replace(job, output="otf", target=job.otf_target, otf_target=None)
+                )
             for index, instance in enumerate(document.instances):
                 name = instance.name or f"{instance.familyName} {instance.styleName}"
                 if isinstance(job.interpolate, str) and not re.fullmatch(
@@ -150,21 +168,38 @@ def _compile_fontmake_branch(job: FontmakeBranchJob) -> None:
                 # Recipe arguments enter Ninja shell commands. Use local identifiers only.
                 instance.name = f"instance{index}"
                 instance.path = str(root / "instance_ufos" / f"instance{index}.ufo")
-                target = f"instance{index}.{job.output}"
-                recipe[target] = [
-                    {"source": source},
-                    {
-                        "operation": "instantiateUfo",
-                        "instance_name": instance.name,
-                        "args": "--check-compatibility",
-                    },
-                    {
-                        "operation": "buildTTF" if job.output == "ttf" else "buildOTF",
-                        "args": args,
-                    },
-                ]
+                ufo = Path(f"instance_ufos/instance{index}.ufo.json")
+                cached = store is not None and store.restore(root / ufo)
+                if store and not cached:
+                    missing.append(root / ufo)
                 stem = f"{instance.familyName}-{instance.styleName}".replace(" ", "")
-                outputs[target] = job.target / Path(f"{stem}.{job.output}").name
+                # gftools shares identical instantiateUfo steps within one graph.
+                for branch in static_jobs:
+                    target = f"instance{index}.{branch.output}"
+                    steps = (
+                        [{"source": ufo.as_posix()}]
+                        if cached
+                        else [
+                            {"source": source},
+                            {
+                                "operation": "instantiateUfo",
+                                "instance_name": instance.name,
+                                "args": interpolate_args,
+                            },
+                        ]
+                    )
+                    recipe[target] = [
+                        *steps,
+                        {
+                            "operation": "buildTTF"
+                            if branch.output == "ttf"
+                            else "buildOTF",
+                            "args": _compiler_args(branch),
+                        },
+                    ]
+                    outputs[target] = (
+                        branch.target / Path(f"{stem}.{branch.output}").name
+                    )
         if not recipe:
             raise ValueError(f"No matching instances in {job.designspace_path}")
         document.write(root / source)
@@ -175,19 +210,19 @@ def _compile_fontmake_branch(job: FontmakeBranchJob) -> None:
         label = job.source_label or "default"
         for command in (
             [sys.executable, "-m", "gftools.builder", "--no-ninja", "config.yaml"],
-            [sys.executable, "-m", "ninja", "-j1"],
+            [sys.executable, "-m", "ninja", f"-j{job.ninja_workers}"],
         ):
             if command[2] == "gftools.builder":
                 logger.info(
                     "Generate gftools recipe (%s/%s, %d target(s))",
-                    job.output,
+                    job.label,
                     label,
                     len(outputs),
                 )
             else:
                 logger.info(
                     "Run gftools Ninja build (%s/%s, %d target(s))",
-                    job.output,
+                    job.label,
                     label,
                     len(outputs),
                 )
@@ -203,14 +238,16 @@ def _compile_fontmake_branch(job: FontmakeBranchJob) -> None:
             )
             if result.returncode:
                 raise RuntimeError(
-                    f"gftools {job.output} failed: {result.stdout}{result.stderr}"
+                    f"gftools {job.label} failed: {result.stdout}{result.stderr}"
                 )
+        if store:
+            store.save(missing)
         for name, path in outputs.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(root / name, path)
         logger.info(
             "Built gftools %s (%s, %d file(s))",
-            job.output,
+            job.label,
             label,
             len(outputs),
         )

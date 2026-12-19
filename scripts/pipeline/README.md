@@ -91,10 +91,14 @@ Stage identities record the related resolved configuration, target styles, regul
 
 ## Executor and exception boundaries
 
+The default static recipe persists interpolated UFO JSON under `fonts/.cache/instances/{regular,italic}/`. Each branch validates individual instances against a shared source snapshot and interpolation arguments. Hits enter the recipe as UFO sources; misses run `instantiateUfo` and are saved after Ninja succeeds. Subset builds retain other valid instances. `--no-cache` bypasses reuse and `--cleanup` removes private caches. The official Google Fonts provider manages its own graph and does not use this instance store.
+
+Private raw font snapshots exclude final version metadata, codepoint aliases, legacy Thin weight handling and post-processing modules. Instance snapshots additionally exclude production naming and compiler recipe modules. Both layers still track source preparation, features, Designspace/UFO timestamps and tool versions. Changes to either source branch currently invalidate both branches.
+
 Worker functions and job dataclasses stay at module scope so process spawning can pickle them. Pool size one uses `SynchronousExecutor`; larger pools use the process executor with thread fallback. Temporary workspaces are cleaned in `finally` blocks, while domain exceptions propagate so callers and tests can identify the failing stage. Only `BuildDependencyError` is converted by `main()` to a logged exit status.
 
 The scheduler walks `BuildPlan.dependencies` from requested outputs and stops at validated hits. Cache keys follow the same edges. A change to an AutoHint option therefore leaves plain TTF and WOFF2 reusable. Logs identify changed input groups and dependency keys. Private intermediates have separate snapshots under `fonts/.cache/<stage>/` and can be restored for later builds. The public manifest and ZIP files include only public outputs.
 
 The manifest stores shared inputs once under `base`, using the same resolved configuration as `build-config.json`. Stage records store local options, dependency keys and output paths mapped to modification times in nanoseconds. UFO directories track entry counts, latest timestamps and the sum of modification times. Use `--no-cache` after restoring files with preserved timestamps. An incompatible manifest is discarded as a whole. There is no manual cache version.
 
-Each compilation job runs a private gftools Builder recipe and executes the generated Ninja graph with one worker so that the pipeline controls overall parallelism. gftools invokes Fontmake internally. Static jobs instantiate the selected UFOs before conversion. Variable jobs retain all named instances.
+The default compiler runs a private gftools Builder recipe per source and shares each interpolated UFO between TTF and OTF when both formats need compilation. Combined static Ninja graphs split the worker budget remaining after variable jobs, with at least one worker per active graph. The outer executor limits concurrent graphs. Single-format jobs use one Ninja worker. Variable jobs retain all named instances.
