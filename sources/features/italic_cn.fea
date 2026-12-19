@@ -1917,6 +1917,27 @@ feature calt {
     sub bracketleft' C R I T I C A L bracketright by SPC;
   } tag_critical;
 
+  # [BUG]
+  lookup tag_bug {
+    sub SPC SPC SPC SPC bracketright' by tag_bug.liga;
+    sub SPC SPC SPC G' bracketright by SPC;
+    sub SPC SPC U' G bracketright by SPC;
+    sub SPC B' U G bracketright by SPC;
+    sub bracketleft' B U G bracketright by SPC;
+  } tag_bug;
+
+  # [REVIEW]
+  lookup tag_review {
+    sub SPC SPC SPC SPC SPC SPC SPC bracketright' by tag_review.liga;
+    sub SPC SPC SPC SPC SPC SPC W' bracketright by SPC;
+    sub SPC SPC SPC SPC SPC E' W bracketright by SPC;
+    sub SPC SPC SPC SPC I' E W bracketright by SPC;
+    sub SPC SPC SPC V' I E W bracketright by SPC;
+    sub SPC SPC E' V I E W bracketright by SPC;
+    sub SPC R' E V I E W bracketright by SPC;
+    sub bracketleft' R E V I E W bracketright by SPC;
+  } tag_review;
+
   # todo))
   lookup tag_todo_alt {
     ignore sub [parenleft period period_period.liga period_period_period.liga @Comma colon colon_colon.liga asciitilde greater_hyphen.end.seq greater_hyphen.end.seq.cv01 hyphen_greater.liga hyphen_greater.liga.cv01 ampersand ampersand.cv01 dollar dollar.cv01 hyphen hyphen.end.seq @Var] @T' @O @D @O parenright parenright;
@@ -3383,6 +3404,27 @@ feature ss03 {
     sub bracketleft' @C @R @I @T @I @C @A @L bracketright by SPC;
   } tag_critical.liga.ss03;
 
+  # [bug]
+  lookup tag_bug.liga.ss03 {
+    sub SPC SPC SPC SPC bracketright' by tag_bug.liga;
+    sub SPC SPC SPC @G' bracketright by SPC;
+    sub SPC SPC @U' @G bracketright by SPC;
+    sub SPC @B' @U @G bracketright by SPC;
+    sub bracketleft' @B @U @G bracketright by SPC;
+  } tag_bug.liga.ss03;
+
+  # [review]
+  lookup tag_review.liga.ss03 {
+    sub SPC SPC SPC SPC SPC SPC SPC bracketright' by tag_review.liga;
+    sub SPC SPC SPC SPC SPC SPC @W' bracketright by SPC;
+    sub SPC SPC SPC SPC SPC @E' @W bracketright by SPC;
+    sub SPC SPC SPC SPC @I' @E @W bracketright by SPC;
+    sub SPC SPC SPC @V' @I @E @W bracketright by SPC;
+    sub SPC SPC @E' @V @I @E @W bracketright by SPC;
+    sub SPC @R' @E @V @I @E @W bracketright by SPC;
+    sub bracketleft' @R @E @V @I @E @W bracketright by SPC;
+  } tag_review.liga.ss03;
+
 } ss03;
 
 feature ss04 {
@@ -3602,7 +3644,7 @@ feature ss11 {
     name "SS11: Equal and extra punctuation ligatures";
   };
 
-  @IgnoreEqual = [greater equal colon];
+  @SS11IgnoreEqual = [greater equal colon];
 
   # |=
   lookup bars_equal {
@@ -3622,7 +3664,7 @@ feature ss11 {
   # /=
   lookup slash_equal.liga.ss11 {
     ignore sub [slash less] slash' equal;
-    ignore sub slash' equal @IgnoreEqual;
+    ignore sub slash' equal @SS11IgnoreEqual;
     sub SPC equal' by slash_equal.liga.ss11;
     sub slash' equal by SPC;
   } slash_equal.liga.ss11;
@@ -3630,7 +3672,7 @@ feature ss11 {
   # //=
   lookup slash_slash_equal.liga.ss11 {
     ignore sub [slash less] slash' slash equal;
-    ignore sub slash' slash equal @IgnoreEqual;
+    ignore sub slash' slash equal @SS11IgnoreEqual;
     sub SPC slash_slash.liga' equal by SPC;
     sub SPC SPC equal' by slash_slash_equal.liga.ss11;
     sub SPC slash' equal by SPC;
@@ -3640,7 +3682,7 @@ feature ss11 {
   # ^=
   lookup asciicircum_equal.liga.ss11 {
     ignore sub asciicircum asciicircum' equal;
-    ignore sub asciicircum' equal @IgnoreEqual;
+    ignore sub asciicircum' equal @SS11IgnoreEqual;
     sub SPC equal' by asciicircum_equal.liga.ss11;
     sub asciicircum' equal by SPC;
   } asciicircum_equal.liga.ss11;
@@ -3648,7 +3690,7 @@ feature ss11 {
   # &=
   lookup ampersand_equal.liga.ss11 {
     ignore sub ampersand ampersand' equal;
-    ignore sub ampersand' equal @IgnoreEqual;
+    ignore sub ampersand' equal @SS11IgnoreEqual;
     sub SPC equal' by ampersand_equal.liga.ss11;
     sub ampersand' equal by SPC;
   } ampersand_equal.liga.ss11;
@@ -3656,7 +3698,7 @@ feature ss11 {
   # &= in cv01
   lookup ampersand_equal.liga.cv01.ss11 {
     ignore sub ampersand.cv01 ampersand.cv01' equal;
-    ignore sub ampersand.cv01' equal @IgnoreEqual;
+    ignore sub ampersand.cv01' equal @SS11IgnoreEqual;
     sub SPC equal' by ampersand_equal.liga.cv01.ss11;
     sub ampersand.cv01' equal by SPC;
   } ampersand_equal.liga.cv01.ss11;
@@ -3664,7 +3706,7 @@ feature ss11 {
   # &= in cv65
   lookup ampersand_equal.liga.cv65.ss11 {
     ignore sub ampersand.cv65 ampersand.cv65' equal;
-    ignore sub ampersand.cv65' equal @IgnoreEqual;
+    ignore sub ampersand.cv65' equal @SS11IgnoreEqual;
     sub SPC equal' by ampersand_equal.liga.cv65.ss11;
     sub ampersand.cv65' equal by SPC;
   } ampersand_equal.liga.cv65.ss11;
@@ -3672,7 +3714,7 @@ feature ss11 {
   # &&=
   lookup ampersand_ampersand_equal.liga.ss11 {
     ignore sub ampersand ampersand' ampersand equal;
-    ignore sub ampersand' ampersand equal @IgnoreEqual;
+    ignore sub ampersand' ampersand equal @SS11IgnoreEqual;
     sub SPC ampersand_ampersand.liga' equal by SPC;
     sub SPC SPC equal' by ampersand_ampersand_equal.liga.ss11;
     sub SPC ampersand' equal by SPC;
@@ -3682,7 +3724,7 @@ feature ss11 {
   # &&= in cv01
   lookup ampersand_ampersand_equal.liga.cv01.ss11 {
     ignore sub ampersand.cv01 ampersand.cv01' ampersand.cv01 equal;
-    ignore sub ampersand.cv01' ampersand.cv01 equal @IgnoreEqual;
+    ignore sub ampersand.cv01' ampersand.cv01 equal @SS11IgnoreEqual;
     sub SPC ampersand_ampersand.liga.cv01' equal by SPC;
     sub SPC SPC equal' by ampersand_ampersand_equal.liga.cv01.ss11;
     sub SPC ampersand.cv01' equal by SPC;
@@ -3692,7 +3734,7 @@ feature ss11 {
   # &&= in cv65
   lookup ampersand_ampersand_equal.liga.cv65.ss11 {
     ignore sub ampersand.cv65 ampersand.cv65' ampersand.cv65 equal;
-    ignore sub ampersand.cv65' ampersand.cv65 equal @IgnoreEqual;
+    ignore sub ampersand.cv65' ampersand.cv65 equal @SS11IgnoreEqual;
     sub SPC ampersand_ampersand.liga.cv65' equal by SPC;
     sub SPC SPC equal' by ampersand_ampersand_equal.liga.cv65.ss11;
     sub SPC ampersand.cv65' equal by SPC;
@@ -3702,7 +3744,7 @@ feature ss11 {
   # ?=
   lookup question_equal.liga.ss11 {
     ignore sub question question' equal;
-    ignore sub question' equal @IgnoreEqual;
+    ignore sub question' equal @SS11IgnoreEqual;
     sub SPC equal' by question_equal.liga.ss11;
     sub question' equal by SPC;
   } question_equal.liga.ss11;
@@ -3710,7 +3752,7 @@ feature ss11 {
   # ?= in cv62
   lookup question_equal.liga.cv62.ss11 {
     ignore sub question.cv62 question.cv62' equal;
-    ignore sub question.cv62' equal @IgnoreEqual;
+    ignore sub question.cv62' equal @SS11IgnoreEqual;
     sub SPC equal' by question_equal.liga.cv62.ss11;
     sub question.cv62' equal by SPC;
   } question_equal.liga.cv62.ss11;
@@ -3718,7 +3760,7 @@ feature ss11 {
   # ??=
   lookup question_question_equal.liga.ss11 {
     ignore sub question question' question equal;
-    ignore sub question' question equal @IgnoreEqual;
+    ignore sub question' question equal @SS11IgnoreEqual;
     sub SPC question_question.liga' equal by SPC;
     sub SPC SPC equal' by question_question_equal.liga.ss11;
     sub SPC question' equal by SPC;
@@ -3728,7 +3770,7 @@ feature ss11 {
   # ??= in cv62
   lookup question_question_equal.liga.cv62.ss11 {
     ignore sub question.cv62 question.cv62' question.cv62 equal;
-    ignore sub question.cv62' question.cv62 equal @IgnoreEqual;
+    ignore sub question.cv62' question.cv62 equal @SS11IgnoreEqual;
     sub SPC question_question.liga.cv62' equal by SPC;
     sub SPC SPC equal' by question_question_equal.liga.cv62.ss11;
     sub SPC question.cv62' equal by SPC;

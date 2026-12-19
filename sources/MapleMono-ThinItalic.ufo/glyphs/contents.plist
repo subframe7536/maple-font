@@ -1508,10 +1508,6 @@
     <string>bracketright_numbersign.liga.glif</string>
     <key>bracketrightwithquill</key>
     <string>bracketrightwithquill.glif</string>
-    <key>bracketsectionupleftlowerrightcurly</key>
-    <string>bracketsectionupleftlowerrightcurly.glif</string>
-    <key>bracketsectionuprightlowerleftcurly</key>
-    <string>bracketsectionuprightlowerleftcurly.glif</string>
     <key>breve</key>
     <string>breve.glif</string>
     <key>breve.case</key>
@@ -2740,8 +2736,6 @@
     <string>integralcontourclockwise.glif</string>
     <key>integraldbl</key>
     <string>integraldbl.glif</string>
-    <key>integralextension</key>
-    <string>integralextension.glif</string>
     <key>integralsurface</key>
     <string>integralsurface.glif</string>
     <key>integraltpl</key>
@@ -3114,8 +3108,6 @@
     <string>lessorgreater.glif</string>
     <key>lessoverequal</key>
     <string>lessoverequal.glif</string>
-    <key>lineextensionhorizontal</key>
-    <string>lineextensionhorizontal.glif</string>
     <key>linferior</key>
     <string>linferior.glif</string>
     <key>linferior.cv35</key>
@@ -4114,12 +4106,8 @@
     <string>suchthat.glif</string>
     <key>summation</key>
     <string>summation.glif</string>
-    <key>summationbottom</key>
-    <string>summationbottom.glif</string>
     <key>summationdoubleStruck</key>
     <string>summationdoubleS_truck.glif</string>
-    <key>summationtop</key>
-    <string>summationtop.glif</string>
     <key>t</key>
     <string>t.glif</string>
     <key>t_l.liga</key>
@@ -4144,6 +4132,8 @@
     <string>tackup.glif</string>
     <key>tag_alert.liga</key>
     <string>tag_alert.liga.glif</string>
+    <key>tag_bug.liga</key>
+    <string>tag_bug.liga.glif</string>
     <key>tag_crit.liga</key>
     <string>tag_crit.liga.glif</string>
     <key>tag_critical.liga</key>
@@ -4170,6 +4160,8 @@
     <string>tag_mark.liga.glif</string>
     <key>tag_note.liga</key>
     <string>tag_note.liga.glif</string>
+    <key>tag_review.liga</key>
+    <string>tag_review.liga.glif</string>
     <key>tag_success.liga</key>
     <string>tag_success.liga.glif</string>
     <key>tag_todo.liga</key>
@@ -4402,6 +4394,10 @@
     <string>undertie.glif</string>
     <key>uni2135</key>
     <string>uni2135.glif</string>
+    <key>uni2320</key>
+    <string>uni2320.glif</string>
+    <key>uni2321</key>
+    <string>uni2321.glif</string>
     <key>uni239B</key>
     <string>uni239B_.glif</string>
     <key>uni239C</key>
@@ -4440,6 +4436,18 @@
     <string>uni23A_C_.glif</string>
     <key>uni23AD</key>
     <string>uni23A_D_.glif</string>
+    <key>uni23AE</key>
+    <string>uni23A_E_.glif</string>
+    <key>uni23AF</key>
+    <string>uni23A_F_.glif</string>
+    <key>uni23B0</key>
+    <string>uni23B_0.glif</string>
+    <key>uni23B1</key>
+    <string>uni23B_1.glif</string>
+    <key>uni23B2</key>
+    <string>uni23B_2.glif</string>
+    <key>uni23B3</key>
+    <string>uni23B_3.glif</string>
     <key>uni261B</key>
     <string>uni261B_.glif</string>
     <key>uni2710</key>
