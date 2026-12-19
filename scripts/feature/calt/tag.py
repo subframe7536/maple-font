@@ -23,6 +23,8 @@ built_in_tag_text = [
     "success",
     "tracing",
     "critical",
+    "bug",
+    "review",
 ]
 
 

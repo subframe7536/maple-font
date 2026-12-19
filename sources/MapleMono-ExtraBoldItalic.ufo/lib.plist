@@ -1790,6 +1790,8 @@
       <string>tag_success.liga</string>
       <string>tag_tracing.liga</string>
       <string>tag_critical.liga</string>
+      <string>tag_bug.liga</string>
+      <string>tag_review.liga</string>
       <string>backslash.liga</string>
       <string>numbersign.sta.seq</string>
       <string>numbersign.mid.seq</string>
@@ -2756,14 +2758,14 @@
       <string>uni23AB</string>
       <string>uni23AC</string>
       <string>uni23AD</string>
-      <string>bracketsectionupleftlowerrightcurly</string>
-      <string>bracketsectionuprightlowerleftcurly</string>
-      <string>summationtop</string>
-      <string>summationbottom</string>
-      <string>integralextension</string>
-      <string>lineextensionhorizontal</string>
-      <string>integraltp</string>
-      <string>integralbt</string>
+      <string>uni23B0</string>
+      <string>uni23B1</string>
+      <string>uni23B2</string>
+      <string>uni23B3</string>
+      <string>uni23AE</string>
+      <string>uni23AF</string>
+      <string>uni2320</string>
+      <string>uni2321</string>
       <string>fraction</string>
       <string>onehalf</string>
       <string>onequarter</string>
@@ -4030,8 +4032,6 @@
       <string>uni2253</string>
       <key>increment</key>
       <string>uni2206</string>
-      <key>integralextension</key>
-      <string>uni23AE</string>
       <key>intercalate</key>
       <string>uni22BA</string>
       <key>interrobang</key>
@@ -4150,8 +4150,6 @@
       <string>uni2276</string>
       <key>lessoverequal</key>
       <string>uni2266</string>
-      <key>lineextensionhorizontal</key>
-      <string>uni23AF</string>
       <key>linferior</key>
       <string>uni2097</string>
       <key>linferior.cv35</key>
@@ -4642,12 +4640,8 @@
       <string>uni227D</string>
       <key>succeedsorequivalent</key>
       <string>uni227F</string>
-      <key>summationbottom</key>
-      <string>uni23B3</string>
       <key>summationdoubleStruck</key>
       <string>uni2140</string>
-      <key>summationtop</key>
-      <string>uni23B2</string>
       <key>tackdown</key>
       <string>uni22A4</string>
       <key>tackleft</key>

@@ -2,7 +2,7 @@ from scripts.feature import ast
 
 
 def ss11_subst():
-    cls_ign_equal = ast.Clazz("IgnoreEqual", [">", "=", ":"])
+    cls_ign_equal = ast.Clazz("SS11IgnoreEqual", [">", "=", ":"])
     ampersand_cv01 = ast.gly("&", ".cv01")
     question_cv62 = ast.gly("?", ".cv62")
     ampersand_cv65 = ast.gly("&", ".cv65")
