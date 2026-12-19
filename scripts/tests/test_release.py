@@ -38,9 +38,16 @@ class ReleaseVersionTest(unittest.TestCase):
 
         self.assertEqual(
             plan.build_args,
-            ("--format", "ttf", "--no-nerd-font", "--no-hinted"),
+            ("--format", "variable,ttf", "--no-nerd-font", "--no-hinted"),
         )
         self.assertEqual(
             plan.default_build_args,
-            ("--format", "ttf", "--no-nerd-font", "--no-hinted", "--cjk", "cn"),
+            (
+                "--format",
+                "variable,ttf",
+                "--no-nerd-font",
+                "--no-hinted",
+                "--cjk",
+                "cn",
+            ),
         )

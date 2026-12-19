@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shlex
 import tempfile
 import unittest
 from pathlib import Path
@@ -17,25 +18,31 @@ from glyphsLib.classes import (
     GSNode,
     GSPath,
 )
+from ufo2ft.filters import loadFilterFromString
 
-from scripts.config.base import INSTANCE_WEIGHT_MAPPING, ResolvedConfig
+from scripts.config.base import ResolvedConfig
 from scripts.feature.apply import apply_binary_features
-from scripts.font_ops.fonttools import instantiate_variable_font, load_font
-from scripts.font_ops.glyph_transform import SmartWidthThickenFilter
-from scripts.font_ops.glyphs import (
-    FontmakeBranchJob,
+from scripts.font_ops.designspace import (
     SourceStyle,
-    _fontmake_options,
-    compile_fontmake_branches,
     materialize_prepared_source,
     prepare_designspace_source,
 )
-from scripts.font_ops.names import ensure_variable_instance_names
+from scripts.font_ops.fonttools import instantiate_variable_font, load_font
+from scripts.font_ops.names import (
+    INSTANCE_WEIGHT_MAPPING,
+    ensure_variable_instance_names,
+)
 from scripts.font_ops.opentype import (
     add_ital_axis_to_stat,
     add_weight_axis_values_to_stat,
     alias_codepoints,
 )
+from scripts.font_ops.transform import SmartWidthThickenFilter
+from scripts.pipeline.compiler import (
+    FontmakeBranchJob,
+    compile_fontmake_branches,
+)
+from scripts.pipeline.compiler.branches import _compiler_args
 from scripts.task.designspace import (
     convert_glyphs_source,
     prepare_static_source,
@@ -545,12 +552,11 @@ class DesignspaceVariableSourceTest(unittest.TestCase):
                     interpolate=output != "variable",
                     width_transform=width_transform,
                 )
-                filters = _fontmake_options(job)["filters"]
-                width_filter = next(
-                    item
-                    for item in filters
-                    if isinstance(item, SmartWidthThickenFilter)
+
+                width_filter = loadFilterFromString(
+                    shlex.split(_compiler_args(job))[-1]
                 )
+                self.assertIsInstance(width_filter, SmartWidthThickenFilter)
                 self.assertFalse(width_filter.pre)
                 self.assertEqual(width_filter.options.target_width, 500)
                 self.assertEqual(width_filter.options.original_ref_width, 600)

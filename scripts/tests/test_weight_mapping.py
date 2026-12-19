@@ -10,7 +10,7 @@ from fontTools.designspaceLib import (
     SourceDescriptor,
 )
 
-from scripts.font_ops.glyphs import _apply_designspace_weight_mapping
+from scripts.font_ops.designspace import _apply_designspace_weight_mapping
 
 
 STYLE_DESIGN_WEIGHTS = (

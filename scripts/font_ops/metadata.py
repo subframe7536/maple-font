@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, cast
 from fontTools.misc.roundTools import otRound
 from fontTools.pens.statisticsPen import StatisticsPen
 
-from scripts.font_ops.fonttools import MetaTable, newTable
+from scripts.font_ops.fonttools import GaspTable, MetaTable, PrepTable, newTable
 
 if TYPE_CHECKING:
     from scripts.font_ops.fonttools import TTFont
@@ -113,12 +113,32 @@ def set_meta_table(
     font["meta"] = meta
 
 
+def apply_unhinted_dropout_control(font: TTFont) -> None:
+    """Add Google Fonts smart-dropout prep and gasp tables to unhinted TrueType fonts."""
+    if "glyf" not in font or "fpgm" in font or ("gasp" in font and "prep" in font):
+        return
+    from fontTools.ttLib.tables import ttProgram
+
+    gasp = newTable("gasp")
+    cast("GaspTable", gasp).gaspRange = {0xFFFF: 15}
+    program = ttProgram.Program()
+    program.fromAssembly(["PUSHW[]", "511", "SCANCTRL[]", "PUSHB[]", "4", "SCANTYPE[]"])
+    prep = newTable("prep")
+    cast("PrepTable", prep).program = program
+    font["gasp"] = gasp
+    font["prep"] = prep
+
+
 def strip_name_whitespace(font: TTFont) -> None:
     """Remove leading and trailing whitespace from every name record."""
     name_table = font["name"]
     for record in list(name_table.names):
+        try:
+            text = record.toUnicode().strip()
+        except UnicodeDecodeError:
+            continue
         name_table.setName(
-            record.toUnicode().strip(),
+            text,
             record.nameID,
             record.platformID,
             record.platEncID,

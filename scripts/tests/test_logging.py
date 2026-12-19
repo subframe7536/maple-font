@@ -100,7 +100,7 @@ class LoggingConfigurationTest(unittest.TestCase):
             redirect_stderr(stderr),
         ):
             configure_logging()
-            set_log_task(TaskName.FONTMAKE)
+            set_log_task(TaskName.GFTOOLS)
             logger.debug("Saved font to output.ttf")
 
         self.assertEqual(

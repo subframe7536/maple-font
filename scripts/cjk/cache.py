@@ -28,6 +28,25 @@ def variable_hash_path(config: CJKBuildConfig) -> Path:
     return config.output.dir / config.output.variable_hash
 
 
+def published_digest(config: CJKBuildConfig, mode: str) -> str | None:
+    path = static_hash_path(config) if mode == "static" else variable_hash_path(config)
+    try:
+        digest = path.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError):
+        return None
+    return digest if HASH_PATTERN.fullmatch(digest) else None
+
+
+def has_valid_variable_base(config: CJKBuildConfig) -> bool:
+    digest = published_digest(config, "variable")
+    if not digest:
+        return False
+    try:
+        return hash_files({p.name: p for p in variable_paths(config)}) == digest
+    except (OSError, ValueError):
+        return False
+
+
 def variable_paths(config: CJKBuildConfig) -> tuple[Path, Path]:
     """Return the regular and italic variable base paths in stable order."""
     return (
@@ -68,7 +87,7 @@ def _validate_root_level_ttf_members(
 ) -> list[str]:
     """Validate archive member shape shared by static and variable bases."""
     names = [member.filename for member in members]
-    if len(names) != len(set(names)):
+    if len(names) != len({name.lower() for name in names}):
         raise ValueError(f"{archive_label} archive contains duplicate members")
     for member in members:
         member_path = PurePosixPath(member.filename)
@@ -103,9 +122,6 @@ def verify_static_archive(
             if not members:
                 raise ValueError(f"Static archive is empty: {archive_path}")
             _validate_root_level_ttf_members(members, "Static")
-            bad_member = archive.testzip()
-            if bad_member is not None:
-                raise ValueError(f"Corrupt static archive member: {bad_member!r}")
             if extracted_dir is None:
                 with tempfile.TemporaryDirectory(
                     prefix="cjk-static-verify-"
@@ -184,9 +200,6 @@ def verify_variable_archive(
                         "Variable archive members do not match the expected regular "
                         "and italic CJK variable font names"
                     )
-            bad_member = archive.testzip()
-            if bad_member is not None:
-                raise ValueError(f"Corrupt variable archive member: {bad_member!r}")
             if extracted_dir is None:
                 with tempfile.TemporaryDirectory(
                     prefix="cjk-variable-verify-"

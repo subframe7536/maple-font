@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
 from typing import cast
 
 from scripts.pipeline.cache import (
-    CACHE_SCHEMA,
     output_snapshot,
     read_cache_record,
     relative_cache_path,
@@ -26,13 +26,13 @@ class PipelineCacheTest(unittest.TestCase):
             output.write_bytes(b"font")
 
             snapshot = output_snapshot(root, "ttf", [output])
-            files = cast("list[str]", snapshot["files"])
+            files = list(cast("dict[str,int]", snapshot["files"]))
 
             self.assertEqual(files, ["TTF/MapleMono-Regular.ttf"])
             self.assertNotIn("\\", files[0])
-            self.assertEqual(set(snapshot), {"files", "digest"})
+            self.assertEqual(set(snapshot), {"files"})
 
-    def test_hash_mismatch_invalidates_stage(self) -> None:
+    def test_only_output_modification_time_controls_reuse(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             output = root / "Variable" / "MapleMono[wght].ttf"
@@ -40,7 +40,7 @@ class PipelineCacheTest(unittest.TestCase):
             output.write_bytes(b"first")
             identity = stage_identity({"source": "one"}, "variable")
             record = {
-                "schema": CACHE_SCHEMA,
+                "base": {},
                 "stages": {
                     "variable": {
                         "key": identity,
@@ -48,7 +48,13 @@ class PipelineCacheTest(unittest.TestCase):
                     }
                 },
             }
+            saved = output.stat().st_mtime_ns
             output.write_bytes(b"other")
+            os.utime(output, ns=(saved, saved))
+            self.assertIsNotNone(
+                validated_stage_record(root, record, "variable", identity, [output])
+            )
+            os.utime(output, ns=(saved, saved + 2_000_000_000))
 
             self.assertIsNone(
                 validated_stage_record(root, record, "variable", identity, [output])
@@ -66,7 +72,7 @@ class PipelineCacheTest(unittest.TestCase):
                 "snapshot": output_snapshot(root, "variable", [output]),
             }
             record = {
-                "schema": CACHE_SCHEMA,
+                "base": {},
                 "stages": {"variable": stage_record},
             }
 
@@ -77,7 +83,7 @@ class PipelineCacheTest(unittest.TestCase):
                 identity,
                 [output],
             )
-            stage_record["snapshot"]["digest"] = "changed"
+            stage_record["snapshot"]["files"] = {}
 
             self.assertIsNotNone(validated)
             self.assertNotEqual(
@@ -89,7 +95,7 @@ class PipelineCacheTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             record = {
-                "schema": CACHE_SCHEMA,
+                "base": {},
                 "stages": {},
             }
 
@@ -98,11 +104,37 @@ class PipelineCacheTest(unittest.TestCase):
             self.assertEqual(read_cache_record(root), record)
             self.assertFalse((root / ".build-cache.json.tmp").exists())
 
-    def test_invalid_schema_is_rejected(self) -> None:
+    def test_readable_inputs_round_trip_and_one_invalid_stage_rejects_all(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "Regular.ttf"
+            path.write_bytes(b"font")
+            key = stage_identity({"config": {"width": "slim"}}, "ttf")
+            record = {
+                "base": {},
+                "stages": {
+                    "ttf": {
+                        "key": key,
+                        "snapshot": output_snapshot(root, "ttf", [path]),
+                    }
+                },
+            }
+            write_cache_record(root, record)
+            self.assertEqual(read_cache_record(root), record)
+            self.assertEqual(key["inputs"]["config"]["width"], "slim")
+            write_cache_record(
+                root,
+                {"base": {}, "stages": {**record["stages"], "otf": {"key": "old"}}},
+            )
+            self.assertIsNone(read_cache_record(root))
+            write_cache_record(root, {"schema": 5, **record})
+            self.assertIsNone(read_cache_record(root))
+
+    def test_invalid_structure_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "build-cache.json").write_text(
-                json.dumps({"schema": CACHE_SCHEMA + 1}),
+                json.dumps({"stages": {"ttf": {"key": "legacy"}}}),
                 encoding="utf-8",
             )
 

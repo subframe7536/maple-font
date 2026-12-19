@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import math
 from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -12,12 +11,10 @@ from fontTools.varLib.instancer import otRound
 
 from scripts.font_ops.fonttools import TTFont, load_font
 from scripts.font_ops.merge import merge_cmap_entries
-from scripts.font_ops.metadata import BOLD_BIT, sync_ribbi_style_metadata
-from scripts.utils.logging import logger
+from scripts.font_ops.transform.glyph import _clear_glyph_program
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
-    from concurrent.futures import Executor
 
 FontInput = str | Path | TTFont
 
@@ -149,6 +146,20 @@ def merge_masters_into_vf(
     _require_tables(min_master, CORE_GLYF_TABLES, "Min master")
     _require_tables(regular_master, (*CORE_GLYF_TABLES, "cmap"), "Regular master")
     _require_tables(max_master, CORE_GLYF_TABLES, "Max master")
+    base_upem = base.table("head").unitsPerEm
+    for label, master in (
+        ("Min master", min_master),
+        ("Regular master", regular_master),
+        ("Max master", max_master),
+    ):
+        master_upem = master.table("head").unitsPerEm
+        if master_upem != base_upem:
+            raise ValueError(
+                f"{label} unitsPerEm mismatch: base={base_upem}, master={master_upem}"
+            )
+    strip_foreign_hints = any(
+        (tag in base) != (tag in regular_master) for tag in ("fpgm", "cvt ", "prep")
+    )
 
     base_glyph_order = base.getGlyphOrder()
     base_glyphs = set(base_glyph_order)
@@ -164,10 +175,14 @@ def merge_masters_into_vf(
     reg_glyf = regular_master["glyf"]
     reg_hmtx = regular_master["hmtx"]
 
+    # Composite component name collisions are intentionally not renamed or
+    # decomposed here because current sources do not produce them.
     for glyph_name in glyphs_to_add:
         _copy_glyph_outline_and_metrics(
             glyph_name, base_glyf, base_hmtx, reg_glyf, reg_hmtx
         )
+        if strip_foreign_hints:
+            _clear_glyph_program(base_glyf.glyphs[glyph_name])
 
         reg_coords = _glyph_coordinates(regular_master, glyph_name)
         min_coords = _glyph_coordinates(min_master, glyph_name)
@@ -183,77 +198,6 @@ def merge_masters_into_vf(
     return glyphs_to_add, added_codepoints
 
 
-def update_italic_metadata(
-    font: TTFont,
-    italic_angle_deg: float,
-    *,
-    is_bold: bool | None = None,
-) -> None:
-    """Update font metadata for italic style."""
-    if "post" in font:
-        font.table("post").italicAngle = -italic_angle_deg
-    effective_bold = (
-        bool(font.table("OS/2").fsSelection & (1 << BOLD_BIT))
-        if is_bold is None and "OS/2" in font
-        else bool(is_bold)
-    )
-    sync_ribbi_style_metadata(
-        font,
-        is_bold=effective_bold,
-        is_italic=True,
-        clear_oblique=False,
-    )
-    if "hhea" in font:
-        hhea = font.table("hhea")
-        hhea.caretSlopeRise = 1000
-        hhea.caretSlopeRun = otRound(math.tan(math.radians(italic_angle_deg)) * 1000)
-
-
-def skew_glyphs(font: TTFont, italic_angle_deg: float) -> None:
-    """Apply skew transformation to all glyphs."""
-    skew_factor = math.tan(math.radians(italic_angle_deg))
-    glyf_table = font["glyf"]
-    hmtx = font["hmtx"]
-    original_metrics = hmtx.metrics
-    composite_glyphs: list[str] = []
-
-    for glyph_name in font.getGlyphOrder():
-        glyph = glyf_table[glyph_name]
-        advance_width, _ = original_metrics.get(glyph_name, (0, 0))
-        if getattr(glyph, "numberOfContours", 0) == 0:
-            continue
-        if glyph.isComposite():
-            for component in glyph.components:
-                transform = getattr(component, "transform", None)
-                if transform is None:
-                    component.transform = [[1, 0], [skew_factor, 1]]
-                else:
-                    xx, xy = transform[0]
-                    yx, yy = transform[1]
-                    component.transform = [
-                        [xx, xy],
-                        [yx + skew_factor * xx, yy + skew_factor * xy],
-                    ]
-            composite_glyphs.append(glyph_name)
-            continue
-        if not hasattr(glyph, "coordinates") or glyph.coordinates is None:
-            coordinates, _, _ = glyph.getCoordinates(glyf_table)
-            glyph.coordinates = coordinates
-        glyph.coordinates.transform(
-            ((1, 0), (skew_factor, 1), (-otRound(skew_factor * advance_width / 2), 0))
-        )
-        glyph.xMin, glyph.yMin, glyph.xMax, glyph.yMax = (
-            glyph.coordinates.calcIntBounds()
-        )
-        hmtx[glyph_name] = (advance_width, glyph.xMin)
-
-    for glyph_name in composite_glyphs:
-        glyph = glyf_table[glyph_name]
-        glyph.recalcBounds(glyf_table)
-        advance_width, _ = original_metrics.get(glyph_name, (0, 0))
-        hmtx[glyph_name] = (advance_width, glyph.xMin)
-
-
 def recalculate_font_metrics(font: TTFont) -> None:
     """Recalculate common horizontal and OS/2 metrics."""
     if "hhea" in font and "hmtx" in font:
@@ -265,113 +209,6 @@ def recalculate_font_metrics(font: TTFont) -> None:
         font.table("OS/2").recalcAvgCharWidth(font)
         font.table("OS/2").recalcUnicodeRanges(font)
         font.table("OS/2").recalcCodePageRanges(font)
-
-
-def make_italic_master_file(
-    input_path: str,
-    output_path: str,
-    italic_angle_deg: float,
-    drop_table_tags: tuple[str, ...] = (),
-) -> None:
-    """Load a prepared static master, skew it, and save an italic copy."""
-    font = load_font(input_path, decompile=True)
-    try:
-        if drop_table_tags:
-            drop_font_tables(font, drop_table_tags)
-        skew_glyphs(font, italic_angle_deg)
-        update_italic_metadata(font, italic_angle_deg)
-        recalculate_font_metrics(font)
-        font.save(output_path)
-    finally:
-        font.close()
-
-
-def generated_italic_master_paths(temp_root: Path) -> tuple[Path, Path, Path]:
-    """Return stable paths for generated italic masters."""
-    italic_master_dir = temp_root / "italic-masters"
-    italic_master_dir.mkdir(parents=True, exist_ok=True)
-    return (
-        italic_master_dir / "italic-min-master.ttf",
-        italic_master_dir / "italic-regular-master.ttf",
-        italic_master_dir / "italic-max-master.ttf",
-    )
-
-
-def make_italic_master_files(
-    source_paths: tuple[Path, Path, Path],
-    output_paths: tuple[Path, Path, Path],
-    italic_angle_deg: float,
-    process_pool: Executor,
-    drop_table_tags: tuple[str, ...] = (),
-) -> None:
-    """Build italic copies of the configured static masters in parallel."""
-    futures = [
-        process_pool.submit(
-            make_italic_master_file,
-            str(source_path),
-            str(output_path),
-            italic_angle_deg,
-            drop_table_tags,
-        )
-        for source_path, output_path in zip(source_paths, output_paths, strict=False)
-    ]
-    for future in futures:
-        future.result()
-
-
-def make_italic_variable_font(
-    font: TTFont,
-    italic_angle_deg: float,
-    temp_root: Path,
-    process_pool: Executor,
-    master_paths: tuple[Path, Path, Path],
-    drop_table_tags: tuple[str, ...] = (),
-    masters_are_italic: bool = False,
-) -> TTFont:
-    """Convert a loaded variable font into an italic variable font in place."""
-    skew_factor = math.tan(math.radians(italic_angle_deg))
-    logger.debug(
-        "Build italic CJK masters: angle=%g, skew_factor=%.6f, glyphs=%s",
-        italic_angle_deg,
-        skew_factor,
-        len(font.getGlyphOrder()),
-    )
-
-    if masters_are_italic:
-        italic_master_paths = master_paths
-    else:
-        italic_master_paths = generated_italic_master_paths(temp_root)
-        make_italic_master_files(
-            master_paths,
-            italic_master_paths,
-            italic_angle_deg,
-            process_pool,
-            drop_table_tags,
-        )
-
-    rebuild_weight_masters_from_paths(font, italic_master_paths)
-
-    update_italic_metadata(font, italic_angle_deg)
-    recalculate_font_metrics(font)
-    return font
-
-
-def rebuild_weight_masters_from_paths(
-    font: TTFont,
-    master_paths: tuple[Path, Path, Path],
-) -> None:
-    """Replace a variable font's weight masters from static master files."""
-    masters: list[TTFont] = []
-    try:
-        masters.extend(
-            load_font(master_path, decompile=True) for master_path in master_paths
-        )
-        rebuild_weight_masters_with_regular_default(
-            font, masters[0], masters[1], masters[2]
-        )
-    finally:
-        for master in masters:
-            master.close()
 
 
 def _glyph_coordinates(font: TTFont, glyph_name: str) -> GlyphCoordinates:
@@ -409,17 +246,44 @@ def _interpolated_coordinates(
     font: TTFont, glyph_name: str, axis_tag: str, normalized_position: float
 ) -> GlyphCoordinates:
     coordinates = _glyph_coordinates(font, glyph_name)
+    glyf_table = font["glyf"]
+    glyph = glyf_table[glyph_name]
+    end_points = (
+        list(glyph.endPtsOfContours)
+        if getattr(glyph, "numberOfContours", 0) > 0
+        else None
+    )
     for variation in font["gvar"].variations.get(glyph_name, []):
-        support = variation.axes.get(axis_tag)
-        if not support or variation.coordinates is None:
+        if not variation.axes or variation.coordinates is None:
+            continue
+        if axis_tag not in variation.axes:
             continue
 
-        scalar = variation_scalar(support, normalized_position)
-
-        if scalar == 0:
+        # Evaluate every axis in multi-axis tuples (other axes sit at default 0.0).
+        scalar = 1.0
+        for other_tag, other_support in variation.axes.items():
+            pos = normalized_position if other_tag == axis_tag else 0.0
+            scalar *= variation_scalar(other_support, pos)
+            if scalar == 0.0:
+                break
+        if scalar == 0.0:
             continue
 
-        for index, delta in enumerate(variation.coordinates):
+        deltas = list(variation.coordinates)
+        if any(delta is None for delta in deltas) and end_points is not None:
+            from fontTools.varLib.iup import iup_delta
+
+            point_count = end_points[-1] + 1
+            outline_deltas = deltas[:point_count]
+            outline_coords = cast(
+                "list[tuple[Any, Any]]", list(coordinates[:point_count])
+            )
+            if any(delta is None for delta in outline_deltas):
+                deltas[:point_count] = iup_delta(
+                    outline_deltas, outline_coords, end_points
+                )
+
+        for index, delta in enumerate(deltas):
             if delta is None:
                 continue
             dx, dy = delta
@@ -479,6 +343,17 @@ def _build_weight_variations(
     return variations
 
 
+def _normalized_avar_segments(font: TTFont) -> dict[str, dict[float, float]]:
+    if "avar" not in font:
+        return {}
+    segments = getattr(font["avar"], "segments", {}) or {}
+    return {
+        tag: dict(mapping)
+        for tag, mapping in segments.items()
+        if any(key != value for key, value in mapping.items())
+    }
+
+
 def _validate_merge_inputs(base: TTFont, extra: TTFont) -> None:
     required_tables = (*VARIABLE_GLYF_TABLES, "cmap", "fvar", "head", "maxp")
     _require_tables(base, required_tables, "Base font")
@@ -506,6 +381,14 @@ def _validate_merge_inputs(base: TTFont, extra: TTFont) -> None:
             f"{base_axes} != {extra_axes}"
         )
 
+    base_avar = _normalized_avar_segments(base)
+    extra_avar = _normalized_avar_segments(extra)
+    if base_avar != extra_avar:
+        raise ValueError(
+            "Cannot merge fonts with incompatible avar mappings: "
+            f"{base_avar} != {extra_avar}"
+        )
+
 
 def _merge_glyph_tables(base: TTFont, extra: TTFont) -> list[str]:
     base_glyph_order = base.getGlyphOrder()
@@ -522,6 +405,8 @@ def _merge_glyph_tables(base: TTFont, extra: TTFont) -> list[str]:
     base_gvar = base["gvar"]
     extra_gvar = extra["gvar"]
 
+    # Composite component name collisions are intentionally not renamed or
+    # decomposed here because current CJK/Nerd Font sources do not produce them.
     for glyph_name in glyphs_to_add:
         _copy_glyph_outline_and_metrics(
             glyph_name, base_glyf, base_hmtx, extra_glyf, extra_hmtx
@@ -542,7 +427,7 @@ def _copy_glyph_outline_and_metrics(
     source_hmtx: Any,
 ) -> None:
     target_glyf.glyphs[glyph_name] = deepcopy(source_glyf.glyphs[glyph_name])
-    target_hmtx.metrics[glyph_name] = source_hmtx.metrics[glyph_name]
+    target_hmtx.metrics[glyph_name] = source_hmtx.metrics.get(glyph_name, (0, 0))
 
 
 def _append_glyph_order(

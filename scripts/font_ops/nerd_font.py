@@ -66,7 +66,10 @@ class NerdFontVariant:
         return Path(output_dir) / f"{family_name_compact}-{self.symbol}-{style}.ttf"
 
     def patched_font_path(self, output_dir: str | Path, font_basename: str) -> Path:
-        return Path(output_dir) / font_basename.replace("-", f"NerdFont{self.suffix}-")
+        head, sep, tail = font_basename.rpartition("-")
+        if sep:
+            return Path(output_dir) / f"{head}NerdFont{self.suffix}-{tail}"
+        return Path(output_dir) / f"{font_basename}NerdFont{self.suffix}"
 
 
 def parse_codes_from_json(

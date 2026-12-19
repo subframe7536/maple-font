@@ -86,8 +86,10 @@ def build_base_fonts(
     """Generate hinted TTF derivatives from production static TTF fonts."""
     started_at = log_task(TaskName.TTF_AUTOHINT, "Hint static TTF")
     require_existing_files(font_paths, "TTF auto-hint")
-    reference_path = Path(runtime_context.output_ttf) / (
-        f"{font_config.family_name_compact}-Regular.ttf"
+    regular_name = f"{font_config.family_name_compact}-Regular.ttf"
+    reference_path = next(
+        (path for path in font_paths if path.name == regular_name),
+        font_paths[0].parent / regular_name,
     )
     require_existing_files([reference_path], "TTF auto-hint reference")
     jobs = [
@@ -128,3 +130,12 @@ def build_woff2_fonts(
     )
     log_task_complete(started_at, f"{len(output_paths)} fonts")
     return output_paths
+
+
+__all__ = [
+    "MonoAutohintJob",
+    "build_base_fonts",
+    "build_mono_autohint",
+    "build_mono_autohint_job",
+    "build_woff2_fonts",
+]

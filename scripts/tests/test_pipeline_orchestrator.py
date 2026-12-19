@@ -7,7 +7,8 @@ from pathlib import Path
 
 from scripts.config.cli import parse_args
 from scripts.config.resolver import BuildConfigResolver
-from scripts.pipeline.orchestrator import BuildPlan
+from scripts.pipeline.plan import BuildPlan, CJKTarget
+from scripts.tests.pipeline_fixtures import make_builtin_entry
 
 
 class BuildPlanResolutionTest(unittest.TestCase):
@@ -39,6 +40,12 @@ class BuildPlanResolutionTest(unittest.TestCase):
                     cjk_mode=None,
                     cleanup_base_static=False,
                     archive=False,
+                    requested_formats=("variable", "ttf", "otf"),
+                    build_autohint=False,
+                    expose_variable=True,
+                    expose_ttf=True,
+                    expose_ttf_autohint=False,
+                    expose_otf=False,
                 ),
             ),
             (
@@ -46,13 +53,19 @@ class BuildPlanResolutionTest(unittest.TestCase):
                 {},
                 BuildPlan(
                     target_styles=None,
-                    required_base_formats=("variable", "ttf"),
+                    required_base_formats=("ttf",),
                     build_woff2=True,
                     build_nerd_font=False,
                     build_nerd_font_variable=False,
                     cjk_mode=None,
                     cleanup_base_static=True,
                     archive=False,
+                    requested_formats=("woff2",),
+                    build_autohint=False,
+                    expose_variable=False,
+                    expose_ttf=False,
+                    expose_ttf_autohint=False,
+                    expose_otf=False,
                 ),
             ),
             (
@@ -60,13 +73,19 @@ class BuildPlanResolutionTest(unittest.TestCase):
                 {"formats": ["otf"]},
                 BuildPlan(
                     target_styles=None,
-                    required_base_formats=("variable", "otf"),
+                    required_base_formats=("otf",),
                     build_woff2=False,
                     build_nerd_font=False,
                     build_nerd_font_variable=False,
                     cjk_mode=None,
                     cleanup_base_static=True,
                     archive=True,
+                    requested_formats=("otf",),
+                    build_autohint=False,
+                    expose_variable=False,
+                    expose_ttf=False,
+                    expose_ttf_autohint=False,
+                    expose_otf=True,
                 ),
             ),
             (
@@ -74,13 +93,19 @@ class BuildPlanResolutionTest(unittest.TestCase):
                 {},
                 BuildPlan(
                     target_styles=["Regular", "Bold", "Italic", "BoldItalic"],
-                    required_base_formats=("variable", "ttf"),
+                    required_base_formats=("ttf",),
                     build_woff2=False,
                     build_nerd_font=False,
                     build_nerd_font_variable=False,
                     cjk_mode=None,
                     cleanup_base_static=False,
                     archive=False,
+                    requested_formats=("ttf",),
+                    build_autohint=False,
+                    expose_variable=False,
+                    expose_ttf=True,
+                    expose_ttf_autohint=False,
+                    expose_otf=False,
                 ),
             ),
             (
@@ -93,8 +118,57 @@ class BuildPlanResolutionTest(unittest.TestCase):
                     build_nerd_font=False,
                     build_nerd_font_variable=False,
                     cjk_mode="variable",
+                    cjk_targets={
+                        "jp-variable": CJKTarget(make_builtin_entry("jp"), "JP", False)
+                    },
                     cleanup_base_static=True,
                     archive=False,
+                    requested_formats=("otf",),
+                    build_autohint=False,
+                    expose_variable=False,
+                    expose_ttf=False,
+                    expose_ttf_autohint=False,
+                    expose_otf=True,
+                ),
+            ),
+            (
+                ["--format", "variable", "--no-nf"],
+                {},
+                BuildPlan(
+                    target_styles=None,
+                    required_base_formats=("variable",),
+                    build_woff2=False,
+                    build_nerd_font=False,
+                    build_nerd_font_variable=False,
+                    cjk_mode=None,
+                    cleanup_base_static=True,
+                    archive=False,
+                    requested_formats=("variable",),
+                    build_autohint=False,
+                    expose_variable=True,
+                    expose_ttf=False,
+                    expose_ttf_autohint=False,
+                    expose_otf=False,
+                ),
+            ),
+            (
+                ["--format", "ttf-autohint", "--no-nf", "--no-hinted"],
+                {},
+                BuildPlan(
+                    target_styles=None,
+                    required_base_formats=("ttf",),
+                    build_woff2=False,
+                    build_nerd_font=False,
+                    build_nerd_font_variable=False,
+                    cjk_mode=None,
+                    cleanup_base_static=True,
+                    archive=False,
+                    requested_formats=("ttf-autohint",),
+                    build_autohint=True,
+                    expose_variable=False,
+                    expose_ttf=False,
+                    expose_ttf_autohint=True,
+                    expose_otf=False,
                 ),
             ),
         )
@@ -110,6 +184,8 @@ class BuildPlanResolutionTest(unittest.TestCase):
         self.assertFalse(variable_plan.build_nerd_font)
         self.assertTrue(variable_plan.build_nerd_font_variable)
         self.assertEqual(variable_plan.required_base_formats, ("variable", "otf"))
+        self.assertFalse(variable_plan.expose_variable)
+        self.assertTrue(variable_plan.expose_otf)
 
 
 if __name__ == "__main__":

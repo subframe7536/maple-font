@@ -8,9 +8,10 @@ usage: build.py [-h] [-v] [-d] [--debug] [-n] [--standard-zero]
                 [--hinted | --no-hinted] [--liga | --no-liga]
                 [--infinite-arrow | --no-infinite-arrow] [--remove-tag-liga]
                 [--line-height LINE_HEIGHT] [--width {default,narrow,slim}]
-                [--format FORMATS] [--least-styles] [--cache] [--archive]
-                [--nf | --no-nf] [--nf-mono] [--nf-propo] [--nf-variable]
-                [--font-patcher] [--cjk CJK] [--cjk-variable] [--cjk-narrow]
+                [--format FORMATS] [--least-styles] [--no-cache] [--cleanup]
+                [--archive] [--googlefonts] [--qa] [--nf | --no-nf]
+                [--nf-mono] [--nf-propo] [--nf-variable] [--font-patcher]
+                [--cjk CJK] [--cjk-variable] [--cjk-narrow]
                 [--cjk-lang CJK_LANG] [--cjk-scale-factor CJK_SCALE_FACTOR]
                 [--cjk-scale-punctuation-factor CJK_SCALE_PUNCTUATION_FACTOR]
                 [--cjk-both] [--cjk-hinted | --no-cjk-hinted] [--cn | --no-cn]
@@ -56,19 +57,24 @@ Feature Options:
                         (500)
 
 Build Options:
-  --format FORMATS      Select requested base output formats as a comma-
-                        separated list: ttf,otf,woff2; the variable base is
-                        always built
+  --format FORMATS      Select requested output formats as a comma-separated
+                        list: variable,ttf,ttf-autohint,otf,woff2
   --least-styles        Only build Regular / Bold / Italic / BoldItalic style
-  --cache               Reuse valid cached pipeline stages under `fonts/` and
-                        preserve existing unrelated outputs
+  --no-cache            Disable build cache and rebuild all requested outputs
+  --cleanup             Clean up cached intermediate outputs after the build
+                        finishes
   --archive             Archive each existing non-JSON output directory with
                         config and license
+  --googlefonts         Build Google Fonts outputs (variable,ttf,otf) using
+                        the official gftools recipe provider and
+                        normalization, disabling NF, CJK, WOFF2, and AutoHint
+  --qa                  Run FontBakery Google Fonts QA on the built variable
+                        fonts and write fonts/report.md
 
 Nerd Font Options:
-  --nf, --nerd-font     Build Nerd-Font version (default)
+  --nf, --nerd-font     Build Nerd-Font version
   --no-nf, --no-nerd-font
-                        Do not build the Nerd-Font version
+                        Do not build the Nerd-Font version (default)
   --nf-mono             Make Nerd Font icons' width fixed
   --nf-propo            Make Nerd Font icons' width variable, override `--nf-
                         mono`

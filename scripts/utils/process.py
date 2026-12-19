@@ -87,6 +87,8 @@ def run(
             stderr=None if should_log else subprocess.PIPE,
             check=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
         )
     except subprocess.CalledProcessError as error:
         failure = ExternalToolError(
@@ -141,7 +143,7 @@ def run_jobs(
     try:
         for future in as_completed(futures):
             future.result()
-    except Exception:
+    except BaseException:
         for future in futures:
             if not future.done():
                 future.cancel()

@@ -1,13 +1,13 @@
 # Maple Mono CJK Subsystem
 
-The CJK subsystem converts a source CJK variable font into reusable Maple bases and merges those bases into release fonts. It has two separate workflows and two separate caches:
+The CJK subsystem converts a source CJK variable font into reusable Maple bases and merges those bases into release fonts. It has two workflows:
 
 | Workflow             | Command                          | Output and cache                                                                                                                                                                            |
 | -------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Build reusable bases | `uv run task.py cjk --preset cn` | Writes `sources/cjk/<locale>/` variable bases, a variable digest/archive, optional static instances, a static digest, and a static archive. The standalone task always rebuilds the regular and italic variable bases. |
 | Build release fonts  | `uv run build.py --cjk cn`       | Merges selected profiles under `fonts/<LOCALE>/`, `fonts/NF-<LOCALE>/`, `fonts/Variable-<LOCALE>/`, or `fonts/Variable-NF-<LOCALE>/`; `--nf-mono` and `--nf-propo` use matching standalone directories and are local-only. |
 
-The standalone CJK artifacts under `sources/cjk/` are independent from the main pipeline cache under `fonts/`. This document covers CJK decisions and fallback; the global stage lifecycle is in [`../pipeline/README.md`](../pipeline/README.md), and the update/publish procedure is in [`../maintenance.md`](../maintenance.md).
+The main pipeline tracks bases under `sources/cjk/` in `fonts/build-cache.json`. The global stage lifecycle is in [`../pipeline/README.md`](../pipeline/README.md), and the update/publish procedure is in [`../maintenance.md`](../maintenance.md).
 
 ## Static and variable output modes
 
@@ -30,21 +30,23 @@ The default NF profile uses `NF-*` and `Variable-NF-*` directories. `--nf-mono` 
 
 The global `use_hinted` setting, exposed by `--hinted` and `--no-hinted`, chooses the Latin static base and the NF static base used before a static CJK merge. It does not itself AutoHint the merged CJK files. The CJK-specific `cjk.use_hinted` setting controls a second step: after the final plain or NF CJK static fonts are instantiated or merged, it runs AutoHint on those files. These settings are independent; variable CJK outputs are not selected by either static AutoHint step.
 
-`task.py cjk` always rebuilds regular and italic variable bases, even when both files already exist. In the main pipeline, `ensure_cjk_variable_fonts` reuses both existing variable files when `clean_cache` is false and falls back to a fresh `vf_only` source build otherwise. `clean_cache` never deletes files and does not bypass a valid static directory digest: a static directory with all required styles and a matching `static-<locale>.sha256` is reused first. Static base fonts preserve their source overlaps so their hashes stay portable; when a cached static base is merged into a final CJK static font, only newly added CJK glyphs have overlaps removed.
+Only `task.py cjk` writes release hashes and ZIPs. `build.py` records `<locale>-variable-base` and `<locale>-static-base` stages shared by plain and NF profiles. Verified preset assets are keyed by the committed digest. Generated instances track the variable inputs and instantiation settings. Static snapshots support subsets and retain other valid styles when new instances are added.
+
+`--no-cache` bypasses prior build records but still accepts local preset assets verified against committed hashes. `cjk.clean_cache` forces a source rebuild for the selected entry, bypassing base files and archives. Profiles can share a base generated during the same invocation. Custom entries require matching build records to reuse generated files.
 
 ## Source and fallback order
 
 For a main-pipeline static merge, the actual resolution order is:
 
-1. **Valid local static directory.** Reuse the required styles when the static directory and its `static-<locale>.sha256` digest are valid. This path wins even when `clean_cache` is enabled.
+1. **Valid local static directory.** Check the requested styles against the manifest. On a miss, verify the complete preset directory against its committed digest and adopt all styles.
 2. **Valid local static archive.** If the directory cache is unavailable, validate and extract the generated `<locale>-base-static.zip` before considering any network source.
-3. **Remote static archive.** If the local static archive is unavailable or invalid and the locale has a supported release archive, download and validate it. An incomplete or invalid archive is preserved and resolution continues.
-4. **Local variable bases.** If both regular and italic variable files exist and `clean_cache` is false, instantiate the requested static styles locally and validate the resulting directory digest.
-5. **Valid local variable archive.** If the variable files are unavailable, validate and install the generated `<locale>-base-variable.zip` before considering any network source.
+3. **Local variable bases.** Check the manifest or verify the pair against its committed digest, then instantiate missing styles.
+4. **Valid local variable archive.** Validate and install `<locale>-base-variable.zip` and instantiate the requested styles.
+5. **Remote static archive.** Download and validate the digest and required members before replacing the directory.
 6. **Remote variable archive.** If the local variable archive is unavailable or invalid and the locale has a matching `cjk-base` variable archive, download it, validate its two exact members, `fvar` tables, ZIP integrity, and committed variable hash, then instantiate the requested static styles.
 7. **Source rebuild.** If the remote variable archive is unavailable or invalid, resolve the configured sources/download and rebuild the regular and italic variable bases with `vf_only=True`, then instantiate and validate the static styles.
 
-An existing but invalid static directory is never silently removed, and a failed fallback raises `CJKBaseUnavailable` after the available sources have been tried. Variable-mode release output uses the same local-file, local-archive, validated remote-archive, or source-rebuild rule, without requiring a static directory.
+Variable mode follows the same order with the static steps omitted. Generated instances and variable pairs are staged before installation; failed swaps roll back the batch. Source downloads are validated for variable axes and outline format before installation. A hidden `.origin` file tracks the configured URL and archive member. Existing valid sources without a marker are adopted on first use.
 
 ## System shape
 
@@ -67,7 +69,7 @@ flowchart LR
 
 | Module                    | Responsibility                                                                                                                        |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `config.py`               | Typed CJK configuration, Unicode presets, JSON parsing, strict validation, config-file loading, and stable serialization.            |
+| `config/models.py`, `config/parser.py` | Typed CJK configuration, Unicode presets, JSON parsing, validation and serialization. |
 | `cli.py`                  | CJK CLI arguments and direct-CLI overrides.                                                                                            |
 | `masters.py`              | Unicode override, axis parsing, source master validation, and stable master ordering.                                                 |
 | `paths.py`                | Locale validation plus derived output, naming, temporary, and config-relative paths.                                                  |
@@ -75,14 +77,15 @@ flowchart LR
 | `source.py`               | Source validation, subsetting, outline/metric transforms, CFF2 conversion, and source-master preparation.                             |
 | `instances.py`            | Variable, master, italic, and static instance jobs; worker font cache; and weight-instance mapping.                                    |
 | `postprocess.py`          | Variable/static naming, table cleanup, metric finalization, and Name ID management.                                                    |
-| `builder.py`              | Standalone CJK build orchestration, executor lifecycle, output hashes, and archives.                                                  |
+| `builder/runner.py` | Standalone CJK build orchestration, executor lifecycle, output hashes and archives. |
+| `builder/static.py` | Map feature weights onto variable bases and submit static instance jobs for the selected styles. |
 | `assets.py`               | Verified local/remote static and variable base archive installation.                                                                   |
 | `resolver.py`             | Main-build fallback order: cached static base, installed archive, variable base, then source rebuild.                                  |
 | `outlines.py`             | Glyph command replay, compatibility checks, and CFF/CFF2-to-glyf conversion.                                                          |
 | `variable.py`             | Variable-font loading, master merging, `gvar` construction, italic transforms, and table cleanup.                                     |
 | `cache.py`                | Static-directory and variable-file digest creation, archive validation, and cache checks for standalone CJK assets.                 |
 | `static.py`               | Main-build CJK static naming, metrics, metadata, feature application, and width processing.                                           |
-| `pipeline/cjk_outputs.py` | Merge CJK bases with Maple and Nerd Font outputs and publish final stages.                                                            |
+| `pipeline/stages/cjk.py`, `pipeline/cjk/` | Select missing profiles and merge CJK bases with Maple and Nerd Font outputs. |
 | `config/runtime.py`       | Resolved paths, immutable runtime choices, and mutable upstream-output flags for the main build.                                      |
 | `task/cjk.py`             | Register `task.py cjk` and dispatch preset, JSON, or direct-CLI builds.                                                               |
 

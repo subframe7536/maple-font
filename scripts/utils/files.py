@@ -118,17 +118,27 @@ def archive(
     source_path = Path(source)
     if not source_path.is_dir():
         raise NotADirectoryError(f"Invalid archive source directory: {source_path}")
+    target_path = Path(target)
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = target_path.with_name(f".{target_path.name}.tmp")
     timestamp = _archive_timestamp()
-    with ZipFile(target, "w", compression=ZIP_BZIP2, compresslevel=9) as zip_file:
-        for child in sorted(source_path.iterdir()):
-            if include(str(child)):
-                _write_archive_file(
-                    zip_file,
-                    child,
-                    child.name,
-                    timestamp,
-                    ZIP_BZIP2,
-                )
+    try:
+        with ZipFile(
+            temporary_path, "w", compression=ZIP_BZIP2, compresslevel=9
+        ) as zip_file:
+            for child in sorted(source_path.iterdir()):
+                if child.is_file() and include(str(child)):
+                    _write_archive_file(
+                        zip_file,
+                        child,
+                        child.name,
+                        timestamp,
+                        ZIP_BZIP2,
+                    )
+        temporary_path.replace(target_path)
+    except BaseException:
+        temporary_path.unlink(missing_ok=True)
+        raise
     logger.info("Created archive: path=%s", target)
 
 
@@ -138,6 +148,7 @@ def archive_fonts(
     family_name_compact: str,
     suffix: str,
     build_config_path: str,
+    files: list[Path] | None = None,
 ) -> tuple[str, str]:
     source_path = Path(source_file_or_dir_path)
     if not source_path.is_dir():
@@ -150,7 +161,7 @@ def archive_fonts(
 
     source_files = {
         file_path.relative_to(source_path).as_posix(): file_path
-        for file_path in source_path.rglob("*")
+        for file_path in (files if files is not None else source_path.rglob("*"))
         if file_path.is_file()
     }
     source_files.pop("README.md", None)

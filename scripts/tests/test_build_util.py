@@ -17,7 +17,7 @@ from scripts.config.base import (
 )
 from scripts.config.resolver import BuildConfigResolver
 from scripts.config.runtime import BuildRuntimeContext
-from scripts.font_ops.glyph_transform import change_glyph_width_or_scale
+from scripts.font_ops.transform import change_glyph_width_or_scale
 from scripts.tests.cjk_font_fixtures import build_test_font
 
 

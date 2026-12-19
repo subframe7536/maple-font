@@ -20,7 +20,7 @@ class TaskName(str, Enum):
     SYSTEM = "system"
     BUILD = "build"
     PREPARE = "prepare"
-    FONTMAKE = "fontmake"
+    GFTOOLS = "gftools"
     VARIABLE = "variable"
     TTF = "ttf"
     OTF = "otf"

@@ -31,6 +31,7 @@ class ProductionBuildSmokeTest(unittest.TestCase):
                     sys.executable,
                     str(PROJECT_ROOT / "build.py"),
                     "--debug",
+                    "--no-nf",
                     "--format",
                     "ttf",
                 ],
@@ -46,6 +47,37 @@ class ProductionBuildSmokeTest(unittest.TestCase):
             )
 
             output_root = worktree / "fonts"
+            self.assertFalse((output_root / "Variable").exists())
+            ttf_paths = sorted((output_root / "TTF").glob("*.ttf"))
+            self.assertEqual(
+                [path.name for path in ttf_paths],
+                ["MapleMonoDebug-Italic.ttf", "MapleMonoDebug-Regular.ttf"],
+            )
+            self.assertFalse((output_root / "TTF-AutoHint").exists())
+            self.assertFalse((output_root / "OTF").exists())
+            self.assertFalse((output_root / "Woff2").exists())
+            self.assertFalse((output_root / "NF").exists())
+
+            explicit_result = subprocess.run(
+                [
+                    sys.executable,
+                    str(PROJECT_ROOT / "build.py"),
+                    "--debug",
+                    "--no-nf",
+                    "--format",
+                    "variable,ttf,ttf-autohint",
+                ],
+                cwd=worktree,
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(
+                explicit_result.returncode,
+                0,
+                f"build stdout:\n{explicit_result.stdout}\nbuild stderr:\n{explicit_result.stderr}",
+            )
+
             variable_paths = sorted((output_root / "Variable").glob("*.ttf"))
             ttf_paths = sorted((output_root / "TTF").glob("*.ttf"))
             hinted_paths = sorted((output_root / "TTF-AutoHint").glob("*.ttf"))

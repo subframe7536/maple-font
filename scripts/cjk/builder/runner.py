@@ -1,18 +1,20 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from os import cpu_count, makedirs
+from os import cpu_count
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
+from scripts.cjk.assets import install_files
+from scripts.cjk.builder.static import build_static_fonts
 from scripts.cjk.cache import write_static_hash, write_variable_hash
-from scripts.cjk.config import CJKBuildConfig, CJKWeightInstance
 from scripts.cjk.instances import (
-    StaticInstanceJob,
-    feature_weight_instances,
     instantiate_italic_masters_from_vf,
-    instantiate_static_font_job,
-    map_weight_coordinate,
+)
+from scripts.cjk.italic import (
+    make_italic_master_file,
+    make_italic_variable_font,
 )
 from scripts.cjk.outlines import detect_outline_format
 from scripts.cjk.postprocess import finalize_variable_font, load_feature_variable_font
@@ -25,8 +27,6 @@ from scripts.cjk.source import (
 from scripts.cjk.variable import (
     get_cmap_codepoints,
     get_unicode_cmap,
-    make_italic_master_file,
-    make_italic_variable_font,
     merge_masters_into_vf,
     weight_axis,
 )
@@ -34,13 +34,14 @@ from scripts.font_ops.fonttools import TTFont, load_font, save_font_atomic
 from scripts.utils.downloads import resolve_cached_download
 from scripts.utils.errors import CJKSourceUnavailable
 from scripts.utils.files import archive
+from scripts.utils.hashing import hash_json
 from scripts.utils.logging import logger, set_log_task
 from scripts.utils.process import SynchronousExecutor, create_process_executor, is_ci
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Iterable
     from concurrent.futures import Executor
 
+    from scripts.cjk.config import CJKBuildConfig
     from scripts.font_ops.names import FontNameConfig
 
 
@@ -79,21 +80,73 @@ class CJKBuilder:
         self.github_mirror = github_mirror
         self.regular_output = config.output.dir / config.output.regular_variable
         self.italic_output = config.output.dir / config.output.italic_variable
-        self.static_dir = config.output.dir / config.output.static_dir
 
-    def build(self, vf_only: bool = False) -> None:
+    def _resolve_source(self) -> None:
+        source = self.config.source
+        path = Path(source.path)
+        download = source.download
+        marker = path.with_name(f".{path.name}.origin")
+        origin = (
+            hash_json([download.url, download.path_in_archive]) if download else None
+        )
+
+        def validate(candidate: Path) -> None:
+            font = load_font(candidate)
+            try:
+                if "fvar" not in font:
+                    raise ValueError(f"Source font must be variable: {candidate}")
+                available = {axis.axisTag for axis in font["fvar"].axes}
+                required = {
+                    axis for location in source.masters.values() for axis in location
+                }
+                if not required.issubset(available):
+                    raise ValueError(
+                        f"Missing CJK source axes: {sorted(required - available)}"
+                    )
+                detect_outline_format(font, candidate)
+            finally:
+                font.close()
+
+        if path.is_file() and (
+            not download
+            or not marker.exists()
+            or marker.read_text(encoding="utf-8", errors="replace") == origin
+        ):
+            try:
+                validate(path)
+            except Exception:
+                if not download:
+                    raise
+                logger.warning("Refreshing invalid CJK source: %s", path)
+            else:
+                if origin and not marker.exists():
+                    try:
+                        marker.write_text(origin, encoding="utf-8")
+                    except OSError as error:
+                        logger.warning("Cannot record CJK source origin: %s", error)
+                return
+        if not download or not origin:
+            raise FileNotFoundError(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=path.parent) as tmp:
+            staged = Path(tmp) / path.name
+            resolve_cached_download(
+                "CJK source font",
+                staged,
+                download.url,
+                self.github_mirror,
+                path_in_archive=download.path_in_archive,
+            )
+            validate(staged)
+            (Path(tmp) / marker.name).write_text(origin, encoding="utf-8")
+            install_files(Path(tmp), [path, marker])
+
+    def build(self, vf_only: bool = False, *, publish: bool = True) -> None:
         task = self.config.locale_name.lower()
         set_log_task(task)
         logger.debug("Build CJK fonts")
-        download = self.config.source.download
         try:
-            resolve_cached_download(
-                "CJK source font",
-                self.config.source.path,
-                None if download is None else download.url,
-                self.github_mirror,
-                path_in_archive=None if download is None else download.path_in_archive,
-            )
+            self._resolve_source()
         except FileNotFoundError as error:
             raise CJKSourceUnavailable(str(error)) from error
         if self.process_pool is None:
@@ -112,20 +165,19 @@ class CJKBuilder:
             finally:
                 regular_font.close()
 
-            self._write_variable_artifacts()
+            if publish:
+                self._write_variable_artifacts()
 
             if vf_only:
                 logger.debug("Skip CJK static font generation because --vf-only is set")
                 return
 
             logger.info(f"Instantiate {self.config.locale_name} static fonts")
-            static_dir = self._build_static_fonts(
-                (
-                    self.config.output.regular_variable,
-                    self.config.output.italic_variable,
-                )
+            static_dir = build_static_fonts(
+                self.config, self.font_config, self._require_process_pool()
             )
-            self._write_static_artifacts(static_dir)
+            if publish:
+                self._write_static_artifacts(static_dir)
             logger.debug("CJK build complete")
         finally:
             if self._owns_process_pool and self.process_pool is not None:
@@ -359,13 +411,14 @@ class CJKBuilder:
     def _write_variable_outputs(
         self, regular_font: TTFont, italic_font: TTFont
     ) -> None:
-        save_font_atomic(regular_font, self.regular_output)
+        with TemporaryDirectory(dir=self.config.output.dir) as tmp:
+            save_font_atomic(regular_font, Path(tmp) / self.regular_output.name)
+            save_font_atomic(italic_font, Path(tmp) / self.italic_output.name)
+            install_files(Path(tmp), [self.regular_output, self.italic_output])
         logger.info("Saved CJK variable font to %s", self.regular_output)
-        save_font_atomic(italic_font, self.italic_output)
         logger.info("Saved CJK variable font to %s", self.italic_output)
 
     def _write_variable_artifacts(self) -> None:
-        write_variable_hash(self.config)
         archive_path = self.config.output.dir / self.config.output.variable_archive_name
         variable_names = {
             self.config.output.regular_variable,
@@ -377,99 +430,10 @@ class CJKBuilder:
             str(archive_path),
             lambda path: Path(path).name in variable_names,
         )
+        write_variable_hash(self.config)
         logger.debug("CJK variable font archive ready: path=%s", archive_path)
 
-    def _build_static_fonts(
-        self,
-        var_font_names: Iterable[str],
-        required_styles: Collection[str] | None = None,
-    ) -> Path:
-        static_dir = self.static_dir
-        makedirs(static_dir, exist_ok=True)
-        var_font_names = tuple(var_font_names)
-        futures = []
-        feature_font = load_feature_variable_font(self.config.feature_font_path)
-        try:
-            feature_axis = weight_axis(feature_font)
-            if feature_axis is None:
-                raise ValueError("Feature font is missing wght axis")
-            feature_instances = feature_weight_instances(feature_font)
-            logger.debug(
-                "Generate CJK static fonts: variable_fonts=%s, instances=%s, output_dir=%s",
-                len(var_font_names),
-                len(var_font_names) * len(feature_instances),
-                static_dir,
-            )
-            for font_name in var_font_names:
-                is_italic = "Italic" in font_name
-                input_path = self.config.output.dir / font_name
-                var_font = load_font(input_path, decompile=True)
-                try:
-                    var_axis = weight_axis(var_font)
-                    if var_axis is None:
-                        raise ValueError(
-                            "Both variable and feature fonts must contain wght axis"
-                        )
-                    mapped_instances = tuple(
-                        CJKWeightInstance(
-                            instance.name,
-                            map_weight_coordinate(
-                                instance.coordinate,
-                                float(feature_axis.minValue),
-                                float(feature_axis.defaultValue),
-                                float(feature_axis.maxValue),
-                                float(var_axis.minValue),
-                                float(var_axis.defaultValue),
-                                float(var_axis.maxValue),
-                            ),
-                        )
-                        for instance in feature_instances
-                    )
-                finally:
-                    var_font.close()
-
-                for instance in mapped_instances:
-                    style_name = f"{instance.name}{'Italic' if is_italic else ''}"
-                    style_name = style_name.replace("RegularItalic", "Italic")
-                    if (
-                        required_styles is not None
-                        and style_name not in required_styles
-                    ):
-                        continue
-                    output_name = (
-                        f"{self.config.naming.static_file_prefix}-{style_name}.ttf"
-                    )
-                    job = StaticInstanceJob(
-                        input_path=str(input_path),
-                        output_path=str(static_dir / output_name),
-                        coordinate=instance.coordinate,
-                        name=instance.name,
-                        is_italic=is_italic,
-                        config=self.config,
-                        font_config=self.font_config,
-                    )
-                    futures.append(
-                        self._require_process_pool().submit(
-                            instantiate_static_font_job,
-                            job,
-                        )
-                    )
-        finally:
-            feature_font.close()
-
-        for future in futures:
-            future.result()
-        if required_styles is not None:
-            static_prefix = f"{self.config.naming.static_file_prefix}-"
-            for static_path in static_dir.glob(f"{static_prefix}*.ttf"):
-                style_name = static_path.stem.removeprefix(static_prefix)
-                if style_name not in required_styles:
-                    static_path.unlink()
-        logger.debug("CJK static fonts ready: output_dir=%s", static_dir)
-        return static_dir
-
     def _write_static_artifacts(self, static_dir: Path) -> None:
-        write_static_hash(self.config, static_dir)
         archive_path = self.config.output.dir / self.config.output.archive_name
         logger.debug("Archive CJK static fonts: path=%s", archive_path)
         archive(
@@ -477,41 +441,5 @@ class CJKBuilder:
             str(archive_path),
             lambda path: path.endswith(".ttf"),
         )
+        write_static_hash(self.config, static_dir)
         logger.debug("CJK static font archive ready: path=%s", archive_path)
-
-
-def instantiate_cjk_static_from_variable(
-    config: CJKBuildConfig,
-    font_config: FontNameConfig,
-    executor: Executor | None = None,
-    required_styles: Collection[str] | None = None,
-) -> Path:
-    """Instantiate a static base from already-generated CJK variable fonts."""
-    owns_executor = executor is None
-    process_pool = executor or create_font_executor(
-        getattr(font_config, "pool_size", 4)
-    )
-    builder = CJKBuilder(config, font_config, process_pool)
-    try:
-        static_dir = builder._build_static_fonts(
-            (config.output.regular_variable, config.output.italic_variable),
-            required_styles,
-        )
-        write_static_hash(config, static_dir)
-        return static_dir
-    finally:
-        if owns_executor:
-            process_pool.shutdown(wait=True, cancel_futures=True)
-
-
-def build_cjk_fonts(
-    build_config: CJKBuildConfig,
-    name_config: FontNameConfig,
-    vf_only: bool = False,
-    executor: Executor | None = None,
-    github_mirror: str = "github.com",
-) -> None:
-    """Build regular, italic, and optionally static CJK fonts."""
-    CJKBuilder(build_config, name_config, executor, github_mirror).build(
-        vf_only=vf_only
-    )

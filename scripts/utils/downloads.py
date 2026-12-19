@@ -8,7 +8,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 from urllib.request import Request, urlopen
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 
 import py7zr
 
@@ -146,6 +146,8 @@ def download_file(
             total_size = int(response.headers.get("Content-Length", 0))
         except (TypeError, ValueError):
             total_size = 0
+        if total_size < 0:
+            raise OSError(f"Invalid negative Content-Length: {total_size}")
         if total_size > MAX_DOWNLOAD_BYTES:
             raise OSError(
                 "Declared download size exceeds limit: "
@@ -158,7 +160,7 @@ def download_file(
             log_progress(progress_message)
             last_percentage = 0
         try:
-            while chunk := response.read(8192):
+            while chunk := response.read(65536):
                 downloaded_size += len(chunk)
                 if downloaded_size > MAX_DOWNLOAD_BYTES:
                     raise OSError(
@@ -351,8 +353,6 @@ def download_zip_and_extract(
     if archive_path.exists():
         try:
             with ZipFile(archive_path, "r") as zip_file:
-                if zip_file.testzip() is not None:
-                    raise ValueError("archive contains a corrupt member")
                 _validate_zip_resources(zip_file)
         except Exception:
             logger.warning("Remove invalid cached archive: path=%s", archive_path)
@@ -368,8 +368,6 @@ def download_zip_and_extract(
         try:
             download_file(url, temporary_archive, github_mirror)
             with ZipFile(temporary_archive, "r") as zip_file:
-                if zip_file.testzip() is not None:
-                    raise ValueError("downloaded archive contains a corrupt member")
                 _validate_zip_resources(zip_file)
             temporary_archive.replace(archive_path)
         except Exception as error:
@@ -389,10 +387,15 @@ def download_zip_and_extract(
             prefix=f".{output_path.name}.extract-",
             dir=output_path.parent,
         ) as temporary_dir:
-            temporary_output = Path(temporary_dir)
+            temporary_output = Path(temporary_dir) / "files"
+            temporary_output.mkdir()
             with ZipFile(archive_path, "r") as zip_file:
                 _validate_zip_resources(zip_file)
                 for member in zip_file.infolist():
+                    if "\\" in member.filename or ":" in member.filename:
+                        raise ValueError(
+                            f"archive member uses invalid path syntax: {member.filename}"
+                        )
                     member_path = PurePosixPath(member.filename)
                     if member_path.is_absolute() or ".." in member_path.parts:
                         raise ValueError(
@@ -400,14 +403,24 @@ def download_zip_and_extract(
                         )
                 zip_file.extractall(temporary_output)
             if output_path.exists():
-                shutil.rmtree(output_path)
-            temporary_output.replace(output_path)
+                backup_dir = Path(temporary_dir) / "backup"
+                output_path.replace(backup_dir)
+                try:
+                    temporary_output.replace(output_path)
+                except BaseException:
+                    backup_dir.replace(output_path)
+                    raise
+            else:
+                temporary_output.replace(output_path)
         if remove_zip:
             archive_path.unlink()
         return True
+    except (BadZipFile, ValueError) as error:
+        if url is not None:
+            archive_path.unlink(missing_ok=True)
+        logger.error("Failed to extract archive: name=%s, error=%s", name, error)
+        return False
     except Exception as error:
-        shutil.rmtree(output_path, ignore_errors=True)
-        archive_path.unlink(missing_ok=True)
         logger.error("Failed to extract archive: name=%s, error=%s", name, error)
         return False
 
@@ -420,17 +433,17 @@ def check_font_patcher(
     target_path = Path(target_dir)
     patcher_path = target_path / "font-patcher"
     if target_path.exists():
-        if f"# Nerd Fonts Version: {version}" in patcher_path.read_text(
-            encoding="utf-8"
+        if patcher_path.is_file() and f"# Nerd Fonts Version: {version}" in (
+            patcher_path.read_text(encoding="utf-8")
         ):
             return True
         logger.info("Remove mismatched FontPatcher version: path=%s", target_path)
         shutil.rmtree(target_path, ignore_errors=True)
 
-    zip_path = Path("FontPatcher.zip")
+    zip_path = Path(f"FontPatcher-{version}.zip")
     url = (
         "https://github.com/ryanoasis/nerd-fonts/releases/"
-        f"download/v{version}/{zip_path.name}"
+        f"download/v{version}/FontPatcher.zip"
     )
     if not download_zip_and_extract(
         name="Nerd Font Patcher",
@@ -441,8 +454,11 @@ def check_font_patcher(
     ):
         return False
 
-    if f"# Nerd Fonts Version: {version}" in patcher_path.read_text(encoding="utf-8"):
+    if patcher_path.is_file() and f"# Nerd Fonts Version: {version}" in (
+        patcher_path.read_text(encoding="utf-8")
+    ):
         return True
 
+    zip_path.unlink(missing_ok=True)
     logger.error("FontPatcher version mismatch: version=%s, url=%s", version, url)
     return False

@@ -78,6 +78,12 @@ def build_fea(output: str) -> None:
         "italic.fea": generate_fea_string(is_italic=True, is_cn=False),
         "cn.fea": generate_fea_string_cn_only(),
     }
+    if output_dir.resolve() == Path("sources/features").resolve():
+        for ufo in output_dir.parent.glob("MapleMono-*.ufo"):
+            name = "italic.fea" if "Italic" in ufo.stem else "regular.fea"
+            (ufo / "features.fea").write_text(
+                files[name], encoding="utf-8", newline="\n"
+            )
     for filename, content in files.items():
         fea_path = output_dir / filename
         fea_path.write_text(f"# {banner}\n\n{content}", encoding="utf-8", newline="\n")

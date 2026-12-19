@@ -52,3 +52,15 @@ jobs:
         run: uv run python -m unittest discover -s scripts/tests
       - name: Validate CI dry-run JSON
         run: GITHUB_ACTIONS=1 uv run build.py --dry | uv run python -m json.tool
+
+  windows-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked --no-dev
+      - run: uv run --no-sync python build.py --debug --format variable,ttf
+      - name: Verify --googlefonts official provider STAT on Windows
+        run: uv run --no-sync python build.py --googlefonts --debug --no-cache

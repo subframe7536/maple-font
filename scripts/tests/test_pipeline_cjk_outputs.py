@@ -11,10 +11,7 @@ from unittest.mock import MagicMock, patch
 from fontTools.ttLib.tables.ttProgram import Program
 
 from scripts.font_ops.fonttools import load_font, newTable
-from scripts.pipeline.cache import (
-    CACHE_SCHEMA,
-)
-from scripts.pipeline.cjk_outputs import (
+from scripts.pipeline.cjk.static import (
     CJKStaticMergeJob,
     cjk_static_base_profiles,
     merge_cached_cjk_static_font_job,
@@ -48,13 +45,13 @@ class PipelineCJKOutputsTest(unittest.TestCase):
 
             with (
                 patch(
-                    "scripts.pipeline.cjk_outputs.merge_ttfonts", return_value=font
+                    "scripts.pipeline.cjk.static.merge_ttfonts", return_value=font
                 ) as merge,
                 patch(
-                    "scripts.pipeline.cjk_outputs.postprocess_cjk_extended_static_font",
+                    "scripts.pipeline.cjk.static.postprocess_cjk_extended_static_font",
                     return_value="MapleMono-JP-Regular",
                 ),
-                patch("scripts.pipeline.cjk_outputs.save_font_atomic"),
+                patch("scripts.pipeline.cjk.static.save_font_atomic"),
             ):
                 merge_cached_cjk_static_font_job(job)
 
@@ -138,14 +135,13 @@ class PipelineCJKOutputsTest(unittest.TestCase):
             font_config = make_font_config()
             font_config.behavior.cache = True
             pipeline = MapleBuildPipeline(font_config, make_runtime_context(Path(tmp)))
-            pipeline._cache_tracker._cache_record = {
-                "schema": CACHE_SCHEMA,
+            pipeline.cache._cache_record = {
                 "stages": {
                     "jp-static": {"key": "old-jp"},
                     "cn-static": {"key": "keep-cn"},
                 },
             }
-            pipeline._invalidate_recorded_stage("jp-static")
+            pipeline.cache.invalidate_recorded_stage("jp-static")
 
             record = json.loads((root / "build-cache.json").read_text())
             self.assertEqual(record["stages"], {"cn-static": {"key": "keep-cn"}})
@@ -163,7 +159,7 @@ class PipelineCJKOutputsTest(unittest.TestCase):
 
             pipeline = MapleBuildPipeline(font_config, runtime_context)
             self.assertEqual(
-                {path.name for path in pipeline._cjk_stage_paths("JP")},
+                {path.name for path in pipeline.session.existing_cjk_paths("JP")},
                 {"MapleMono-JP-Regular.ttf", "MapleMono-JP-Italic.ttf"},
             )
 
@@ -180,20 +176,21 @@ class PipelineCJKOutputsTest(unittest.TestCase):
 
             pipeline = MapleBuildPipeline(font_config, runtime_context)
             self.assertEqual(
-                {path.name for path in pipeline._cjk_stage_paths("JP")},
+                {path.name for path in pipeline.session.existing_cjk_paths("JP")},
                 {"MapleMono-JP[wght].ttf", "MapleMono-JP-Italic[wght].ttf"},
             )
 
     def test_cjk_cache_stages_split_locale_and_nf_profiles(self) -> None:
         runtime_context = make_runtime_context(Path("/tmp/maple-font-stage-test"))
         font_config = make_font_config()
+        font_config.nerd_font.enable = True
         font_config.behavior.use_cjk_both = True
         font_config.cjk.entries = [make_custom_entry("HK"), make_custom_entry("JP")]
         runtime_context.is_nf_built = True
         pipeline = MapleBuildPipeline(font_config, runtime_context)
 
         self.assertEqual(
-            [stage for stage, _entry, _locale in pipeline._cjk_stage_targets()],
+            list(pipeline.plan.cjk_targets),
             [
                 "nf-hk-static",
                 "hk-static",
@@ -202,23 +199,24 @@ class PipelineCJKOutputsTest(unittest.TestCase):
             ],
         )
         self.assertNotEqual(
-            pipeline._stage_cache_identity("hk-static"),
-            pipeline._stage_cache_identity("jp-static"),
+            pipeline.cache.stage_cache_identity("hk-static"),
+            pipeline.cache.stage_cache_identity("jp-static"),
         )
 
     def test_cjk_cache_record_uses_the_upstream_stage_identity(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             font_config = make_font_config()
+            font_config.nerd_font.enable = False
             font_config.behavior.cache = True
             font_config.behavior.debug = True
             font_config.cjk.entries = [make_custom_entry("JP")]
             runtime_context = make_runtime_context(Path(tmp))
             pipeline = MapleBuildPipeline(font_config, runtime_context)
-            paths = pipeline._cjk_stage_expected_paths("JP")
+            paths = pipeline.session.cjk_paths("JP")
             for path in paths:
                 write_test_font(path)
 
-            pipeline._mark_stage_rebuilt("jp-static", paths)
+            pipeline.cache.mark_stage_rebuilt("jp-static", paths)
             pipeline.write_cache_record()
 
             record = json.loads(
@@ -226,7 +224,7 @@ class PipelineCJKOutputsTest(unittest.TestCase):
             )
             self.assertEqual(
                 record["stages"]["jp-static"]["key"],
-                pipeline._stage_cache_identity("jp-static"),
+                pipeline.cache.stage_cache_identity("jp-static"),
             )
 
     def test_static_cjk_profiles_use_nfpropo_directory(self) -> None:
@@ -323,7 +321,7 @@ class PipelineCJKOutputsTest(unittest.TestCase):
 
     @staticmethod
     def _build_composite_hinted_font(raw_path: Path, hinted_path: Path) -> None:
-        from scripts.pipeline.base_fonts import build_mono_autohint
+        from scripts.pipeline.derived import build_mono_autohint
 
         comp_cfg = make_font_config()
         comp_cfg.metrics.ttfautohint_param = {"hint_composites": True}
@@ -360,7 +358,7 @@ class PipelineCJKOutputsTest(unittest.TestCase):
             autohint_static_fonts,
             has_ttfautohint_composite_bookkeeping,
         )
-        from scripts.pipeline.base_fonts import build_mono_autohint
+        from scripts.pipeline.derived import build_mono_autohint
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -499,11 +497,11 @@ class PipelineCJKOutputsTest(unittest.TestCase):
     def test_post3_composite_hinted_preflight_rejects_without_mutating_font(
         self,
     ) -> None:
-        from scripts.font_ops.glyph_transform import change_glyph_width_or_scale
         from scripts.font_ops.hinting import (
             autohint_static_fonts,
             has_ttfautohint_composite_bookkeeping,
         )
+        from scripts.font_ops.transform import change_glyph_width_or_scale
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -551,8 +549,8 @@ class PipelineCJKOutputsTest(unittest.TestCase):
     def test_special_quote_translation_preflight_on_composite_hinted_font(
         self,
     ) -> None:
-        from scripts.font_ops.glyph_transform import change_glyph_width_or_scale
         from scripts.font_ops.hinting import has_ttfautohint_composite_bookkeeping
+        from scripts.font_ops.transform import change_glyph_width_or_scale
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -609,25 +607,17 @@ class PipelineCJKOutputsTest(unittest.TestCase):
 
     def test_hinting_cache_invalidation_is_stage_local(self) -> None:
         from scripts.pipeline.cache import StageCacheTracker, stage_identity
-        from scripts.pipeline.orchestrator import BuildPlan
+        from scripts.pipeline.plan import BuildPlan
 
         def make_tracker(root: Path, *, use_hinted: bool):
             config = make_font_config()
             config.feature.hinted = use_hinted
-            entry = make_custom_entry("CN")
-            plan = BuildPlan(
-                target_styles=None,
-                required_base_formats=("variable", "ttf"),
-                build_woff2=True,
-                build_nerd_font=True,
-                build_nerd_font_variable=False,
-                cjk_mode="static",
-                cleanup_base_static=False,
-                archive=False,
-            )
+            config.nerd_font.enable = True
+            config.behavior.use_cjk_both = True
+            config.cjk.entries = [make_custom_entry("CN")]
+            plan = BuildPlan.from_config(config)
             tracker = StageCacheTracker(config, make_runtime_context(root), plan)
-            targets = [("cn", entry, "CN"), ("nf-cn", entry, "NF-CN")]
-            return config, tracker, targets
+            return config, tracker
 
         with (
             tempfile.TemporaryDirectory() as tmp,
@@ -636,8 +626,8 @@ class PipelineCJKOutputsTest(unittest.TestCase):
             ),
         ):
             root = Path(tmp)
-            config, hinted_tracker, hinted_targets = make_tracker(root, use_hinted=True)
-            _, unhinted_tracker, unhinted_targets = make_tracker(root, use_hinted=False)
+            config, hinted_tracker = make_tracker(root, use_hinted=True)
+            _, unhinted_tracker = make_tracker(root, use_hinted=False)
 
             ttf_key = hinted_tracker.stage_cache_identity("ttf")
             new_autohint_key = hinted_tracker.stage_cache_identity("ttf-autohint")
@@ -659,19 +649,20 @@ class PipelineCJKOutputsTest(unittest.TestCase):
             def with_old_autohint(
                 tracker_self: StageCacheTracker,
                 stage: str,
-                cjk_targets=None,
-            ) -> str:
+            ) -> dict[str, Any]:
                 if stage == "ttf-autohint":
                     return old_autohint_key
-                return orig_stage_id(tracker_self, stage, cjk_targets)
+                return orig_stage_id(tracker_self, stage)
 
+            upstream = ("variable", "ttf", "woff2")
+            downstream = ("nf", "cn-static", "nf-cn-static")
             new_ids = {
-                stage: hinted_tracker.stage_cache_identity(stage, hinted_targets)
-                for stage in ("variable", "ttf", "woff2", "nf", "cn", "nf-cn")
+                stage: hinted_tracker.stage_cache_identity(stage)
+                for stage in upstream + downstream
             }
             unhinted_new_ids = {
-                stage: unhinted_tracker.stage_cache_identity(stage, unhinted_targets)
-                for stage in ("nf", "cn", "nf-cn")
+                stage: unhinted_tracker.stage_cache_identity(stage)
+                for stage in downstream
             }
             with patch.object(
                 StageCacheTracker,
@@ -680,23 +671,21 @@ class PipelineCJKOutputsTest(unittest.TestCase):
                 side_effect=with_old_autohint,
             ):
                 old_ids = {
-                    stage: hinted_tracker.stage_cache_identity(stage, hinted_targets)
-                    for stage in ("variable", "ttf", "woff2", "nf", "cn", "nf-cn")
+                    stage: hinted_tracker.stage_cache_identity(stage)
+                    for stage in upstream + downstream
                 }
                 unhinted_old_ids = {
-                    stage: unhinted_tracker.stage_cache_identity(
-                        stage, unhinted_targets
-                    )
-                    for stage in ("nf", "cn", "nf-cn")
+                    stage: unhinted_tracker.stage_cache_identity(stage)
+                    for stage in downstream
                 }
 
-            for base_stage in ("variable", "ttf", "woff2"):
+            for base_stage in upstream:
                 self.assertEqual(new_ids[base_stage], old_ids[base_stage], base_stage)
-            for hinted_stage in ("nf", "cn", "nf-cn"):
+            for hinted_stage in downstream:
                 self.assertNotEqual(
                     new_ids[hinted_stage], old_ids[hinted_stage], hinted_stage
                 )
-            for unhinted_stage in ("nf", "cn", "nf-cn"):
+            for unhinted_stage in downstream:
                 self.assertEqual(
                     unhinted_new_ids[unhinted_stage],
                     unhinted_old_ids[unhinted_stage],

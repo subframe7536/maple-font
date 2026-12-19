@@ -63,37 +63,33 @@ def detect_outline_format(
 class CFFChunkWorkerState:
     """Lazily cache CFF masters per worker thread and input path set."""
 
-    _states: ClassVar[
-        dict[
-            int,
-            tuple[
-                tuple[str, str, str],
-                tuple[TTFont, TTFont, TTFont],
-                dict[str, str],
-            ],
-        ]
-    ] = {}
+    _local: ClassVar[threading.local] = threading.local()
 
     @classmethod
     def require(
         cls,
         input_paths: tuple[str, str, str],
     ) -> tuple[tuple[TTFont, TTFont, TTFont], dict[str, str]]:
-        worker_id = threading.get_ident()
-        state = cls._states.get(worker_id)
+        state = getattr(cls._local, "state", None)
         if state is not None and state[0] == input_paths:
             return state[1], state[2]
-        if state is not None:
-            for font in state[1]:
-                font.close()
+        cls.clear()
 
         fonts = cast(
             "tuple[TTFont, TTFont, TTFont]",
             tuple(load_font(path, decompile=True) for path in input_paths),
         )
         labels = glyph_labels(fonts[0], fonts[0].getGlyphOrder())
-        cls._states[worker_id] = (input_paths, fonts, labels)
+        cls._local.state = (input_paths, fonts, labels)
         return fonts, labels
+
+    @classmethod
+    def clear(cls) -> None:
+        state = getattr(cls._local, "state", None)
+        if state is not None:
+            for font in state[1]:
+                font.close()
+            cls._local.state = None
 
 
 def build_glyf_table(glyph_order: list[str]) -> DefaultTable:
@@ -141,7 +137,7 @@ def glyph_labels(font: TTFont, glyph_names: Sequence[str]) -> dict[str, str]:
 
 def reverse_ttglyph_contours(_glyph_name: str, glyph):
     """Reverse a quadratic glyph's contour direction without changing point count."""
-    if getattr(glyph, "numberOfContours", 0) == 0:
+    if getattr(glyph, "numberOfContours", 0) <= 0:
         return glyph
     coordinates = glyph.coordinates
     flags = glyph.flags

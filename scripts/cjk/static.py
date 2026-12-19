@@ -12,11 +12,6 @@ from scripts.feature.apply import (
     apply_ttfont_substitutions,
 )
 from scripts.feature.compiler import CJK_FEATURES
-from scripts.font_ops.glyph_transform import (
-    change_glyph_width_or_scale,
-    smart_change_width,
-    update_advance_width_max,
-)
 from scripts.font_ops.metadata import set_meta_table, sync_ribbi_style_metadata
 from scripts.font_ops.metrics import adjust_line_height, verify_glyph_width
 from scripts.font_ops.names import (
@@ -25,6 +20,11 @@ from scripts.font_ops.names import (
     update_font_names,
 )
 from scripts.font_ops.opentype import remove_target_glyph
+from scripts.font_ops.transform import (
+    change_glyph_width_or_scale,
+    smart_change_width,
+    update_advance_width_max,
+)
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
@@ -78,7 +78,7 @@ def apply_cjk_meta_table(
     code_page_range1: int | None = None,
 ) -> None:
     if code_page_range1 is not None:
-        font.table("OS/2").ulCodePageRange1 = code_page_range1
+        font.table("OS/2").ulCodePageRange1 |= code_page_range1
     if language_tag:
         set_meta_table(font, language_tag, language_tag)
 

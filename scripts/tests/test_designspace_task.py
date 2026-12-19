@@ -4,19 +4,26 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from fontTools.designspaceLib import AxisDescriptor, SourceDescriptor
+from fontTools.designspaceLib import (
+    AxisDescriptor,
+    DesignSpaceDocument,
+    SourceDescriptor,
+)
+from glyphsLib.classes import GSFont, GSFontMaster, GSGlyph, GSLayer
+from glyphsLib.classes import load as load_glyphs
 from ufoLib2 import Font as UFOFont
 
-from scripts.config.base import INSTANCE_WEIGHT_MAPPING
-from scripts.font_ops.glyphs import (
+from scripts.font_ops.designspace import (
     prepare_designspace_source,
 )
+from scripts.font_ops.names import INSTANCE_WEIGHT_MAPPING
 from scripts.task.designspace import (
-    _canonicalize_platform_sensitive_glyphs,
     convert_glyphs_source,
     prepare_static_source,
     write_designspace_source,
 )
+from scripts.task.designspace.convert import _validate_master_names
+from scripts.task.designspace.stabilize import _canonicalize_platform_sensitive_glyphs
 from scripts.tests.test_font_generation import write_glyphs_fixture
 
 
@@ -211,6 +218,78 @@ class DesignspaceTaskTest(unittest.TestCase):
                 "task.py designspace",
             ):
                 prepare_designspace_source(missing, "regular")
+
+    def test_unmatched_master_layer_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            source_path = Path(tmp) / "Fixture.glyphs"
+            write_glyphs_fixture(
+                source_path,
+                {".notdef": ("Thin", "Regular", "ExtraBold")},
+            )
+            font = load_glyphs(source_path)
+            assert isinstance(font, GSFont)
+            orphan_glyph = GSGlyph("uni2320")
+            orphan_layer = GSLayer()
+            orphan_layer.layerId = "8C16409B-EB30-4F7C-8F64-7A16421EFE62"
+            orphan_layer.name = "Bold"
+            orphan_layer.width = 600
+            orphan_glyph.layers.append(orphan_layer)
+            font.glyphs.append(orphan_glyph)
+            font.save(str(source_path))
+
+            converted = convert_glyphs_source(source_path)
+            prepared = prepare_static_source(converted)
+
+            self.assertEqual(
+                [error["glyph"] for error in prepared.errors],
+                ["uni2320"],
+            )
+            self.assertEqual(
+                prepared.errors[0]["kind"],
+                "no_matching_master_layer",
+            )
+            self.assertEqual(prepared.errors[0]["layer_names"], ["Bold"])
+
+    def test_disallowed_master_name_raises(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            source_path = Path(tmp) / "Fixture.glyphs"
+            write_glyphs_fixture(
+                source_path,
+                {".notdef": ("Thin", "Regular", "ExtraBold")},
+            )
+            font = load_glyphs(source_path)
+            assert isinstance(font, GSFont)
+            bold_master = GSFontMaster()
+            bold_master.name = "Bold"
+            bold_master.weightValue = 700
+            font.masters.append(bold_master)
+            font.save(str(source_path))
+
+            with self.assertRaisesRegex(ValueError, "unexpected=\\['Bold'\\]"):
+                convert_glyphs_source(source_path)
+
+    def test_single_master_must_be_regular(self) -> None:
+        def _single_doc(style_name: str) -> DesignSpaceDocument:
+            doc = DesignSpaceDocument()
+            source = SourceDescriptor()
+            source.styleName = style_name
+            doc.addSource(source)
+            return doc
+
+        _validate_master_names(
+            _single_doc("Regular"), "regular", Path("Fixture.glyphs")
+        )
+        _validate_master_names(
+            _single_doc("Italic"), "italic", Path("Fixture-Italic.glyphs")
+        )
+        with self.assertRaisesRegex(ValueError, "missing="):
+            _validate_master_names(
+                _single_doc("Thin"), "regular", Path("Fixture.glyphs")
+            )
+        with self.assertRaisesRegex(ValueError, "unexpected=\\['Bold'\\]"):
+            _validate_master_names(
+                _single_doc("Bold"), "regular", Path("Fixture.glyphs")
+            )
 
 
 if __name__ == "__main__":

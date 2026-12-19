@@ -8,8 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from scripts.config.base import INSTANCE_WEIGHT_MAPPING
 from scripts.font_ops.conversion import convert_to_web
+from scripts.font_ops.names import INSTANCE_WEIGHT_MAPPING
 from scripts.pipeline import main as build_main
 from scripts.utils.files import join_path
 from scripts.utils.logging import logger
@@ -255,7 +255,7 @@ def create_release_plan(
     )
     return ReleasePlan(
         tag=version_tag(target_version),
-        build_args=("--format", "ttf", "--no-nerd-font", "--no-hinted"),
+        build_args=("--format", "variable,ttf", "--no-nerd-font", "--no-hinted"),
         project_version=target_version,
         font_version=target_font_version,
     )

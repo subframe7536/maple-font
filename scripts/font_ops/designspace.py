@@ -3,36 +3,23 @@ from __future__ import annotations
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Literal
 
-from fontmake.font_project import CFFOptimization, FontProject
 from fontTools.designspaceLib import (
     AxisDescriptor,
     DesignSpaceDocument,
     InstanceDescriptor,
     SourceDescriptor,
 )
-from ufo2ft.filters import DecomposeTransformedComponentsFilter
 from ufoLib2 import Font as UFOFont
 
-from scripts.font_ops.glyph_transform import (
-    SmartWidthThickenFilter,
-    scale_ufo_width,
-)
 from scripts.font_ops.metrics import calculate_line_height_metrics
-from scripts.utils.logging import logger, set_log_task
-from scripts.utils.process import (
-    create_process_executor,
-    create_thread_executor,
-    run_jobs,
-)
+from scripts.font_ops.transform import scale_ufo_width
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
-    from concurrent.futures import Executor
 
 SourceStyle = Literal["regular", "italic"]
-FontmakeOutput = Literal["variable", "ttf", "otf"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,88 +28,6 @@ class PreparedDesignspaceSource:
     style: SourceStyle
     designspace: DesignSpaceDocument
     vertical_metric: tuple[int, int]
-
-
-@dataclass(frozen=True, slots=True)
-class FontmakeBranchJob:
-    designspace_path: Path
-    output: FontmakeOutput
-    target: Path
-    interpolate: bool | str = False
-    source_label: str = ""
-    width_transform: tuple[int, int] | None = None
-
-
-def compile_fontmake_branches(
-    jobs: list[FontmakeBranchJob],
-    use_processes: bool = False,
-    executor: Executor | None = None,
-) -> None:
-    """Compile one output format for all prepared sources in parallel."""
-    if not jobs:
-        return
-    if executor is not None:
-        run_jobs(executor, _compile_fontmake_branch, jobs)
-        return
-    if use_processes:
-        with create_process_executor(
-            len(jobs), fallback_to_threads=True
-        ) as process_executor:
-            run_jobs(process_executor, _compile_fontmake_branch, jobs)
-        return
-    with create_thread_executor(len(jobs)) as thread_executor:
-        run_jobs(thread_executor, _compile_fontmake_branch, jobs)
-
-
-def _fontmake_options(job: FontmakeBranchJob) -> dict[str, Any]:
-    options: dict[str, Any] = {
-        "output": (job.output,),
-        "use_production_names": False,
-        "autohint": False,
-        "subset": False,
-        "feature_writers": [],
-        "generate_GDEF": False,
-        "check_compatibility": True,
-    }
-    width_filters = (
-        [SmartWidthThickenFilter(*job.width_transform)]
-        if job.width_transform is not None
-        else []
-    )
-    if job.output == "variable":
-        options.update(
-            output_path=str(job.target),
-            remove_overlaps=False,
-        )
-        if width_filters:
-            options["filters"] = width_filters
-        return options
-
-    options.update(
-        output_dir=str(job.target),
-        interpolate=job.interpolate,
-        remove_overlaps=True,
-        overlaps_backend="pathops",
-        filters=[DecomposeTransformedComponentsFilter(), *width_filters],
-    )
-    if job.output == "otf":
-        options["optimize_cff"] = CFFOptimization.SUBROUTINIZE
-    return options
-
-
-def _compile_fontmake_branch(job: FontmakeBranchJob) -> None:
-    set_log_task(job.output)
-    logger.debug(
-        "Compiling %s source: %s",
-        job.output,
-        job.source_label or job.designspace_path.parent.name,
-    )
-    project = FontProject()
-    if job.output == "variable":
-        job.target.parent.mkdir(parents=True, exist_ok=True)
-    else:
-        job.target.mkdir(parents=True, exist_ok=True)
-    project.run_from_designspace(job.designspace_path, **_fontmake_options(job))
 
 
 def _resolve_default_source_vertical_metric(
@@ -171,6 +76,137 @@ def _apply_metrics_and_width_to_sources(
                 target_width=target_width,
                 original_ref_width=original_ref_width,
             )
+
+
+def _extract_weight_axis_mapping(
+    items: Iterable[SourceDescriptor | InstanceDescriptor],
+    axis_name: str,
+    weight_mapping: dict[str, int],
+    is_instance: bool = False,
+) -> list[tuple[float, float]]:
+    mapping: list[tuple[float, float]] = []
+    for item in items:
+        style_name = item.styleName or item.name or ""
+        base_style = style_name.removesuffix("Italic") or "Regular"
+        weight_name = base_style.replace(" ", "").lower()
+        if weight_name not in weight_mapping:
+            continue
+        design_weight = (
+            item.designLocation.get(axis_name)
+            if is_instance
+            else item.location.get(axis_name)
+        )
+        if design_weight is not None and not isinstance(design_weight, tuple):
+            mapping.append((weight_mapping[weight_name], float(design_weight)))
+    return mapping
+
+
+def _apply_designspace_weight_mapping(
+    designspace: DesignSpaceDocument,
+    weight_mapping: dict[str, int] | None,
+) -> None:
+    """Apply configured user weights while preserving source design locations."""
+    if weight_mapping is None:
+        return
+    if weight_mapping["thin"] != 100:
+        raise ValueError("Font weight of 'thin' must be 100")
+    if weight_mapping["extrabold"] != 800:
+        raise ValueError("Font weight of 'extrabold' must be 800")
+
+    weight_axis = next((axis for axis in designspace.axes if axis.tag == "wght"), None)
+    if weight_axis is None:
+        raise ValueError("Designspace source is missing a wght axis")
+    if not isinstance(weight_axis, AxisDescriptor) or weight_axis.name is None:
+        raise ValueError("Designspace wght axis must be continuous and named")
+    axis_name = weight_axis.name
+
+    mapping = _extract_weight_axis_mapping(
+        designspace.sources, axis_name, weight_mapping, is_instance=False
+    )
+    mapping.extend(
+        _extract_weight_axis_mapping(
+            designspace.instances, axis_name, weight_mapping, is_instance=True
+        )
+    )
+    if mapping:
+        mapped_weights: dict[float, float] = {}
+        for user_weight, design_weight in mapping:
+            previous = mapped_weights.get(user_weight)
+            if previous is not None and previous != design_weight:
+                raise ValueError(
+                    "weight_mapping values must be unique and strictly increase "
+                    "from Thin to ExtraBold"
+                )
+            mapped_weights[user_weight] = design_weight
+
+        axis_map = sorted(mapped_weights.items())
+        design_weights = [design_weight for _, design_weight in axis_map]
+        if design_weights != sorted(design_weights):
+            raise ValueError(
+                "weight_mapping values must be unique and strictly increase "
+                "from Thin to ExtraBold"
+            )
+
+        weight_axis.map = axis_map
+        weight_axis.minimum = axis_map[0][0]
+        weight_axis.maximum = axis_map[-1][0]
+        weight_axis.default = weight_mapping["regular"]
+
+
+def read_canonical_designspace_vertical_metric(
+    source_path: str | Path,
+    expected_fea_text: str,
+    weight_mapping: dict[str, int] | None = None,
+) -> tuple[int, int] | None:
+    """Return vertical metrics if committed Designspace/UFOs match unchanged inputs."""
+    path = Path(source_path)
+    if not path.is_file():
+        return None
+    designspace = DesignSpaceDocument.fromfile(path)
+    if not designspace.sources:
+        return None
+    for source in designspace.sources:
+        ufo_path = Path(source.path) if source.path is not None else None
+        if ufo_path is None or not ufo_path.is_dir():
+            return None
+        fea_file = ufo_path / "features.fea"
+        if not fea_file.is_file():
+            return None
+        if fea_file.read_text(encoding="utf-8") != expected_fea_text:
+            return None
+    weight_axis = next(
+        (axis for axis in designspace.axes if axis.tag == "wght"),
+        None,
+    )
+    if not isinstance(weight_axis, AxisDescriptor) or weight_axis.name is None:
+        return None
+    if weight_mapping:
+        before = (
+            list(weight_axis.map),
+            weight_axis.minimum,
+            weight_axis.maximum,
+            weight_axis.default,
+        )
+        _apply_designspace_weight_mapping(designspace, weight_mapping)
+        after = (
+            list(weight_axis.map),
+            weight_axis.minimum,
+            weight_axis.maximum,
+            weight_axis.default,
+        )
+        if before != after:
+            return None
+    default_source = designspace.findDefault()
+    if default_source is None or default_source.path is None:
+        return None
+    default_font = UFOFont.open(Path(default_source.path), validate=False)
+    try:
+        default_source.font = default_font
+        return _resolve_default_source_vertical_metric(default_source)
+    finally:
+        with suppress(Exception):
+            default_font.close()
+        default_source.font = None
 
 
 def prepare_designspace_source(
@@ -249,81 +285,6 @@ def prepare_designspace_source(
         raise
 
 
-def _extract_weight_axis_mapping(
-    items: Iterable[SourceDescriptor | InstanceDescriptor],
-    axis_name: str,
-    weight_mapping: dict[str, int],
-    is_instance: bool = False,
-) -> list[tuple[float, float]]:
-    mapping: list[tuple[float, float]] = []
-    for item in items:
-        style_name = item.styleName or item.name or ""
-        base_style = style_name.removesuffix("Italic") or "Regular"
-        weight_name = base_style.replace(" ", "").lower()
-        if weight_name not in weight_mapping:
-            continue
-        design_weight = (
-            item.designLocation.get(axis_name)
-            if is_instance
-            else item.location.get(axis_name)
-        )
-        if design_weight is not None and not isinstance(design_weight, tuple):
-            mapping.append((weight_mapping[weight_name], float(design_weight)))
-    return mapping
-
-
-def _apply_designspace_weight_mapping(
-    designspace: DesignSpaceDocument,
-    weight_mapping: dict[str, int] | None,
-) -> None:
-    """Apply configured user weights while preserving source design locations."""
-    if weight_mapping is None:
-        return
-    if weight_mapping["thin"] != 100:
-        raise ValueError("Font weight of 'thin' must be 100")
-    if weight_mapping["extrabold"] != 800:
-        raise ValueError("Font weight of 'extrabold' must be 800")
-
-    weight_axis = next((axis for axis in designspace.axes if axis.tag == "wght"), None)
-    if weight_axis is None:
-        raise ValueError("Designspace source is missing a wght axis")
-    if not isinstance(weight_axis, AxisDescriptor) or weight_axis.name is None:
-        raise ValueError("Designspace wght axis must be continuous and named")
-    axis_name = weight_axis.name
-
-    mapping = _extract_weight_axis_mapping(
-        designspace.sources, axis_name, weight_mapping, is_instance=False
-    )
-    mapping.extend(
-        _extract_weight_axis_mapping(
-            designspace.instances, axis_name, weight_mapping, is_instance=True
-        )
-    )
-    if mapping:
-        mapped_weights: dict[float, float] = {}
-        for user_weight, design_weight in mapping:
-            previous = mapped_weights.get(user_weight)
-            if previous is not None and previous != design_weight:
-                raise ValueError(
-                    "weight_mapping values must be unique and strictly increase "
-                    "from Thin to ExtraBold"
-                )
-            mapped_weights[user_weight] = design_weight
-
-        axis_map = sorted(mapped_weights.items())
-        design_weights = [design_weight for _, design_weight in axis_map]
-        if design_weights != sorted(design_weights):
-            raise ValueError(
-                "weight_mapping values must be unique and strictly increase "
-                "from Thin to ExtraBold"
-            )
-
-        weight_axis.map = axis_map
-        weight_axis.minimum = axis_map[0][0]
-        weight_axis.maximum = axis_map[-1][0]
-        weight_axis.default = weight_mapping["regular"]
-
-
 def materialize_prepared_source(
     prepared: PreparedDesignspaceSource,
     workspace: str | Path,
@@ -372,3 +333,16 @@ def materialize_prepared_source(
                     font.close()
             finally:
                 source.font = None
+
+
+__all__ = [
+    "PreparedDesignspaceSource",
+    "SourceStyle",
+    "_apply_designspace_weight_mapping",
+    "_apply_metrics_and_width_to_sources",
+    "_extract_weight_axis_mapping",
+    "_resolve_default_source_vertical_metric",
+    "materialize_prepared_source",
+    "prepare_designspace_source",
+    "read_canonical_designspace_vertical_metric",
+]
