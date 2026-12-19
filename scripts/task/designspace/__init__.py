@@ -35,9 +35,9 @@ SourceStyle = Literal["regular", "italic"]
 _QUADRATIC_MAX_ERR = 0.5
 
 
-def _convert_quadratic_glyphs(font: UFOFont) -> int:
+def _convert_quadratic_glyphs(font: UFOFont) -> list[str]:
     """Upgrade TrueType curve segments to cubic; overlap removal rejects qcurve."""
-    converted = 0
+    converted: list[str] = []
     for glyph in font:
         original = RecordingPen()
         glyph.draw(original)
@@ -48,11 +48,63 @@ def _convert_quadratic_glyphs(font: UFOFont) -> int:
         glyph.clearContours()
         glyph.clearComponents()
         result.replay(glyph.getPen())
-        converted += 1
+        converted.append(glyph.name or "<unnamed>")
     return converted
 
 
 SOURCE_ISSUE_REPORT = Path("fonts/source-issues.json")
+
+_ALLOWED_MASTERS: dict[SourceStyle, frozenset[str]] = {
+    "regular": frozenset({"Thin", "Regular", "ExtraBold"}),
+    "italic": frozenset({"ThinItalic", "Italic", "ExtraBoldItalic"}),
+}
+
+
+def _collect_unmatched_master_layer_errors(
+    glyphs_font: Any,
+) -> tuple[dict[str, Any], ...]:
+    master_ids = {master.id for master in glyphs_font.masters}
+    errors: list[dict[str, Any]] = []
+    for glyph in glyphs_font.glyphs:
+        if not glyph.export:
+            continue
+        if any(layer.layerId in master_ids for layer in glyph.layers):
+            continue
+        errors.append(
+            {
+                "glyph": glyph.name,
+                "kind": "no_matching_master_layer",
+                "layer_ids": [layer.layerId for layer in glyph.layers],
+                "layer_names": [layer.name for layer in glyph.layers],
+            }
+        )
+    return tuple(errors)
+
+
+def _validate_master_names(
+    designspace: DesignSpaceDocument,
+    style: SourceStyle,
+    path: Path,
+) -> None:
+    allowed = _ALLOWED_MASTERS[style]
+    default_master = "Italic" if style == "italic" else "Regular"
+    actual = [
+        source.styleName or (source.font.info.styleName if source.font else "") or ""
+        for source in designspace.sources
+    ]
+    if len(actual) == 1 and actual[0] == default_master:
+        return
+    unexpected = sorted(set(actual) - allowed)
+    missing = sorted(allowed - set(actual))
+    if unexpected or missing:
+        parts = []
+        if unexpected:
+            parts.append(f"unexpected={unexpected}")
+        if missing:
+            parts.append(f"missing={missing}")
+        raise ValueError(
+            f"Invalid masters in {path} (allowed={sorted(allowed)}): {', '.join(parts)}"
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,6 +112,7 @@ class ConvertedGlyphsSource:
     source_path: Path
     style: SourceStyle
     designspace: DesignSpaceDocument
+    errors: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,6 +168,7 @@ def convert_glyphs_source(
     glyphs_font.classes = []
     glyphs_font.featurePrefixes = []
     glyphs_font.features = []
+    source_errors = _collect_unmatched_master_layer_errors(glyphs_font)
     designspace = to_designspace(
         glyphs_font,
         generate_GDEF=False,
@@ -129,9 +183,10 @@ def convert_glyphs_source(
         converted = _convert_quadratic_glyphs(source.font)
         if converted:
             logger.info(
-                "Upgrade quadratic segments to cubic: path=%s, glyphs=%s",
+                "Upgrade quadratic segments to cubic: path=%s, master=%s, glyphs=%s",
                 path.name,
-                converted,
+                source.styleName or source.name or "Unknown",
+                ", ".join(converted),
             )
 
     weight_axis = next((axis for axis in designspace.axes if axis.tag == "wght"), None)
@@ -142,7 +197,11 @@ def convert_glyphs_source(
     if resolved_style == "italic":
         _rename_italic_masters(designspace)
 
-    return ConvertedGlyphsSource(path, resolved_style, designspace)
+    _validate_master_names(designspace, resolved_style, path)
+
+    return ConvertedGlyphsSource(
+        path, resolved_style, designspace, errors=source_errors
+    )
 
 
 def _rename_italic_masters(designspace: DesignSpaceDocument) -> None:
@@ -226,7 +285,10 @@ def prepare_static_source(converted: ConvertedGlyphsSource) -> PreparedGlyphsSou
     _canonicalize_platform_sensitive_glyphs(sources, default_source, axis_name)
     _normalize_source_master_infos(sources, default_source, path)
 
-    errors = _backfill_missing_glyphs_from_default(sources, default_source, designspace)
+    errors = list(converted.errors)
+    errors.extend(
+        _backfill_missing_glyphs_from_default(sources, default_source, designspace)
+    )
     errors.extend(_collect_master_compatibility_errors(sources, default_source))
     errors.sort(key=lambda item: (item["glyph"], item["kind"]))
 
