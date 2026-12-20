@@ -14,6 +14,7 @@ from zipfile import BadZipFile, ZipFile
 import py7zr
 
 from scripts.utils.errors import ArchiveError, ArchiveMemberNotFoundError, DownloadError
+from scripts.utils.hashing import hash_file
 from scripts.utils.logging import log_progress, logger
 
 GITHUB_HOST = "github.com"
@@ -203,6 +204,82 @@ def download_file(
     logger.info("Downloaded file: path=%s, bytes=%s", target_path, downloaded_size)
 
 
+def _download_metadata_path(target: Path) -> Path:
+    return target.with_name(f".{target.name}.download.json")
+
+
+def _read_download_metadata(target: Path) -> dict[str, Any] | None:
+    metadata_path = _download_metadata_path(target)
+    try:
+        data = json.loads(metadata_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _is_cached_download_valid(
+    target: Path,
+    *,
+    url: str,
+    path_in_archive: str | None,
+    expected_sha256: str | None,
+) -> bool:
+    if not target.is_file():
+        return False
+    metadata = _read_download_metadata(target)
+    if metadata is None:
+        return False
+    recorded_sha256 = metadata.get("sha256")
+    if (
+        metadata.get("url") != url
+        or metadata.get("path_in_archive") != path_in_archive
+        or not isinstance(recorded_sha256, str)
+        or not recorded_sha256
+    ):
+        return False
+    if expected_sha256 is not None and recorded_sha256 != expected_sha256:
+        return False
+    try:
+        return hash_file(target) == recorded_sha256
+    except OSError:
+        return False
+
+
+def _publish_managed_file(
+    staged_path: Path,
+    target: Path,
+    *,
+    name: str,
+    url: str,
+    path_in_archive: str | None,
+    expected_sha256: str | None,
+) -> None:
+    actual_sha256 = hash_file(staged_path)
+    if expected_sha256 is not None and actual_sha256 != expected_sha256:
+        raise DownloadError(
+            f"Checksum mismatch for {name}: expected {expected_sha256}, got {actual_sha256}"
+        )
+    metadata_path = _download_metadata_path(target)
+    temp_meta = metadata_path.with_name(
+        f".{metadata_path.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp"
+    )
+    payload = {
+        "url": url,
+        "path_in_archive": path_in_archive,
+        "sha256": actual_sha256,
+    }
+    try:
+        temp_meta.write_text(
+            json.dumps(payload, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        staged_path.replace(target)
+        temp_meta.replace(metadata_path)
+    except BaseException:
+        temp_meta.unlink(missing_ok=True)
+        raise
+
+
 def resolve_cached_download(
     name: str,
     target_path: str | Path,
@@ -210,13 +287,28 @@ def resolve_cached_download(
     github_mirror: str = GITHUB_HOST,
     *,
     path_in_archive: str | None = None,
+    expected_sha256: str | None = None,
 ) -> Path:
     """Return a cached file or atomically populate it from a file or 7z URL."""
     target = Path(target_path)
-    if target.is_file():
-        return target
     if not url:
-        raise FileNotFoundError(f"{name} not found: {target}")
+        if not target.is_file():
+            raise FileNotFoundError(f"{name} not found: {target}")
+        if expected_sha256 is not None:
+            actual_sha256 = hash_file(target)
+            if actual_sha256 != expected_sha256:
+                raise DownloadError(
+                    f"Checksum mismatch for {name}: expected {expected_sha256}, got {actual_sha256}"
+                )
+        return target
+
+    if _is_cached_download_valid(
+        target,
+        url=url,
+        path_in_archive=path_in_archive,
+        expected_sha256=expected_sha256,
+    ):
+        return target
 
     temporary_path = _temporary_download_path(target)
     is_archive = False
@@ -224,9 +316,23 @@ def resolve_cached_download(
         _download_to_temporary(name, url, temporary_path, github_mirror)
         is_archive = py7zr.is_7zfile(temporary_path)
         if is_archive:
-            _extract_7z_member(temporary_path, target, path_in_archive)
+            _extract_7z_member(
+                temporary_path,
+                target,
+                path_in_archive,
+                name=name,
+                url=url,
+                expected_sha256=expected_sha256,
+            )
         else:
-            _publish_plain_download(temporary_path, target, path_in_archive)
+            _publish_plain_download(
+                temporary_path,
+                target,
+                path_in_archive,
+                name=name,
+                url=url,
+                expected_sha256=expected_sha256,
+            )
     except (DownloadError, ArchiveError):
         temporary_path.unlink(missing_ok=True)
         raise
@@ -260,7 +366,13 @@ def _download_to_temporary(
 
 
 def _extract_7z_member(
-    archive_path: Path, target: Path, path_in_archive: str | None
+    archive_path: Path,
+    target: Path,
+    path_in_archive: str | None,
+    *,
+    name: str,
+    url: str,
+    expected_sha256: str | None = None,
 ) -> None:
     if path_in_archive is None:
         raise ArchiveError("download.path_in_archive is required for a 7z archive")
@@ -281,7 +393,14 @@ def _extract_7z_member(
             raise ArchiveError(
                 f"Selected 7z member exceeds extracted size limit: {member_path!r}"
             )
-        extracted_path.replace(target)
+        _publish_managed_file(
+            extracted_path,
+            target,
+            name=name,
+            url=url,
+            path_in_archive=member_path,
+            expected_sha256=expected_sha256,
+        )
 
 
 def _select_7z_member(members: list[Any], member_path: str) -> Any:
@@ -313,11 +432,24 @@ def _select_7z_member(members: list[Any], member_path: str) -> Any:
 
 
 def _publish_plain_download(
-    temporary_path: Path, target: Path, path_in_archive: str | None
+    temporary_path: Path,
+    target: Path,
+    path_in_archive: str | None,
+    *,
+    name: str,
+    url: str,
+    expected_sha256: str | None = None,
 ) -> None:
     if path_in_archive is not None:
         raise ArchiveError("download.path_in_archive is only valid for a 7z archive")
-    temporary_path.replace(target)
+    _publish_managed_file(
+        temporary_path,
+        target,
+        name=name,
+        url=url,
+        path_in_archive=None,
+        expected_sha256=expected_sha256,
+    )
 
 
 def validate_archive_path(value: str) -> str:
@@ -357,10 +489,20 @@ def download_zip_and_extract(
     github_mirror: str = GITHUB_HOST,
     *,
     preserve_archive: bool = False,
+    expected_sha256: str | None = None,
 ) -> bool:
     archive_path = Path(zip_path)
-    if archive_path.exists():
+    metadata_path = _download_metadata_path(archive_path)
+    if url is None:
+        if not archive_path.is_file():
+            return False
         try:
+            if expected_sha256 is not None:
+                actual_sha256 = hash_file(archive_path)
+                if actual_sha256 != expected_sha256:
+                    raise ValueError(
+                        f"Archive checksum mismatch: expected {expected_sha256}, got {actual_sha256}"
+                    )
             with ZipFile(archive_path, "r") as zip_file:
                 _validate_zip_resources(zip_file)
         except Exception:
@@ -369,29 +511,55 @@ def download_zip_and_extract(
                 return False
             logger.warning("Remove invalid cached archive: path=%s", archive_path)
             archive_path.unlink(missing_ok=True)
+            metadata_path.unlink(missing_ok=True)
+            return False
+    else:
+        reuse_cached = False
+        if _is_cached_download_valid(
+            archive_path,
+            url=url,
+            path_in_archive=None,
+            expected_sha256=expected_sha256,
+        ):
+            try:
+                with ZipFile(archive_path, "r") as zip_file:
+                    _validate_zip_resources(zip_file)
+                reuse_cached = True
+            except Exception:
+                if preserve_archive:
+                    logger.warning("Invalid local archive: path=%s", archive_path)
+                    return False
+                logger.warning("Remove invalid cached archive: path=%s", archive_path)
+                archive_path.unlink(missing_ok=True)
+                metadata_path.unlink(missing_ok=True)
 
-    if not archive_path.exists():
-        if url is None:
-            return False
-        logger.info("Download archive: name=%s, url=%s", name, url)
-        archive_path.parent.mkdir(parents=True, exist_ok=True)
-        temporary_archive = archive_path.with_name(
-            f".{archive_path.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.download"
-        )
-        try:
-            download_file(url, temporary_archive, github_mirror)
-            with ZipFile(temporary_archive, "r") as zip_file:
-                _validate_zip_resources(zip_file)
-            temporary_archive.replace(archive_path)
-        except Exception as error:
-            temporary_archive.unlink(missing_ok=True)
-            logger.error(
-                "Failed to download archive: name=%s, url=%s, error=%s",
-                name,
-                url,
-                error,
+        if not reuse_cached:
+            logger.info("Download archive: name=%s, url=%s", name, url)
+            archive_path.parent.mkdir(parents=True, exist_ok=True)
+            temporary_archive = archive_path.with_name(
+                f".{archive_path.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.download"
             )
-            return False
+            try:
+                download_file(url, temporary_archive, github_mirror)
+                with ZipFile(temporary_archive, "r") as zip_file:
+                    _validate_zip_resources(zip_file)
+                _publish_managed_file(
+                    temporary_archive,
+                    archive_path,
+                    name=name,
+                    url=url,
+                    path_in_archive=None,
+                    expected_sha256=expected_sha256,
+                )
+            except Exception as error:
+                temporary_archive.unlink(missing_ok=True)
+                logger.error(
+                    "Failed to download archive: name=%s, url=%s, error=%s",
+                    name,
+                    url,
+                    error,
+                )
+                return False
 
     output_path = Path(output_dir)
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -427,11 +595,13 @@ def download_zip_and_extract(
                 temporary_output.replace(output_path)
             output_path.chmod(0o755)
         if remove_zip:
-            archive_path.unlink()
+            archive_path.unlink(missing_ok=True)
+            metadata_path.unlink(missing_ok=True)
         return True
     except (BadZipFile, ValueError) as error:
         if url is not None and not preserve_archive:
             archive_path.unlink(missing_ok=True)
+            metadata_path.unlink(missing_ok=True)
         logger.error("Failed to extract archive: name=%s, error=%s", name, error)
         return False
     except Exception as error:
@@ -474,5 +644,6 @@ def check_font_patcher(
         return True
 
     zip_path.unlink(missing_ok=True)
+    _download_metadata_path(zip_path).unlink(missing_ok=True)
     logger.error("FontPatcher version mismatch: version=%s, url=%s", version, url)
     return False

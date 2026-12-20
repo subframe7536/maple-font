@@ -120,5 +120,133 @@ class PublishTest(unittest.TestCase):
             )
 
 
+class ReleaseTargetValidationTest(unittest.TestCase):
+    @staticmethod
+    def _git(cwd: Path, *args: str) -> str:
+        import subprocess
+
+        return subprocess.check_output(
+            ["git", *args],
+            cwd=cwd,
+            text=True,
+        ).strip()
+
+    def test_validate_release_target_peels_annotated_tag_and_enforces_head_match(
+        self,
+    ) -> None:
+        import os
+        from unittest.mock import patch
+
+        from scripts.task.publish import (
+            resolve_release_commit,
+            validate_release_target,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            self._git(repo, "init")
+            self._git(repo, "config", "user.name", "Test")
+            self._git(repo, "config", "user.email", "test@example.com")
+
+            (repo / "file.txt").write_text("v1\n", encoding="utf-8")
+            self._git(repo, "add", "file.txt")
+            self._git(repo, "commit", "-m", "v7.9")
+            self._git(repo, "tag", "v7.9")
+
+            (repo / "file.txt").write_text("v2\n", encoding="utf-8")
+            self._git(repo, "add", "file.txt")
+            self._git(repo, "commit", "-m", "v7.10")
+            tag_commit = self._git(repo, "rev-parse", "HEAD")
+            self._git(repo, "tag", "-a", "v7.10", "-m", "Release v7.10")
+            tag_object = self._git(repo, "rev-parse", "refs/tags/v7.10")
+            self.assertNotEqual(tag_object, tag_commit)
+
+            # Advance main past the tag to simulate manual workflow_dispatch from main.
+            (repo / "file.txt").write_text("main-ahead\n", encoding="utf-8")
+            self._git(repo, "add", "file.txt")
+            self._git(repo, "commit", "-m", "post-release")
+
+            old_cwd = Path.cwd()
+            try:
+                os.chdir(repo)
+                self.assertEqual(resolve_release_commit("v7.10"), tag_commit)
+                with patch("scripts.task.publish.version_tag", return_value="v7.10"):
+                    with self.assertRaisesRegex(
+                        ValueError, "does not match release tag"
+                    ):
+                        validate_release_target("v7.10", require_head_match=True)
+
+                    self._git(repo, "checkout", "--detach", tag_commit)
+                    prev_tag, resolved_tag, sha = validate_release_target(
+                        "v7.10", require_head_match=True
+                    )
+                    self.assertEqual(
+                        (prev_tag, resolved_tag, sha), ("v7.9", "v7.10", tag_commit)
+                    )
+
+                with (
+                    patch("scripts.task.publish.version_tag", return_value="v8.0"),
+                    self.assertRaisesRegex(ValueError, "project version tag"),
+                ):
+                    validate_release_target("v7.10", require_head_match=True)
+
+                with self.assertRaisesRegex(ValueError, "Unknown release tag"):
+                    validate_release_target("v99.0", require_head_match=True)
+            finally:
+                os.chdir(old_cwd)
+
+    def test_release_workflow_resolves_and_pins_peeled_tag_sha_before_matrix(
+        self,
+    ) -> None:
+        import yaml
+
+        workflow = yaml.safe_load(
+            Path(".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        triggers = workflow[True]
+        self.assertIn("v*", triggers["push"]["tags"])
+        self.assertIn("workflow_dispatch", triggers)
+
+        jobs = workflow["jobs"]
+        prepare = jobs["prepare-matrix"]
+        self.assertEqual(
+            set(prepare["outputs"].keys()),
+            {"matrix", "tag", "sha"},
+        )
+        prepare_steps = prepare["steps"]
+        self.assertEqual(prepare_steps[0]["with"]["fetch-depth"], 0)
+        resolve_step = next(s for s in prepare_steps if s.get("id") == "resolve")
+        self.assertIn("refs/tags/${tag}^{commit}", resolve_step["run"])
+        self.assertIn('git checkout --detach "$sha"', resolve_step["run"])
+
+        step_runs = [s.get("run", "") for s in prepare_steps]
+        validate_idx = next(
+            i for i, run in enumerate(step_runs) if "publish validate" in run
+        )
+        matrix_idx = next(
+            i for i, run in enumerate(step_runs) if "publish matrix" in run
+        )
+        self.assertLess(validate_idx, matrix_idx)
+        self.assertIn("--require-head", step_runs[validate_idx])
+
+        build_checkout = jobs["build-release"]["steps"][0]
+        self.assertEqual(
+            build_checkout["with"]["ref"],
+            "${{ needs.prepare-matrix.outputs.sha }}",
+        )
+
+        create_release = jobs["create-release"]
+        self.assertEqual(create_release["needs"], ["prepare-matrix", "build-release"])
+        self.assertEqual(
+            create_release["steps"][0]["with"]["ref"],
+            "${{ needs.prepare-matrix.outputs.sha }}",
+        )
+        release_step = create_release["steps"][-1]
+        self.assertEqual(
+            release_step["env"]["RELEASE_TAG"],
+            "${{ needs.prepare-matrix.outputs.tag }}",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

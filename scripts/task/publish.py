@@ -64,6 +64,20 @@ def register_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentPars
         help="Additional build.py arguments used by workflow dispatch",
     )
 
+    validate_parser = actions.add_parser(
+        "validate",
+        help="Validate a release tag, project version, and peeled commit SHA",
+    )
+    validate_parser.add_argument(
+        "--tag",
+        help="Git tag to validate (defaults to the unique tag pointing at HEAD)",
+    )
+    validate_parser.add_argument(
+        "--require-head",
+        action="store_true",
+        help="Require HEAD to match the peeled commit SHA of the release tag",
+    )
+
     release_parser = actions.add_parser(
         "release", help="Validate assets and create a draft GitHub Release"
     )
@@ -149,12 +163,18 @@ def get_output(cmd: list[str]) -> str:
     return subprocess.check_output(cmd).decode("utf-8").strip()
 
 
+def resolve_release_commit(tag: str) -> str:
+    try:
+        return get_output(
+            ["git", "rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}"]
+        )
+    except subprocess.CalledProcessError as error:
+        raise ValueError(f"Unknown release tag: {tag}") from error
+
+
 def resolve_release_tags(tag: str | None) -> tuple[str, str]:
     if tag is not None:
-        try:
-            get_output(["git", "rev-parse", "--verify", f"refs/tags/{tag}"])
-        except subprocess.CalledProcessError as error:
-            raise ValueError(f"Unknown release tag: {tag}") from error
+        resolve_release_commit(tag)
     else:
         tags = get_output(["git", "tag", "--points-at", "HEAD"]).splitlines()
         if not tags:
@@ -172,17 +192,34 @@ def resolve_release_tags(tag: str | None) -> tuple[str, str]:
     return prev_tag, tag
 
 
-def publish(write: bool, tag: str | None = None, dry: bool = not is_ci()):
-    prev_tag, tag = resolve_release_tags(tag)
+def validate_release_target(
+    tag: str | None = None,
+    *,
+    require_head_match: bool = False,
+) -> tuple[str, str, str]:
+    """Validate release tag, previous tag, project version, and peeled commit SHA."""
+    prev_tag, resolved_tag = resolve_release_tags(tag)
+    commit_sha = resolve_release_commit(resolved_tag)
     expected_tag = version_tag()
     try:
-        tags_match = parse_version_tag(tag) == parse_version_tag(expected_tag)
+        tags_match = parse_version_tag(resolved_tag) == parse_version_tag(expected_tag)
     except ValueError:
         tags_match = False
     if not tags_match:
         raise ValueError(
-            f"Release tag {tag} does not match the project version tag {expected_tag}"
+            f"Release tag {resolved_tag} does not match the project version tag {expected_tag}"
         )
+    if require_head_match:
+        head_sha = get_output(["git", "rev-parse", "HEAD"])
+        if head_sha != commit_sha:
+            raise ValueError(
+                f"HEAD ({head_sha}) does not match release tag {resolved_tag} ({commit_sha})"
+            )
+    return prev_tag, resolved_tag, commit_sha
+
+
+def publish(write: bool, tag: str | None = None, dry: bool = not is_ci()):
+    prev_tag, tag, _ = validate_release_target(tag)
     logger.info("Publish release: previous_tag=%s, tag=%s", prev_tag, tag)
 
     changelog = get_output(
@@ -225,6 +262,17 @@ def run(args: argparse.Namespace) -> None:
         print(json.dumps(release_matrix(), separators=(",", ":")))
     elif args.publish_action == "build":
         build_release_task(args.task, args.build_args)
+    elif args.publish_action == "validate":
+        prev_tag, resolved_tag, commit_sha = validate_release_target(
+            args.tag,
+            require_head_match=args.require_head,
+        )
+        print(
+            json.dumps(
+                {"tag": resolved_tag, "prev_tag": prev_tag, "sha": commit_sha},
+                separators=(",", ":"),
+            )
+        )
     else:
         publish(args.write, args.tag)
 
@@ -265,7 +313,9 @@ __all__ = [
     "release_manifest",
     "release_matrix",
     "release_tasks",
+    "resolve_release_commit",
     "resolve_release_tags",
     "resolve_release_task",
     "run",
+    "validate_release_target",
 ]

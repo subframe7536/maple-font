@@ -181,9 +181,15 @@ def _merge_gsub_table(target_font: TTFont, source_font: TTFont) -> None:
                 sub.FeatureIndex = indices[sub.FeatureIndex]
 
 
-def _filter_cn_fea_for_glyphs(fea_source: str, glyph_set: set[str]) -> str:
+def _filter_cn_fea_for_glyphs(
+    fea_source: str,
+    glyph_set: set[str],
+    *,
+    disabled_tags: set[str] | None = None,
+) -> str:
     """Keep only CN-only substitution statements whose glyphs exist in the font."""
     parsed = Parser(StringIO(fea_source)).parse()
+    disabled = disabled_tags or set()
 
     def filter_statements(statements: list[Any]) -> list[Any]:
         kept: list[Any] = []
@@ -200,6 +206,17 @@ def _filter_cn_fea_for_glyphs(fea_source: str, glyph_set: set[str]) -> str:
                     g in glyph_set for group in stmt.glyphs for g in group.glyphSet()
                 ):
                     kept.append(stmt)
+            elif isinstance(stmt, fea_ast.FeatureBlock) and stmt.name in disabled:
+                # Drop the disabled feature block while preserving any nested
+                # lookup/class definitions that other features may reference.
+                hoisted = [
+                    child
+                    for child in stmt.statements
+                    if isinstance(
+                        child, (fea_ast.GlyphClassDefinition, fea_ast.LookupBlock)
+                    )
+                ]
+                kept.extend(filter_statements(hoisted))
             elif isinstance(stmt, (fea_ast.LookupBlock, fea_ast.FeatureBlock)):
                 stmt.statements = filter_statements(stmt.statements)
                 has_rules = any(
@@ -304,7 +321,28 @@ def _apply_cjk_variable_features(
     """Compile and merge CN-only OpenType features and apply preset freeze_feature."""
     glyph_order = merged_font.getGlyphOrder()
     glyph_set = set(glyph_order)
-    fea_source = _filter_cn_fea_for_glyphs(generate_fea_string_cn_only(), glyph_set)
+    cjk_tags = {feature.tag for feature in CJK_FEATURES}
+    freeze_tags = {
+        tag
+        for tag in cjk_tags
+        if font_config.feature_freeze.get(tag, "").upper().startswith("ENABLE")
+    }
+    disabled_tags = {
+        tag
+        for tag in cjk_tags
+        if font_config.feature_freeze.get(tag, "").upper().startswith("DISABLE")
+    }
+    if (
+        entry.build_config.freeze_feature is not None
+        and entry.build_config.freeze_feature in cjk_tags
+    ):
+        freeze_tags.add(entry.build_config.freeze_feature)
+        disabled_tags.discard(entry.build_config.freeze_feature)
+    fea_source = _filter_cn_fea_for_glyphs(
+        generate_fea_string_cn_only(),
+        glyph_set,
+        disabled_tags=disabled_tags,
+    )
     if not fea_source.strip():
         return
     cn_feat_font = TTFont(recalcTimestamp=False)
@@ -318,17 +356,6 @@ def _apply_cjk_variable_features(
         _merge_gsub_table(merged_font, cn_feat_font)
         if "name" in cn_feat_font:
             merged_font["name"] = cn_feat_font["name"]
-        cjk_tags = {feature.tag for feature in CJK_FEATURES}
-        freeze_tags = {
-            tag
-            for tag in cjk_tags
-            if font_config.feature_freeze.get(tag, "").upper().startswith("ENABLE")
-        }
-        if (
-            entry.build_config.freeze_feature is not None
-            and entry.build_config.freeze_feature in cjk_tags
-        ):
-            freeze_tags.add(entry.build_config.freeze_feature)
         if freeze_tags:
             _freeze_variable_cjk_features(merged_font, cn_feat_font, freeze_tags)
     finally:

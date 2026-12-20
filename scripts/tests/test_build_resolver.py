@@ -913,6 +913,82 @@ class NerdFontDependencyTest(unittest.TestCase):
         with self.assertRaisesRegex(BuildDependencyError, "FontForge bin"):
             ensure_font_patcher_available(font_config, runtime_context)
 
+    def test_needs_font_patcher_for_args_matches_effective_nerd_font_resolution(
+        self,
+    ) -> None:
+        import json
+
+        from scripts.pipeline.nerd_fonts import needs_font_patcher_for_args
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def make_project(name: str, data: dict[str, object]) -> Path:
+                proj = root / name
+                proj.mkdir()
+                (proj / "config.json").write_text(json.dumps(data), encoding="utf-8")
+                return proj
+
+            default_proj = make_project("default", {})
+            custom_glyphs_proj = make_project(
+                "glyphs", {"nerd_font": {"glyphs": ["--fontawesome"]}}
+            )
+            extra_args_proj = make_project(
+                "extra", {"nerd_font": {"extra_args": ["--careful"]}}
+            )
+            explicit_proj = make_project(
+                "explicit", {"nerd_font": {"use_font_patcher": True}}
+            )
+
+            # Default config with --nf uses prebuilt base (no FontForge needed).
+            self.assertFalse(
+                needs_font_patcher_for_args(["--nf"], project_root=default_proj)
+            )
+            # Explicit --font-patcher with --nf requires FontForge.
+            self.assertTrue(
+                needs_font_patcher_for_args(
+                    ["--nf", "--font-patcher"], project_root=default_proj
+                )
+            )
+            # Custom glyphs / extra_args / config use_font_patcher require FontForge when NF enabled.
+            for proj in (custom_glyphs_proj, extra_args_proj, explicit_proj):
+                with self.subTest(config=proj.name):
+                    self.assertTrue(
+                        needs_font_patcher_for_args(["--nf"], project_root=proj)
+                    )
+                    # --no-nf disables Nerd Font entirely, even with --font-patcher or custom config.
+                    self.assertFalse(
+                        needs_font_patcher_for_args(
+                            ["--no-nf", "--font-patcher"], project_root=proj
+                        )
+                    )
+                    self.assertFalse(
+                        needs_font_patcher_for_args(
+                            ["--nf-mono", "--no-nf", "--font-patcher"],
+                            project_root=proj,
+                        )
+                    )
+
+    def test_custom_workflow_uses_single_argv_and_effective_font_patcher_check(
+        self,
+    ) -> None:
+        import yaml
+
+        workflow = yaml.safe_load(
+            Path(".github/workflows/custom.yml").read_text(encoding="utf-8")
+        )
+        steps = workflow["jobs"]["custom-build"]["steps"]
+        install_step = next(s for s in steps if s.get("name") == "Install dependencies")
+        build_step = next(s for s in steps if s.get("id") == "build")
+
+        install_run = install_step["run"]
+        self.assertIn("BUILD_ARGS=$build_args", install_run)
+        self.assertIn("needs_font_patcher_for_args", install_run)
+        self.assertIn("$build_args", install_run)
+        self.assertNotIn("jq -e", install_run)
+        self.assertNotIn('== *"--font-patcher"*', install_run)
+        self.assertIn("python build.py $BUILD_ARGS", build_step["run"])
+
     def test_resolver_rejects_narrowed_width_exceeding_build_cjk_width(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

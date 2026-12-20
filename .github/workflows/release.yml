@@ -5,6 +5,12 @@ on:
     tags:
       - v*
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and publish (defaults to latest v* tag)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -14,14 +20,53 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
+      tag: ${{ steps.resolve.outputs.tag }}
+      sha: ${{ steps.resolve.outputs.sha }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - id: resolve
+        name: Resolve and verify release tag
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ -n "$INPUT_TAG" ]; then
+              tag="$INPUT_TAG"
+            else
+              tag="$(git tag --list 'v*' --sort=-v:refname | head -n1)"
+            fi
+          else
+            tag="$REF_NAME"
+          fi
+          if [ -z "$tag" ]; then
+            echo "Error: No release tag found." >&2
+            exit 1
+          fi
+          if [[ "$tag" != v* ]]; then
+            echo "Error: Release tag must start with 'v': $tag" >&2
+            exit 1
+          fi
+          if ! sha="$(git rev-parse --verify --quiet "refs/tags/${tag}^{commit}")"; then
+            echo "Error: Unknown or non-commit release tag: $tag" >&2
+            exit 1
+          fi
+          git checkout --detach "$sha"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
           enable-cache: true
           prune-cache: false
           python-version: "3.12"
       - run: uv sync --locked --no-dev
+      - name: Validate release tag metadata
+        env:
+          RELEASE_TAG: ${{ steps.resolve.outputs.tag }}
+        run: uv run task.py publish validate --tag "$RELEASE_TAG" --require-head
       - id: matrix
         name: Generate release task matrix
         run: |
@@ -37,6 +82,8 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare-matrix.outputs.sha }}
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
           enable-cache: true
@@ -54,13 +101,14 @@ jobs:
           retention-days: 1
 
   create-release:
-    needs: [build-release]
+    needs: [prepare-matrix, build-release]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ needs.prepare-matrix.outputs.sha }}
           fetch-depth: 0
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
@@ -73,17 +121,8 @@ jobs:
           pattern: release-*
           path: release
           merge-multiple: true
-      - name: Resolve release tag
-        id: release_tag
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            tag="$(git tag --list 'v*' --sort=-v:refname | head -n1)"
-          else
-            tag="${{ github.ref_name }}"
-          fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Release artifacts
         run: uv run task.py publish release --tag "$RELEASE_TAG"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ steps.release_tag.outputs.tag }}
+          RELEASE_TAG: ${{ needs.prepare-matrix.outputs.tag }}
