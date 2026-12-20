@@ -6,7 +6,17 @@ on:
     paths:
       - "sources/**"
       - "!sources/cjk/**"
+      - "build.py"
+      - "config.json"
+      - "scripts/__init__.py"
+      - "scripts/cjk/**"
+      - "scripts/config/**"
+      - "scripts/pipeline/**"
+      - "scripts/font_ops/**"
+      - "scripts/feature/**"
+      - "scripts/utils/**"
       - "pyproject.toml"
+      - "requirements.txt"
       - "uv.lock"
       - ".github/workflows/google-fonts.yml"
   pull_request: {}
@@ -24,7 +34,7 @@ jobs:
         with:
           fetch-depth: 0
       - id: changes
-        name: Detect Fonts Source changes
+        name: Detect Google Fonts build input changes
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -37,17 +47,21 @@ jobs:
             exit 0
           fi
 
+          changed_paths="$(mktemp)"
+          trap 'rm -f "$changed_paths"' EXIT
+          git diff --name-only --no-renames -z "$BASE_SHA...$HEAD_SHA" > "$changed_paths"
+
           should_run=false
-          while IFS= read -r path; do
+          while IFS= read -r -d '' path; do
             case "$path" in
               sources/cjk/*)
                 ;;
-              sources/*|pyproject.toml|uv.lock|.github/workflows/google-fonts.yml)
+              sources/*|build.py|config.json|scripts/__init__.py|scripts/cjk/*|scripts/config/*|scripts/pipeline/*|scripts/font_ops/*|scripts/feature/*|scripts/utils/*|pyproject.toml|requirements.txt|uv.lock|.github/workflows/google-fonts.yml)
                 should_run=true
                 break
                 ;;
             esac
-          done < <(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+          done < "$changed_paths"
 
           echo "should_run=$should_run" >> "$GITHUB_OUTPUT"
 

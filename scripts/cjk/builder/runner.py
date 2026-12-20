@@ -84,7 +84,7 @@ class CJKBuilder:
         axes = {axis for location in source.masters.values() for axis in location}
         return resolve_source_font(source, self.github_mirror, required_axes=axes)
 
-    def build(self, vf_only: bool = False, *, publish: bool = True) -> None:
+    def build(self, vf_only: bool = False, *, publish: bool = True) -> Path:
         task = self.config.locale_name.lower()
         set_log_task(task)
         logger.debug("Build CJK fonts")
@@ -113,7 +113,7 @@ class CJKBuilder:
 
             if vf_only:
                 logger.debug("Skip CJK static font generation because --vf-only is set")
-                return
+                return source_path
 
             logger.info(f"Instantiate {self.config.locale_name} static fonts")
             static_dir = build_static_fonts(
@@ -122,6 +122,7 @@ class CJKBuilder:
             if publish:
                 self._write_static_artifacts(static_dir)
             logger.debug("CJK build complete")
+            return source_path
         finally:
             shutil.rmtree(self.config.temp_dir, ignore_errors=True)
             if self._owns_process_pool and self.process_pool is not None:

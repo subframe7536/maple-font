@@ -523,7 +523,8 @@ class CJKVariableFeatureShapingTest(unittest.TestCase):
                     output_dir=str(root),
                     is_italic=is_italic,
                     locale_suffix="CN",
-                    include_nerd_font=False,
+                    merge_nerd_font=False,
+                    is_proportional=False,
                 )
             )
             self.assertEqual(config.feature_freeze["cv99"], cv99_mode)
@@ -535,6 +536,88 @@ class CJKVariableFeatureShapingTest(unittest.TestCase):
             )
             font.save(out_path)
         return out_path
+
+    def test_plain_cjk_metrics_are_kept_alongside_proportional_nf_profiles(
+        self,
+    ) -> None:
+        from shutil import copyfile
+        from unittest.mock import patch
+
+        from scripts.config.base import ResolvedConfig
+        from scripts.font_ops.fonttools import TTFont
+        from scripts.pipeline.cjk.variable import _build_variable_profiles_for_entry
+        from scripts.tests.pipeline_fixtures import (
+            make_builtin_entry,
+            make_runtime_context,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = ResolvedConfig()
+            config.metrics.pool_size = 1
+            config.nerd_font.enable = True
+            config.nerd_font.propo = True
+            config.nerd_font.variable = True
+            config.behavior.use_cjk_both = True
+            entry = make_builtin_entry()
+            context = make_runtime_context(root)
+            fixture = self._build_punctuation_vf(root / "core.ttf")
+            with TTFont(fixture) as font:
+                font.table("post").isFixedPitch = True
+                font.table("OS/2").panose.bProportion = 9
+                core = root / "core-with-fixed-metrics.ttf"
+                font.save(core)
+            for directory, suffix in (
+                (Path(context.output_variable), ""),
+                (Path(context.output_nf_variable), "-NFP"),
+            ):
+                directory.mkdir(parents=True)
+                for style in ("", "-Italic"):
+                    copyfile(
+                        core,
+                        directory
+                        / f"{config.family_name_compact}{suffix}{style}[wght].ttf",
+                    )
+
+            # Exercise both the prebuilt NF variable and the inline merge route.
+            for reuse_nf in (True, False):
+                with (
+                    self.subTest(reuse_nf=reuse_nf),
+                    patch(
+                        "scripts.pipeline.cjk.variable.ensure_cjk_variable_fonts",
+                        return_value=(fixture, fixture),
+                    ),
+                    patch(
+                        "scripts.pipeline.cjk.variable.load_nerd_font_variable_source",
+                        side_effect=lambda *_args: TTFont(fixture),
+                    ) as nf_source,
+                ):
+                    config.nerd_font.variable = reuse_nf
+                    paths = _build_variable_profiles_for_entry(
+                        entry,
+                        config,
+                        context,
+                        None,
+                        None,
+                        None,
+                    )
+                    self.assertEqual(len(paths), 4)
+                    self.assertEqual(
+                        {p.parent.name for p in paths},
+                        {"Variable-CN", "Variable-NFPropo-CN"},
+                    )
+                    self.assertEqual(nf_source.call_count, 0 if reuse_nf else 2)
+                    for path in paths:
+                        is_propo = path.parent.name == "Variable-NFPropo-CN"
+                        with TTFont(path) as font:
+                            panose = font.table("OS/2").panose
+                            self.assertEqual(
+                                (
+                                    bool(font.table("post").isFixedPitch),
+                                    panose.bProportion,
+                                ),
+                                (False, 0) if is_propo else (True, 9),
+                            )
 
     def test_file_mode_compiles_each_style_and_applies_cjk_freeze(self) -> None:
         from scripts.font_ops.fonttools import TTFont

@@ -80,8 +80,51 @@ jobs:
           git describe --tags --match 'v*' --abbrev=0 'HEAD^'
       - id: matrix
         name: Generate release task matrix
+        env:
+          RELEASE_TAG: ${{ steps.resolve.outputs.tag }}
         run: |
-          matrix="$(uv run task.py publish matrix)"
+          # Historical task.py imports tools from the default dev group.
+          matrix="$(uv run --locked python - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+
+          def matrix_command(*args):
+              return subprocess.check_output(
+                  [sys.executable, "task.py", "publish", "matrix", *args], text=True
+              )
+
+          try:
+              # v8.0-beta.1 uses separate matrix commands with include rows.
+              if "{base,cjk}" in matrix_command("--help"):
+                  tasks = []
+                  for kind in ("base", "cjk"):
+                      entries = json.loads(matrix_command(kind))["include"]
+                      if not entries:
+                          raise ValueError(f"Empty {kind} matrix")
+                      tasks.extend(entry["task"] for entry in entries)
+              else:
+                  tasks = json.loads(matrix_command())["task"]
+
+              if (
+                  not isinstance(tasks, list)
+                  or not tasks
+                  or any(
+                      not isinstance(task, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", task)
+                      for task in tasks
+                  )
+                  or len(set(tasks)) != len(tasks)
+              ):
+                  raise ValueError("Expected a nonempty list of unique release task IDs")
+          except (subprocess.CalledProcessError, KeyError, TypeError, ValueError) as exc:
+              tag = os.environ["RELEASE_TAG"]
+              raise SystemExit(f"Unable to generate the release matrix for {tag}: {exc}") from None
+
+          print(json.dumps({"task": tasks}, separators=(",", ":")))
+          PY
+          )"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   build-release:

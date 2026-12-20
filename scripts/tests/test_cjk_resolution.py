@@ -7,11 +7,13 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
-from threading import Barrier
+from threading import Barrier, Event
+from typing import Literal
 from unittest.mock import patch
 from zipfile import ZipFile
 
 from fontTools.ttLib import TTLibError
+from fontTools.ttLib.tables._f_v_a_r import NamedInstance
 
 from scripts.cjk.assets import install_files, static_base_dir
 from scripts.cjk.builder import CJKBuilder
@@ -25,8 +27,14 @@ from scripts.cjk.cli import apply_cli_overrides
 from scripts.cjk.config import CJKDownloadConfig
 from scripts.cjk.instances import StaticFontCache
 from scripts.cjk.resolver import CJKBaseResolver
+from scripts.pipeline.cache.manifest import read_cache_record
 from scripts.pipeline.orchestrator import MapleBuildPipeline
-from scripts.tests.pipeline_fixtures import make_font_config, make_runtime_context
+from scripts.tests.cjk_font_fixtures import build_test_font
+from scripts.tests.pipeline_fixtures import (
+    make_font_config,
+    make_runtime_context,
+    write_cjk_profile_outputs,
+)
 from scripts.tests.test_build_resolver import (
     make_entry,
     write_real_variable_fonts,
@@ -34,6 +42,7 @@ from scripts.tests.test_build_resolver import (
 )
 from scripts.utils.errors import DownloadError
 from scripts.utils.hashing import hash_file
+from scripts.utils.process import SynchronousExecutor
 
 
 class CJKResolutionTest(unittest.TestCase):
@@ -245,6 +254,111 @@ class CJKResolutionTest(unittest.TestCase):
             self.assertEqual(download.call_count, 2)
         self.assertNotEqual(paths[0], paths[1])
         self.assertEqual(source.path.read_bytes(), regular.read_bytes() + b"unmarked")
+
+    def test_cjk_records_use_the_download_consumed_by_the_builder(self) -> None:
+        for mode in ("static", "variable"):
+            with self.subTest(mode=mode):
+                self._assert_cjk_records_use_download(mode)
+
+    def _assert_cjk_records_use_download(
+        self, mode: Literal["static", "variable"]
+    ) -> None:
+        root = self.root / mode
+        entry = make_entry(root, locale_name="HK", preset_id=None)
+        config = entry.build_config
+        feature = root / "feature.ttf"
+        source_a = root / "a.ttf"
+        source_b = root / "b.ttf"
+        with build_test_font(
+            feature, cmap={0x0041: "box"}, variable=True
+        ) as feature_font:
+            instance = NamedInstance()
+            instance.subfamilyNameID = 2
+            instance.coordinates = {"wght": 400}
+            feature_font["fvar"].instances = [instance]
+            feature_font.save(feature)
+        build_test_font(source_a, cjk_width=420, variable=True).close()
+        build_test_font(source_b, cjk_width=550, variable=True).close()
+        entry.build_config = config = replace(
+            config,
+            source=replace(
+                config.source,
+                download=CJKDownloadConfig("https://example.org/mutable.ttf"),
+            ),
+            feature_font_path=feature,
+            temp_dir=root / "temp",
+        )
+        font = make_font_config()
+        font.behavior.cache = True
+        font.behavior.cjk_output_format = mode
+        font.cjk.entries = [entry]
+        runtime = make_runtime_context(root)
+        pipeline = MapleBuildPipeline(font, runtime)
+        resolver = CJKBaseResolver(
+            runtime, font, SynchronousExecutor(), cache=pipeline.cache
+        )
+        stage = f"hk-{mode}"
+        concurrent_fetches = Barrier(2)
+        publish_second = Event()
+
+        def fetch(_url, path, mirror):
+            first = mirror == runtime.effective_github_mirror
+            path.write_bytes((source_a if first else source_b).read_bytes())
+            concurrent_fetches.wait(timeout=10)
+            if not first:
+                self.assertTrue(publish_second.wait(timeout=10))
+
+        original_build = CJKBuilder._build_regular_variable_font
+
+        def build(builder, source_path):
+            self.assertEqual(source_path.read_bytes(), source_a.read_bytes())
+            if mode == "static":
+                # The URL changes before either base can be recorded.
+                publish_second.set()
+                other.result(timeout=10)
+            return original_build(builder, source_path)
+
+        with (
+            patch("scripts.utils.downloads.download_file", side_effect=fetch),
+            patch.object(CJKBuilder, "_build_regular_variable_font", build),
+            ThreadPoolExecutor(1) as pool,
+        ):
+            other = pool.submit(
+                CJKBuilder(
+                    config, font, github_mirror="mirror.example.org"
+                )._resolve_source
+            )
+            if mode == "static":
+                resolver.resolve_static_base(entry, ["Regular"])
+            else:
+                resolver.resolve_variable_base(entry)
+                # The URL changes after the base was recorded, before
+                # recording the downstream output.
+                publish_second.set()
+            self.assertEqual(
+                other.result(timeout=10).read_bytes(), source_b.read_bytes()
+            )
+
+        write_cjk_profile_outputs(pipeline, {"HK"})
+        paths = pipeline.session.cjk_paths("HK")
+        pipeline.cache.mark_stage_rebuilt(stage, paths)
+        pipeline.write_cache_record()
+        record = read_cache_record(Path(runtime.output_root))
+        fresh = MapleBuildPipeline(font, runtime)
+        self.assertFalse(fresh.session.validate_stage(stage))
+        if mode == "static":
+            self.assertFalse(fresh.cache.cjk_base(entry, ["Regular"]))
+        self.assertFalse(fresh.cache.cjk_base(entry))
+        self.assertIsNotNone(record)
+        assert record is not None
+        stages = record["stages"]
+        digest = hash_file(source_a)
+        base = f"{stage}-base"
+        self.assertEqual(stages["hk-variable-base"]["key"]["inputs"]["source"], digest)
+        self.assertEqual(stages[base]["key"]["inputs"]["source"], digest)
+        self.assertEqual(
+            stages[stage]["key"]["dependencies"][base], stages[base]["key"]
+        )
 
     def test_cli_weight_override_reads_the_managed_source(self) -> None:
         regular, _ = write_real_variable_fonts(self.config)

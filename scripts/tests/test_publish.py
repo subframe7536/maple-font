@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import shlex
 import shutil
@@ -317,6 +318,76 @@ class ReleaseTargetValidationTest(unittest.TestCase):
                         check=False,
                     )
                     self.assertEqual(result.returncode == 0, valid, result.stderr)
+
+    @unittest.skipUnless(shutil.which("bash"), "requires bash")
+    def test_workflow_normalizes_legacy_and_unified_release_matrices(self) -> None:
+        import yaml
+
+        workflow = yaml.safe_load(
+            Path(".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        steps = workflow["jobs"]["prepare-matrix"]["steps"]
+        matrix_step = next(s for s in steps if s.get("id") == "matrix")
+        command = (
+            f'uv() {{ shift 3; {shlex.quote(sys.executable)} "$@"; }}\n'
+            + matrix_step["run"]
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            output = repo / "output"
+            env = {
+                **os.environ,
+                "GITHUB_OUTPUT": str(output),
+                "RELEASE_TAG": "v8.0-beta.1",
+            }
+
+            def run_matrix(cwd: Path):
+                return subprocess.run(
+                    ["bash", "-e", "-c", command],
+                    cwd=cwd,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+
+            def read_matrix():
+                return json.loads(output.read_text(encoding="utf-8").strip()[7:])
+
+            modern = run_matrix(Path.cwd())
+            self.assertEqual(modern.returncode, 0, modern.stderr)
+            self.assertEqual(read_matrix(), release_matrix())
+            output.unlink()
+
+            (repo / "task.py").write_text(
+                """
+import argparse
+import json
+import sys
+assert sys.argv[1:3] == ["publish", "matrix"]
+parser = argparse.ArgumentParser()
+parser.add_argument("kind", choices=("base", "cjk"))
+args = parser.parse_args(sys.argv[3:])
+name = f"{args.kind}-default-default"
+print(json.dumps({"include": [{"task": name}]}))
+""",
+                encoding="utf-8",
+            )
+            legacy = run_matrix(repo)
+            self.assertEqual(legacy.returncode, 0, legacy.stderr)
+            self.assertEqual(
+                read_matrix(), {"task": ["base-default-default", "cjk-default-default"]}
+            )
+            output.unlink()
+
+            (repo / "task.py").write_text('print("not a matrix")\n', encoding="utf-8")
+            invalid = run_matrix(repo)
+            self.assertNotEqual(invalid.returncode, 0)
+            self.assertIn(
+                "Unable to generate the release matrix for v8.0-beta.1", invalid.stderr
+            )
+            self.assertFalse(output.exists())
 
     @unittest.skipUnless(shutil.which("bash"), "requires bash")
     def test_release_guard_uses_live_peeled_tag_and_expands_legacy_archive_glob(
