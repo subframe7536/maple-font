@@ -87,7 +87,7 @@ AutoHint consumes static TTFs (from `fonts/TTF/` or `fonts/temp/internal/TTF/`) 
 
 ## Cache lifecycle and failure state
 
-Caching is enabled by default. `prepare_output_root` reads `fonts/build-cache.json` and preserves existing output files and valid stage records. It validates each stage using the recorded identity, exact relative output list, file existence, and modification time. Before rebuilding any missed stage, the pipeline removes that stage's stale record so partial failures cannot leave stale hits while untouched valid stage records remain reusable.
+Caching is enabled by default. `prepare_output_root` reads `fonts/build-cache.json` and preserves existing output files and valid stage records. It validates each stage using the recorded identity, exact relative output list, file existence, modification time, size and SHA-256 digest. Before rebuilding any missed stage, the pipeline removes that stage's stale record so partial failures cannot leave stale hits while untouched valid stage records remain reusable.
 
 Each requested stage is validated after its task log section starts, then reports `Cache hit` or `Cache miss` (`missing-cache-record`, `build-identity-mismatch`, `stage-identity-mismatch`, etc.).
 
@@ -107,7 +107,7 @@ Worker functions and job dataclasses stay at module scope so process spawning ca
 
 The scheduler walks `BuildPlan.dependencies` from requested outputs and stops at validated hits. Cache keys follow the same edges. A change to an AutoHint option therefore leaves plain TTF and WOFF2 reusable. Logs identify changed input groups and dependency keys. Private intermediates have separate snapshots under `fonts/.cache/<stage>/` and can be restored for later builds. The public manifest and ZIP files include only public outputs.
 
-The manifest stores shared inputs once under `base`, using the same resolved configuration as `build-config.json`. Stage records store local options, dependency keys and output paths mapped to modification times in nanoseconds. UFO directories track entry counts, latest timestamps and the sum of modification times. Use `--no-cache` after restoring files with preserved timestamps. An incompatible manifest is discarded as a whole. There is no manual cache version.
+The manifest stores shared inputs once under `base`, using the same resolved configuration as `build-config.json`. Stage records store local options, dependency keys and output paths mapped to file signatures (nanosecond modification time, size and SHA-256). Source trees include relative file names and signatures so edits with preserved timestamps invalidate dependent stages. An incompatible manifest is discarded as a whole. There is no manual cache version.
 
 For a downstream-only request such as WOFF2, the scheduler first validates the public TTF files. On a hit it reads them in place without adding them to the archive. Otherwise it restores or builds TTF under `fonts/temp/internal/` and preserves any public record for a different style selection.
 

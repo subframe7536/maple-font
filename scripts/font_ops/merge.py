@@ -14,6 +14,38 @@ if TYPE_CHECKING:
     from scripts.font_ops.fonttools import MetricsTable
 
 
+def compatible_hint_programs(base: TTFont, extra: TTFont) -> bool:
+    """Glyph instructions reference font-wide functions and CVT indices."""
+    return all(
+        (tag in base) == (tag in extra)
+        and (tag not in base or base.getTableData(tag) == extra.getTableData(tag))
+        for tag in ("fpgm", "cvt ", "prep")
+    )
+
+
+def check_component_references(base: TTFont, extra: TTFont, added: list[str]) -> None:
+    """Report components that would silently bind to different outlines."""
+    shared = set(base.getGlyphOrder()).intersection(extra.getGlyphOrder())
+    checked: set[str] = set()
+    for name in added:
+        glyph = extra["glyf"][name]
+        if not glyph.isComposite():
+            continue
+        for component in glyph.components:
+            target = component.glyphName
+            if target not in shared or target in checked:
+                continue
+            checked.add(target)
+            if base["glyf"][target].getCoordinates(base["glyf"]) != extra["glyf"][
+                target
+            ].getCoordinates(extra["glyf"]):
+                logger.warning(
+                    "Composite %s uses a different base outline for shared component %s",
+                    name,
+                    target,
+                )
+
+
 def _supports_codepoint(table_format: int, codepoint: int) -> bool:
     if table_format == 0:
         return codepoint <= 0xFF
@@ -37,6 +69,18 @@ def merge_cmap_entries(
         for codepoint, glyph_name in (extra_font["cmap"].getBestCmap() or {}).items()
         if glyph_name in allowed_glyphs and codepoint not in base_cmap
     }
+
+    skipped = [
+        cp
+        for cp, name in (extra_font["cmap"].getBestCmap() or {}).items()
+        if cp not in base_cmap and name not in allowed_glyphs
+    ]
+    if skipped:
+        logger.warning(
+            "Skipped %d new codepoints with conflicting glyph names (first: U+%04X)",
+            len(skipped),
+            skipped[0],
+        )
 
     tables = base_font["cmap"].tables
     if any(codepoint > 0xFFFF for codepoint in entries) and not any(
@@ -110,19 +154,11 @@ def merge_ttfonts(
             if glyph_name not in base_glyph_names
         ]
 
-        if not glyphs_to_add:
-            logger.debug("Skip font merge because no new glyphs were found")
-            return base_font
-
-        if remove_extra_overlaps:
+        if remove_extra_overlaps and glyphs_to_add:
             remove_overlaps(extra_font, glyphs_to_add)
 
-        strip_foreign_hints = any(
-            (tag in base_font) != (tag in extra_font)
-            for tag in ("fpgm", "cvt ", "prep")
-        )
-        # Composite component name collisions are intentionally not renamed or
-        # decomposed here because current sources do not produce them.
+        strip_foreign_hints = not compatible_hint_programs(base_font, extra_font)
+        check_component_references(base_font, extra_font, glyphs_to_add)
         for glyph_name in glyphs_to_add:
             glyph = extra_glyf.glyphs[glyph_name]
             if strip_foreign_hints:

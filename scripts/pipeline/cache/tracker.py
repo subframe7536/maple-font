@@ -22,6 +22,7 @@ from scripts.pipeline.cache.internal import (
     save_internal_dir as save_internal_dir_store,
 )
 from scripts.pipeline.cache.manifest import (
+    file_signature,
     output_snapshot,
     read_cache_record,
     relative_cache_path,
@@ -223,6 +224,12 @@ class StageCacheTracker:
         self._validated_stage_records.pop(stage, None)
         self._rebuilt_stage_paths[stage] = list(paths)
 
+    def invalidate_variable_base(self, entry: ResolvedCJKBuildEntry) -> None:
+        stage = f"{entry.locale_name.lower()}-variable-base"
+        self._cjk_bases.pop(stage, None)
+        self._fresh_bases.discard(stage)
+        self.invalidate_recorded_stage(stage)
+
     def _official_variable(self, entry: ResolvedCJKBuildEntry) -> bool:
         record = self._cjk_bases.get(f"{entry.locale_name.lower()}-variable-base")
         return bool(record and record["key"]["inputs"].get("origin") == "official")
@@ -252,7 +259,8 @@ class StageCacheTracker:
             if (
                 not path.is_file()
                 or not path.stat().st_size
-                or path.stat().st_mtime_ns != files.get(name)
+                or path.is_symlink()
+                or file_signature(path) != files.get(name)
             ):
                 missing.append(style)
         return missing

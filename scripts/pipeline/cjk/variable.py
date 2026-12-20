@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -128,9 +129,22 @@ def _merge_cjk_variable_font(
     merged_font = load_font(base_path, decompile=True)
     try:
         nf_added_glyphs, nf_added_codepoints = _merge_nerd_font(merged_font, nerd_font)
-        merged_font, cjk_added_glyphs, cjk_added_codepoints = merge_vf(
-            merged_font, extra_path
-        )
+        with load_font(extra_path, decompile=True) as extra:
+            # Older preset italic bases discarded the feature font's axis map
+            # when rebuilding the min/default/max masters. Restore only that
+            # known mapping, then validate it against the Latin axes as usual.
+            if (
+                is_italic
+                and entry.download_locale
+                and "avar" not in extra
+                and "avar" in merged_font
+            ):
+                with load_font(entry.build_config.feature_font_path) as feature:
+                    if "avar" in feature:
+                        extra["avar"] = deepcopy(feature["avar"])
+            merged_font, cjk_added_glyphs, cjk_added_codepoints = merge_vf(
+                merged_font, extra
+            )
         _postprocess_cjk_variable_font(merged_font, font_config, cjk_added_glyphs)
         postscript_prefix = _update_cjk_variable_names(
             merged_font, entry, font_config, locale_suffix, is_italic

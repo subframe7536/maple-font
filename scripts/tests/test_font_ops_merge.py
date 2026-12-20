@@ -6,8 +6,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib import newTable
 from fontTools.ttLib.tables.ttProgram import Program
 
+from scripts.font_ops.fonttools import load_font
 from scripts.font_ops.merge import merge_ttfonts
 from scripts.tests.cjk_font_fixtures import build_test_font
 
@@ -42,6 +44,23 @@ class MergeTTFontsTest(unittest.TestCase):
         extra.save(extra_path)
         extra.close()
         return base_path, extra_path
+
+    def test_different_prep_programs_strip_only_imported_instructions(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base_path, extra_path = self.write_base_and_extra(Path(tmp))
+            for path, code in ((base_path, b"\x00"), (extra_path, b"\x01")):
+                with load_font(path) as font:
+                    prep = newTable("prep")
+                    prep.decompile(code, font)
+                    font["prep"] = prep
+                    if path == extra_path:
+                        program = Program()
+                        program.fromBytecode(b"\x01")
+                        font["glyf"]["cjk"].program = program
+                    font.save(path)
+            with merge_ttfonts(str(base_path), str(extra_path)) as merged:
+                self.assertEqual(merged["glyf"]["box"].program.getBytecode(), b"\x00")
+                self.assertFalse(merged["glyf"]["cjk"].program.getBytecode())
 
     def test_does_not_remove_extra_overlaps_by_default(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -155,6 +155,11 @@ def cjk_base_identity(
                 "cjk/italic.py",
                 "cjk/source.py",
                 "cjk/masters.py",
+                "font_ops/subset.py",
+                "font_ops/merge.py",
+                "font_ops/transform/glyph.py",
+                "font_ops/metadata.py",
+                "font_ops/fonttools.py",
             )
         )
     return stage_identity(inputs, f"{entry.locale_name.lower()}-{mode}-base")
@@ -287,6 +292,9 @@ def _cjk_inputs(
         if target.include_nf
         else None,
         "nf_config": build_record.get("nerd_font") if target.include_nf else None,
+        "legacy_italic_mapping": file_time(config.feature_font_path)
+        if not static and target.entry.download_locale
+        else None,
         "features": cjk_feature_identity(font_config, runtime_context),
         "transforms": module_times(
             (

@@ -4,14 +4,44 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from scripts.config.cli import parse_args
 from scripts.config.resolver import BuildConfigResolver
 from scripts.pipeline.plan import BuildPlan, CJKTarget
-from scripts.tests.pipeline_fixtures import make_builtin_entry
+from scripts.pipeline.session import BuildSession, ExecutionPlan
+from scripts.pipeline.stages.derived import build_derived_stage
+from scripts.tests.pipeline_fixtures import (
+    make_builtin_entry,
+    make_font_config,
+    make_runtime_context,
+)
+from scripts.utils.process import SynchronousExecutor
 
 
 class BuildPlanResolutionTest(unittest.TestCase):
+    def test_single_worker_derived_stages_run_inline(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            config = make_font_config()
+            config.metrics.pool_size = 1
+            config.behavior.formats = ["woff2", "ttf-autohint"]
+            config.nerd_font.enable = False
+            runtime = make_runtime_context(Path(tmp))
+            session = BuildSession(config, runtime)
+            execution = ExecutionPlan((), True, runtime, frozenset())
+            with (
+                patch(
+                    "scripts.pipeline.stages.derived.ThreadPoolExecutor",
+                    side_effect=AssertionError,
+                ),
+                patch("scripts.pipeline.stages.derived.build_hinted_fonts") as hinted,
+                patch("scripts.pipeline.stages.derived.build_woff2_fonts") as woff,
+                patch.object(session.cache, "mark_stage_rebuilt"),
+            ):
+                build_derived_stage(session, execution, SynchronousExecutor())
+                hinted.assert_called_once()
+                woff.assert_called_once()
+
     def resolve_plan(
         self,
         args: list[str],

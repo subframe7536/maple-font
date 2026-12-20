@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import tempfile
 import unittest
 from dataclasses import replace
@@ -45,6 +46,19 @@ class CJKResolutionTest(unittest.TestCase):
         )
         self.directory = static_base_dir(self.config)
         self.prefix = self.config.naming.static_file_prefix
+
+    def test_official_base_rejects_corruption_with_preserved_time(self) -> None:
+        regular, _ = write_real_variable_fonts(self.config)
+        write_variable_hash(self.config)
+        self.resolver.resolve_variable_base(self.entry)
+        self.pipeline.write_cache_record()
+        saved = regular.stat().st_mtime_ns
+        regular.write_bytes(b"x")
+        os.utime(regular, ns=(saved, saved))
+        cache = MapleBuildPipeline(self.font, self.runtime).cache
+        self.assertFalse(
+            CJKBaseResolver(self.runtime, self.font, cache=cache)._local(self.entry)
+        )
 
     def test_adopt_verified_directory_and_reuse_subsets(self) -> None:
         write_static_fonts(self.directory, self.prefix, ["Regular", "Bold"])
@@ -190,6 +204,31 @@ class CJKResolutionTest(unittest.TestCase):
         self.assertIs(first, StaticFontCache.get(str(regular)))
         italic.replace(regular)
         self.assertIsNot(first, StaticFontCache.get(str(regular)))
+
+    def test_source_marker_detects_valid_replacement_and_reuses_download(self) -> None:
+        source = replace(
+            self.config.source,
+            download=CJKDownloadConfig("https://example.org/font.ttf"),
+        )
+        builder = CJKBuilder(replace(self.config, source=source), self.font)
+        regular, _ = write_real_variable_fonts(self.config)
+        content = regular.read_bytes()
+        path = Path(source.path)
+        path.write_bytes(content)
+        with patch(
+            "scripts.cjk.builder.runner.resolve_cached_download",
+            side_effect=lambda _, staged, *_args, **_kwargs: staged.write_bytes(
+                content
+            ),
+        ) as fetch:
+            builder._resolve_source()
+            builder._resolve_source()
+            fetch.assert_not_called()
+            path.write_bytes(content + b"changed")
+            builder._resolve_source()
+            builder._resolve_source()
+            fetch.assert_called_once()
+            self.assertEqual(path.read_bytes(), content)
 
     def test_invalid_download_preserves_previous_source(self) -> None:
         source = replace(

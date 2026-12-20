@@ -17,6 +17,8 @@ from scripts.pipeline.cjk.static import (
     merge_cached_cjk_static_font_job,
 )
 from scripts.pipeline.orchestrator import MapleBuildPipeline
+from scripts.pipeline.session import ExecutionPlan
+from scripts.pipeline.stages.cjk import build_cjk_stage
 from scripts.tests.cjk_font_fixtures import build_test_font
 from scripts.tests.pipeline_fixtures import (
     make_custom_entry,
@@ -24,6 +26,7 @@ from scripts.tests.pipeline_fixtures import (
     make_runtime_context,
     write_test_font,
 )
+from scripts.utils.process import SynchronousExecutor
 
 
 class PipelineCJKOutputsTest(unittest.TestCase):
@@ -162,6 +165,14 @@ class PipelineCJKOutputsTest(unittest.TestCase):
                 {path.name for path in pipeline.session.existing_cjk_paths("JP")},
                 {"MapleMono-JP-Regular.ttf", "MapleMono-JP-Italic.ttf"},
             )
+
+            note = output_dir / "notes.txt"
+            note.write_text("keep")
+            execution = ExecutionPlan((), False, runtime_context, frozenset())
+            with patch("scripts.pipeline.stages.cjk.build_cjk_extended_static_outputs"):
+                build_cjk_stage(pipeline.session, execution, SynchronousExecutor())
+            self.assertFalse((output_dir / "MapleMono-JP-Bold.ttf").exists())
+            self.assertTrue(note.is_file())
 
     def test_cjk_variable_stage_paths_only_include_current_profile(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

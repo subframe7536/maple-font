@@ -4,6 +4,7 @@ from dataclasses import replace
 from itertools import groupby
 from typing import TYPE_CHECKING
 
+from scripts.pipeline.artifacts import prune_stale_outputs
 from scripts.pipeline.cjk.static import build_cjk_extended_static_outputs
 from scripts.pipeline.cjk.variable import build_cjk_extended_variable_outputs
 from scripts.utils.logging import (
@@ -62,7 +63,10 @@ def build_cjk_stage(
                     session.plan.cjk_mode,
                     output_locale,
                 )
-                reused_count += len(session.cache.completed_paths(stage))
+                paths = session.cache.completed_paths(stage)
+                if paths:
+                    prune_stale_outputs(paths[0].parent, paths, pattern="*.ttf")
+                reused_count += len(paths)
                 continue
             missing_profiles.append((stage, output_locale))
 
@@ -97,10 +101,9 @@ def build_cjk_stage(
         output_error: FileNotFoundError | None = None
         for stage, output_locale in missing_profiles:
             try:
-                session.cache.mark_stage_rebuilt(
-                    stage,
-                    session.cjk_paths(output_locale),
-                )
+                paths = session.cjk_paths(output_locale)
+                session.cache.mark_stage_rebuilt(stage, paths)
+                prune_stale_outputs(paths[0].parent, paths, pattern="*.ttf")
             except FileNotFoundError as error:  # noqa: PERF203
                 if output_error is None:
                     output_error = error

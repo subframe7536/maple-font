@@ -75,17 +75,20 @@ def has_ttfautohint_composite_bookkeeping(font: TTFont) -> bool:
 
 
 def autohint_static_fonts(
-    input_path: str | Path,
+    input_path: str | Path | list[Path],
     params: dict[str, Any],
     *,
     pool_size: int = 1,
     executor: Executor | None = None,
 ) -> None:
-    """Autohint a TTF file or every TTF in a flat directory in place."""
-    path = Path(input_path)
-    font_paths = [path] if path.is_file() else sorted(path.glob("*.ttf"))
+    """Hint exactly the listed outputs, a single file or a flat directory."""
+    if isinstance(input_path, list):
+        font_paths = input_path
+    else:
+        path = Path(input_path)
+        font_paths = [path] if path.is_file() else sorted(path.glob("*.ttf"))
     if not font_paths:
-        raise FileNotFoundError(f"No TrueType fonts found in {path}")
+        raise FileNotFoundError(f"No TrueType fonts found in {input_path}")
     jobs = [AutoHintJob(str(font_path), dict(params)) for font_path in font_paths]
     run_process_jobs(pool_size, autohint_static_font_job, jobs, executor)
 

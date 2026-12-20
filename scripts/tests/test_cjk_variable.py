@@ -3,11 +3,14 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from typing import cast
 
 from fontTools.ttLib import newTable
+from fontTools.ttLib.tables.TupleVariation import TupleVariation
 
 from scripts.cjk.italic import skew_glyphs
 from scripts.cjk.variable import (
+    _interpolated_coordinates,
     get_unicode_cmap,
     merge_masters_into_vf,
     merge_vf,
@@ -26,6 +29,28 @@ from scripts.tests.cjk_font_fixtures import (
 
 
 class CJKVariableOperationsTest(unittest.TestCase):
+    def test_sparse_deltas_keep_phantom_points(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            build_test_font(Path(tmp) / "vf.ttf", variable=True) as font,
+        ):
+            font["gvar"].variations["box"] = [
+                TupleVariation(
+                    {"wght": (0.0, 1.0, 1.0)},
+                    [(15, 0), None, None, None, None, (5, 0), None, None],
+                )
+            ]
+            original = _interpolated_coordinates(font, "box", "wght", 0.0)
+            actual = _interpolated_coordinates(font, "box", "wght", 1.0)
+            self.assertEqual(
+                [
+                    cast("tuple[float,float]", actual[i])[0]
+                    - cast("tuple[float,float]", original[i])[0]
+                    for i in range(8)
+                ],
+                [15, 15, 15, 15, 0, 5, 0, 0],
+            )
+
     def test_variation_scalar_follows_normalized_support_region(self) -> None:
         support = (-1.0, 0.5, 1.0)
 
@@ -202,6 +227,9 @@ class CJKVariableOperationsTest(unittest.TestCase):
             variable["HVAR"] = newTable("HVAR")
             variable["MVAR"] = newTable("MVAR")
             variable["avar"] = newTable("avar")
+            variable["avar"].segments = {
+                "wght": {-1.0: -1.0, 0.0: 0.0, 0.5: 0.375, 1.0: 1.0}
+            }
 
             min_master, regular_master, max_master = masters
             rebuild_weight_masters_with_regular_default(
@@ -212,7 +240,7 @@ class CJKVariableOperationsTest(unittest.TestCase):
 
             self.assertNotIn("HVAR", rebuilt)
             self.assertNotIn("MVAR", rebuilt)
-            self.assertNotIn("avar", rebuilt)
+            self.assertEqual(rebuilt["avar"].segments, variable["avar"].segments)
             for weight, master in zip((100, 400, 900), masters, strict=False):
                 instance = instantiate_variable_font(
                     rebuilt, {"wght": weight}, static=True

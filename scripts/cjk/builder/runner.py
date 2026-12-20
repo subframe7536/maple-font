@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from os import cpu_count
 from pathlib import Path
@@ -33,8 +34,8 @@ from scripts.cjk.variable import (
 from scripts.font_ops.fonttools import TTFont, load_font, save_font_atomic
 from scripts.utils.downloads import resolve_cached_download
 from scripts.utils.errors import CJKSourceUnavailable
-from scripts.utils.files import archive
-from scripts.utils.hashing import hash_json
+from scripts.utils.files import archive, write_json
+from scripts.utils.hashing import hash_file, hash_json
 from scripts.utils.logging import logger, set_log_task
 from scripts.utils.process import SynchronousExecutor, create_process_executor, is_ci
 
@@ -107,11 +108,27 @@ class CJKBuilder:
             finally:
                 font.close()
 
-        if path.is_file() and (
-            not download
-            or not marker.exists()
-            or marker.read_text(encoding="utf-8", errors="replace") == origin
-        ):
+        # Adopt a legacy local file once, without claiming it was downloaded.
+        # Subsequent reuse requires both the configured origin and file digest.
+        recorded = (
+            marker.read_text(encoding="utf-8", errors="replace")
+            if download and marker.is_file()
+            else None
+        )
+        legacy = recorded is None or recorded == origin
+        matches = False
+        if path.is_file() and download and recorded and not legacy:
+            try:
+                data = json.loads(recorded)
+            except ValueError:
+                data = None
+            matches = (
+                isinstance(data, dict)
+                and data.get("origin") == origin
+                and data.get("sha256") == hash_file(path)
+            )
+
+        if path.is_file() and (not download or legacy or matches):
             try:
                 validate(path)
             except Exception:
@@ -119,9 +136,17 @@ class CJKBuilder:
                     raise
                 logger.warning("Refreshing invalid CJK source: %s", path)
             else:
-                if origin and not marker.exists():
+                if origin and legacy:
                     try:
-                        marker.write_text(origin, encoding="utf-8")
+                        write_json(
+                            marker,
+                            {
+                                "origin": origin,
+                                "sha256": hash_file(path),
+                                "adopted": True,
+                            },
+                            atomic=True,
+                        )
                     except OSError as error:
                         logger.warning("Cannot record CJK source origin: %s", error)
                 return
@@ -138,7 +163,10 @@ class CJKBuilder:
                 path_in_archive=download.path_in_archive,
             )
             validate(staged)
-            (Path(tmp) / marker.name).write_text(origin, encoding="utf-8")
+            write_json(
+                Path(tmp) / marker.name,
+                {"origin": origin, "sha256": hash_file(staged), "adopted": False},
+            )
             install_files(Path(tmp), [path, marker])
 
     def build(self, vf_only: bool = False, *, publish: bool = True) -> None:

@@ -148,9 +148,7 @@ class CJKBaseResolver:
                         return instantiate("local-variable")
                     except Exception as error:
                         if self.cache:
-                            var_stage = f"{entry.locale_name.lower()}-variable-base"
-                            self.cache._cjk_bases.pop(var_stage, None)
-                            self.cache._fresh_bases.discard(var_stage)
+                            self.cache.invalidate_variable_base(entry)
                         failures.append(f"local variable: {error}")
                         logger.warning("Cannot instantiate local CJK base: %s", error)
                 if self._variable_archive(entry, remote=remote):
@@ -160,9 +158,7 @@ class CJKBaseResolver:
                         )
                     except Exception as error:
                         if self.cache:
-                            var_stage = f"{entry.locale_name.lower()}-variable-base"
-                            self.cache._cjk_bases.pop(var_stage, None)
-                            self.cache._fresh_bases.discard(var_stage)
+                            self.cache.invalidate_variable_base(entry)
                         failures.append(f"variable archive: {error}")
                         logger.warning("Cannot instantiate CJK archive: %s", error)
         try:

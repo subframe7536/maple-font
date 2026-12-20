@@ -76,8 +76,9 @@ def build_derived_stage(
     if needs_nf and not nf_needs_hinted:
         tasks.append(run_nf)
 
-    if len(tasks) == 1:
-        tasks[0]()
+    if session.font_config.pool_size <= 1 or len(tasks) == 1:
+        for task in tasks:
+            task()
     else:
         with ThreadPoolExecutor(max_workers=len(tasks)) as coordinator:
             futures = [coordinator.submit(task) for task in tasks]

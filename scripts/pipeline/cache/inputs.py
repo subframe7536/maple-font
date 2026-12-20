@@ -1,14 +1,15 @@
 from __future__ import annotations
 
 import importlib.metadata
-import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from fontTools.designspaceLib import DesignSpaceDocument
 from fontTools.feaLib.lexer import Lexer
 
+from scripts.pipeline.cache.manifest import file_signature
 from scripts.pipeline.compile import resolve_config_compiler_route
+from scripts.utils.hashing import hash_json
 
 if TYPE_CHECKING:
     from scripts.config.base import ResolvedConfig
@@ -61,45 +62,32 @@ def package_version_map(packages: tuple[str, ...]) -> dict[str, str]:
     return {package: _package_version(package) for package in packages}
 
 
-def file_time(path: Path) -> int | None:
+def file_time(path: Path) -> str | None:
     try:
-        return path.stat().st_mtime_ns
+        return file_signature(path)
     except FileNotFoundError:
         return None
 
 
-def tree_times(root: Path, pattern: str = "*") -> dict[str, int] | None:
-    """Track directory edits and edits to older children without reading their data."""
+def tree_times(root: Path, pattern: str = "*") -> str | None:
+    """Include relative names and content even when a checkout preserves times."""
     if not root.is_dir():
         return None
-    if pattern == "*":
-        # UFO trees contain thousands of glyphs. Reuse DirEntry metadata and
-        # avoid constructing a Path for every glyph in the common case.
-        times = [root.stat().st_mtime_ns]
-        directories = [os.fspath(root)]
-        while directories:
-            with os.scandir(directories.pop()) as entries:
-                for entry in entries:
-                    times.append(entry.stat().st_mtime_ns)
-                    if entry.is_dir(follow_symlinks=False):
-                        directories.append(entry.path)
-    else:
-        times = [
-            path.stat().st_mtime_ns for path in root.rglob(pattern) if path.is_file()
-        ]
-    return {
-        "count": len(times),
-        "latest_ns": max(times, default=0),
-        "total_ns": sum(times),
-    }
+    return hash_json(
+        {
+            path.relative_to(root).as_posix(): file_signature(path)
+            for path in root.rglob(pattern)
+            if path.is_file()
+        }
+    )
 
 
-def module_times(relative_paths: tuple[str, ...]) -> dict[str, int | None]:
+def module_times(relative_paths: tuple[str, ...]) -> dict[str, str | None]:
     return {name: file_time(_SCRIPTS_DIR / name) for name in relative_paths}
 
 
-def fea_tree_times(entry_path: Path, root: Path) -> dict[str, int | None]:
-    times: dict[str, int | None] = {}
+def fea_tree_times(entry_path: Path, root: Path) -> dict[str, str | None]:
+    times: dict[str, str | None] = {}
     visited: set[Path] = set()
     stack = [entry_path]
     while stack:

@@ -244,11 +244,13 @@ def ensure_base_output_dirs(
         makedirs(runtime_context.output_ttf_hinted, exist_ok=True)
 
 
-def prune_stale_outputs(output_dir: Path, kept_paths: list[Path]) -> None:
+def prune_stale_outputs(
+    output_dir: Path, kept_paths: list[Path], *, pattern: str = "*"
+) -> None:
     """Remove stale files from a rebuilt stage directory that are not in kept_paths."""
     if not output_dir.is_dir():
         return
     kept = {path.resolve() for path in kept_paths}
-    for candidate in output_dir.iterdir():
+    for candidate in output_dir.glob(pattern):
         if candidate.is_file() and candidate.resolve() not in kept:
             candidate.unlink()

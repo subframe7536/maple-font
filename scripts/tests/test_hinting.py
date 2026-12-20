@@ -3,6 +3,7 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
@@ -10,11 +11,24 @@ from ttfautohint import StemWidthMode
 
 from scripts.config.resolver import BuildConfigResolver
 from scripts.font_ops.fonttools import load_font
-from scripts.font_ops.hinting import get_ttfautohint_options
+from scripts.font_ops.hinting import autohint_static_fonts, get_ttfautohint_options
 from scripts.pipeline.derived import build_mono_autohint
 
 
 class StaticAutoHintTest(unittest.TestCase):
+    def test_hint_only_requested_outputs(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("scripts.font_ops.hinting.run_process_jobs") as run,
+        ):
+            current = Path(tmp) / "Regular.ttf"
+            current.touch()
+            (Path(tmp) / "OldBold.ttf").touch()
+            autohint_static_fonts([current], {})
+            self.assertEqual(
+                [job.input_path for job in run.call_args.args[2]], [str(current)]
+            )
+
     def test_powerline_outline_is_not_hinted_with_missing_blue_zones(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "base.ttf"

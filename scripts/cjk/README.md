@@ -46,7 +46,7 @@ For a main-pipeline static merge, the actual resolution order is:
 6. **Remote variable archive.** If the local variable archive is unavailable or invalid and the locale has a matching `cjk-base` variable archive, download it, validate its two exact members, `fvar` tables, ZIP integrity, and committed variable hash, then instantiate the requested static styles.
 7. **Source rebuild.** If the remote variable archive is unavailable or invalid, resolve the configured sources/download and rebuild the regular and italic variable bases with `vf_only=True`, then instantiate and validate the static styles.
 
-Variable mode follows the same order with the static steps omitted. Generated instances and variable pairs are staged before installation; failed swaps roll back the batch. Source downloads are validated for variable axes and outline format before installation. A hidden `.origin` file tracks the configured URL and archive member. Existing valid sources without a marker are adopted on first use.
+Variable mode follows the same order with the static steps omitted. Generated instances and variable pairs are staged before installation; failed swaps roll back the batch. Source downloads are validated for variable axes and outline format before installation. A hidden `.origin` file tracks the configured URL, archive member and source SHA-256. Existing valid sources without a digest are marked as locally adopted on first use. Changing the origin or replacing the file triggers a fresh staged download.
 
 ## System shape
 

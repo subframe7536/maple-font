@@ -116,29 +116,33 @@ class RawCacheAndCleanupTest(unittest.TestCase):
                         )
                 return "gftools-raw-recipe"
 
-            def fake_var(cfg, ctx, _fm_ctx, _exec):
-                out_dir = Path(ctx.output_variable)
-                out_dir.mkdir(parents=True, exist_ok=True)
-                paths = [
-                    out_dir / f"{cfg.family_name_compact}[wght].ttf",
-                    out_dir / f"{cfg.family_name_compact}-Italic[wght].ttf",
-                ]
-                for p in paths:
-                    p.write_bytes(b"var")
-                return paths
+            normal_cfg.metrics.pool_size = debug_cfg.metrics.pool_size = 1
 
-            def fake_static(cfg, ctx, fm_ctx, fmt, target_styles, _exec):
-                out_dir = Path(ctx.output_ttf)
-                out_dir.mkdir(parents=True, exist_ok=True)
-                restored = sorted(fm_ctx.raw_ttf_dir.glob(f"*.{fmt}"))
-                styles = target_styles or ["Regular", "Bold", "Italic", "BoldItalic"]
-                self.assertEqual(len(restored), len(styles))
-                paths = [
-                    out_dir / f"{cfg.family_name_compact}-{s}.{fmt}" for s in styles
-                ]
-                for p in paths:
-                    p.write_bytes(b"ttf")
-                return paths
+            def fake_var(job):
+                self.assertEqual(Path(job.raw_path).read_bytes(), b"raw-vf")
+                suffix = "-Italic" if job.style == "italic" else ""
+                out = (
+                    Path(job.runtime_context.output_variable)
+                    / f"{job.font_config.family_name_compact}{suffix}[wght].ttf"
+                )
+                out.write_bytes(b"var")
+                return out
+
+            def fake_static(job):
+                source = Path(job.input_path)
+                self.assertEqual(source.read_bytes(), b"raw-ttf")
+                if job.font_config.debug:
+                    self.assertEqual(
+                        {p.name for p in source.parent.glob("*.ttf")},
+                        {"MapleMono-Regular.ttf", "MapleMono-Italic.ttf"},
+                    )
+                style = source.stem.rsplit("-", 1)[1]
+                out = (
+                    Path(job.output_dir)
+                    / f"{job.font_config.family_name_compact}-{style}.ttf"
+                )
+                out.write_bytes(b"ttf")
+                return out
 
             with (
                 patch(
@@ -150,11 +154,11 @@ class RawCacheAndCleanupTest(unittest.TestCase):
                     side_effect=fake_compile,
                 ) as compile_mock,
                 patch(
-                    "scripts.pipeline.stages.base.build_variable_fonts",
+                    "scripts.pipeline.stages.base.postprocess_variable_font_job",
                     side_effect=fake_var,
                 ),
                 patch(
-                    "scripts.pipeline.stages.base.build_static_fonts",
+                    "scripts.pipeline.stages.base.postprocess_static_font_job",
                     side_effect=fake_static,
                 ),
             ):

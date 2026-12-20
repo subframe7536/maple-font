@@ -120,10 +120,10 @@ class HashingTest(unittest.TestCase):
             child.touch()
             os.utime(child, (1000000000, 1000000000))
             first = tree_times(root)
-            times = [p.stat().st_mtime_ns for p in (root, child.parent, child)]
-            self.assertEqual(
-                first, {"count": 3, "latest_ns": max(times), "total_ns": sum(times)}
-            )
+            child.write_bytes(b"changed")
+            os.utime(child, (1000000000, 1000000000))
+            self.assertNotEqual(first, tree_times(root))
+            first = tree_times(root)
             os.utime(child, (1000000010, 1000000010))
             self.assertNotEqual(first, tree_times(root))
 

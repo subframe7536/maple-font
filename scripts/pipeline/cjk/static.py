@@ -128,7 +128,7 @@ def instantiate_cjk_extended_static_fonts(
         finally:
             var_font.close()
 
-    run_process_jobs(
+    outputs = run_process_jobs(
         font_config.pool_size,
         instantiate_cjk_extended_static_font_job,
         jobs,
@@ -138,7 +138,7 @@ def instantiate_cjk_extended_static_fonts(
     if entry.common_options.use_hinted:
         logger.debug("Auto-hint CJK static fonts: locale=%s", entry.display_name)
         autohint_static_fonts(
-            output_dir,
+            outputs,
             font_config.ttfautohint_param,
             pool_size=font_config.pool_size,
             executor=executor,
@@ -147,7 +147,7 @@ def instantiate_cjk_extended_static_fonts(
     return output_dir
 
 
-def instantiate_cjk_extended_static_font_job(job: CJKStaticInstanceJob) -> None:
+def instantiate_cjk_extended_static_font_job(job: CJKStaticInstanceJob) -> Path:
     set_log_task(job.entry.locale_name.lower())
     logger.debug(
         "Instantiate CJK static font: locale=%s, style=%s",
@@ -161,10 +161,10 @@ def instantiate_cjk_extended_static_font_job(job: CJKStaticInstanceJob) -> None:
         static=True,
         downgrade_cff2="CFF2" in var_font,
     )
-    _save_cjk_static_font(static_font, job)
+    return _save_cjk_static_font(static_font, job)
 
 
-def merge_cached_cjk_static_font_job(job: CJKStaticMergeJob) -> None:
+def merge_cached_cjk_static_font_job(job: CJKStaticMergeJob) -> Path:
     set_log_task(job.entry.locale_name.lower())
     logger.debug(
         "Merge cached CJK static font: locale=%s, style=%s",
@@ -176,13 +176,13 @@ def merge_cached_cjk_static_font_job(job: CJKStaticMergeJob) -> None:
         extra_font_path=job.cjk_base_path,
         remove_extra_overlaps=True,
     )
-    _save_cjk_static_font(static_font, job)
+    return _save_cjk_static_font(static_font, job)
 
 
 def _save_cjk_static_font(
     static_font,
     job: CJKStaticInstanceJob | CJKStaticMergeJob,
-) -> None:
+) -> Path:
     try:
         postscript_name = postprocess_cjk_extended_static_font(
             static_font,
@@ -195,6 +195,7 @@ def _save_cjk_static_font(
         output_path = Path(job.output_dir) / f"{postscript_name}.ttf"
         save_font_atomic(static_font, output_path)
         logger.info("Saved CJK static font to %s", output_path)
+        return output_path
     finally:
         static_font.close()
 
@@ -283,7 +284,7 @@ def build_cjk_extended_static_fonts_from_cache(
         entry, runtime_context, profile_core_fonts, cached_fonts
     )
 
-    run_process_jobs(
+    outputs = run_process_jobs(
         font_config.pool_size,
         merge_cached_cjk_static_font_job,
         jobs,
@@ -292,8 +293,11 @@ def build_cjk_extended_static_fonts_from_cache(
 
     if entry.common_options.use_hinted:
         logger.debug("Auto-hint CJK static fonts: locale=%s", entry.display_name)
-        _autohint_cached_static_profiles(
-            runtime_context, font_config, profile_core_fonts, executor
+        autohint_static_fonts(
+            outputs,
+            font_config.ttfautohint_param,
+            pool_size=font_config.pool_size,
+            executor=executor,
         )
 
     return True
@@ -325,21 +329,6 @@ def _cached_static_merge_jobs(
             for style_compact, core_path in core_fonts
         )
     return jobs
-
-
-def _autohint_cached_static_profiles(
-    runtime_context: BuildRuntimeContext,
-    font_config: ResolvedConfig,
-    profile_core_fonts: list[tuple[CJKStaticBaseProfile, list[tuple[str, Path]]]],
-    executor: Executor | None,
-) -> None:
-    for profile, _ in profile_core_fonts:
-        autohint_static_fonts(
-            static_output_dir(runtime_context.output_dir, profile.output_locale),
-            font_config.ttfautohint_param,
-            pool_size=font_config.pool_size,
-            executor=executor,
-        )
 
 
 def _build_static_profiles_from_variable_instantiation(

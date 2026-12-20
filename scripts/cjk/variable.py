@@ -10,11 +10,16 @@ from fontTools.ttLib.tables.TupleVariation import TupleVariation
 from fontTools.varLib.instancer import otRound
 
 from scripts.font_ops.fonttools import TTFont, load_font
-from scripts.font_ops.merge import merge_cmap_entries
+from scripts.font_ops.merge import (
+    check_component_references,
+    compatible_hint_programs,
+    merge_cmap_entries,
+)
 from scripts.font_ops.transform.glyph import _clear_glyph_program
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+    from numbers import Real
 
 FontInput = str | Path | TTFont
 
@@ -123,7 +128,9 @@ def rebuild_weight_masters_with_regular_default(
 
     font["gvar"].variations = variations
 
-    drop_font_tables(font, ("HVAR", "MVAR", "avar"))
+    # The three masters use the original axis endpoints and default.
+    # Keep the nonlinear mapping used by the corresponding Latin font.
+    drop_font_tables(font, ("HVAR", "MVAR"))
 
 
 def merge_masters_into_vf(
@@ -157,9 +164,7 @@ def merge_masters_into_vf(
             raise ValueError(
                 f"{label} unitsPerEm mismatch: base={base_upem}, master={master_upem}"
             )
-    strip_foreign_hints = any(
-        (tag in base) != (tag in regular_master) for tag in ("fpgm", "cvt ", "prep")
-    )
+    strip_foreign_hints = not compatible_hint_programs(base, regular_master)
 
     base_glyph_order = base.getGlyphOrder()
     base_glyphs = set(base_glyph_order)
@@ -175,8 +180,7 @@ def merge_masters_into_vf(
     reg_glyf = regular_master["glyf"]
     reg_hmtx = regular_master["hmtx"]
 
-    # Composite component name collisions are intentionally not renamed or
-    # decomposed here because current sources do not produce them.
+    check_component_references(base, regular_master, glyphs_to_add)
     for glyph_name in glyphs_to_add:
         _copy_glyph_outline_and_metrics(
             glyph_name, base_glyf, base_hmtx, reg_glyf, reg_hmtx
@@ -246,6 +250,7 @@ def _interpolated_coordinates(
     font: TTFont, glyph_name: str, axis_tag: str, normalized_position: float
 ) -> GlyphCoordinates:
     coordinates = _glyph_coordinates(font, glyph_name)
+    original = list(cast("Iterable[tuple[Real, Real]]", coordinates))
     glyf_table = font["glyf"]
     glyph = glyf_table[glyph_name]
     end_points = (
@@ -273,21 +278,17 @@ def _interpolated_coordinates(
         if any(delta is None for delta in deltas) and end_points is not None:
             from fontTools.varLib.iup import iup_delta
 
-            point_count = end_points[-1] + 1
-            outline_deltas = deltas[:point_count]
-            outline_coords = cast(
-                "list[tuple[Any, Any]]", list(coordinates[:point_count])
+            # IUP expects the original outline plus four phantom points.
+            deltas = cast(
+                "list[tuple[float, float] | None]",
+                iup_delta(deltas, original, end_points),
             )
-            if any(delta is None for delta in outline_deltas):
-                deltas[:point_count] = iup_delta(
-                    outline_deltas, outline_coords, end_points
-                )
 
         for index, delta in enumerate(deltas):
             if delta is None:
                 continue
             dx, dy = delta
-            x, y = coordinates[index]
+            x, y = cast("tuple[float, float]", coordinates[index])
             coordinates[index] = (x + dx * scalar, y + dy * scalar)
 
     return coordinates
@@ -405,12 +406,14 @@ def _merge_glyph_tables(base: TTFont, extra: TTFont) -> list[str]:
     base_gvar = base["gvar"]
     extra_gvar = extra["gvar"]
 
-    # Composite component name collisions are intentionally not renamed or
-    # decomposed here because current CJK/Nerd Font sources do not produce them.
+    check_component_references(base, extra, glyphs_to_add)
+    strip_foreign_hints = not compatible_hint_programs(base, extra)
     for glyph_name in glyphs_to_add:
         _copy_glyph_outline_and_metrics(
             glyph_name, base_glyf, base_hmtx, extra_glyf, extra_hmtx
         )
+        if strip_foreign_hints:
+            _clear_glyph_program(base_glyf.glyphs[glyph_name])
         base_gvar.variations[glyph_name] = deepcopy(
             extra_gvar.variations.get(glyph_name, [])
         )

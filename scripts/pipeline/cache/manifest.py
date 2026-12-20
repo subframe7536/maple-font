@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from scripts.utils.files import write_json
+from scripts.utils.hashing import hash_file
 from scripts.utils.logging import logger
 
 CACHE_FILE_NAME = "build-cache.json"
@@ -53,7 +54,7 @@ def _valid_record(name: str, record: object) -> bool:
         and set(snapshot) == {"files"}
         and isinstance(snapshot["files"], dict)
         and bool(snapshot["files"])
-        and all(type(t) is int for t in snapshot["files"].values())
+        and all(isinstance(t, str) for t in snapshot["files"].values())
         and all(
             isinstance(f, str)
             and not Path(f).is_absolute()
@@ -67,10 +68,15 @@ def relative_cache_path(root: Path, path: Path) -> str:
     return path.resolve().relative_to(root.resolve()).as_posix()
 
 
+def file_signature(path: Path) -> str:
+    info = path.stat()
+    return f"{info.st_mtime_ns}:{info.st_size}:{hash_file(path)}"
+
+
 def output_snapshot(root: Path, stage: str, paths: list[Path]) -> dict[str, object]:
     resolved_root = root.resolve()
     files = {
-        path.resolve().relative_to(resolved_root).as_posix(): path.stat().st_mtime_ns
+        path.resolve().relative_to(resolved_root).as_posix(): file_signature(path)
         for path in paths
     }
     logger.debug("Cache stage: stage=%s, files=%s", stage, len(files))
@@ -146,8 +152,8 @@ def validated_stage_record(
         if not stat.S_ISREG(info.st_mode) or info.st_size == 0:
             logger.info("Cache miss: stage=%s, reason=missing-output", stage)
             return None
-        if info.st_mtime_ns != files[name]:
-            logger.info("Cache miss: stage=%s, reason=output-time-changed", stage)
+        if path.is_symlink() or file_signature(path) != files[name]:
+            logger.info("Cache miss: stage=%s, reason=output-changed", stage)
             return None
     logger.info("Cache hit: stage=%s", stage)
     return deepcopy(stage_record)
