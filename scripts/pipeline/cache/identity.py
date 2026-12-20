@@ -124,7 +124,6 @@ def cjk_base_identity(
         "naming": asdict(config.naming),
         "version": font_config.version_str,
         "beta": font_config.beta,
-        "freeze": font_config.freeze_config_str,
         "metrics": [config.hhea_metrics, config.os2_metrics, config.post_metrics],
         "root": str(config.output.dir.resolve()),
         "feature_font": {
@@ -200,12 +199,12 @@ def compute_stage_cache_identity(
     if stage in {"variable", "ttf", "otf"}:
         inputs: dict[str, object] = {
             "family_name": font_config.family_name,
-            "production_names": plan.cjk_mode != "static",
+            "production_names": True,
             "target_styles": None if stage == "variable" else target_styles,
         }
     elif stage in {"raw-variable", "raw-ttf", "raw-otf"}:
         inputs = {
-            "production_names": plan.cjk_mode != "static",
+            "production_names": True,
             "target_styles": None if stage == "raw-variable" else target_styles,
         }
     elif stage == "ttf-autohint":

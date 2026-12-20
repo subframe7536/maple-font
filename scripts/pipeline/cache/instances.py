@@ -24,6 +24,12 @@ class InstanceCache:
     def open(self, style: str, args: str) -> InstanceStore:
         root = self.root / style
         base = {**self.inputs, "instantiate_args": args}
+        if isinstance(base.get("sources"), dict) and style in {"regular", "italic"}:
+            if style in base["sources"]:
+                base["sources"] = {style: base["sources"][style]}
+            features = base.get("features")
+            if isinstance(features, dict) and features.get("mode") == "file":
+                base["features"] = {"mode": "file", style: features.get(style)}
         record = read_cache_record(root)
         if not record or record["base"] != base:
             record = {"base": base, "stages": {}}

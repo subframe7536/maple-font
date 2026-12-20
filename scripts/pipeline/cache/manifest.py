@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import json
+import os
 import stat
 from copy import deepcopy
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -68,9 +70,21 @@ def relative_cache_path(root: Path, path: Path) -> str:
     return path.resolve().relative_to(root.resolve()).as_posix()
 
 
+@lru_cache(maxsize=32768)
+def _digest(path: Path, _identity: tuple[int, ...]) -> str:
+    return hash_file(path)
+
+
 def file_signature(path: Path) -> str:
     info = path.stat()
-    return f"{info.st_mtime_ns}:{info.st_size}:{hash_file(path)}"
+    # On Windows ctime may be creation time, so always check the bytes.
+    key = (info.st_dev, info.st_ino, info.st_ctime_ns, info.st_mtime_ns, info.st_size)
+    digest = (
+        _digest(path.absolute(), key)
+        if os.name == "posix" and info.st_ctime_ns % 1000000000
+        else hash_file(path)
+    )
+    return f"{info.st_mtime_ns}:{info.st_size}:{digest}"
 
 
 def output_snapshot(root: Path, stage: str, paths: list[Path]) -> dict[str, object]:
@@ -110,6 +124,30 @@ def write_cache_record(root: Path, record: dict[str, Any]) -> None:
     write_json(cache_record_path(root), record, indent=2, sort_keys=True, atomic=True)
 
 
+def _covers_styles(previous: dict[str, Any], current: dict[str, Any]) -> bool:
+    if previous == current:
+        return True
+    if previous.get("stage") != current["stage"]:
+        return False
+    old = dict(previous.get("inputs", {}))
+    new = dict(current["inputs"])
+    styles = new.get("target_styles")
+    if not styles or "target_styles" not in old:
+        return False
+    available = old["target_styles"]
+    if available is not None and (
+        not isinstance(available, list) or not set(styles).issubset(available)
+    ):
+        return False
+    old["target_styles"] = styles
+    deps = previous.get("dependencies", {})
+    return (
+        old == new
+        and deps.keys() == current["dependencies"].keys()
+        and all(_covers_styles(deps[k], v) for k, v in current["dependencies"].items())
+    )
+
+
 def validated_stage_record(
     root: Path,
     record: dict[str, Any] | None,
@@ -123,6 +161,17 @@ def validated_stage_record(
     if not isinstance(stage_record, dict):
         logger.info("Cache miss: stage=%s, reason=missing-record", stage)
         return None
+    if (
+        stage in {"ttf", "ttf-autohint", "otf"}
+        and stage_record.get("key") != identity
+        and _covers_styles(stage_record.get("key", {}), identity)
+    ):
+        files = stage_record["snapshot"]["files"]
+        names = [relative_cache_path(root, p) for p in expected_paths]
+        stage_record = {
+            "key": identity,
+            "snapshot": {"files": {k: files[k] for k in names if k in files}},
+        }
     if stage_record.get("key") != identity:
         logger.info("Cache miss: stage=%s, reason=identity-changed", stage)
         return None
@@ -156,4 +205,4 @@ def validated_stage_record(
             logger.info("Cache miss: stage=%s, reason=output-changed", stage)
             return None
     logger.info("Cache hit: stage=%s", stage)
-    return deepcopy(stage_record)
+    return dict(deepcopy(stage_record))

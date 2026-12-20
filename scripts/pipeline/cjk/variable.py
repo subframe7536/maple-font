@@ -70,7 +70,7 @@ class _GSUBOTTables(Protocol):
     def LookupList(self) -> Any: ...
     def FeatureList(self) -> Any: ...
     def ScriptList(self) -> Any: ...
-    def DefaultLangSys(self) -> Any: ...
+    def LangSysRecord(self) -> Any: ...
 
 
 def _merge_gsub_table(target_font: TTFont, source_font: TTFont) -> None:
@@ -106,114 +106,98 @@ def _merge_gsub_table(target_font: TTFont, source_font: TTFont) -> None:
     dst_lookups.Lookup.extend(deepcopy(src_gsub.LookupList.Lookup))
     dst_lookups.LookupCount = len(dst_lookups.Lookup)
 
-    feature_index_map: dict[int, int] = {}
-    for src_index, src_record in enumerate(src_gsub.FeatureList.FeatureRecord):
-        new_record = deepcopy(src_record)
-        new_record.Feature.LookupListIndex = [
-            idx + lookup_offset for idx in new_record.Feature.LookupListIndex
+    # CN-only rules contain direct substitutions. Keep each language's locl
+    # independent and extend the default feature set for Chinese languages.
+    records = dst_gsub.FeatureList.FeatureRecord
+    composition = {i for i, r in enumerate(records) if r.FeatureTag == "ccmp"}
+    composition_fallback = []
+    additions = []
+    localized = []
+    for src_record in src_gsub.FeatureList.FeatureRecord:
+        record = deepcopy(src_record)
+        record.Feature.LookupListIndex = [
+            i + lookup_offset for i in record.Feature.LookupListIndex
         ]
-        new_record.Feature.LookupCount = len(new_record.Feature.LookupListIndex)
-        existing_index = next(
-            (
-                i
-                for i, rec in enumerate(dst_gsub.FeatureList.FeatureRecord)
-                if rec.FeatureTag == new_record.FeatureTag
-            ),
-            None,
-        )
-        if existing_index is not None and new_record.FeatureTag in {"locl", "ccmp"}:
-            dst_feat = dst_gsub.FeatureList.FeatureRecord[existing_index].Feature
-            dst_feat.LookupListIndex.extend(new_record.Feature.LookupListIndex)
-            dst_feat.LookupCount = len(dst_feat.LookupListIndex)
-            feature_index_map[src_index] = existing_index
-        else:
-            feature_index_map[src_index] = len(dst_gsub.FeatureList.FeatureRecord)
-            dst_gsub.FeatureList.FeatureRecord.append(new_record)
-    dst_gsub.FeatureList.FeatureCount = len(dst_gsub.FeatureList.FeatureRecord)
-
-    def _merge_lang_sys(dst_lang_sys, src_lang_sys) -> None:
-        for src_feat_idx in src_lang_sys.FeatureIndex:
-            mapped = feature_index_map[src_feat_idx]
-            if mapped not in dst_lang_sys.FeatureIndex:
-                dst_lang_sys.FeatureIndex.append(mapped)
-        dst_lang_sys.FeatureCount = len(dst_lang_sys.FeatureIndex)
-
-    if src_gsub.ScriptList is None:
-        return
-    for src_script_rec in src_gsub.ScriptList.ScriptRecord:
-        dst_script_rec = next(
-            (
-                rec
-                for rec in dst_gsub.ScriptList.ScriptRecord
-                if rec.ScriptTag == src_script_rec.ScriptTag
-            ),
-            None,
-        )
-        if dst_script_rec is None:
-            new_script = deepcopy(src_script_rec)
-            if new_script.Script.DefaultLangSys is not None:
-                new_script.Script.DefaultLangSys.FeatureIndex = [
-                    feature_index_map[i]
-                    for i in new_script.Script.DefaultLangSys.FeatureIndex
-                ]
-                new_script.Script.DefaultLangSys.FeatureCount = len(
-                    new_script.Script.DefaultLangSys.FeatureIndex
-                )
-            for lang_rec in new_script.Script.LangSysRecord:
-                lang_rec.LangSys.FeatureIndex = [
-                    feature_index_map[i] for i in lang_rec.LangSys.FeatureIndex
-                ]
-                lang_rec.LangSys.FeatureCount = len(lang_rec.LangSys.FeatureIndex)
-            dst_gsub.ScriptList.ScriptRecord.append(new_script)
+        if record.FeatureTag == "ccmp" and composition:
+            # Preserve distinct language-specific composition rules.
+            for index in composition:
+                feature = records[index].Feature
+                feature.LookupListIndex.extend(record.Feature.LookupListIndex)
+                feature.LookupCount = len(feature.LookupListIndex)
+            composition_fallback.append(len(records))
+            records.append(record)
             continue
+        (localized if record.FeatureTag == "locl" else additions).append(len(records))
+        records.append(record)
 
-        dst_script = dst_script_rec.Script
-        src_script = src_script_rec.Script
-        if src_script.DefaultLangSys is not None:
-            if dst_script.DefaultLangSys is None:
-                default_lang_sys = ot_tables.DefaultLangSys()
-                default_lang_sys.ReqFeatureIndex = 0xFFFF
-                default_lang_sys.FeatureIndex = []
-                dst_script.DefaultLangSys = default_lang_sys
-            _merge_lang_sys(dst_script.DefaultLangSys, src_script.DefaultLangSys)
+    scripts = dst_gsub.ScriptList.ScriptRecord
+    default = next((s for s in scripts if s.ScriptTag == "DFLT"), None)
+    if default and localized:
+        for tag in ("hani", "kana", "hang"):
+            if not any(s.ScriptTag == tag for s in scripts):
+                clone = deepcopy(default)
+                clone.ScriptTag = tag
+                scripts.append(clone)
+    scripts.sort(key=lambda s: s.ScriptTag)
+    dst_gsub.ScriptList.ScriptCount = len(scripts)
+    order = sorted(range(len(records)), key=lambda i: records[i].FeatureTag)
+    indices = {old: new for new, old in enumerate(order)}
+    dst_gsub.FeatureList.FeatureRecord = [records[i] for i in order]
+    dst_gsub.FeatureList.FeatureCount = len(order)
 
-        for src_lang_rec in src_script.LangSysRecord:
-            dst_lang_rec = next(
-                (
-                    rec
-                    for rec in dst_script.LangSysRecord
-                    if rec.LangSysTag == src_lang_rec.LangSysTag
-                ),
-                None,
-            )
-            if dst_lang_rec is None:
-                new_lang_rec = deepcopy(src_lang_rec)
-                new_lang_rec.LangSys.FeatureIndex = [
-                    feature_index_map[i] for i in new_lang_rec.LangSys.FeatureIndex
-                ]
-                new_lang_rec.LangSys.FeatureCount = len(
-                    new_lang_rec.LangSys.FeatureIndex
-                )
-                dst_script.LangSysRecord.append(new_lang_rec)
-            else:
-                _merge_lang_sys(dst_lang_rec.LangSys, src_lang_rec.LangSys)
-        dst_script.LangSysCount = len(dst_script.LangSysRecord)
-    dst_gsub.ScriptList.ScriptCount = len(dst_gsub.ScriptList.ScriptRecord)
+    for script_record in scripts:
+        script = script_record.Script
+        languages = script.LangSysRecord
+        if (
+            localized
+            and script_record.ScriptTag in {"DFLT", "hani", "latn"}
+            and script.DefaultLangSys
+        ):
+            for tag in ("ZHH ", "ZHT "):
+                if not any(lang.LangSysTag == tag for lang in languages):
+                    lang = ot_tables.LangSysRecord()
+                    lang.LangSysTag = tag
+                    lang.LangSys = deepcopy(script.DefaultLangSys)
+                    languages.append(lang)
+        languages.sort(key=lambda lang: lang.LangSysTag)
+        script.LangSysCount = len(languages)
+        systems = [(lang.LangSysTag, lang.LangSys) for lang in languages]
+        if script.DefaultLangSys:
+            systems.append(("dflt", script.DefaultLangSys))
+        for tag, system in systems:
+            selected = [*system.FeatureIndex, *additions]
+            if composition.isdisjoint(system.FeatureIndex):
+                selected.extend(composition_fallback)
+            if tag.strip() in {"ZHH", "ZHT"}:
+                selected.extend(localized)
+            system.FeatureIndex = sorted({indices[i] for i in selected})
+            system.FeatureCount = len(system.FeatureIndex)
+            if system.ReqFeatureIndex != 0xFFFF:
+                system.ReqFeatureIndex = indices[system.ReqFeatureIndex]
+    variations = getattr(dst_gsub, "FeatureVariations", None)
+    if variations:
+        for variation in variations.FeatureVariationRecord:
+            for sub in variation.FeatureTableSubstitution.SubstitutionRecord:
+                sub.FeatureIndex = indices[sub.FeatureIndex]
 
 
 def _filter_cn_fea_for_glyphs(fea_source: str, glyph_set: set[str]) -> str:
     """Keep only CN-only substitution statements whose glyphs exist in the font."""
-    parsed = Parser(StringIO(fea_source), glyphNames=tuple(sorted(glyph_set))).parse()
+    parsed = Parser(StringIO(fea_source)).parse()
 
     def filter_statements(statements: list[Any]) -> list[Any]:
         kept: list[Any] = []
         for stmt in statements:
             if isinstance(stmt, fea_ast.SingleSubstStatement):
-                if all(g in glyph_set for g in (*stmt.glyphs, *stmt.replacements)):
+                if all(
+                    g in glyph_set
+                    for expr in (*stmt.glyphs, *stmt.replacements)
+                    for g in expr.glyphSet()
+                ):
                     kept.append(stmt)
             elif isinstance(stmt, fea_ast.LigatureSubstStatement):
                 if stmt.replacement in glyph_set and all(
-                    g in glyph_set for group in stmt.glyphs for g in group
+                    g in glyph_set for group in stmt.glyphs for g in group.glyphSet()
                 ):
                     kept.append(stmt)
             elif isinstance(stmt, (fea_ast.LookupBlock, fea_ast.FeatureBlock)):
@@ -254,7 +238,23 @@ def _filter_cn_fea_for_glyphs(fea_source: str, glyph_set: set[str]) -> str:
                 kept.append(stmt)
         return kept
 
-    parsed.statements = prune_refs(parsed.statements)
+    parsed.statements = [
+        stmt
+        for stmt in prune_refs(parsed.statements)
+        if not isinstance(stmt, fea_ast.FeatureBlock)
+        or any(
+            isinstance(
+                rule,
+                (
+                    fea_ast.SingleSubstStatement,
+                    fea_ast.LigatureSubstStatement,
+                    fea_ast.LookupBlock,
+                    fea_ast.LookupReferenceStatement,
+                ),
+            )
+            for rule in stmt.statements
+        )
+    ]
     return parsed.asFea()
 
 
@@ -310,10 +310,14 @@ def _apply_cjk_variable_features(
     cn_feat_font = TTFont(recalcTimestamp=False)
     try:
         cn_feat_font.setGlyphOrder(list(glyph_order))
+        if "name" in merged_font:
+            cn_feat_font["name"] = deepcopy(merged_font["name"])
         addOpenTypeFeaturesFromString(cn_feat_font, fea_source)
         if "GSUB" not in cn_feat_font:
             return
         _merge_gsub_table(merged_font, cn_feat_font)
+        if "name" in cn_feat_font:
+            merged_font["name"] = cn_feat_font["name"]
         cjk_tags = {feature.tag for feature in CJK_FEATURES}
         freeze_tags = {
             tag
@@ -385,6 +389,33 @@ def build_cjk_extended_variable_fonts(
         runtime_context,
         cache,
     )
+    jobs = _profile_jobs(
+        entry,
+        font_config,
+        runtime_context,
+        output_dir,
+        output_locale or entry.locale_name,
+        include_nerd_font,
+        base_variable_paths,
+    )
+    output_paths = run_process_jobs(
+        font_config.pool_size,
+        _merge_cjk_variable_font_job,
+        jobs,
+        executor,
+    )
+    return output_paths[0], output_paths[1]
+
+
+def _profile_jobs(
+    entry: ResolvedCJKBuildEntry,
+    font_config: ResolvedConfig,
+    runtime_context: BuildRuntimeContext,
+    output_dir: Path,
+    output_locale: str,
+    include_nerd_font: bool,
+    base_variable_paths: tuple[Path, Path],
+) -> list[CJKVariableMergeJob]:
     output_dir.mkdir(parents=True, exist_ok=True)
     nf_symbol = font_config.get_nf_variant().symbol
     nf_var_dir = Path(runtime_context.output_nf_variable)
@@ -425,7 +456,7 @@ def build_cjk_extended_variable_fonts(
         (True, base_variable_paths[1]),
     )
     need_nf_merge = include_nerd_font and not reuse_nf_variable
-    jobs = [
+    return [
         CJKVariableMergeJob(
             entry=entry,
             font_config=font_config,
@@ -441,13 +472,6 @@ def build_cjk_extended_variable_fonts(
             core_pairs, base_pairs, strict=False
         )
     ]
-    output_paths = run_process_jobs(
-        font_config.pool_size,
-        _merge_cjk_variable_font_job,
-        jobs,
-        executor,
-    )
-    return output_paths[0], output_paths[1]
 
 
 def _merge_cjk_variable_font(
@@ -468,18 +492,23 @@ def _merge_cjk_variable_font(
     try:
         nf_added_glyphs, nf_added_codepoints = _merge_nerd_font(merged_font, nerd_font)
         with load_font(extra_path, decompile=True) as extra:
-            # Older preset italic bases discarded the feature font's axis map
-            # when rebuilding the min/default/max masters. Restore only that
-            # known mapping, then validate it against the Latin axes as usual.
+            # Maple CJK masters occupy normalized min/default/max positions.
+            # Map them to the corresponding Latin master positions, including
+            # custom Regular coordinates, without relaxing generic VF checks.
+            latin_axis = merged_font["fvar"].axes
+            cjk_axis = extra["fvar"].axes
             if (
-                is_italic
-                and entry.download_locale
-                and "avar" not in extra
-                and "avar" in merged_font
+                len(latin_axis) == len(cjk_axis) == 1
+                and latin_axis[0].axisTag == cjk_axis[0].axisTag == "wght"
+                and latin_axis[0].minValue == cjk_axis[0].minValue == 100
+                and latin_axis[0].maxValue == cjk_axis[0].maxValue == 800
+                and cjk_axis[0].defaultValue == 400
             ):
-                with load_font(entry.build_config.feature_font_path) as feature:
-                    if "avar" in feature:
-                        extra["avar"] = deepcopy(feature["avar"])
+                cjk_axis[0].defaultValue = latin_axis[0].defaultValue
+                if "avar" in merged_font:
+                    extra["avar"] = deepcopy(merged_font["avar"])
+                elif "avar" in extra:
+                    del extra["avar"]
             merged_font, cjk_added_glyphs, cjk_added_codepoints = merge_vf(
                 merged_font, extra
             )
@@ -597,21 +626,32 @@ def _build_variable_profiles_for_entry(
     if output_locales is not None:
         profiles = [profile for profile in profiles if profile[0] in output_locales]
 
-    output_paths: list[Path] = []
-    for output_locale, profile_include_nf in profiles:
-        output_paths.extend(
-            build_cjk_extended_variable_fonts(
-                entry,
-                font_config,
-                runtime_context,
-                variable_output_dir(runtime_context.output_dir, output_locale),
-                executor,
-                output_locale=output_locale,
-                include_nerd_font=profile_include_nf,
-                cache=cache,
-            )
+    if not profiles:
+        return []
+    bases = ensure_cjk_variable_fonts(
+        entry,
+        font_config,
+        runtime_context.effective_github_mirror,
+        executor,
+        runtime_context,
+        cache,
+    )
+    jobs = [
+        job
+        for locale, include in profiles
+        for job in _profile_jobs(
+            entry,
+            font_config,
+            runtime_context,
+            variable_output_dir(runtime_context.output_dir, locale),
+            locale,
+            include,
+            bases,
         )
-    return output_paths
+    ]
+    return run_process_jobs(
+        font_config.pool_size, _merge_cjk_variable_font_job, jobs, executor
+    )
 
 
 def build_cjk_extended_variable_outputs(

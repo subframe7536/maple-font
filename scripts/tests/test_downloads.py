@@ -16,6 +16,15 @@ from scripts.utils.downloads import (
 
 
 class DownloadUrlResolutionTest(unittest.TestCase):
+    def test_prefix_proxy_preserves_original_url(self) -> None:
+        with patch.dict(os.environ, {}, clear=True):
+            for host in ("github.com", "api.github.com", "raw.githubusercontent.com"):
+                url = f"https://{host}/owner/repo/path?q=1"
+                self.assertEqual(
+                    resolve_download_url(url, "https://proxy.example/{url}"),
+                    "https://proxy.example/" + url,
+                )
+
     def test_resolves_github_release_through_mirror(self) -> None:
         url = "https://github.com/owner/repository/releases/download/v1/font.ttf"
 

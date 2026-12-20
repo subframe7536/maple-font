@@ -49,6 +49,12 @@ def resolve_download_url(url: str, github_mirror: str = GITHUB_HOST) -> str:
     mirror = github_host(github_mirror)
     parsed = urlsplit(url)
     host = parsed.hostname
+    if (
+        mirror != GITHUB_HOST
+        and host in {GITHUB_HOST, GITHUB_RAW_HOST, "api.github.com"}
+        and "{url}" in mirror
+    ):
+        return mirror.replace("{url}", url)
     if host == GITHUB_RAW_HOST:
         path_parts = parsed.path.lstrip("/").split("/", 2)
         if len(path_parts) == 3:

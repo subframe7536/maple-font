@@ -153,3 +153,9 @@ The build phases are source resolution, Unicode subsetting, 100/400/800 master p
 | KR     | `sources/cjk/kr/config-kr.json` | `glyf`         | `sources/cjk/kr`  |
 
 For focused checks and the CJK base update procedure, see [`../maintenance.md`](../maintenance.md). Avoid a full CJK build unless source download, outline conversion, or generated artifacts are part of the requested change.
+
+### Download verification and mirrors
+
+`source.download.sha256` pins the bytes of the extracted font. When updating a preset, verify the new font and update its digest. TC and KR share a source file and must use the same download settings.
+
+For a prefix proxy, set `github_mirror` to a template such as `https://proxy.example/{url}`. This preserves the complete original GitHub release, raw content or API URL. A plain mirror host retains the existing release and raw path rewriting behavior.

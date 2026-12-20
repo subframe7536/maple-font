@@ -127,14 +127,10 @@ def transform_glyph(
     glyph = glyf[glyph_name]
     if glyph.isComposite():
         for component in glyph.components:
-            # Never shift arg1 when ARGS_ARE_XY_VALUES (0x0002) is unset,
-            # because arg1/arg2 are contour point indices rather than offsets.
-            if (getattr(component, "flags", 0) & 0x0002) and hasattr(component, "x"):
-                component.x = round(component.x * transform.x_scale + transform.x_shift)
-                if hasattr(component, "y"):
-                    component.y = round(
-                        component.y * transform.y_scale + transform.y_shift
-                    )
+            # The referenced outline already includes the global translation.
+            if hasattr(component, "x") and hasattr(component, "y"):
+                component.x = round(component.x * transform.x_scale)
+                component.y = round(component.y * transform.y_scale)
     elif getattr(glyph, "numberOfContours", 0) > 0:
         coordinates = glyph.coordinates
         if coordinates is None:

@@ -170,7 +170,16 @@ def get_locl_feature_list(cn: bool, cn_only: bool = False, italic: bool = False)
     if not cn:
         return [lookup_bgr, lookup_srb, ast.Feature("locl", locl, "7.0")]
 
-    content = __locl_cn_only if cn_only else locl + __locl_cn_only
+    content = (
+        __locl_cn_only
+        if cn_only
+        else locl
+        + [
+            item
+            for script in ("DFLT", "hani", "latn")
+            for item in (ast.script(script), *__locl_cn_only)
+        ]
+    )
     return [
         *([] if cn_only else [lookup_bgr, lookup_srb]),
         lookup_TW,

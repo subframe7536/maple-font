@@ -8,14 +8,16 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.ttLib.tables.ttProgram import Program
 
-from scripts.font_ops.fonttools import load_font, newTable
+from scripts.font_ops.fonttools import TTFont, load_font, newTable
 from scripts.pipeline.cjk.static import (
     CJKStaticMergeJob,
     cjk_static_base_profiles,
     merge_cached_cjk_static_font_job,
 )
+from scripts.pipeline.cjk.variable import _filter_cn_fea_for_glyphs, _merge_gsub_table
 from scripts.pipeline.orchestrator import MapleBuildPipeline
 from scripts.pipeline.session import ExecutionPlan
 from scripts.pipeline.stages.cjk import build_cjk_stage
@@ -30,6 +32,48 @@ from scripts.utils.process import SynchronousExecutor
 
 
 class PipelineCJKOutputsTest(unittest.TestCase):
+    def test_cn_filter_keeps_supported_rules(self) -> None:
+        result = _filter_cn_fea_for_glyphs(
+            "feature liga {sub A B by C;} liga; feature cv95 {sub A by B; sub missing by C; sub A by missing;} cv95;",
+            {"A", "B", "C"},
+        )
+        self.assertIn("sub A B by C;", result)
+        self.assertIn("sub A by B;", result)
+        self.assertNotIn("missing", result)
+
+    def test_chinese_language_inherits_defaults_and_isolates_locl(self) -> None:
+        with TTFont() as base, TTFont() as extra:
+            for font in (base, extra):
+                font.setGlyphOrder([".notdef", "A", "B", "C", "D"])
+            addOpenTypeFeaturesFromString(
+                base,
+                "languagesystem DFLT dflt; languagesystem latn dflt; languagesystem latn AZE; feature calt {sub A by B;} calt; feature ccmp {sub B by C;} ccmp; feature locl {script latn;language AZE; sub A by C;} locl;",
+            )
+            addOpenTypeFeaturesFromString(
+                extra,
+                "feature ccmp {sub C by D;} ccmp; feature locl {language ZHT;sub A by D;} locl;",
+            )
+            _merge_gsub_table(base, extra)
+            gsub = base["GSUB"].table
+            scripts = {s.ScriptTag: s.Script for s in gsub.ScriptList.ScriptRecord}
+            records = gsub.FeatureList.FeatureRecord
+            for tag in ("DFLT", "hani", "latn"):
+                script = scripts[tag]
+                langs = {
+                    lang.LangSysTag.strip(): lang.LangSys.FeatureIndex
+                    for lang in script.LangSysRecord
+                }
+                self.assertEqual(
+                    [records[i].FeatureTag for i in langs["ZHT"]],
+                    ["calt", "ccmp", "locl"],
+                )
+                self.assertEqual(
+                    [records[i].FeatureTag for i in script.DefaultLangSys.FeatureIndex],
+                    ["calt", "ccmp"],
+                )
+                if tag == "latn":
+                    self.assertNotEqual(langs["ZHT"], langs["AZE"])
+
     def test_cached_static_merge_removes_extra_overlaps(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             entry = make_custom_entry("JP")
@@ -62,6 +106,7 @@ class PipelineCJKOutputsTest(unittest.TestCase):
                 base_font_path="core.ttf",
                 extra_font_path="cjk-base.ttf",
                 remove_extra_overlaps=True,
+                base_names=unittest.mock.ANY,
             )
             font.close.assert_called_once()
 

@@ -5,6 +5,7 @@
   "source": {
     "path": "../variable-source/WenYuanRoundedSCVF.ttf",
     "download": {
+      "sha256": "00d2089b6c51b8e0ed0fb237b1a525d0b42acd1513bbca2433e40d277f70a631",
       "url": "https://github.com/takushun-wu/WenYuanFonts/releases/download/v1.110/WenYuanRoundedSCVF.ttf"
     },
     "drop_tables": ["BASE", "VVAR", "vhea", "vmtx"],

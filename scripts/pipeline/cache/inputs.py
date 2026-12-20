@@ -62,19 +62,9 @@ def package_version_map(packages: tuple[str, ...]) -> dict[str, str]:
     return {package: _package_version(package) for package in packages}
 
 
-_SIGNATURE_CACHE: dict[tuple[str, int, int], str] = {}
-
-
 def file_time(path: Path) -> str | None:
     try:
-        info = path.stat()
-        key = (str(path), info.st_mtime_ns, info.st_size)
-        cached = _SIGNATURE_CACHE.get(key)
-        if cached is not None:
-            return cached
-        signature = file_signature(path)
-        _SIGNATURE_CACHE[key] = signature
-        return signature
+        return file_signature(path)
     except FileNotFoundError:
         return None
 
@@ -129,7 +119,8 @@ def _sources_identity(source_dir: Path) -> dict[str, object]:
     sources: dict[str, object] = {}
     for name in ("MapleMono.designspace", "MapleMono-Italic.designspace"):
         path = source_dir / name
-        sources[name] = file_time(path)
+        group: dict[str, object] = {name: file_time(path)}
+        sources["italic" if "Italic" in name else "regular"] = group
         if not path.is_file():
             continue
         document = DesignSpaceDocument.fromfile(path)
@@ -142,7 +133,7 @@ def _sources_identity(source_dir: Path) -> dict[str, object]:
             if ufo_path is None:
                 continue
             rel_ufo = source.filename or ufo_path.name
-            sources[rel_ufo] = tree_times(ufo_path)
+            group[rel_ufo] = tree_times(ufo_path)
     return sources
 
 

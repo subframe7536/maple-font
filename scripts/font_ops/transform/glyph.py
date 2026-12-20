@@ -45,6 +45,10 @@ def reduce_glyph_side_bearings(
         and width_mapping[advance] != advance
     }
 
+    shifts = {
+        name: round((width - hmtx.metrics[name][0]) / 2)
+        for name, width in target_widths.items()
+    }
     for glyph_name, target_width in target_widths.items():
         glyph = glyf[glyph_name]
         advance, lsb = hmtx.metrics[glyph_name]
@@ -52,14 +56,19 @@ def reduce_glyph_side_bearings(
 
         if glyph.isComposite():
             for component in glyph.components:
-                if component.glyphName in target_widths:
+                child_shift = shifts.get(component.glyphName, 0)
+                matrix = getattr(component, "transform", ((1, 0), (0, 1)))
+                dx = shift_x - round(matrix[0][0] * child_shift)
+                dy = -round(matrix[0][1] * child_shift)
+                if not dx and not dy:
                     continue
                 if not hasattr(component, "x"):
                     raise ValueError(
                         "Cannot adjust point-aligned composite side bearings: "
                         f"{glyph_name}"
                     )
-                component.x += shift_x
+                component.x += dx
+                component.y += dy
         elif glyph.numberOfContours > 0:
             glyph.coordinates.translate((shift_x, 0))
             glyph.coordinates.toInt()

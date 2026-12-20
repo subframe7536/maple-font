@@ -29,6 +29,25 @@ from scripts.tests.cjk_font_fixtures import (
 
 
 class CJKVariableOperationsTest(unittest.TestCase):
+    def test_shared_component_keeps_source_variations(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            build_test_font(
+                Path(tmp) / "base.ttf",
+                glyph_order=[".notdef", "box"],
+                box_width=250,
+                variable=True,
+            ) as base,
+            build_test_font(Path(tmp) / "extra.ttf", variable=True) as extra,
+        ):
+            merge_vf(base, extra)
+            for weight, width in ((100, 260), (400, 300), (900, 360)):
+                with instantiate_variable_font(
+                    base, {"wght": weight}, static=True
+                ) as instance:
+                    xs = [x for x, _ in glyph_coordinates(instance, "box.component")]
+                    self.assertEqual(max(xs) - min(xs), width)
+
     def test_sparse_deltas_keep_phantom_points(self) -> None:
         with (
             tempfile.TemporaryDirectory() as tmp,

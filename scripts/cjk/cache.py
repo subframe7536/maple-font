@@ -106,6 +106,10 @@ def _validate_root_level_ttf_members(
     return names
 
 
+class ArchiveDigestMismatch(ValueError):
+    """A readable base archive belongs to a different content revision."""
+
+
 def verify_static_archive(
     archive_path: Path,
     expected_hash_path: Path,
@@ -134,7 +138,7 @@ def verify_static_archive(
         raise ValueError(f"Invalid static archive: {archive_path}") from error
 
     if actual_hash != expected_hash:
-        raise ValueError(
+        raise ArchiveDigestMismatch(
             f"Static archive hash mismatch: expected {expected_hash}, got {actual_hash}"
         )
 
@@ -215,7 +219,7 @@ def verify_variable_archive(
         raise ValueError(f"Invalid variable archive: {archive_path}") from error
 
     if actual_hash != expected_hash:
-        raise ValueError(
+        raise ArchiveDigestMismatch(
             f"Variable archive hash mismatch: expected {expected_hash}, got {actual_hash}"
         )
 

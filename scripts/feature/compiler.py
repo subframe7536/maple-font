@@ -155,7 +155,7 @@ def generate_fea_string(
     return ast.create(
         [
             class_list,
-            get_lang_list(),
+            get_lang_list(options.is_cn),
             get_base_features(
                 calt_feat, is_cn=options.is_cn, is_italic=options.is_italic
             ),

@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from scripts.cjk.cache import (
+    ArchiveDigestMismatch,
     published_digest,
     static_hash_path,
     variable_hash_path,
@@ -21,6 +22,16 @@ if TYPE_CHECKING:
 
 
 CJK_BASE_DOWNLOAD_LOCALES = frozenset(("cn", "jp", "tc", "kr"))
+
+
+def _quarantine_stale_archive(path: Path) -> None:
+    """Preserve outdated managed archives without retrying them on every build."""
+    stale = path.with_suffix(".stale.zip")
+    try:
+        if not stale.exists() and not path.is_symlink():
+            path.rename(stale)
+    except OSError as error:
+        logger.debug("Cannot move stale archive %s: %s", path, error)
 
 
 def install_files(staged: Path, targets: list[Path]) -> None:
@@ -176,8 +187,8 @@ class CJKBaseArchiveStore:
         candidates = list(
             dict.fromkeys(
                 [
-                    Path.cwd() / config.output.archive_name,
                     config.output.dir / config.output.archive_name,
+                    Path.cwd() / config.output.archive_name,
                 ]
             )
         )
@@ -205,6 +216,12 @@ class CJKBaseArchiveStore:
                         )
                         return True
                 except (OSError, ValueError) as error:
+                    if (
+                        isinstance(error, ArchiveDigestMismatch)
+                        and local_archive
+                        == config.output.dir / config.output.archive_name
+                    ):
+                        _quarantine_stale_archive(local_archive)
                     logger.warning(
                         "Local CJK static base archive is invalid; locale=%s, path=%s, error=%s",
                         config.locale_name,
@@ -261,8 +278,8 @@ class CJKBaseArchiveStore:
         candidates = list(
             dict.fromkeys(
                 [
-                    Path.cwd() / config.output.variable_archive_name,
                     output_dir / config.output.variable_archive_name,
+                    Path.cwd() / config.output.variable_archive_name,
                 ]
             )
         )
@@ -290,6 +307,12 @@ class CJKBaseArchiveStore:
                         )
                         return True
                 except (OSError, ValueError) as error:
+                    if (
+                        isinstance(error, ArchiveDigestMismatch)
+                        and local_archive
+                        == output_dir / config.output.variable_archive_name
+                    ):
+                        _quarantine_stale_archive(local_archive)
                     logger.warning(
                         "Local CJK variable base archive is invalid; locale=%s, path=%s, error=%s",
                         config.locale_name,

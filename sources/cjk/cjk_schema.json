@@ -58,6 +58,11 @@
               "minLength": 1,
               "description": "URL used to populate source.path when the local file does not exist. GitHub URLs use the configured mirror."
             },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{64}$",
+              "description": "SHA-256 of the extracted source font."
+            },
             "path_in_archive": {
               "type": "string",
               "minLength": 1,

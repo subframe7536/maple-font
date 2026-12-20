@@ -18,6 +18,33 @@ from scripts.pipeline.cache import (
 
 
 class PipelineCacheTest(unittest.TestCase):
+    def test_style_subset_preserves_complete_snapshot(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = [root / "Regular.ttf", root / "Italic.ttf"]
+            for path in paths:
+                path.write_bytes(b"font")
+            full = stage_identity({"target_styles": ["Regular", "Italic"]}, "ttf")
+            subset = stage_identity({"target_styles": ["Regular"]}, "ttf")
+            record = {
+                "stages": {
+                    "ttf": {
+                        "key": full,
+                        "snapshot": output_snapshot(root, "ttf", paths),
+                    }
+                }
+            }
+            self.assertIsNotNone(
+                validated_stage_record(root, record, "ttf", subset, paths[:1])
+            )
+            self.assertIsNotNone(
+                validated_stage_record(root, record, "ttf", full, paths)
+            )
+            subset["inputs"]["version"] = "changed"
+            self.assertIsNone(
+                validated_stage_record(root, record, "ttf", subset, paths[:1])
+            )
+
     def test_record_uses_unix_relative_paths(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

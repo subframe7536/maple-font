@@ -71,6 +71,20 @@ class StageCacheTracker:
         self._fresh_bases: set[str] = set()
         self._build_identity: dict[str, object] | None = None
 
+    def preserve_unselected_bases(self) -> None:
+        record = read_cache_record(Path(self.runtime_context.output_root))
+        selected = {
+            entry.locale_name.lower()
+            for entry in self.font_config.get_selected_cjk_entries()
+        }
+        if record:
+            self._cjk_bases = {
+                k: v
+                for k, v in record["stages"].items()
+                if k.endswith(("-static-base", "-variable-base"))
+                and k.rsplit("-", 2)[0] not in selected
+            }
+
     def cache_matches_build(self) -> bool:
         if not self.should_use_cache or self._cache_identity_checked:
             return self._cache_identity_valid
@@ -169,6 +183,21 @@ class StageCacheTracker:
                         "Changed inputs: stage=%s, fields=%s", stage, ", ".join(changed)
                     )
             return False
+        # Preserve a complete public upstream before pruning a subset build.
+        if (
+            self._cache_record
+            and stage in ("ttf", "ttf-autohint")
+            and not self.font_config.cleanup
+            and stage in self.plan.requested_stages()
+        ):
+            previous = self._cache_record["stages"][stage]
+            if previous["key"] != identity:
+                root = Path(self.runtime_context.output_root)
+                full = [root / name for name in previous["snapshot"]["files"]]
+                if validated_stage_record(
+                    root, self._cache_record, stage, previous["key"], full
+                ):
+                    save_internal_paths(self, stage, full, identity=previous["key"])
         self._validated_stage_records[stage] = stage_record
         return True
 

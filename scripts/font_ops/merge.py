@@ -195,12 +195,20 @@ def merge_ttfonts(
     extra_font_path: str,
     *,
     remove_extra_overlaps: bool = False,
+    base_names: dict[str, str] | None = None,
 ) -> TTFont:
     """Merge glyphs missing from the base, optionally simplifying extra outlines."""
     base_font: TTFont | None = None
     extra_font: TTFont | None = None
     try:
         base_font = load_font(base_font_path)
+        if base_names:
+            # Apply names by GID before decoding glyf, cmap and layout tables.
+            order = base_font.getGlyphOrder()
+            renamed = [base_names.get(name, name) for name in order]
+            if len(set(renamed)) != len(order):
+                raise ValueError("Ambiguous production glyph names")
+            base_font.setGlyphOrder(renamed)
         extra_font = load_font(extra_font_path)
         if "head" in base_font and "head" in extra_font:
             base_upem = base_font.table("head").unitsPerEm
@@ -252,6 +260,10 @@ def merge_ttfonts(
             if base_hmtx:
                 base_font.table("hhea").numberOfHMetrics = len(base_hmtx.metrics)
             base_font.table("hhea").recalc(base_font)
+        if "OS/2" in base_font:
+            os2 = base_font.table("OS/2")
+            os2.recalcUnicodeRanges(base_font)
+            os2.recalcCodePageRanges(base_font)
         return base_font
     except Exception:
         if base_font is not None:

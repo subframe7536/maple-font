@@ -91,7 +91,7 @@ class CJKBuilder:
         )
 
         def validate(candidate: Path) -> None:
-            font = load_font(candidate)
+            font = TTFont(candidate, lazy=True)
             try:
                 if "fvar" not in font:
                     raise ValueError(f"Source font must be variable: {candidate}")
@@ -118,6 +118,7 @@ class CJKBuilder:
             else None
         )
         legacy = recorded is None or recorded == origin
+        local_digest = hash_file(path) if download and path.is_file() else None
         matches = False
         if path.is_file() and download and recorded and not legacy:
             try:
@@ -127,13 +128,9 @@ class CJKBuilder:
             matches = (
                 isinstance(data, dict)
                 and data.get("origin") == origin
-                and data.get("sha256") == hash_file(path)
+                and data.get("sha256") == local_digest
             )
-        sha256_ok = (
-            expected_sha256 is None
-            or not path.is_file()
-            or hash_file(path) == expected_sha256
-        )
+        sha256_ok = expected_sha256 is None or local_digest == expected_sha256
 
         if path.is_file() and (not download or ((legacy or matches) and sha256_ok)):
             try:
@@ -149,7 +146,7 @@ class CJKBuilder:
                             marker,
                             {
                                 "origin": origin,
-                                "sha256": hash_file(path),
+                                "sha256": local_digest,
                                 "adopted": True,
                             },
                             atomic=True,
@@ -238,7 +235,7 @@ class CJKBuilder:
         base_codepoints = get_cmap_codepoints(feature_font)
         protected_glyphs = set(get_unicode_cmap(feature_font).values())
 
-        source_font = load_font(self.config.source.path, decompile=True)
+        source_font = TTFont(self.config.source.path, lazy=True)
         try:
             if "fvar" not in source_font:
                 raise ValueError(

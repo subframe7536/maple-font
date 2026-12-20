@@ -63,12 +63,7 @@ def skew_glyphs(font: TTFont, italic_angle_deg: float) -> None:
             # Referenced simple glyphs are already skewed and centered in place,
             # so only skew XY component offsets to avoid double-skewing outlines.
             for component in glyph.components:
-                flags = getattr(component, "flags", 0)
-                if (
-                    (flags & 0x0002)
-                    and hasattr(component, "x")
-                    and hasattr(component, "y")
-                ):
+                if hasattr(component, "x") and hasattr(component, "y"):
                     comp_advance, _ = original_metrics.get(
                         component.glyphName, (advance_width, 0)
                     )

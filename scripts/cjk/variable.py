@@ -436,8 +436,23 @@ def _merge_glyph_tables(
     base_gvar = base["gvar"]
     extra_gvar = extra["gvar"]
 
-    conflicting = check_component_references(base, extra, source_glyphs, decompose=True)
-    conflicting_set = set(conflicting)
+    # Copy shared components privately so composites retain both their own
+    # variation tuples and all nested component variations.
+    used = set(base_glyph_order) | set(extra.getGlyphOrder()) | set(glyphs_to_add)
+    from scripts.font_ops.merge import _allocate_disambiguated_name
+
+    shared = set(base_glyph_order)
+    for name in source_glyphs:
+        glyph = extra_glyf[name]
+        if glyph.isComposite():
+            for component in glyph.components:
+                child = component.glyphName
+                if child in shared and child not in rename_map:
+                    private = _allocate_disambiguated_name(child, used)
+                    used.add(private)
+                    rename_map[child] = private
+                    source_glyphs.append(child)
+                    glyphs_to_add.append(private)
     strip_foreign_hints = not compatible_hint_programs(base, extra)
     for dest_name, source_name in zip(glyphs_to_add, source_glyphs, strict=True):
         _copy_glyph_outline_and_metrics(
@@ -450,13 +465,15 @@ def _merge_glyph_tables(
         )
         if strip_foreign_hints:
             _clear_glyph_program(base_glyf.glyphs[dest_name])
-        if source_name in conflicting_set:
-            # Decomposing a composite changes its point count, invalidating old gvar deltas.
-            base_gvar.variations[dest_name] = []
-        else:
-            base_gvar.variations[dest_name] = deepcopy(
-                extra_gvar.variations.get(source_name, [])
-            )
+        copied = base_glyf[dest_name]
+        if copied.isComposite():
+            for component in copied.components:
+                component.glyphName = rename_map.get(
+                    component.glyphName, component.glyphName
+                )
+        base_gvar.variations[dest_name] = deepcopy(
+            extra_gvar.variations.get(source_name, [])
+        )
 
     _append_glyph_order(base, base_glyph_order, glyphs_to_add)
     return glyphs_to_add, rename_map

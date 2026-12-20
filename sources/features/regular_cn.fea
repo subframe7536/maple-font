@@ -37,6 +37,8 @@
 @HexLetter = [@A @B @C @D @E @F];
 
 languagesystem DFLT dflt;
+languagesystem DFLT ZHH;
+languagesystem DFLT ZHT;
 
 languagesystem latn dflt;
 languagesystem latn AZE;
@@ -47,6 +49,13 @@ languagesystem latn TRK;
 languagesystem latn ROM;
 languagesystem latn MOL;
 languagesystem latn CAT;
+languagesystem hani ZHH;
+languagesystem hani ZHT;
+languagesystem latn ZHH;
+languagesystem latn ZHT;
+languagesystem hani dflt;
+languagesystem kana dflt;
+languagesystem hang dflt;
 
 feature aalt {
 
@@ -220,6 +229,17 @@ feature locl {
   lookup CyrillicBGR;
   language SRB;
   lookup CyrillicSRB;
+  script DFLT;
+  language ZHH;
+  lookup PunctuationTW;
+  language ZHT;
+  lookup PunctuationTW;
+  script hani;
+  language ZHH;
+  lookup PunctuationTW;
+  language ZHT;
+  lookup PunctuationTW;
+  script latn;
   language ZHH;
   lookup PunctuationTW;
   language ZHT;

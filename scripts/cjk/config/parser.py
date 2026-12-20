@@ -360,6 +360,8 @@ def serialize_cjk_build_config(config: CJKBuildConfig) -> dict[str, Any]:
     }
     if config.source.download is not None:
         source["download"] = {"url": config.source.download.url}
+        if config.source.download.sha256 is not None:
+            source["download"]["sha256"] = config.source.download.sha256
         if config.source.download.path_in_archive is not None:
             source["download"]["path_in_archive"] = (
                 config.source.download.path_in_archive

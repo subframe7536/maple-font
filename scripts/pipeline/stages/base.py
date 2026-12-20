@@ -153,7 +153,7 @@ def _prepare_raw_fonts(
                 PreparedFontmakeSource("italic", "", (0, 0)),
             ),
         )
-        if session.font_config.line_height != 1:
+        if session.font_config.line_height != 1 or session.plan.cjk_mode:
             context.resolved_vertical_metric = _unscaled_vertical_metric(
                 session, cached[execution.base_formats[0]][0]
             )
@@ -189,7 +189,7 @@ def _prepare_raw_fonts(
             formats_to_compile,
             process_executor,
             target_styles=session.target_styles,
-            production_names=session.plan.cjk_mode != "static",
+            production_names=True,
             worker_budget=session.font_config.pool_size,
             compiler_route=resolve_config_compiler_route(session.font_config),
             instance_cache=instance_cache,

@@ -61,7 +61,6 @@ class MapleBuildPipeline:
     def build(self) -> None:
         self.start_build_timer()
         self.prepare_output_root()
-        self.write_build_config()
 
         try:
             execution = self.session.schedule()
@@ -112,6 +111,7 @@ class MapleBuildPipeline:
     def prepare_output_root(self) -> None:
         if not self.should_use_cache:
             logger.info("Cache disabled: rebuild requested")
+            self.cache.preserve_unselected_bases()
             shutil.rmtree(self.runtime_context.output_dir, ignore_errors=True)
             shutil.rmtree(self.runtime_context.output_woff2, ignore_errors=True)
         else:

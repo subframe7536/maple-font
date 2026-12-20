@@ -26,7 +26,11 @@ def _internal_base(tracker: StageCacheTracker, stage: str) -> dict[str, object]:
 
 
 def save_internal_paths(
-    tracker: StageCacheTracker, stage: str, paths: list[Path]
+    tracker: StageCacheTracker,
+    stage: str,
+    paths: list[Path],
+    *,
+    identity: dict[str, Any] | None = None,
 ) -> None:
     """Persist complete private intermediates outside the temporary workspace."""
     root = internal_stage_root(tracker, stage)
@@ -37,9 +41,12 @@ def save_internal_paths(
         shutil.copyfile(path, target)
         copies.append(target)
     record = {
-        "key": tracker.stage_cache_identity(stage),
+        "key": identity or tracker.stage_cache_identity(stage),
         "snapshot": output_snapshot(root, stage, copies),
     }
+    for old in root.glob("*.ttf"):
+        if old not in copies:
+            old.unlink()
     write_cache_record(
         root, {"base": _internal_base(tracker, stage), "stages": {stage: record}}
     )

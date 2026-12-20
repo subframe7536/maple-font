@@ -187,7 +187,7 @@ def prepare_fontmake_sources(
                 )
         else:
             prepared_sources = tuple(executor.map(build_fontmake_source_job, jobs))
-        if font_config.line_height != 1:
+        if font_config.line_height != 1 or font_config.get_selected_cjk_entries():
             regular_source = next(
                 source for source in prepared_sources if source.style == "regular"
             )
