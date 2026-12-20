@@ -210,11 +210,14 @@ def remove_target_glyph(font: TTFont, glyph_name_suffix: str) -> None:
     """Subset out glyphs with the given suffix without stripping retained hints."""
     from scripts.font_ops.subset import SubsetConfig, subset_to_glyphs
 
+    glyph_order = font.getGlyphOrder()
     keep_glyphs = [
         glyph_name
-        for glyph_name in font.getGlyphOrder()
+        for glyph_name in glyph_order
         if not glyph_name.endswith(glyph_name_suffix)
     ]
+    if len(keep_glyphs) == len(glyph_order):
+        return
 
     subset_to_glyphs(
         font,

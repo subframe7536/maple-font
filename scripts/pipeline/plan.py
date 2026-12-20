@@ -117,8 +117,10 @@ class BuildPlan:
             return ()
         if self.cjk_mode == "static":
             return ("nf" if target.include_nf else static,)
+        if target.include_nf and self.build_nerd_font_variable:
+            return ("nf-variable",)
         if target.include_nf and config.nerd_font.uses_font_patcher():
-            return ("variable", static if self.build_nerd_font_variable else "nf")
+            return ("variable", "nf")
         return ("variable",)
 
     def requested_stages(self) -> list[str]:

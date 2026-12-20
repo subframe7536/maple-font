@@ -164,7 +164,7 @@ def update_font_names(
         suffix += "Variable;"
     if "NF" in spec.postscript_name:
         suffix += f"NF{font_config.nerd_font.version};"
-    if "CN" in spec.postscript_name and spec.narrow:
+    if spec.narrow:
         suffix += "Narrow;"
 
     suffix += font_config.freeze_config_str

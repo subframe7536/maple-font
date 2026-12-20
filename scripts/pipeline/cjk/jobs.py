@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
@@ -18,6 +18,7 @@ class CJKStaticMergeJob:
     font_config: ResolvedConfig
     runtime_context: BuildRuntimeContext
     locale_suffix: str
+    autohint_params: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)

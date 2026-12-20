@@ -17,7 +17,11 @@ from scripts.font_ops.fonttools import (
     load_font,
     save_font_atomic,
 )
-from scripts.font_ops.hinting import autohint_static_fonts
+from scripts.font_ops.hinting import (
+    AutoHintJob,
+    autohint_static_font_job,
+    autohint_static_fonts,
+)
 from scripts.font_ops.merge import merge_ttfonts
 from scripts.pipeline.artifacts import (
     static_output_dir,
@@ -176,7 +180,17 @@ def merge_cached_cjk_static_font_job(job: CJKStaticMergeJob) -> Path:
         extra_font_path=job.cjk_base_path,
         remove_extra_overlaps=True,
     )
-    return _save_cjk_static_font(static_font, job)
+    output_path = _save_cjk_static_font(static_font, job)
+    if job.autohint_params is not None:
+        logger.debug(
+            "Auto-hint CJK static font: locale=%s, style=%s",
+            job.entry.display_name,
+            job.style_compact,
+        )
+        autohint_static_font_job(
+            AutoHintJob(str(output_path), dict(job.autohint_params))
+        )
+    return output_path
 
 
 def _save_cjk_static_font(
@@ -281,24 +295,23 @@ def build_cjk_extended_static_fonts_from_cache(
     )
 
     jobs = _cached_static_merge_jobs(
-        entry, runtime_context, profile_core_fonts, cached_fonts
+        entry,
+        runtime_context,
+        profile_core_fonts,
+        cached_fonts,
+        autohint_params=(
+            dict(font_config.ttfautohint_param)
+            if entry.common_options.use_hinted
+            else None
+        ),
     )
 
-    outputs = run_process_jobs(
+    run_process_jobs(
         font_config.pool_size,
         merge_cached_cjk_static_font_job,
         jobs,
         executor,
     )
-
-    if entry.common_options.use_hinted:
-        logger.debug("Auto-hint CJK static fonts: locale=%s", entry.display_name)
-        autohint_static_fonts(
-            outputs,
-            font_config.ttfautohint_param,
-            pool_size=font_config.pool_size,
-            executor=executor,
-        )
 
     return True
 
@@ -308,6 +321,8 @@ def _cached_static_merge_jobs(
     runtime_context: BuildRuntimeContext,
     profile_core_fonts: list[tuple[CJKStaticBaseProfile, list[tuple[str, Path]]]],
     cached_fonts: dict[str, Path],
+    *,
+    autohint_params: dict[str, object] | None = None,
 ) -> list[CJKStaticMergeJob]:
     jobs: list[CJKStaticMergeJob] = []
     for profile, core_fonts in profile_core_fonts:
@@ -325,6 +340,7 @@ def _cached_static_merge_jobs(
                 font_config=profile.font_config,
                 runtime_context=runtime_context,
                 locale_suffix=profile.output_locale,
+                autohint_params=autohint_params,
             )
             for style_compact, core_path in core_fonts
         )

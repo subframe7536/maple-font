@@ -327,7 +327,15 @@ def release_build_steps(
         cjk_unhinted_step,
         ReleaseBuildStep(
             (
-                *cjk,
+                *extra_args,
+                "--nf-variable",
+                "--width",
+                task.width.value,
+                *task.profile.args,
+                "--format",
+                "variable",
+                "--cjk",
+                cjk_locales,
                 "--cjk-variable",
                 "--no-hinted",
                 "--no-cjk-hinted",

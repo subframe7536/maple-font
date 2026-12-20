@@ -100,11 +100,18 @@ class CJKBaseArchiveStoreTest(unittest.TestCase):
             static_hash_path(config).write_text("0" * 64 + "\n", encoding="utf-8")
             store = CJKBaseArchiveStore("github.com")
 
-            def fake_download(name, url, zip_path, extract_dir, github_mirror):
+            def fake_download(
+                name, url, zip_path, extract_dir, github_mirror, **kwargs
+            ):
                 if url is not None:
                     return False
                 return download_zip_and_extract(
-                    name, url, zip_path, extract_dir, github_mirror=github_mirror
+                    name,
+                    url,
+                    zip_path,
+                    extract_dir,
+                    github_mirror=github_mirror,
+                    **kwargs,
                 )
 
             with (

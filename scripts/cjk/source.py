@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
@@ -177,7 +178,11 @@ def width_target_glyphs(
 ) -> tuple[set[str], set[str]]:
     """Resolve glyphs affected by width normalization."""
     cmap = get_unicode_cmap(font)
-    zero_width_glyphs = {glyph for cp, glyph in cmap.items() if 0x0300 <= cp <= 0x036F}
+    zero_width_glyphs = {
+        glyph
+        for cp, glyph in cmap.items()
+        if 0x0300 <= cp <= 0x036F or unicodedata.category(chr(cp)) == "Mn"
+    }
     zero_width_glyphs.add(".notdef")
     target_glyphs = (
         glyph_names if glyph_names is not None else set(font.getGlyphOrder())

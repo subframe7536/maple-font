@@ -68,8 +68,7 @@ class RawCacheAndCleanupTest(unittest.TestCase):
                 "config": {**raw["config"], "codepoint_alias": {"A": "B"}},
             }
             self.assertEqual(raw, compilation_identity(updated))
-            updated["production_names"] = not base["production_names"]
-            self.assertNotEqual(raw, compilation_identity(updated))
+            self.assertNotIn("production_names", base)
             self.assertEqual(instances, compilation_identity(updated, instances=True))
             updated["sources"] = {"changed": True}
             self.assertNotEqual(

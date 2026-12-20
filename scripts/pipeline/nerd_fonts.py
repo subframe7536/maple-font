@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 from dataclasses import dataclass
 from os import makedirs, path, remove
 from pathlib import Path
@@ -14,11 +15,16 @@ from scripts.font_ops.fonttools import TTFont, load_font, save_font_atomic
 from scripts.font_ops.merge import merge_ttfonts
 from scripts.font_ops.metadata import sync_ribbi_style_metadata
 from scripts.font_ops.metrics import adjust_line_height, verify_glyph_width
-from scripts.font_ops.names import parse_style_name, update_font_names
+from scripts.font_ops.names import (
+    normalize_googlefonts_variable_names,
+    parse_style_name,
+    update_font_names,
+)
 from scripts.font_ops.nerd_font import parse_codes_from_json
 from scripts.font_ops.opentype import (
     add_ital_axis_to_stat,
     add_weight_axis_values_to_stat,
+    normalize_googlefonts_stat,
 )
 from scripts.font_ops.subset import subset_to_codepoints
 from scripts.font_ops.transform import smart_change_width
@@ -50,6 +56,7 @@ class NerdFontBuildJob:
     use_font_patcher: bool
     font_config: ResolvedConfig
     runtime_context: BuildRuntimeContext
+    prebuilt_base_path: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -92,11 +99,16 @@ def build_nf_by_prebuild_nerd_font(
     font_path: Path,
     font_config: ResolvedConfig,
     runtime_context: BuildRuntimeContext,
+    prebuilt_base_path: Path | None = None,
 ) -> TTFont:
     variant = font_config.get_nf_variant()
-    nf_base_font_path = str(variant.base_path(runtime_context.src_dir))
+    nf_base_font_path = str(
+        prebuilt_base_path
+        if prebuilt_base_path is not None
+        else variant.base_path(runtime_context.src_dir)
+    )
     temporary_path = None
-    if font_config.get_width_name():
+    if prebuilt_base_path is None and font_config.get_width_name():
         temporary_font = load_font(nf_base_font_path)
         try:
             smart_change_width(
@@ -105,7 +117,9 @@ def build_nf_by_prebuild_nerd_font(
                 original_ref_width=font_config.glyph_width,
                 also_scale_y=True,
             )
-            temporary_path = f"{runtime_context.output_dir}/NF-Base-{font_path.name}"
+            temp_dir = Path(runtime_context.output_dir) / "temp" / "nf-base"
+            temp_dir.mkdir(parents=True, exist_ok=True)
+            temporary_path = str(temp_dir / f"NF-Base-{font_path.name}")
             save_font_atomic(temporary_font, temporary_path)
         finally:
             temporary_font.close()
@@ -171,7 +185,11 @@ def load_nerd_font_variable_source(
             runtime_context.output_nf,
             font_config.family_name_compact,
         )
-        if source_font_path is None and patched_path.is_file():
+        if (
+            source_font_path is None
+            and runtime_context.is_nf_built
+            and patched_path.is_file()
+        ):
             font = load_font(patched_path, decompile=True)
         else:
             if source_font_path is None:
@@ -267,15 +285,32 @@ def build_nf(
 
 def build_nf_job(job: NerdFontBuildJob) -> Path:
     set_log_task("nerd-font")
-    load_source = (
-        build_nf_by_font_patcher
-        if job.use_font_patcher
-        else build_nf_by_prebuild_nerd_font
-    )
+    if job.use_font_patcher:
+        return build_nf(
+            job.font_path,
+            job.output_path,
+            build_nf_by_font_patcher,
+            job.use_font_patcher,
+            job.font_config,
+            job.runtime_context,
+        )
+
+    def load_prebuilt(
+        font_path: Path,
+        font_config: ResolvedConfig,
+        runtime_context: BuildRuntimeContext,
+    ) -> TTFont:
+        return build_nf_by_prebuild_nerd_font(
+            font_path,
+            font_config,
+            runtime_context,
+            prebuilt_base_path=job.prebuilt_base_path,
+        )
+
     return build_nf(
         job.font_path,
         job.output_path,
-        load_source,
+        load_prebuilt,
         job.use_font_patcher,
         job.font_config,
         job.runtime_context,
@@ -317,6 +352,8 @@ def build_nf_variable_job(job: NerdFontVariableBuildJob) -> Path:
             add_weight_axis_values_to_stat(font, italic=job.is_italic)
             if job.is_italic:
                 add_ital_axis_to_stat(font)
+            normalize_googlefonts_stat(font, italic=job.is_italic)
+            normalize_googlefonts_variable_names(font, italic=job.is_italic)
             if job.font_config.get_nf_suffix() == "Propo":
                 if "post" in font:
                     font.table("post").isFixedPitch = False
@@ -347,6 +384,27 @@ def build_nerd_fonts(
     require_existing_files(font_paths, "Nerd Font")
     symbol = font_config.get_nf_variant().symbol
     use_font_patcher = should_use_font_patcher(font_config)
+
+    prescaled_dir: Path | None = None
+    prebuilt_base_path: Path | None = None
+    if not use_font_patcher and font_config.get_width_name():
+        prescaled_dir = Path(runtime_context.output_dir) / "temp" / "nf-base"
+        prescaled_dir.mkdir(parents=True, exist_ok=True)
+        variant = font_config.get_nf_variant()
+        raw_nf_base = variant.base_path(runtime_context.src_dir)
+        prebuilt_base_path = prescaled_dir / f"prescaled-{raw_nf_base.name}"
+        scaled_font = load_font(raw_nf_base)
+        try:
+            smart_change_width(
+                font=scaled_font,
+                target_width=font_config.get_target_width(),
+                original_ref_width=font_config.glyph_width,
+                also_scale_y=True,
+            )
+            save_font_atomic(scaled_font, prebuilt_base_path)
+        finally:
+            scaled_font.close()
+
     jobs = [
         NerdFontBuildJob(
             font_path=font_path,
@@ -358,24 +416,29 @@ def build_nerd_fonts(
             use_font_patcher=use_font_patcher,
             font_config=font_config,
             runtime_context=runtime_context,
+            prebuilt_base_path=prebuilt_base_path,
         )
         for font_path in font_paths
     ]
     require_unique_targets([job.output_path for job in jobs], "Nerd Font")
 
-    ensure_font_patcher_available(font_config, runtime_context)
-    makedirs(runtime_context.output_nf, exist_ok=True)
-    logger.debug(
-        "Patch Nerd Font: version=%s, method=%s",
-        font_config.nerd_font.version,
-        "Font Patcher" if use_font_patcher else "prebuilt base font",
-    )
-    output_paths = run_process_jobs(
-        font_config.pool_size,
-        build_nf_job,
-        jobs,
-        executor,
-    )
+    try:
+        ensure_font_patcher_available(font_config, runtime_context)
+        makedirs(runtime_context.output_nf, exist_ok=True)
+        logger.debug(
+            "Patch Nerd Font: version=%s, method=%s",
+            font_config.nerd_font.version,
+            "Font Patcher" if use_font_patcher else "prebuilt base font",
+        )
+        output_paths = run_process_jobs(
+            font_config.pool_size,
+            build_nf_job,
+            jobs,
+            executor,
+        )
+    finally:
+        if prescaled_dir is not None:
+            shutil.rmtree(prescaled_dir, ignore_errors=True)
     runtime_context.is_nf_built = True
     log_task_complete(started_at, f"{len(output_paths)} fonts")
     return output_paths

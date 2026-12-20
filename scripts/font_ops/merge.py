@@ -23,27 +23,96 @@ def compatible_hint_programs(base: TTFont, extra: TTFont) -> bool:
     )
 
 
-def check_component_references(base: TTFont, extra: TTFont, added: list[str]) -> None:
-    """Report components that would silently bind to different outlines."""
+def _allocate_disambiguated_name(name: str, used: set[str]) -> str:
+    candidate = f"{name}.extra"
+    index = 1
+    while candidate in used:
+        candidate = f"{name}.extra{index}"
+        index += 1
+    return candidate
+
+
+def resolve_glyph_additions(
+    base_font: TTFont,
+    extra_font: TTFont,
+) -> tuple[list[str], dict[str, str]]:
+    """Select glyphs to import from extra, disambiguating colliding new codepoints."""
+    base_glyph_order = base_font.getGlyphOrder()
+    extra_glyph_order = extra_font.getGlyphOrder()
+    base_glyph_names = set(base_glyph_order)
+    used_names = set(base_glyph_names) | set(extra_glyph_order)
+
+    glyphs_to_add = [
+        glyph_name
+        for glyph_name in extra_glyph_order
+        if glyph_name not in base_glyph_names
+    ]
+    rename_map: dict[str, str] = {}
+    if "cmap" in base_font and "cmap" in extra_font:
+        base_cmap = base_font["cmap"].getBestCmap() or {}
+        extra_cmap = extra_font["cmap"].getBestCmap() or {}
+        for codepoint, glyph_name in sorted(extra_cmap.items()):
+            if (
+                codepoint not in base_cmap
+                and glyph_name in base_glyph_names
+                and glyph_name not in rename_map
+            ):
+                new_name = _allocate_disambiguated_name(glyph_name, used_names)
+                used_names.add(new_name)
+                rename_map[glyph_name] = new_name
+                glyphs_to_add.append(new_name)
+    return glyphs_to_add, rename_map
+
+
+def check_component_references(
+    base: TTFont,
+    extra: TTFont,
+    added: list[str],
+    *,
+    decompose: bool = False,
+) -> list[str]:
+    """Report (and optionally decompose) components that would bind to different outlines."""
     shared = set(base.getGlyphOrder()).intersection(extra.getGlyphOrder())
-    checked: set[str] = set()
+    checked: dict[str, bool] = {}
+    conflicting: list[str] = []
     for name in added:
+        if name not in extra["glyf"]:
+            continue
         glyph = extra["glyf"][name]
         if not glyph.isComposite():
             continue
+        has_conflict = False
         for component in glyph.components:
             target = component.glyphName
-            if target not in shared or target in checked:
+            if target not in shared:
                 continue
-            checked.add(target)
-            if base["glyf"][target].getCoordinates(base["glyf"]) != extra["glyf"][
-                target
-            ].getCoordinates(extra["glyf"]):
+            if target not in checked:
+                checked[target] = base["glyf"][target].getCoordinates(
+                    base["glyf"]
+                ) != extra["glyf"][target].getCoordinates(extra["glyf"])
+            if checked[target]:
                 logger.warning(
                     "Composite %s uses a different base outline for shared component %s",
                     name,
                     target,
                 )
+                has_conflict = True
+        if has_conflict:
+            conflicting.append(name)
+
+    if decompose and conflicting:
+        from scripts.font_ops.transform.cjk import _decompose_glyf_composite
+
+        extra_glyf = extra["glyf"]
+        for name in conflicting:
+            decomposed = _decompose_glyf_composite(extra_glyf, name)
+            decomposed.recalcBounds(extra_glyf)
+            extra_glyf.glyphs[name] = decomposed
+            logger.info(
+                "Decomposed conflicting composite glyph %s before merging",
+                name,
+            )
+    return conflicting
 
 
 def _supports_codepoint(table_format: int, codepoint: int) -> bool:
@@ -60,21 +129,23 @@ def merge_cmap_entries(
     base_font: TTFont,
     extra_font: TTFont,
     glyph_names: Iterable[str],
+    *,
+    glyph_rename_map: dict[str, str] | None = None,
 ) -> set[int]:
     """Merge new Unicode mappings, adding a full cmap when needed."""
     allowed_glyphs = set(glyph_names)
+    rename = glyph_rename_map or {}
     base_cmap = base_font["cmap"].getBestCmap() or {}
-    entries = {
-        codepoint: glyph_name
-        for codepoint, glyph_name in (extra_font["cmap"].getBestCmap() or {}).items()
-        if glyph_name in allowed_glyphs and codepoint not in base_cmap
-    }
-
-    skipped = [
-        cp
-        for cp, name in (extra_font["cmap"].getBestCmap() or {}).items()
-        if cp not in base_cmap and name not in allowed_glyphs
-    ]
+    entries: dict[int, str] = {}
+    skipped: list[int] = []
+    for codepoint, glyph_name in (extra_font["cmap"].getBestCmap() or {}).items():
+        if codepoint in base_cmap:
+            continue
+        target_name = rename.get(glyph_name, glyph_name)
+        if target_name in allowed_glyphs:
+            entries[codepoint] = target_name
+        else:
+            skipped.append(codepoint)
     if skipped:
         logger.warning(
             "Skipped %d new codepoints with conflicting glyph names (first: U+%04X)",
@@ -144,37 +215,38 @@ def merge_ttfonts(
         base_glyf = base_font["glyf"]
         extra_glyf = extra_font["glyf"]
         base_glyph_order = base_font.getGlyphOrder()
-        extra_glyph_order = extra_font.getGlyphOrder()
         base_hmtx = cast("MetricsTable | None", base_font.get("hmtx", None))
         extra_hmtx = cast("MetricsTable | None", extra_font.get("hmtx", None))
-        base_glyph_names = set(base_glyph_order)
-        glyphs_to_add = [
-            glyph_name
-            for glyph_name in extra_glyph_order
-            if glyph_name not in base_glyph_names
-        ]
+        glyphs_to_add, rename_map = resolve_glyph_additions(base_font, extra_font)
+        reverse_rename = {target: source for source, target in rename_map.items()}
+        source_glyphs = [reverse_rename.get(name, name) for name in glyphs_to_add]
 
-        if remove_extra_overlaps and glyphs_to_add:
-            remove_overlaps(extra_font, glyphs_to_add)
+        if remove_extra_overlaps and source_glyphs:
+            remove_overlaps(extra_font, source_glyphs)
 
         strip_foreign_hints = not compatible_hint_programs(base_font, extra_font)
-        check_component_references(base_font, extra_font, glyphs_to_add)
-        for glyph_name in glyphs_to_add:
-            glyph = extra_glyf.glyphs[glyph_name]
+        check_component_references(base_font, extra_font, source_glyphs, decompose=True)
+        for dest_name, source_name in zip(glyphs_to_add, source_glyphs, strict=True):
+            glyph = extra_glyf.glyphs[source_name]
             if strip_foreign_hints:
                 _clear_glyph_program(glyph)
-            base_glyf.glyphs[glyph_name] = glyph
-            if base_hmtx and extra_hmtx and glyph_name in extra_hmtx.metrics:
-                base_hmtx.metrics[glyph_name] = extra_hmtx.metrics[glyph_name]
+            base_glyf.glyphs[dest_name] = glyph
+            if base_hmtx and extra_hmtx and source_name in extra_hmtx.metrics:
+                base_hmtx.metrics[dest_name] = extra_hmtx.metrics[source_name]
             elif base_hmtx:
-                base_hmtx.metrics[glyph_name] = (0, 0)
+                base_hmtx.metrics[dest_name] = (0, 0)
 
         updated_glyph_order = base_glyph_order + glyphs_to_add
         base_font.setGlyphOrder(updated_glyph_order)
         base_font["maxp"].numGlyphs = len(updated_glyph_order)
 
         if "cmap" in extra_font and "cmap" in base_font:
-            merge_cmap_entries(base_font, extra_font, glyphs_to_add)
+            merge_cmap_entries(
+                base_font,
+                extra_font,
+                glyphs_to_add,
+                glyph_rename_map=rename_map,
+            )
 
         if "hhea" in base_font:
             if base_hmtx:

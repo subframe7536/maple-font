@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import shutil
 import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -101,6 +100,7 @@ class CJKBaseArchiveStore:
                 archive,
                 extracted_dir,
                 github_mirror=self.github_mirror,
+                preserve_archive=url is None,
             ):
                 return False
             verify_static_archive(archive, expected_hash, extracted_dir=extracted_dir)
@@ -116,6 +116,7 @@ class CJKBaseArchiveStore:
                     raise
             else:
                 extracted_dir.replace(output_dir)
+            output_dir.chmod(0o755)
         return True
 
     def _install_variable_archive(
@@ -137,6 +138,7 @@ class CJKBaseArchiveStore:
                 archive,
                 extracted_dir,
                 github_mirror=self.github_mirror,
+                preserve_archive=url is None,
             ):
                 return False
             verify_variable_archive(
@@ -151,12 +153,8 @@ class CJKBaseArchiveStore:
     def _install_local_archive(
         self, local_archive: Path, archive_name: str, output_dir: Path, installer
     ) -> bool:
-        with tempfile.TemporaryDirectory(
-            prefix=f".{output_dir.name}-local-archive-", dir=output_dir.parent
-        ) as temporary_dir:
-            archive_copy = Path(temporary_dir) / archive_name
-            shutil.copy2(local_archive, archive_copy)
-            return installer(archive_copy)
+        del archive_name, output_dir
+        return installer(local_archive)
 
     def install_static_base(
         self,
@@ -229,6 +227,9 @@ class CJKBaseArchiveStore:
                     required,
                 ):
                     return False
+                persisted_archive = config.output.dir / config.output.archive_name
+                if archive.is_file():
+                    archive.replace(persisted_archive)
             logger.info(
                 "Downloaded CJK static base archive: locale=%s", config.locale_name
             )
@@ -312,6 +313,9 @@ class CJKBaseArchiveStore:
                     self._download_url(locale, "variable"),
                 ):
                     return False
+                persisted_archive = output_dir / config.output.variable_archive_name
+                if archive.is_file():
+                    archive.replace(persisted_archive)
             logger.info("Downloaded CJK variable base: locale=%s", config.locale_name)
             return True
         except (OSError, ValueError) as error:

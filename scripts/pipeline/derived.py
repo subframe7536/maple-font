@@ -46,14 +46,19 @@ def build_mono_autohint(
     font = load_font(font_path)
     try:
         head = font.table("head")
-        head.flags |= 1 << 2 | 1 << 3
-        buffer = BytesIO()
-        font.save(buffer)
+        required_flags = (1 << 2) | (1 << 3)
+        if (head.flags & required_flags) == required_flags:
+            in_source: dict[str, object] = {"in_file": str(font_path)}
+        else:
+            head.flags |= required_flags
+            buffer = BytesIO()
+            font.save(buffer)
+            in_source = {"in_buffer": buffer.getvalue()}
     finally:
         font.close()
 
     options = {
-        "in_buffer": buffer.getvalue(),
+        **in_source,
         "reference_file": str(reference_path),
         "out_file": str(output_path),
         "windows_compatibility": True,

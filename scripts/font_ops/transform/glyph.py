@@ -71,8 +71,6 @@ def reduce_glyph_side_bearings(
         glyph = glyf[glyph_name]
         if glyph.isComposite():
             glyph.recalcBounds(glyf)
-            target_width = target_widths[glyph_name]
-            hmtx.metrics[glyph_name] = (target_width, getattr(glyph, "xMin", 0))
 
     update_advance_width_max(font, hmtx)
 

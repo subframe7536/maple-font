@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from dataclasses import dataclass
 from os import cpu_count
 from pathlib import Path
@@ -37,7 +38,7 @@ from scripts.utils.errors import CJKSourceUnavailable
 from scripts.utils.files import archive, write_json
 from scripts.utils.hashing import hash_file, hash_json
 from scripts.utils.logging import logger, set_log_task
-from scripts.utils.process import SynchronousExecutor, create_process_executor, is_ci
+from scripts.utils.process import SynchronousExecutor, create_process_executor
 
 if TYPE_CHECKING:
     from concurrent.futures import Executor
@@ -54,8 +55,6 @@ class BuildStats:
 
 def create_font_executor(pool_size: int = 4) -> Executor:
     """Create a bounded executor for expensive font instantiation work."""
-    if is_ci():
-        pool_size = 1
     if pool_size <= 1:
         return SynchronousExecutor()
     return create_process_executor(
@@ -108,6 +107,9 @@ class CJKBuilder:
             finally:
                 font.close()
 
+        expected_sha256 = (
+            download.sha256.lower() if download and download.sha256 else None
+        )
         # Adopt a legacy local file once, without claiming it was downloaded.
         # Subsequent reuse requires both the configured origin and file digest.
         recorded = (
@@ -127,8 +129,13 @@ class CJKBuilder:
                 and data.get("origin") == origin
                 and data.get("sha256") == hash_file(path)
             )
+        sha256_ok = (
+            expected_sha256 is None
+            or not path.is_file()
+            or hash_file(path) == expected_sha256
+        )
 
-        if path.is_file() and (not download or legacy or matches):
+        if path.is_file() and (not download or ((legacy or matches) and sha256_ok)):
             try:
                 validate(path)
             except Exception:
@@ -162,10 +169,16 @@ class CJKBuilder:
                 self.github_mirror,
                 path_in_archive=download.path_in_archive,
             )
+            actual_sha256 = hash_file(staged)
+            if expected_sha256 is not None and actual_sha256 != expected_sha256:
+                raise ValueError(
+                    f"CJK source SHA-256 mismatch: expected {expected_sha256}, "
+                    f"got {actual_sha256}"
+                )
             validate(staged)
             write_json(
                 Path(tmp) / marker.name,
-                {"origin": origin, "sha256": hash_file(staged), "adopted": False},
+                {"origin": origin, "sha256": actual_sha256, "adopted": False},
             )
             install_files(Path(tmp), [path, marker])
 
@@ -208,6 +221,7 @@ class CJKBuilder:
                 self._write_static_artifacts(static_dir)
             logger.debug("CJK build complete")
         finally:
+            shutil.rmtree(self.config.temp_dir, ignore_errors=True)
             if self._owns_process_pool and self.process_pool is not None:
                 self.process_pool.shutdown(wait=True, cancel_futures=True)
                 self.process_pool = None

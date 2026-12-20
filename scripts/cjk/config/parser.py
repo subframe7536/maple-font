@@ -137,7 +137,7 @@ def _download_config_from_data(
     download_data = source_data["download"]
     if not isinstance(download_data, dict):
         raise ValueError("source.download must be an object")
-    allowed_download_keys = {"url", "path_in_archive"}
+    allowed_download_keys = {"url", "path_in_archive", "sha256"}
     unknown_download_keys = sorted(set(download_data) - allowed_download_keys)
     if unknown_download_keys:
         raise ValueError(
@@ -158,7 +158,12 @@ def _download_config_from_data(
             raise ValueError(
                 f"Invalid source.download.path_in_archive: {error}"
             ) from error
-    return CJKDownloadConfig(url=url, path_in_archive=path_in_archive)
+    sha256 = download_data.get("sha256")
+    if sha256 is not None:
+        if not isinstance(sha256, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", sha256):
+            raise ValueError("source.download.sha256 must be a 64-character hex string")
+        sha256 = sha256.lower()
+    return CJKDownloadConfig(url=url, path_in_archive=path_in_archive, sha256=sha256)
 
 
 def _unicode_config_from_data(unicode_data: dict[str, Any]) -> CJKUnicodeConfig:

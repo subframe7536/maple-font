@@ -112,6 +112,7 @@ class CJKDownloadConfig:
 
     url: str
     path_in_archive: str | None = None
+    sha256: str | None = None
 
 
 @dataclass(frozen=True)

@@ -321,12 +321,20 @@ def prepare_feature_source(
     )
     try:
         feature_file = _parse_feature_source(source, source_path, glyph_names)
-        original_source = feature_file.asFea()
-        feature_font = _compile_feature_source(original_source, glyph_names)
-        try:
-            substitutions = _single_substitutions(feature_font, freeze_config)
-        finally:
-            feature_font.close()
+        moving_rules = frozenset(get_freeze_moving_rules())
+        needs_substitutions = any(
+            status == "1" and tag not in moving_rules
+            for tag, status in freeze_config.items()
+        )
+        if needs_substitutions:
+            original_source = feature_file.asFea()
+            feature_font = _compile_feature_source(original_source, glyph_names)
+            try:
+                substitutions = _single_substitutions(feature_font, freeze_config)
+            finally:
+                feature_font.close()
+        else:
+            substitutions = ()
         _rewrite_feature_tree(feature_file, freeze_config)
         return PreparedFeatureSource(feature_file.asFea(), substitutions)
     except Exception as error:

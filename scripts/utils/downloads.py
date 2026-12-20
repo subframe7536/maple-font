@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import tempfile
+import uuid
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
@@ -238,9 +239,9 @@ def resolve_cached_download(
 
 def _temporary_download_path(target: Path) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
-    temporary_path = target.with_name(f".{target.name}.download")
-    temporary_path.unlink(missing_ok=True)
-    return temporary_path
+    return target.with_name(
+        f".{target.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.download"
+    )
 
 
 def _download_to_temporary(
@@ -348,6 +349,8 @@ def download_zip_and_extract(
     output_dir: str | Path,
     remove_zip: bool = False,
     github_mirror: str = GITHUB_HOST,
+    *,
+    preserve_archive: bool = False,
 ) -> bool:
     archive_path = Path(zip_path)
     if archive_path.exists():
@@ -355,6 +358,9 @@ def download_zip_and_extract(
             with ZipFile(archive_path, "r") as zip_file:
                 _validate_zip_resources(zip_file)
         except Exception:
+            if preserve_archive:
+                logger.warning("Invalid local archive: path=%s", archive_path)
+                return False
             logger.warning("Remove invalid cached archive: path=%s", archive_path)
             archive_path.unlink(missing_ok=True)
 
@@ -363,8 +369,9 @@ def download_zip_and_extract(
             return False
         logger.info("Download archive: name=%s, url=%s", name, url)
         archive_path.parent.mkdir(parents=True, exist_ok=True)
-        temporary_archive = archive_path.with_name(f".{archive_path.name}.download")
-        temporary_archive.unlink(missing_ok=True)
+        temporary_archive = archive_path.with_name(
+            f".{archive_path.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.download"
+        )
         try:
             download_file(url, temporary_archive, github_mirror)
             with ZipFile(temporary_archive, "r") as zip_file:
@@ -412,11 +419,12 @@ def download_zip_and_extract(
                     raise
             else:
                 temporary_output.replace(output_path)
+            output_path.chmod(0o755)
         if remove_zip:
             archive_path.unlink()
         return True
     except (BadZipFile, ValueError) as error:
-        if url is not None:
+        if url is not None and not preserve_archive:
             archive_path.unlink(missing_ok=True)
         logger.error("Failed to extract archive: name=%s, error=%s", name, error)
         return False

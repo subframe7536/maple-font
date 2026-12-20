@@ -14,6 +14,7 @@ from scripts.font_ops.merge import (
     check_component_references,
     compatible_hint_programs,
     merge_cmap_entries,
+    resolve_glyph_additions,
 )
 from scripts.font_ops.transform.glyph import _clear_glyph_program
 
@@ -56,8 +57,15 @@ def merge_vf(
 
     try:
         _validate_merge_inputs(base, extra)
-        added_glyphs = _merge_glyph_tables(base, extra)
-        added_codepoints = len(merge_cmap_entries(base, extra, added_glyphs))
+        added_glyphs, rename_map = _merge_glyph_tables(base, extra)
+        added_codepoints = len(
+            merge_cmap_entries(
+                base,
+                extra,
+                added_glyphs,
+                glyph_rename_map=rename_map,
+            )
+        )
         recalculate_font_metrics(base)
         # Glyph-order dependent variation maps become stale after merge.
         drop_font_tables(base, ("HVAR", "VVAR"))
@@ -167,12 +175,9 @@ def merge_masters_into_vf(
     strip_foreign_hints = not compatible_hint_programs(base, regular_master)
 
     base_glyph_order = base.getGlyphOrder()
-    base_glyphs = set(base_glyph_order)
-    glyphs_to_add = [
-        glyph_name
-        for glyph_name in regular_master.getGlyphOrder()
-        if glyph_name not in base_glyphs
-    ]
+    glyphs_to_add, rename_map = resolve_glyph_additions(base, regular_master)
+    reverse_rename = {target: source for source, target in rename_map.items()}
+    source_glyphs = [reverse_rename.get(name, name) for name in glyphs_to_add]
 
     base_glyf = base["glyf"]
     base_hmtx = base["hmtx"]
@@ -180,24 +185,49 @@ def merge_masters_into_vf(
     reg_glyf = regular_master["glyf"]
     reg_hmtx = regular_master["hmtx"]
 
-    check_component_references(base, regular_master, glyphs_to_add)
-    for glyph_name in glyphs_to_add:
+    conflicting = check_component_references(
+        base, regular_master, source_glyphs, decompose=True
+    )
+    if conflicting:
+        from scripts.font_ops.transform.cjk import _decompose_glyf_composite
+
+        for master in (min_master, max_master):
+            master_glyf = master["glyf"]
+            for name in conflicting:
+                if name in master_glyf and master_glyf[name].isComposite():
+                    decomposed = _decompose_glyf_composite(master_glyf, name)
+                    decomposed.recalcBounds(master_glyf)
+                    master_glyf.glyphs[name] = decomposed
+
+    for dest_name, source_name in zip(glyphs_to_add, source_glyphs, strict=True):
         _copy_glyph_outline_and_metrics(
-            glyph_name, base_glyf, base_hmtx, reg_glyf, reg_hmtx
+            source_name,
+            base_glyf,
+            base_hmtx,
+            reg_glyf,
+            reg_hmtx,
+            dest_name=dest_name,
         )
         if strip_foreign_hints:
-            _clear_glyph_program(base_glyf.glyphs[glyph_name])
+            _clear_glyph_program(base_glyf.glyphs[dest_name])
 
-        reg_coords = _glyph_coordinates(regular_master, glyph_name)
-        min_coords = _glyph_coordinates(min_master, glyph_name)
-        max_coords = _glyph_coordinates(max_master, glyph_name)
-        base_gvar.variations[glyph_name] = _build_weight_variations(
-            reg_coords, min_coords, max_coords, glyph_name, axis_tag
+        reg_coords = _glyph_coordinates(regular_master, source_name)
+        min_coords = _glyph_coordinates(min_master, source_name)
+        max_coords = _glyph_coordinates(max_master, source_name)
+        base_gvar.variations[dest_name] = _build_weight_variations(
+            reg_coords, min_coords, max_coords, dest_name, axis_tag
         )
 
     _append_glyph_order(base, base_glyph_order, glyphs_to_add)
 
-    added_codepoints = len(merge_cmap_entries(base, regular_master, glyphs_to_add))
+    added_codepoints = len(
+        merge_cmap_entries(
+            base,
+            regular_master,
+            glyphs_to_add,
+            glyph_rename_map=rename_map,
+        )
+    )
 
     return glyphs_to_add, added_codepoints
 
@@ -391,13 +421,13 @@ def _validate_merge_inputs(base: TTFont, extra: TTFont) -> None:
         )
 
 
-def _merge_glyph_tables(base: TTFont, extra: TTFont) -> list[str]:
+def _merge_glyph_tables(
+    base: TTFont, extra: TTFont
+) -> tuple[list[str], dict[str, str]]:
     base_glyph_order = base.getGlyphOrder()
-    extra_glyph_order = extra.getGlyphOrder()
-    base_glyphs = set(base_glyph_order)
-    glyphs_to_add = [
-        glyph_name for glyph_name in extra_glyph_order if glyph_name not in base_glyphs
-    ]
+    glyphs_to_add, rename_map = resolve_glyph_additions(base, extra)
+    reverse_rename = {target: source for source, target in rename_map.items()}
+    source_glyphs = [reverse_rename.get(name, name) for name in glyphs_to_add]
 
     base_glyf = base["glyf"]
     extra_glyf = extra["glyf"]
@@ -406,20 +436,30 @@ def _merge_glyph_tables(base: TTFont, extra: TTFont) -> list[str]:
     base_gvar = base["gvar"]
     extra_gvar = extra["gvar"]
 
-    check_component_references(base, extra, glyphs_to_add)
+    conflicting = check_component_references(base, extra, source_glyphs, decompose=True)
+    conflicting_set = set(conflicting)
     strip_foreign_hints = not compatible_hint_programs(base, extra)
-    for glyph_name in glyphs_to_add:
+    for dest_name, source_name in zip(glyphs_to_add, source_glyphs, strict=True):
         _copy_glyph_outline_and_metrics(
-            glyph_name, base_glyf, base_hmtx, extra_glyf, extra_hmtx
+            source_name,
+            base_glyf,
+            base_hmtx,
+            extra_glyf,
+            extra_hmtx,
+            dest_name=dest_name,
         )
         if strip_foreign_hints:
-            _clear_glyph_program(base_glyf.glyphs[glyph_name])
-        base_gvar.variations[glyph_name] = deepcopy(
-            extra_gvar.variations.get(glyph_name, [])
-        )
+            _clear_glyph_program(base_glyf.glyphs[dest_name])
+        if source_name in conflicting_set:
+            # Decomposing a composite changes its point count, invalidating old gvar deltas.
+            base_gvar.variations[dest_name] = []
+        else:
+            base_gvar.variations[dest_name] = deepcopy(
+                extra_gvar.variations.get(source_name, [])
+            )
 
     _append_glyph_order(base, base_glyph_order, glyphs_to_add)
-    return glyphs_to_add
+    return glyphs_to_add, rename_map
 
 
 def _copy_glyph_outline_and_metrics(
@@ -428,9 +468,12 @@ def _copy_glyph_outline_and_metrics(
     target_hmtx: Any,
     source_glyf: Any,
     source_hmtx: Any,
+    *,
+    dest_name: str | None = None,
 ) -> None:
-    target_glyf.glyphs[glyph_name] = deepcopy(source_glyf.glyphs[glyph_name])
-    target_hmtx.metrics[glyph_name] = source_hmtx.metrics.get(glyph_name, (0, 0))
+    target_name = dest_name or glyph_name
+    target_glyf.glyphs[target_name] = deepcopy(source_glyf.glyphs[glyph_name])
+    target_hmtx.metrics[target_name] = source_hmtx.metrics.get(glyph_name, (0, 0))
 
 
 def _append_glyph_order(

@@ -135,6 +135,17 @@ class CJKBaseResolver:
 
         if not entry.common_options.clean_cache:
             for remote in (False, True):
+                prefer_variable_remote = remote and len(styles) <= 4
+                if prefer_variable_remote and self._variable_archive(
+                    entry, remote=True
+                ):
+                    try:
+                        return instantiate("remote-variable")
+                    except Exception as error:
+                        if self.cache:
+                            self.cache.invalidate_variable_base(entry)
+                        failures.append(f"variable archive: {error}")
+                        logger.warning("Cannot instantiate CJK archive: %s", error)
                 if entry.download_locale and self.archive_store.install_static_base(
                     entry.download_locale, config, styles=styles, remote=remote
                 ):
@@ -151,7 +162,9 @@ class CJKBaseResolver:
                             self.cache.invalidate_variable_base(entry)
                         failures.append(f"local variable: {error}")
                         logger.warning("Cannot instantiate local CJK base: %s", error)
-                if self._variable_archive(entry, remote=remote):
+                if not prefer_variable_remote and self._variable_archive(
+                    entry, remote=remote
+                ):
                     try:
                         return instantiate(
                             "remote-variable" if remote else "local-variable"

@@ -62,9 +62,19 @@ def package_version_map(packages: tuple[str, ...]) -> dict[str, str]:
     return {package: _package_version(package) for package in packages}
 
 
+_SIGNATURE_CACHE: dict[tuple[str, int, int], str] = {}
+
+
 def file_time(path: Path) -> str | None:
     try:
-        return file_signature(path)
+        info = path.stat()
+        key = (str(path), info.st_mtime_ns, info.st_size)
+        cached = _SIGNATURE_CACHE.get(key)
+        if cached is not None:
+            return cached
+        signature = file_signature(path)
+        _SIGNATURE_CACHE[key] = signature
+        return signature
     except FileNotFoundError:
         return None
 
@@ -176,10 +186,6 @@ def base_cache_identity(
     return {
         "config": record,
         "compiler_route": resolve_config_compiler_route(font_config),
-        "production_names": not (
-            bool(font_config.get_selected_cjk_entries())
-            and font_config.cjk_output_format == "static"
-        ),
         "normal": font_config.feature.normal,
         "legacy_thin": font_config.legacy_thin_weight_class,
         "vertical_metric": list(font_config.vertical_metric),

@@ -193,7 +193,7 @@ class CJKResolutionTest(unittest.TestCase):
         self.assertEqual(result.source_kind, "source-rebuild")
         self.assertEqual(
             [call.args[0].split("/")[-1] for call in download.call_args_list],
-            ["cn-base-static.zip", "cn-base-variable.zip"],
+            ["cn-base-variable.zip", "cn-base-static.zip"],
         )
         self.assertFalse(build.call_args.kwargs["publish"])
 

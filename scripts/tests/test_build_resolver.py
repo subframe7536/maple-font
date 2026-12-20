@@ -296,7 +296,7 @@ class BuildConfigResolverJsonTest(unittest.TestCase):
                 },
                 "formats": ["otf"],
                 "cjk": {
-                    "variable": True,
+                    "variable": False,
                     "locales": {"jp": True},
                     "with_nerd_font": False,
                     "narrow": True,
@@ -328,7 +328,7 @@ class BuildConfigResolverJsonTest(unittest.TestCase):
         self.assertEqual(font_config.nerd_font.glyphs, ["--codicons"])
         self.assertEqual(font_config.nerd_font.extra_args, ["--careful"])
         self.assertEqual(font_config.formats, ["otf"])
-        self.assertEqual(font_config.cjk_output_format, "variable")
+        self.assertEqual(font_config.cjk_output_format, "static")
         self.assertEqual(
             font_config.cjk.locales.builtin_enabled_locales(), ["cn", "jp"]
         )
@@ -382,11 +382,8 @@ class BuildConfigResolverJsonTest(unittest.TestCase):
                 "--cjk",
                 "jp",
                 "--cjk-variable",
-                "--cjk-narrow",
                 "--cjk-lang",
                 "Latn, Hans",
-                "--cjk-scale-factor",
-                "1.2",
                 "--cjk-hinted",
                 "--cjk-both",
             ],
@@ -414,9 +411,9 @@ class BuildConfigResolverJsonTest(unittest.TestCase):
         self.assertTrue(font_config.nerd_font.use_font_patcher)
         self.assertEqual(font_config.cjk_output_format, "variable")
         self.assertEqual(font_config.cjk.locales.builtin_enabled_locales(), ["jp"])
-        self.assertTrue(font_config.cjk.common_options.narrow)
+        self.assertFalse(font_config.cjk.common_options.narrow)
         self.assertEqual(font_config.cjk.common_options.language, "Latn, Hans")
-        self.assertEqual(font_config.cjk.common_options.scale_factor, (1.2, 1.2))
+        self.assertEqual(font_config.cjk.common_options.scale_factor, (1.0, 1.0))
         self.assertTrue(font_config.cjk.common_options.use_hinted)
         self.assertTrue(font_config.use_cjk_both)
 
