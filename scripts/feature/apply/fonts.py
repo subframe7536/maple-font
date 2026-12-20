@@ -14,6 +14,7 @@ from scripts.feature.apply.source import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from pathlib import Path
 
     from fontTools.designspaceLib import DesignSpaceDocument
@@ -171,10 +172,12 @@ def apply_ttfont_substitutions(
     substitutions: tuple[FeatureSubstitution, ...],
     outline_tags: frozenset[str],
 ) -> None:
+    """Bake selected glyph substitutions, including variable outline deltas."""
     if not substitutions or "glyf" not in font or "hmtx" not in font:
         return
     glyphs = font.table("glyf").glyphs
     metrics = font.table("hmtx").metrics
+    variations = font["gvar"].variations if "gvar" in font else None
     for substitution in substitutions:
         if substitution.tag not in outline_tags:
             continue
@@ -187,6 +190,10 @@ def apply_ttfont_substitutions(
             continue
         glyphs[substitution.source] = deepcopy(glyphs[substitution.target])
         metrics[substitution.source] = metrics[substitution.target]
+        if variations is not None:
+            variations[substitution.source] = deepcopy(
+                variations.get(substitution.target, [])
+            )
 
 
 def apply_binary_features(
@@ -198,6 +205,7 @@ def apply_binary_features(
     is_cn: bool,
     fea_path: str,
     outline_tags: frozenset[str] = frozenset(),
+    glyph_aliases: Mapping[str, str] | None = None,
 ) -> tuple[FeatureSubstitution, ...]:
     """Apply prepared tables and optionally freeze late-available binary glyphs."""
     prepared = prepare_feature_source(
@@ -207,6 +215,7 @@ def apply_binary_features(
         is_italic=is_italic,
         is_cn=is_cn,
         fea_path=fea_path,
+        glyph_aliases=glyph_aliases,
     )
     if prepared.source:
         addOpenTypeFeaturesFromString(font, prepared.source)

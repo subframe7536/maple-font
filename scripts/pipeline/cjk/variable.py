@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import plistlib
 from copy import deepcopy
 from dataclasses import dataclass
 from io import StringIO
@@ -23,6 +24,7 @@ from scripts.cjk.variable import (
     merge_vf,
     recalculate_font_metrics,
 )
+from scripts.feature.apply import apply_binary_features
 from scripts.feature.compiler import CJK_FEATURES, generate_fea_string_cn_only
 from scripts.font_ops.fonttools import TTFont, load_font, save_font_atomic
 from scripts.font_ops.names import (
@@ -317,11 +319,39 @@ def _apply_cjk_variable_features(
     merged_font: TTFont,
     entry: ResolvedCJKBuildEntry,
     font_config: ResolvedConfig,
+    runtime_context: BuildRuntimeContext,
+    *,
+    is_italic: bool,
 ) -> None:
-    """Compile and merge CN-only OpenType features and apply preset freeze_feature."""
+    """Apply the selected CJK feature source and bake frozen outlines."""
+    cjk_tags = frozenset(feature.tag for feature in CJK_FEATURES)
+    preset_freeze = entry.build_config.freeze_feature
+    if font_config.apply_fea_file:
+        if preset_freeze is not None:
+            font_config = deepcopy(font_config)
+            font_config.feature_freeze[preset_freeze] = "enable"
+        style = "Italic" if is_italic else "Regular"
+        lib = Path(runtime_context.src_dir) / f"MapleMono-{style}.ufo" / "lib.plist"
+        glyph_aliases = {}
+        if lib.is_file():
+            with lib.open("rb") as stream:
+                glyph_aliases = plistlib.load(stream).get("public.postscriptNames", {})
+        # The style-specific CJK file includes the Latin rules too, so compile
+        # it in place instead of appending a second copy of those lookups.
+        apply_binary_features(
+            config=font_config,
+            font=merged_font,
+            issue_fea_dir=runtime_context.output_dir,
+            is_italic=is_italic,
+            is_cn=True,
+            fea_path=runtime_context.feature_file_path(is_italic, True),
+            outline_tags=cjk_tags,
+            glyph_aliases=glyph_aliases,
+        )
+        return
+
     glyph_order = merged_font.getGlyphOrder()
     glyph_set = set(glyph_order)
-    cjk_tags = {feature.tag for feature in CJK_FEATURES}
     freeze_tags = {
         tag
         for tag in cjk_tags
@@ -332,12 +362,9 @@ def _apply_cjk_variable_features(
         for tag in cjk_tags
         if font_config.feature_freeze.get(tag, "").upper().startswith("DISABLE")
     }
-    if (
-        entry.build_config.freeze_feature is not None
-        and entry.build_config.freeze_feature in cjk_tags
-    ):
-        freeze_tags.add(entry.build_config.freeze_feature)
-        disabled_tags.discard(entry.build_config.freeze_feature)
+    if preset_freeze is not None and preset_freeze in cjk_tags:
+        freeze_tags.add(preset_freeze)
+        disabled_tags.discard(preset_freeze)
     fea_source = _filter_cn_fea_for_glyphs(
         generate_fea_string_cn_only(),
         glyph_set,
@@ -386,6 +413,7 @@ def _merge_cjk_variable_font_job(job: CJKVariableMergeJob) -> Path:
         return _merge_cjk_variable_font(
             job.entry,
             job.font_config,
+            job.runtime_context,
             Path(job.base_path),
             Path(job.extra_path),
             Path(job.output_dir),
@@ -504,6 +532,7 @@ def _profile_jobs(
 def _merge_cjk_variable_font(
     entry: ResolvedCJKBuildEntry,
     font_config: ResolvedConfig,
+    runtime_context: BuildRuntimeContext,
     base_path: Path,
     extra_path: Path,
     output_dir: Path,
@@ -539,7 +568,9 @@ def _merge_cjk_variable_font(
             merged_font, cjk_added_glyphs, cjk_added_codepoints = merge_vf(
                 merged_font, extra
             )
-        _apply_cjk_variable_features(merged_font, entry, font_config)
+        _apply_cjk_variable_features(
+            merged_font, entry, font_config, runtime_context, is_italic=is_italic
+        )
         _postprocess_cjk_variable_font(merged_font, font_config, cjk_added_glyphs)
         postscript_prefix = _update_cjk_variable_names(
             merged_font, entry, font_config, locale_suffix, is_italic

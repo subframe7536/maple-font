@@ -4,7 +4,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from io import StringIO
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from fontTools.feaLib import ast as fea_ast
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
@@ -14,6 +14,9 @@ from scripts.config.base import ResolvedConfig, normalize_feature_freeze
 from scripts.feature.compiler import generate_fea_string, get_freeze_moving_rules
 from scripts.font_ops.fonttools import TTFont
 from scripts.utils.logging import logger
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,6 +94,37 @@ def _parse_feature_source(
             includeDir=feature_path.parent,
         ).parse()
     return Parser(StringIO(feature_source), glyphNames=glyph_names).parse()
+
+
+def _remap_feature_glyphs(
+    feature_file: fea_ast.FeatureFile, aliases: Mapping[str, str]
+) -> None:
+    """Resolve source glyph names without changing lookup names or labels."""
+    seen: set[int] = set()
+
+    def visit(node: object) -> None:
+        if isinstance(node, (list, tuple)):
+            for item in node:
+                visit(item)
+            return
+        if not isinstance(node, fea_ast.Element) or id(node) in seen:
+            return
+        seen.add(id(node))
+        if isinstance(node, fea_ast.GlyphName):
+            node.glyph = aliases.get(node.glyph, node.glyph)
+        elif isinstance(node, fea_ast.GlyphClass):
+            renamed = [aliases.get(name, name) for name in node.glyphs]
+            if renamed != node.glyphs:
+                node.glyphs = renamed
+                # Render expanded ranges using the actual glyph names.
+                node.original = []
+        else:
+            if isinstance(node, fea_ast.LigatureSubstStatement):
+                node.replacement = aliases.get(node.replacement, node.replacement)
+            for value in vars(node).values():
+                visit(value)
+
+    visit(feature_file)
 
 
 def _feature_blocks(
@@ -304,6 +338,7 @@ def prepare_feature_source(
     is_italic: bool,
     is_cn: bool,
     fea_path: str,
+    glyph_aliases: Mapping[str, str] | None = None,
 ) -> PreparedFeatureSource:
     """Resolve feature input, apply freeze policy, and collect outline mappings."""
     source, source_path = _feature_source(
@@ -320,7 +355,19 @@ def prepare_feature_source(
         config.enable_ligature,
     )
     try:
-        feature_file = _parse_feature_source(source, source_path, glyph_names)
+        aliases = {}
+        if glyph_aliases:
+            names = set(glyph_names)
+            aliases = {
+                alias: name
+                for alias, name in glyph_aliases.items()
+                if alias not in names and name in names
+            }
+        feature_file = _parse_feature_source(
+            source, source_path, (*glyph_names, *aliases)
+        )
+        if aliases:
+            _remap_feature_glyphs(feature_file, aliases)
         moving_rules = frozenset(get_freeze_moving_rules())
         needs_substitutions = any(
             status == "1" and tag not in moving_rules

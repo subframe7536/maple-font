@@ -1,8 +1,14 @@
 from __future__ import annotations
 
+import os
+import shlex
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from scripts.task.publish import (
     collect_release_task_archives,
@@ -123,8 +129,6 @@ class PublishTest(unittest.TestCase):
 class ReleaseTargetValidationTest(unittest.TestCase):
     @staticmethod
     def _git(cwd: Path, *args: str) -> str:
-        import subprocess
-
         return subprocess.check_output(
             ["git", *args],
             cwd=cwd,
@@ -134,9 +138,6 @@ class ReleaseTargetValidationTest(unittest.TestCase):
     def test_validate_release_target_peels_annotated_tag_and_enforces_head_match(
         self,
     ) -> None:
-        import os
-        from unittest.mock import patch
-
         from scripts.task.publish import (
             resolve_release_commit,
             validate_release_target,
@@ -219,15 +220,14 @@ class ReleaseTargetValidationTest(unittest.TestCase):
         self.assertIn("refs/tags/${tag}^{commit}", resolve_step["run"])
         self.assertIn('git checkout --detach "$sha"', resolve_step["run"])
 
-        step_runs = [s.get("run", "") for s in prepare_steps]
-        validate_idx = next(
-            i for i, run in enumerate(step_runs) if "publish validate" in run
+        self.assertLess(
+            next(
+                i
+                for i, s in enumerate(prepare_steps)
+                if s.get("name") == "Validate release tag metadata"
+            ),
+            next(i for i, s in enumerate(prepare_steps) if s.get("id") == "matrix"),
         )
-        matrix_idx = next(
-            i for i, run in enumerate(step_runs) if "publish matrix" in run
-        )
-        self.assertLess(validate_idx, matrix_idx)
-        self.assertIn("--require-head", step_runs[validate_idx])
 
         build_checkout = jobs["build-release"]["steps"][0]
         self.assertEqual(
@@ -239,13 +239,172 @@ class ReleaseTargetValidationTest(unittest.TestCase):
         self.assertEqual(create_release["needs"], ["prepare-matrix", "build-release"])
         self.assertEqual(
             create_release["steps"][0]["with"]["ref"],
+            "${{ github.workflow_sha }}",
+        )
+        checkout_step = create_release["steps"][1]
+        self.assertIn('git checkout --detach "$RELEASE_SHA"', checkout_step["run"])
+        release_step = create_release["steps"][-1]
+        self.assertEqual(
+            release_step["env"]["RELEASE_SHA"],
             "${{ needs.prepare-matrix.outputs.sha }}",
         )
-        release_step = create_release["steps"][-1]
         self.assertEqual(
             release_step["env"]["RELEASE_TAG"],
             "${{ needs.prepare-matrix.outputs.tag }}",
         )
+
+    @unittest.skipUnless(shutil.which("bash"), "requires bash")
+    def test_workflow_validates_checked_out_tag_without_publish_validate(self) -> None:
+        import yaml
+
+        workflow = yaml.safe_load(
+            Path(".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        prepare = workflow["jobs"]["prepare-matrix"]["steps"]
+        validate = next(
+            s["run"]
+            for s in prepare
+            if s.get("name") == "Validate release tag metadata"
+        )
+        version_module = Path("scripts/utils/version.py").resolve()
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            self._git(repo, "init", "-q")
+            self._git(
+                repo,
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.com",
+                "commit",
+                "--allow-empty",
+                "-qm",
+                "First release",
+            )
+            self._git(repo, "tag", "v7.9")
+            self._git(
+                repo,
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.com",
+                "commit",
+                "--allow-empty",
+                "-qm",
+                "Next release",
+            )
+            (repo / "scripts/utils").mkdir(parents=True)
+            shutil.copyfile(version_module, repo / "scripts/utils/version.py")
+            (repo / "pyproject.toml").write_text(
+                '[project]\nversion = "8.0b3"\n', encoding="utf-8"
+            )
+            # This fixture intentionally has no task.py or validate subcommand.
+            command = (
+                f'uv() {{ shift 3; {shlex.quote(sys.executable)} "$@"; }}\n{validate}'
+            )
+            for tag, valid in (
+                ("v8.0-beta.3", True),
+                ("v8.0-beta3", True),
+                ("v8.0-beta.4", False),
+            ):
+                with self.subTest(tag=tag):
+                    result = subprocess.run(
+                        ["bash", "-e", "-c", command],
+                        cwd=repo,
+                        env={**os.environ, "RELEASE_TAG": tag},
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(result.returncode == 0, valid, result.stderr)
+
+    @unittest.skipUnless(shutil.which("bash"), "requires bash")
+    def test_release_guard_uses_live_peeled_tag_and_expands_legacy_archive_glob(
+        self,
+    ) -> None:
+        guard = Path(".github/scripts/release-gh.sh").resolve()
+        with tempfile.TemporaryDirectory() as tmp:
+            remote = Path(tmp) / "origin"
+            repo = Path(tmp) / "checkout"
+            remote.mkdir()
+            self._git(remote, "init", "-q")
+            self._git(remote, "config", "user.name", "Test")
+            self._git(remote, "config", "user.email", "test@example.com")
+            self._git(remote, "commit", "--allow-empty", "-qm", "Selected release")
+            commit = self._git(remote, "rev-parse", "HEAD")
+            self._git(remote, "tag", "-a", "v8.0", "-m", "Annotated release")
+            self._git(remote, "tag", "v8.1")
+            self._git(remote, "clone", "-q", str(remote), str(repo))
+            release = repo / "release"
+            release.mkdir()
+            nested = release / "nested"
+            nested.mkdir()
+            (release / "old root.zip").touch()
+            (nested / "old nested.zip").touch()
+            gh = Path(tmp) / "gh"
+            gh.write_text(
+                '#!/usr/bin/env bash\nprintf "%s\\n" "$@"\n', encoding="utf-8"
+            )
+            gh.chmod(0o755)
+
+            def invoke(tag: str) -> subprocess.CompletedProcess[str]:
+                return subprocess.run(
+                    [
+                        "bash",
+                        str(guard),
+                        "release",
+                        "create",
+                        tag,
+                        "release/*.zip",
+                        "release/release-manifest.json",
+                        "--notes-file",
+                        "tagged notes.md",
+                        "--draft",
+                    ],
+                    cwd=repo,
+                    env={
+                        **os.environ,
+                        "RELEASE_TAG": tag,
+                        "RELEASE_SHA": commit,
+                        "RELEASE_GH": str(gh),
+                    },
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+
+            for tag in ("v8.0", "v8.1"):
+                with self.subTest(tag=tag):
+                    result = invoke(tag)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(
+                        result.stdout.splitlines(),
+                        [
+                            "release",
+                            "create",
+                            "--verify-tag",
+                            tag,
+                            "release/nested/old nested.zip",
+                            "release/old root.zip",
+                            "release/release-manifest.json",
+                            "--notes-file",
+                            "tagged notes.md",
+                            "--draft",
+                        ],
+                    )
+
+            self._git(remote, "commit", "--allow-empty", "-qm", "New commit")
+            self._git(remote, "tag", "-f", "-a", "v8.0", "-m", "Moved tag")
+            self._git(remote, "tag", "-d", "v8.1")
+            for tag in ("v8.0", "v8.1"):
+                with self.subTest(tag=tag):
+                    self.assertEqual(
+                        self._git(repo, "rev-parse", f"{tag}^{{commit}}"), commit
+                    )
+                    result = invoke(tag)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("no longer points to build commit", result.stderr)
+                    self.assertEqual(result.stdout, "")
 
 
 if __name__ == "__main__":

@@ -16,6 +16,7 @@ from scripts.pipeline.cache.inputs import (
 )
 from scripts.pipeline.cache.manifest import stage_identity
 from scripts.pipeline.nerd_fonts import should_use_font_patcher
+from scripts.utils.downloads import cached_download_path
 
 if TYPE_CHECKING:
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
@@ -147,7 +148,16 @@ def cjk_base_identity(
         inputs["entry"] = {"locale_name": config.locale_name}
     else:
         source = Path(config.source.path)
-        inputs["source"] = tree_times(source) if source.is_dir() else file_time(source)
+        download = config.source.download
+        if download is not None:
+            cached = cached_download_path(
+                source, download.url, download.path_in_archive, download.sha256
+            )
+            inputs["source"] = file_time(cached) if cached else None
+        else:
+            inputs["source"] = (
+                tree_times(source) if source.is_dir() else file_time(source)
+            )
         inputs["source_transforms"] = module_times(
             (
                 "cjk/builder/runner.py",

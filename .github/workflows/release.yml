@@ -46,8 +46,8 @@ jobs:
             echo "Error: No release tag found." >&2
             exit 1
           fi
-          if [[ "$tag" != v* ]]; then
-            echo "Error: Release tag must start with 'v': $tag" >&2
+          if [[ "$tag" != v* ]] || ! git check-ref-format "refs/tags/$tag"; then
+            echo "Error: Invalid release tag: $tag" >&2
             exit 1
           fi
           if ! sha="$(git rev-parse --verify --quiet "refs/tags/${tag}^{commit}")"; then
@@ -66,11 +66,23 @@ jobs:
       - name: Validate release tag metadata
         env:
           RELEASE_TAG: ${{ steps.resolve.outputs.tag }}
-        run: uv run task.py publish validate --tag "$RELEASE_TAG" --require-head
+        run: |
+          # Older tags support matrix/build/release but lack the validate command.
+          uv run --no-sync python - <<'PY'
+          import os
+          from scripts.utils.version import parse_version_tag, version_tag
+
+          tag = os.environ["RELEASE_TAG"]
+          expected = version_tag()
+          if parse_version_tag(tag) != parse_version_tag(expected):
+              raise SystemExit(f"Release tag {tag} does not match the project version tag {expected}")
+          PY
+          git describe --tags --match 'v*' --abbrev=0 'HEAD^'
       - id: matrix
         name: Generate release task matrix
         run: |
-          echo "matrix=$(uv run task.py publish matrix)" >> "$GITHUB_OUTPUT"
+          matrix="$(uv run task.py publish matrix)"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   build-release:
     needs: prepare-matrix
@@ -108,8 +120,16 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ needs.prepare-matrix.outputs.sha }}
+          ref: ${{ github.workflow_sha }}
           fetch-depth: 0
+      - name: Check out release sources
+        env:
+          RELEASE_SHA: ${{ needs.prepare-matrix.outputs.sha }}
+        run: |
+          # Retain the workflow's release guard before switching to the selected tag.
+          mkdir -p "$RUNNER_TEMP/maple-release-bin"
+          install -m 755 .github/scripts/release-gh.sh "$RUNNER_TEMP/maple-release-bin/gh"
+          git checkout --detach "$RELEASE_SHA"
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
           enable-cache: true
@@ -122,7 +142,10 @@ jobs:
           path: release
           merge-multiple: true
       - name: Release artifacts
-        run: uv run task.py publish release --tag "$RELEASE_TAG"
+        run: |
+          RELEASE_GH="$(command -v gh)" PATH="$RUNNER_TEMP/maple-release-bin:$PATH" \
+            uv run task.py publish release --tag "$RELEASE_TAG"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ needs.prepare-matrix.outputs.tag }}
+          RELEASE_SHA: ${{ needs.prepare-matrix.outputs.sha }}
