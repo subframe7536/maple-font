@@ -59,12 +59,17 @@ def make_runtime_context(tmp_path: Path) -> BuildRuntimeContext:
     )
 
 
-def write_test_font(path: Path) -> None:
+def write_test_font(
+    path: Path,
+    *,
+    glyph_order: tuple[str, ...] = (".notdef",),
+    cmap: dict[int, str] | None = None,
+) -> None:
     builder = FontBuilder(1000, isTTF=True)
-    builder.setupGlyphOrder([".notdef"])
-    builder.setupCharacterMap({})
-    builder.setupGlyf({".notdef": TTGlyphPen(None).glyph()})
-    builder.setupHorizontalMetrics({".notdef": (600, 0)})
+    builder.setupGlyphOrder(list(glyph_order))
+    builder.setupCharacterMap(cmap or {})
+    builder.setupGlyf(dict.fromkeys(glyph_order, TTGlyphPen(None).glyph()))
+    builder.setupHorizontalMetrics(dict.fromkeys(glyph_order, (600, 0)))
     builder.setupHorizontalHeader(ascent=800, descent=-200)
     builder.setupNameTable(
         {

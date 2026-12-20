@@ -172,23 +172,24 @@ ccmp_jp = ast.Lookup(
     ],
 )
 
-__ccmp = [
-    ast.cls_states(
-        comb_top_acc,
-        comb_non_top_acc,
-        marks_comb,
-        marks_comb_case,
-    ),
-    ccmp_other,
-    ccmp_latn,
-    ast.script("latn"),
-    ccmp_other.use(),
-    ast.script("cyrl"),
-    ccmp_other.use(),
-]
-
 
 def get_ccmp_feature(cn: bool, cn_only: bool = False):
-    content = (ccmp_jp if cn_only else [__ccmp, ccmp_jp]) if cn else __ccmp
+    if cn and cn_only:
+        return ast.Feature("ccmp", ccmp_jp, "7.0")
 
-    return ast.Feature("ccmp", content, "7.0")
+    return ast.Feature(
+        "ccmp",
+        [
+            ast.cls_states(comb_top_acc, comb_non_top_acc, marks_comb, marks_comb_case),
+            ccmp_other,
+            ccmp_latn,
+            # Register kana composition with the default language systems before
+            # any script statement restricts the following lookups.
+            ccmp_jp if cn else None,
+            ast.script("latn"),
+            ccmp_other.use(),
+            ast.script("cyrl"),
+            ccmp_other.use(),
+        ],
+        "7.0",
+    )

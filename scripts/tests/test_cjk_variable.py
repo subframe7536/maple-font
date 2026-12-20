@@ -537,6 +537,87 @@ class CJKVariableFeatureShapingTest(unittest.TestCase):
             font.save(out_path)
         return out_path
 
+    def test_kana_composition_in_generated_and_file_based_cjk_fonts(self) -> None:
+        from itertools import product
+
+        from fontTools.fontBuilder import FontBuilder
+
+        from scripts.cjk.static import postprocess_cjk_extended_static_font
+        from scripts.config.base import ResolvedConfig
+        from scripts.feature.apply import apply_binary_features
+        from scripts.font_ops.fonttools import TTFont
+        from scripts.pipeline.cjk.variable import _apply_cjk_variable_features
+        from scripts.tests.pipeline_fixtures import (
+            make_builtin_entry,
+            make_runtime_context,
+            write_test_font,
+        )
+
+        samples = {"か゚": "uni304B309A", "あ゙": "uni30423099", "カ゚": "uni30AB309A"}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            context = make_runtime_context(root)
+            Path(context.output_dir).mkdir()
+            entry = make_builtin_entry()
+            with TTFont(entry.build_config.feature_font_path) as cjk:
+                cjk_names = set(cjk.getGlyphOrder())
+                cmap = cjk.getBestCmap()
+                assert cmap is not None
+            for style in ("Regular", "Italic"):
+                italic = style == "Italic"
+                contents = (
+                    Path(context.src_dir)
+                    / f"MapleMono-{style}.ufo/glyphs/contents.plist"
+                )
+                with contents.open("rb") as stream:
+                    latin_names = set(plistlib.load(stream))
+                # Compile the complete feature files with the real glyph inventory,
+                # without rebuilding outlines for a shaping test.
+                order = (".notdef", *sorted((latin_names | cjk_names) - {".notdef"}))
+                fixture = root / "fixture.ttf"
+                write_test_font(fixture, glyph_order=order, cmap=cmap)
+                for variable, from_file in product((False, True), repeat=2):
+                    with (
+                        self.subTest(style=style, variable=variable, file=from_file),
+                        TTFont(fixture) as font,
+                    ):
+                        config = ResolvedConfig()
+                        config.behavior.apply_fea_file = from_file
+                        if variable:
+                            builder = FontBuilder(font=font)
+                            builder.setupFvar([("wght", 100, 400, 800, "Weight")], [])
+                            builder.setupGvar({})
+                            apply_binary_features(
+                                config,
+                                font,
+                                root,
+                                is_italic=italic,
+                                is_cn=False,
+                                fea_path=context.feature_file_path(italic),
+                            )
+                            _apply_cjk_variable_features(
+                                font, entry, config, context, is_italic=italic
+                            )
+                        else:
+                            postprocess_cjk_extended_static_font(
+                                font, entry, config, context, style
+                            )
+                        output = root / "kana.ttf"
+                        targets = {
+                            text: font.getGlyphID(name)
+                            for text, name in samples.items()
+                        }
+                        font.save(output)
+                        # Italic static outputs may omit glyph names (post format 3).
+                        with TTFont(output) as saved:
+                            for text, glyph_id in targets.items():
+                                self.assertEqual(
+                                    self._shape_glyph_names(
+                                        output, text, language="ja"
+                                    ),
+                                    [saved.getGlyphName(glyph_id)],
+                                )
+
     def test_plain_cjk_metrics_are_kept_alongside_proportional_nf_profiles(
         self,
     ) -> None:
