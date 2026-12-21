@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 import json
+import os
+import shlex
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -29,6 +33,7 @@ from scripts.pipeline.nerd_fonts import (
     should_use_font_patcher,
 )
 from scripts.tests.cjk_font_fixtures import build_test_font
+from scripts.tests.workflow_fixtures import require_bash
 from scripts.utils.errors import BuildDependencyError
 
 
@@ -969,25 +974,68 @@ class NerdFontDependencyTest(unittest.TestCase):
                         )
                     )
 
-    def test_custom_workflow_uses_single_argv_and_effective_font_patcher_check(
+    def test_custom_workflow_preserves_archives_and_explicit_format_selection(
         self,
     ) -> None:
         import yaml
 
+        bash = require_bash()
         workflow = yaml.safe_load(
             Path(".github/workflows/custom.yml").read_text(encoding="utf-8")
         )
         steps = workflow["jobs"]["custom-build"]["steps"]
         install_step = next(s for s in steps if s.get("name") == "Install dependencies")
         build_step = next(s for s in steps if s.get("id") == "build")
-
-        install_run = install_step["run"]
-        self.assertIn("BUILD_ARGS=$build_args", install_run)
-        self.assertIn("needs_font_patcher_for_args", install_run)
-        self.assertIn("$build_args", install_run)
-        self.assertNotIn("jq -e", install_run)
-        self.assertNotIn('== *"--font-patcher"*', install_run)
-        self.assertIn("python build.py $BUILD_ARGS", build_step["run"])
+        python = shlex.quote(sys.executable)
+        default_formats = ["variable", "ttf", "ttf-autohint", "otf", "woff2"]
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {
+                **os.environ,
+                "RUNNER_TEMP": tmp,
+                "INCLUDE_CN": "false",
+                "NORMAL": "false",
+                "NO_LIGA": "false",
+                "WIDTH": "default",
+                "NERD_FONT": "default",
+                "FEATURES": "cv01, cv02",
+                "GITHUB_ACTIONS": "1",
+            }
+            for extra, no_hinted, formats, use_nf in (
+                ("", "false", default_formats, True),
+                ("", "true", default_formats, True),
+                ("--format woff2", "false", ["woff2"], True),
+                ("--format=variable", "false", ["variable"], True),
+                ("--ttf-only", "false", ["ttf"], True),
+                ("--googlefonts", "true", ["variable", "ttf", "otf"], False),
+            ):
+                with self.subTest(extra=extra, no_hinted=no_hinted):
+                    result = subprocess.run(
+                        [
+                            bash,
+                            "-e",
+                            "-c",
+                            "pip() { :; }; sudo() { return 1; }\n"
+                            f'python() {{ {python} "$@"; }}\n'
+                            + install_step["run"]
+                            + f'\npython() {{ {python} "$@" --dry; }}\n'
+                            + build_step["run"],
+                        ],
+                        env={
+                            **env,
+                            "EXTRA_BUILD_ARGS": extra,
+                            "NO_HINTED": no_hinted,
+                        },
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    config = json.loads(result.stdout)
+                    self.assertTrue(config["behavior"]["archive"])
+                    self.assertEqual(config["behavior"]["formats"], formats)
+                    self.assertEqual(config["nerd_font"]["enable"], use_nf)
+                    self.assertEqual(config["feature"]["hinted"], no_hinted == "false")
+                    self.assertEqual(config["feature"]["feat"], ["cv01", "cv02"])
 
     def test_resolver_rejects_narrowed_width_exceeding_build_cjk_width(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import plistlib
 from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -174,18 +173,10 @@ def merge_cached_cjk_static_font_job(job: CJKStaticMergeJob) -> Path:
         job.entry.display_name,
         job.style_compact,
     )
-    style = "Italic" if "Italic" in job.style_compact else "Regular"
-    lib = Path(job.runtime_context.src_dir) / f"MapleMono-{style}.ufo" / "lib.plist"
-    names = {}
-    if lib.is_file():
-        with lib.open("rb") as stream:
-            production = plistlib.load(stream).get("public.postscriptNames", {})
-        names = {value: key for key, value in production.items()}
     static_font = merge_ttfonts(
         base_font_path=job.core_path,
         extra_font_path=job.cjk_base_path,
         remove_extra_overlaps=True,
-        base_names=names,
     )
     return _save_cjk_static_font(static_font, job)
 

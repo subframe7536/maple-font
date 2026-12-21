@@ -70,7 +70,7 @@ def run(args: argparse.Namespace) -> None:
     if args.preset:
         for preset_id in args.preset:
             config = build_preset_config(preset_id)
-            config = apply_cli_overrides(config, args)
+            config = apply_cli_overrides(config, args, github_mirror=github_mirror)
             config = apply_unicode_override(config, args.unicodes)
             build_cjk_fonts(
                 config,
@@ -81,7 +81,9 @@ def run(args: argparse.Namespace) -> None:
         return
 
     config = (
-        apply_cli_overrides(config_from_json(args.config), args)
+        apply_cli_overrides(
+            config_from_json(args.config), args, github_mirror=github_mirror
+        )
         if args.config
         else config_from_cli(args)
     )

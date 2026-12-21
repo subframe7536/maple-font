@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import shutil
 from dataclasses import dataclass
 from os import cpu_count
@@ -25,6 +24,7 @@ from scripts.cjk.source import (
     get_allowed_codepoints,
     prepare_source_masters,
     prepare_source_subset,
+    resolve_source_font,
 )
 from scripts.cjk.variable import (
     get_cmap_codepoints,
@@ -33,10 +33,8 @@ from scripts.cjk.variable import (
     weight_axis,
 )
 from scripts.font_ops.fonttools import TTFont, load_font, save_font_atomic
-from scripts.utils.downloads import resolve_cached_download
 from scripts.utils.errors import CJKSourceUnavailable
-from scripts.utils.files import archive, write_json
-from scripts.utils.hashing import hash_file, hash_json
+from scripts.utils.files import archive
 from scripts.utils.logging import logger, set_log_task
 from scripts.utils.process import SynchronousExecutor, create_process_executor
 
@@ -81,110 +79,17 @@ class CJKBuilder:
         self.regular_output = config.output.dir / config.output.regular_variable
         self.italic_output = config.output.dir / config.output.italic_variable
 
-    def _resolve_source(self) -> None:
+    def _resolve_source(self) -> Path:
         source = self.config.source
-        path = Path(source.path)
-        download = source.download
-        marker = path.with_name(f".{path.name}.origin")
-        origin = (
-            hash_json([download.url, download.path_in_archive]) if download else None
-        )
+        axes = {axis for location in source.masters.values() for axis in location}
+        return resolve_source_font(source, self.github_mirror, required_axes=axes)
 
-        def validate(candidate: Path) -> None:
-            font = TTFont(candidate, lazy=True)
-            try:
-                if "fvar" not in font:
-                    raise ValueError(f"Source font must be variable: {candidate}")
-                available = {axis.axisTag for axis in font["fvar"].axes}
-                required = {
-                    axis for location in source.masters.values() for axis in location
-                }
-                if not required.issubset(available):
-                    raise ValueError(
-                        f"Missing CJK source axes: {sorted(required - available)}"
-                    )
-                detect_outline_format(font, candidate)
-            finally:
-                font.close()
-
-        expected_sha256 = (
-            download.sha256.lower() if download and download.sha256 else None
-        )
-        # Adopt a legacy local file once, without claiming it was downloaded.
-        # Subsequent reuse requires both the configured origin and file digest.
-        recorded = (
-            marker.read_text(encoding="utf-8", errors="replace")
-            if download and marker.is_file()
-            else None
-        )
-        legacy = recorded is None or recorded == origin
-        local_digest = hash_file(path) if download and path.is_file() else None
-        matches = False
-        if path.is_file() and download and recorded and not legacy:
-            try:
-                data = json.loads(recorded)
-            except ValueError:
-                data = None
-            matches = (
-                isinstance(data, dict)
-                and data.get("origin") == origin
-                and data.get("sha256") == local_digest
-            )
-        sha256_ok = expected_sha256 is None or local_digest == expected_sha256
-
-        if path.is_file() and (not download or ((legacy or matches) and sha256_ok)):
-            try:
-                validate(path)
-            except Exception:
-                if not download:
-                    raise
-                logger.warning("Refreshing invalid CJK source: %s", path)
-            else:
-                if origin and legacy:
-                    try:
-                        write_json(
-                            marker,
-                            {
-                                "origin": origin,
-                                "sha256": local_digest,
-                                "adopted": True,
-                            },
-                            atomic=True,
-                        )
-                    except OSError as error:
-                        logger.warning("Cannot record CJK source origin: %s", error)
-                return
-        if not download or not origin:
-            raise FileNotFoundError(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with TemporaryDirectory(dir=path.parent) as tmp:
-            staged = Path(tmp) / path.name
-            resolve_cached_download(
-                "CJK source font",
-                staged,
-                download.url,
-                self.github_mirror,
-                path_in_archive=download.path_in_archive,
-            )
-            actual_sha256 = hash_file(staged)
-            if expected_sha256 is not None and actual_sha256 != expected_sha256:
-                raise ValueError(
-                    f"CJK source SHA-256 mismatch: expected {expected_sha256}, "
-                    f"got {actual_sha256}"
-                )
-            validate(staged)
-            write_json(
-                Path(tmp) / marker.name,
-                {"origin": origin, "sha256": actual_sha256, "adopted": False},
-            )
-            install_files(Path(tmp), [path, marker])
-
-    def build(self, vf_only: bool = False, *, publish: bool = True) -> None:
+    def build(self, vf_only: bool = False, *, publish: bool = True) -> Path:
         task = self.config.locale_name.lower()
         set_log_task(task)
         logger.debug("Build CJK fonts")
         try:
-            self._resolve_source()
+            source_path = self._resolve_source()
         except FileNotFoundError as error:
             raise CJKSourceUnavailable(str(error)) from error
         if self.process_pool is None:
@@ -193,7 +98,7 @@ class CJKBuilder:
             )
         try:
             self.config.output.dir.mkdir(parents=True, exist_ok=True)
-            regular_font, source_state = self._build_regular_variable_font()
+            regular_font, source_state = self._build_regular_variable_font(source_path)
             try:
                 italic_font = self._build_italic_variable_font(source_state)
                 try:
@@ -208,7 +113,7 @@ class CJKBuilder:
 
             if vf_only:
                 logger.debug("Skip CJK static font generation because --vf-only is set")
-                return
+                return source_path
 
             logger.info(f"Instantiate {self.config.locale_name} static fonts")
             static_dir = build_static_fonts(
@@ -217,6 +122,7 @@ class CJKBuilder:
             if publish:
                 self._write_static_artifacts(static_dir)
             logger.debug("CJK build complete")
+            return source_path
         finally:
             shutil.rmtree(self.config.temp_dir, ignore_errors=True)
             if self._owns_process_pool and self.process_pool is not None:
@@ -231,19 +137,18 @@ class CJKBuilder:
     def _prepare_source_build_state(
         self,
         feature_font: TTFont,
+        source_path: Path,
     ) -> tuple[SourceBuildState, set[str]]:
         base_codepoints = get_cmap_codepoints(feature_font)
         protected_glyphs = set(get_unicode_cmap(feature_font).values())
 
-        source_font = TTFont(self.config.source.path, lazy=True)
+        source_font = TTFont(source_path, lazy=True)
         try:
             if "fvar" not in source_font:
-                raise ValueError(
-                    f"Source font must be variable: {self.config.source.path}"
-                )
+                raise ValueError(f"Source font must be variable: {source_path}")
             outline_format = detect_outline_format(
                 source_font,
-                self.config.source.path,
+                source_path,
             )
             source_codepoints = get_cmap_codepoints(source_font)
             keep_codepoints = get_allowed_codepoints(source_font, self.config)
@@ -260,12 +165,12 @@ class CJKBuilder:
         )
         logger.debug(
             "Subset CJK source font: source=%s, selected_unicodes=%s, output=%s",
-            self.config.source.path,
+            source_path,
             len(keep_codepoints),
             subset_path,
         )
         removed = prepare_source_subset(
-            self.config.source.path,
+            source_path,
             keep_codepoints,
             base_codepoints,
             self.config,
@@ -298,12 +203,14 @@ class CJKBuilder:
             protected_glyphs,
         )
 
-    def _build_regular_variable_font(self) -> tuple[TTFont, SourceBuildState]:
+    def _build_regular_variable_font(
+        self, source_path: Path
+    ) -> tuple[TTFont, SourceBuildState]:
         logger.info("Build regular CJK variable font")
         feature_font = load_feature_variable_font(self.config.feature_font_path)
         try:
             source_state, protected_glyphs = self._prepare_source_build_state(
-                feature_font
+                feature_font, source_path
             )
             stats = self._merge_master_paths(feature_font, source_state.master_paths)
             self._log_build_stats("Regular", stats)

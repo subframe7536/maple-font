@@ -45,7 +45,7 @@
       "properties": {
         "path": {
           "$ref": "#/$defs/path",
-          "description": "Local cache path for the input CJK variable font. The font must contain fvar and exactly one of glyf or CFF2."
+          "description": "Local input path when download is omitted; otherwise the location alongside which the managed cache is kept. The font must contain fvar and exactly one of glyf or CFF2."
         },
         "download": {
           "type": "object",
@@ -56,7 +56,7 @@
               "type": "string",
               "format": "uri",
               "minLength": 1,
-              "description": "URL used to populate source.path when the local file does not exist. GitHub URLs use the configured mirror."
+              "description": "URL for the managed source. A local file at source.path is reused only when its bytes match the configured SHA-256. GitHub URLs use the configured mirror."
             },
             "sha256": {
               "type": "string",

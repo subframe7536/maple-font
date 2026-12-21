@@ -11,7 +11,7 @@ from scripts.config.base import ResolvedConfig
 from scripts.pipeline.cache.identity import compilation_identity
 from scripts.pipeline.cache.instances import InstanceCache
 from scripts.pipeline.orchestrator import MapleBuildPipeline
-from scripts.tests.pipeline_fixtures import make_runtime_context
+from scripts.tests.pipeline_fixtures import make_runtime_context, write_test_font
 
 
 def _make_config(*, debug: bool = False, cleanup: bool = False) -> ResolvedConfig:
@@ -193,6 +193,71 @@ class RawCacheAndCleanupTest(unittest.TestCase):
                     if Path(call.args[0]).parent == cache_dir / "raw-ttf"
                 ]
                 self.assertEqual(len(restored), 4)
+
+    def test_mixed_cache_prunes_requested_ttf_after_otf_succeeds(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = _make_config()
+            config.behavior.formats = ["ttf"]
+            config.behavior.least_styles = False
+            config.metrics.pool_size = 1
+            ctx = make_runtime_context(root)
+            warm = MapleBuildPipeline(config, ctx)
+            original = warm.session.base_paths("ttf")
+            for path in original:
+                write_test_font(path)
+            warm.cache.mark_stage_rebuilt("ttf", original)
+            warm.write_build_record()
+            self.assertEqual(len(original), 16)
+
+            config.behavior.formats = ["ttf", "otf"]
+            config.behavior.least_styles = True
+            counts: list[int] = []
+
+            def prepare(_session, execution, _executor, temp_path):
+                self.assertEqual(execution.base_formats, ("otf",))
+                self.assertIn("ttf", execution.reused)
+                counts.append(len(list(Path(ctx.output_ttf).glob("*.ttf"))))
+                raw = temp_path / "otf"
+                raw.mkdir(parents=True)
+                for path in MapleBuildPipeline(config, ctx).session.base_paths("otf"):
+                    (raw / path.name).touch()
+                return SimpleNamespace(raw_otf_dir=raw)
+
+            def postprocess(job):
+                output = Path(job.output_dir) / Path(job.input_path).name
+                write_test_font(output)
+                return output
+
+            with (
+                patch(
+                    "scripts.pipeline.stages.base._prepare_raw_fonts",
+                    side_effect=RuntimeError("OTF failed"),
+                ),
+                self.assertRaisesRegex(RuntimeError, "OTF failed"),
+            ):
+                MapleBuildPipeline(config, ctx).build()
+            self.assertEqual(set(Path(ctx.output_ttf).glob("*.ttf")), set(original))
+
+            with (
+                patch(
+                    "scripts.pipeline.stages.base._prepare_raw_fonts",
+                    side_effect=prepare,
+                ),
+                patch(
+                    "scripts.pipeline.stages.base.postprocess_static_font_job",
+                    side_effect=postprocess,
+                ),
+            ):
+                warm_subset = MapleBuildPipeline(config, ctx)
+                warm_subset.build()
+            self.assertEqual(counts, [16])
+            self.assertEqual(len(warm_subset.session.base_paths("otf")), 4)
+            for stage, directory in (("ttf", ctx.output_ttf), ("otf", ctx.output_otf)):
+                self.assertEqual(
+                    set(Path(directory).iterdir()),
+                    set(warm_subset.session.base_paths(stage)),
+                )
 
     def test_cleanup_flag_removes_intermediate_cache_dir(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

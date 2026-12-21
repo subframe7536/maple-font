@@ -109,10 +109,6 @@ feature ccmp {
     sub circumflexcomb tildecomb by circumflexcomb_tildecomb;
     sub circumflexcomb.case tildecomb.case by circumflexcomb_tildecomb.case;
   } ccmp_latn;
-  script latn;
-  lookup ccmp_other;
-  script cyrl;
-  lookup ccmp_other;
 
   lookup ccmp_jp {
     sub uni3042 uni3099 by uni30423099;
@@ -139,6 +135,10 @@ feature ccmp {
     sub uni30C8 uni309A by uni30C8309A;
     sub uni30F3 uni3099 by uni30F33099;
   } ccmp_jp;
+  script latn;
+  lookup ccmp_other;
+  script cyrl;
+  lookup ccmp_other;
 
 } ccmp;
 
@@ -2909,6 +2909,7 @@ feature cv95 {
   sub uni2790 by uni2790.full;
   sub uni2791 by uni2791.full;
   sub uni2792 by uni2792.full;
+  sub uni2793 by uni2793.full;
   sub uni3248 by uni3248.full;
   sub uni3249 by uni3249.full;
   sub uni324A by uni324A.full;

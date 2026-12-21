@@ -12,13 +12,18 @@ from scripts.cjk.paths import (
     temp_dir_from_locale,
     validate_locale_name,
 )
+from scripts.cjk.source import resolve_source_font
+from scripts.utils.downloads import GITHUB_HOST
 
 if TYPE_CHECKING:
     import argparse
 
 
 def apply_cli_overrides(
-    config: CJKBuildConfig, args: argparse.Namespace
+    config: CJKBuildConfig,
+    args: argparse.Namespace,
+    *,
+    github_mirror: str = GITHUB_HOST,
 ) -> CJKBuildConfig:
     """Apply direct CLI overrides on top of a JSON or default config."""
     source_override = resolve_cli_path(getattr(args, "source", None))
@@ -28,9 +33,12 @@ def apply_cli_overrides(
         getattr(args, name, None) is not None
         for name in ("wght_min", "wght_regular", "wght_max")
     )
+    axis_source = source_path
+    if has_master_override and source_override is None and config.source.download:
+        axis_source = resolve_source_font(config.source, github_mirror)
     masters = (
         build_master_locations(
-            source_path,
+            axis_source,
             fixed_axes,
             getattr(args, "wght_min", None),
             getattr(args, "wght_regular", None),

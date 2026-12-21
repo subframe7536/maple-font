@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import plistlib
 import tempfile
 import unittest
 from copy import deepcopy
@@ -106,7 +107,6 @@ class PipelineCJKOutputsTest(unittest.TestCase):
                 base_font_path="core.ttf",
                 extra_font_path="cjk-base.ttf",
                 remove_extra_overlaps=True,
-                base_names=unittest.mock.ANY,
             )
             font.close.assert_called_once()
 
@@ -151,7 +151,16 @@ class PipelineCJKOutputsTest(unittest.TestCase):
             runtime_context.src_dir = tmp
             feature_path = Path(runtime_context.feature_file_path(False, True))
             feature_path.parent.mkdir()
-            feature_path.write_text("languagesystem DFLT dflt;\n", encoding="utf-8")
+            lib = root / "MapleMono-Regular.ufo" / "lib.plist"
+            lib.parent.mkdir()
+            lib.write_bytes(
+                plistlib.dumps(
+                    {"public.postscriptNames": {"box-dev": "box", "cjk-dev": "cjk"}}
+                )
+            )
+            feature_path.write_text(
+                "feature liga { sub box-dev by cjk; } liga;\n", encoding="utf-8"
+            )
             entry = make_custom_entry("CN")
             merge_cached_cjk_static_font_job(
                 CJKStaticMergeJob(
@@ -170,6 +179,8 @@ class PipelineCJKOutputsTest(unittest.TestCase):
                 self.assertEqual(len(output.getGlyphOrder()), 3)
                 cmap = output.getBestCmap() or {}
                 self.assertEqual(set(cmap), {0x41, 0x4E00})
+                lookup = output["GSUB"].table.LookupList.Lookup[0]
+                self.assertEqual(lookup.SubTable[0].mapping, {cmap[0x41]: cmap[0x4E00]})
                 glyphs = output.table("glyf")
                 self.assertEqual(glyphs[cmap[0x41]].program.getBytecode(), instructions)
                 self.assertFalse(glyphs[cmap[0x4E00]].program.getBytecode())

@@ -228,13 +228,19 @@ def publish(write: bool, tag: str | None = None, dry: bool = not is_ci()):
 
     template_path = Path(".github/release_template.md")
     title = " ".join(part.capitalize() for part in tag.split("-"))
+    archive_args = (
+        ["release/*.zip"]
+        if dry
+        else sorted(path.as_posix() for path in RELEASE_ASSET_DIR.rglob("*.zip"))
+    )
     cmd = [
         "gh",
         "release",
         "create",
         tag,
-        "release/*.zip",
+        *archive_args,
         "release/release-manifest.json",
+        "--verify-tag",
         "--notes-file",
         template_path.as_posix(),
         "-t",

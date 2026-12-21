@@ -385,6 +385,7 @@ def postprocess_cjk_extended_static_font(
         is_italic=is_italic,
         is_cn=True,
         fea_path=runtime_context.feature_file_path(is_italic, True),
+        glyph_aliases=runtime_context.glyph_aliases(is_italic),
         outline_tags=frozenset(),
     )
     expected_custom_widths = resolve_narrowed_glyph_widths(

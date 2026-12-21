@@ -1,14 +1,19 @@
 from __future__ import annotations
 
+import argparse
 import os
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
+from threading import Barrier, Event
+from typing import Literal
 from unittest.mock import patch
 from zipfile import ZipFile
 
 from fontTools.ttLib import TTLibError
+from fontTools.ttLib.tables._f_v_a_r import NamedInstance
 
 from scripts.cjk.assets import install_files, static_base_dir
 from scripts.cjk.builder import CJKBuilder
@@ -18,16 +23,26 @@ from scripts.cjk.cache import (
     write_static_hash,
     write_variable_hash,
 )
+from scripts.cjk.cli import apply_cli_overrides
 from scripts.cjk.config import CJKDownloadConfig
 from scripts.cjk.instances import StaticFontCache
 from scripts.cjk.resolver import CJKBaseResolver
+from scripts.pipeline.cache.manifest import read_cache_record
 from scripts.pipeline.orchestrator import MapleBuildPipeline
-from scripts.tests.pipeline_fixtures import make_font_config, make_runtime_context
+from scripts.tests.cjk_font_fixtures import build_test_font
+from scripts.tests.pipeline_fixtures import (
+    make_font_config,
+    make_runtime_context,
+    write_cjk_profile_outputs,
+)
 from scripts.tests.test_build_resolver import (
     make_entry,
     write_real_variable_fonts,
     write_static_fonts,
 )
+from scripts.utils.errors import DownloadError
+from scripts.utils.hashing import hash_file
+from scripts.utils.process import SynchronousExecutor
 
 
 class CJKResolutionTest(unittest.TestCase):
@@ -205,57 +220,215 @@ class CJKResolutionTest(unittest.TestCase):
         italic.replace(regular)
         self.assertIsNot(first, StaticFontCache.get(str(regular)))
 
-    def test_source_marker_detects_valid_replacement_and_reuses_download(self) -> None:
-        source = replace(
-            self.config.source,
-            download=CJKDownloadConfig("https://example.org/font.ttf"),
-        )
-        builder = CJKBuilder(replace(self.config, source=source), self.font)
-        regular, _ = write_real_variable_fonts(self.config)
-        content = regular.read_bytes()
-        path = Path(source.path)
-        path.write_bytes(content)
-        with patch(
-            "scripts.cjk.builder.runner.resolve_cached_download",
-            side_effect=lambda _, staged, *_args, **_kwargs: staged.write_bytes(
-                content
-            ),
-        ) as fetch:
-            builder._resolve_source()
-            builder._resolve_source()
-            fetch.assert_not_called()
-            path.write_bytes(content + b"changed")
-            builder._resolve_source()
-            builder._resolve_source()
-            fetch.assert_called_once()
-            self.assertEqual(path.read_bytes(), content)
+    def test_managed_sources_keep_distinct_bytes_for_concurrent_builds(self) -> None:
+        regular, italic = write_real_variable_fonts(self.config)
+        source = self.config.source
+        source.path.write_bytes(regular.read_bytes() + b"unmarked")
+        urls = ["https://example.org/a.ttf", "https://example.org/b.ttf"]
+        fonts = {urls[0]: regular.read_bytes(), urls[1]: italic.read_bytes() + b"other"}
+        rendezvous = Barrier(2)
 
-    def test_invalid_download_preserves_previous_source(self) -> None:
+        def fetch(url, staged, _mirror):
+            staged.write_bytes(fonts[url])
+            rendezvous.wait(timeout=10)
+
+        builders = [
+            CJKBuilder(
+                replace(
+                    self.config, source=replace(source, download=CJKDownloadConfig(url))
+                ),
+                self.font,
+            )
+            for url in urls
+        ]
+        with patch(
+            "scripts.utils.downloads.download_file", side_effect=fetch
+        ) as download:
+            with ThreadPoolExecutor(2) as pool:
+                paths = list(
+                    pool.map(lambda builder: builder._resolve_source(), builders)
+                )
+            for builder, path, url in zip(builders, paths, urls, strict=True):
+                self.assertEqual(builder._resolve_source(), path)
+                self.assertEqual(path.read_bytes(), fonts[url])
+            self.assertEqual(download.call_count, 2)
+        self.assertNotEqual(paths[0], paths[1])
+        self.assertEqual(source.path.read_bytes(), regular.read_bytes() + b"unmarked")
+
+    def test_cjk_records_use_the_download_consumed_by_the_builder(self) -> None:
+        for mode in ("static", "variable"):
+            with self.subTest(mode=mode):
+                self._assert_cjk_records_use_download(mode)
+
+    def _assert_cjk_records_use_download(
+        self, mode: Literal["static", "variable"]
+    ) -> None:
+        root = self.root / mode
+        entry = make_entry(root, locale_name="HK", preset_id=None)
+        config = entry.build_config
+        feature = root / "feature.ttf"
+        source_a = root / "a.ttf"
+        source_b = root / "b.ttf"
+        with build_test_font(
+            feature, cmap={0x0041: "box"}, variable=True
+        ) as feature_font:
+            instance = NamedInstance()
+            instance.subfamilyNameID = 2
+            instance.coordinates = {"wght": 400}
+            feature_font["fvar"].instances = [instance]
+            feature_font.save(feature)
+        build_test_font(source_a, cjk_width=420, variable=True).close()
+        build_test_font(source_b, cjk_width=550, variable=True).close()
+        entry.build_config = config = replace(
+            config,
+            source=replace(
+                config.source,
+                download=CJKDownloadConfig("https://example.org/mutable.ttf"),
+            ),
+            feature_font_path=feature,
+            temp_dir=root / "temp",
+        )
+        font = make_font_config()
+        font.behavior.cache = True
+        font.behavior.cjk_output_format = mode
+        font.cjk.entries = [entry]
+        runtime = make_runtime_context(root)
+        pipeline = MapleBuildPipeline(font, runtime)
+        resolver = CJKBaseResolver(
+            runtime, font, SynchronousExecutor(), cache=pipeline.cache
+        )
+        stage = f"hk-{mode}"
+        concurrent_fetches = Barrier(2)
+        publish_second = Event()
+
+        def fetch(_url, path, mirror):
+            first = mirror == runtime.effective_github_mirror
+            path.write_bytes((source_a if first else source_b).read_bytes())
+            concurrent_fetches.wait(timeout=10)
+            if not first:
+                self.assertTrue(publish_second.wait(timeout=10))
+
+        original_build = CJKBuilder._build_regular_variable_font
+
+        def build(builder, source_path):
+            self.assertEqual(source_path.read_bytes(), source_a.read_bytes())
+            if mode == "static":
+                # The URL changes before either base can be recorded.
+                publish_second.set()
+                other.result(timeout=10)
+            return original_build(builder, source_path)
+
+        with (
+            patch("scripts.utils.downloads.download_file", side_effect=fetch),
+            patch.object(CJKBuilder, "_build_regular_variable_font", build),
+            ThreadPoolExecutor(1) as pool,
+        ):
+            other = pool.submit(
+                CJKBuilder(
+                    config, font, github_mirror="mirror.example.org"
+                )._resolve_source
+            )
+            if mode == "static":
+                resolver.resolve_static_base(entry, ["Regular"])
+            else:
+                resolver.resolve_variable_base(entry)
+                # The URL changes after the base was recorded, before
+                # recording the downstream output.
+                publish_second.set()
+            self.assertEqual(
+                other.result(timeout=10).read_bytes(), source_b.read_bytes()
+            )
+
+        write_cjk_profile_outputs(pipeline, {"HK"})
+        paths = pipeline.session.cjk_paths("HK")
+        pipeline.cache.mark_stage_rebuilt(stage, paths)
+        pipeline.write_cache_record()
+        record = read_cache_record(Path(runtime.output_root))
+        fresh = MapleBuildPipeline(font, runtime)
+        self.assertFalse(fresh.session.validate_stage(stage))
+        if mode == "static":
+            self.assertFalse(fresh.cache.cjk_base(entry, ["Regular"]))
+        self.assertFalse(fresh.cache.cjk_base(entry))
+        self.assertIsNotNone(record)
+        assert record is not None
+        stages = record["stages"]
+        digest = hash_file(source_a)
+        base = f"{stage}-base"
+        self.assertEqual(stages["hk-variable-base"]["key"]["inputs"]["source"], digest)
+        self.assertEqual(stages[base]["key"]["inputs"]["source"], digest)
+        self.assertEqual(
+            stages[stage]["key"]["dependencies"][base], stages[base]["key"]
+        )
+
+    def test_cli_weight_override_reads_the_managed_source(self) -> None:
+        regular, _ = write_real_variable_fonts(self.config)
         source = replace(
             self.config.source,
-            download=CJKDownloadConfig("https://example.org/font.ttf"),
+            download=CJKDownloadConfig("https://example.org/axis.ttf"),
         )
-        builder = CJKBuilder(replace(self.config, source=source), self.font)
-        regular, _ = write_real_variable_fonts(self.config)
+        source.path.write_bytes(b"unrelated local bytes")
+
+        def fetch(_url, path, mirror):
+            self.assertEqual(mirror, "mirror.example.org")
+            path.write_bytes(regular.read_bytes())
+
         with patch(
-            "scripts.cjk.builder.runner.resolve_cached_download",
-            side_effect=lambda _, path, *_args, **_kwargs: path.write_bytes(
-                regular.read_bytes()
-            ),
-        ):
-            builder._resolve_source()
-        changed = replace(
-            source, download=CJKDownloadConfig("https://example.org/v2.ttf")
+            "scripts.utils.downloads.download_file", side_effect=fetch
+        ) as download:
+            config = apply_cli_overrides(
+                replace(self.config, source=source),
+                argparse.Namespace(wght_regular=475),
+                github_mirror="mirror.example.org",
+            )
+            self.assertEqual(config.source.masters[400]["wght"], 475)
+            self.assertEqual(
+                CJKBuilder(config, self.font)._resolve_source().read_bytes(),
+                regular.read_bytes(),
+            )
+            download.assert_called_once()
+
+    def test_manual_and_pinned_local_sources_are_reusable(self) -> None:
+        regular, _ = write_real_variable_fonts(self.config)
+        source = self.config.source
+        source.path.write_bytes(regular.read_bytes())
+        manual = CJKBuilder(
+            replace(self.config, source=replace(source, download=None)), self.font
         )
-        second = CJKBuilder(replace(self.config, source=changed), self.font)
-        with (
-            patch(
-                "scripts.cjk.builder.runner.resolve_cached_download",
-                side_effect=lambda _, path, *_args, **_kwargs: path.write_bytes(
-                    b"invalid"
-                ),
-            ),
-            self.assertRaises(TTLibError),
-        ):
-            second._resolve_source()
-        self.assertEqual(Path(source.path).read_bytes(), regular.read_bytes())
+        self.assertEqual(manual._resolve_source(), source.path)
+        pin = CJKDownloadConfig(
+            "https://example.org/font.ttf", sha256=hash_file(regular)
+        )
+        builder = CJKBuilder(
+            replace(self.config, source=replace(source, download=pin)), self.font
+        )
+        with patch("scripts.utils.downloads.download_file", side_effect=AssertionError):
+            resolved = builder._resolve_source()
+            self.assertNotEqual(resolved, source.path)
+            source.path.write_bytes(b"replaced")
+            self.assertEqual(
+                builder._resolve_source().read_bytes(), regular.read_bytes()
+            )
+
+    def test_invalid_download_does_not_replace_known_good_input(self) -> None:
+        regular, _ = write_real_variable_fonts(self.config)
+
+        def builder(url, digest=None):
+            source = replace(
+                self.config.source, download=CJKDownloadConfig(url, sha256=digest)
+            )
+            return CJKBuilder(replace(self.config, source=source), self.font)
+
+        def fetch(url, path, _mirror):
+            path.write_bytes(
+                regular.read_bytes() if url.endswith("good") else b"invalid"
+            )
+
+        with patch("scripts.utils.downloads.download_file", side_effect=fetch):
+            cached = builder("https://example.org/good")._resolve_source()
+            with self.assertRaises(TTLibError):
+                builder("https://example.org/invalid")._resolve_source()
+            with self.assertRaisesRegex(DownloadError, "Checksum mismatch"):
+                builder(
+                    "https://example.org/pinned", hash_file(regular)
+                )._resolve_source()
+            self.assertEqual(cached.read_bytes(), regular.read_bytes())

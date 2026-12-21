@@ -205,7 +205,7 @@ class DesignspaceVariableSourceTest(unittest.TestCase):
                 all(source.font is None for source in prepared.designspace.sources)
             )
 
-    def test_fontmake_compiles_prepared_variable_metadata(self) -> None:
+    def test_fontmake_preserves_variable_metadata_with_static_filter(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             source_path = root / "Fixture.glyphs"
@@ -233,7 +233,16 @@ class DesignspaceVariableSourceTest(unittest.TestCase):
                 root / "prepared",
             )
             compile_fontmake_branches(
-                [FontmakeBranchJob(designspace_path, "variable", output_path)]
+                [
+                    FontmakeBranchJob(designspace_path, "variable", output_path),
+                    FontmakeBranchJob(
+                        designspace_path, "ttf", root / "ttf", interpolate=r".* Regular"
+                    ),
+                ]
+            )
+            self.assertEqual(
+                sorted(path.name for path in (root / "ttf").glob("*.ttf")),
+                ["Fixture-Regular.ttf"],
             )
 
             generated = load_font(output_path)
@@ -243,6 +252,7 @@ class DesignspaceVariableSourceTest(unittest.TestCase):
             }
             os2 = generated.table("OS/2")
             post = generated.table("post")
+            self.assertEqual(set(instances), {"Regular", "ExtraLight"})
             self.assertEqual(instances["ExtraLight"].coordinates["wght"], 275)
             self.assertTrue(post.isFixedPitch)
             self.assertEqual(os2.panose.bFamilyType, 2)
@@ -276,27 +286,19 @@ class DesignspaceVariableSourceTest(unittest.TestCase):
                 self.assertNotIn(0x212A, source.font["K"].unicodes)
 
     def test_runtime_aliases_include_configured_extras_only(self) -> None:
+        from scripts.tests.pipeline_fixtures import write_test_font
+
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            source_path = root / "Fixture.glyphs"
-            output_path = root / "Fixture[wght].ttf"
-            write_glyphs_fixture(
-                source_path,
-                {
-                    ".notdef": ("Thin", "Regular", "ExtraBold"),
-                    "K": ("Thin", "Regular", "ExtraBold"),
-                },
+            output_path = Path(tmp) / "Fixture.ttf"
+            write_test_font(
+                output_path, glyph_order=(".notdef", "K"), cmap={0x004B: "K"}
             )
-            compile_fixture(source_path, "regular", output_path)
-            font = load_font(output_path)
-            try:
+            with load_font(output_path) as font:
                 alias_codepoints(font, {0xE000: 0x004B})
                 cmap = font.getBestCmap()
                 assert cmap is not None
                 self.assertNotIn(0x212A, cmap)
                 self.assertEqual(cmap[0xE000], "K")
-            finally:
-                font.close()
 
     def test_missing_regular_layer_is_a_fatal_source_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -459,9 +461,6 @@ class DesignspaceVariableSourceTest(unittest.TestCase):
             compile_fontmake_branches(
                 [
                     FontmakeBranchJob(
-                        designspace_path, "variable", root / "variable.ttf"
-                    ),
-                    FontmakeBranchJob(
                         designspace_path, "ttf", root / "ttf", interpolate=True
                     ),
                     FontmakeBranchJob(
@@ -494,52 +493,6 @@ class DesignspaceVariableSourceTest(unittest.TestCase):
             )
             ttf.close()
             otf.close()
-
-    def test_fontmake_accepts_static_filter_without_filtering_variable_names(
-        self,
-    ) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            source_path = root / "Fixture.glyphs"
-            write_glyphs_fixture(
-                source_path,
-                {".notdef": ("Thin", "Regular", "ExtraBold")},
-            )
-            prepared = prepare_glyphs_fixture(source_path, "regular")
-            designspace_path = materialize_prepared_source(
-                prepared,
-                root / "prepared",
-            )
-
-            compile_fontmake_branches(
-                [
-                    FontmakeBranchJob(
-                        designspace_path,
-                        "variable",
-                        root / "variable.ttf",
-                    ),
-                    FontmakeBranchJob(
-                        designspace_path,
-                        "ttf",
-                        root / "ttf",
-                        interpolate=r".* Regular",
-                    ),
-                ]
-            )
-
-            self.assertEqual(
-                sorted(path.name for path in (root / "ttf").glob("*.ttf")),
-                ["Fixture-Regular.ttf"],
-            )
-            variable_font = load_font(root / "variable.ttf")
-            try:
-                instance_names = {
-                    variable_font["name"].getDebugName(instance.subfamilyNameID)
-                    for instance in variable_font["fvar"].instances
-                }
-            finally:
-                variable_font.close()
-            self.assertEqual(instance_names, {"Regular"})
 
     def test_width_thickening_is_a_post_conversion_filter(self) -> None:
         width_transform = (500, 600)

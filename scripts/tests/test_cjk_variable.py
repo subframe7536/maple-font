@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import plistlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -422,6 +423,8 @@ class CJKVariableFeatureShapingTest(unittest.TestCase):
         *,
         cv99_mode: str,
         freeze_feature: str | None = None,
+        use_fea_file: bool = False,
+        is_italic: bool = False,
     ) -> Path:
         from scripts.cjk.config import CJKBuildConfig, CJKOutputConfig, CJKSourceConfig
         from scripts.config.base import (
@@ -431,7 +434,12 @@ class CJKVariableFeatureShapingTest(unittest.TestCase):
         )
         from scripts.feature.compiler import generate_fea_string_cn_only
         from scripts.font_ops.fonttools import TTFont
-        from scripts.pipeline.cjk.variable import _apply_cjk_variable_features
+        from scripts.pipeline.cjk.variable import (
+            CJKVariableMergeJob,
+            _apply_cjk_variable_features,
+            _merge_cjk_variable_font_job,
+        )
+        from scripts.tests.pipeline_fixtures import make_runtime_context
 
         # Ensure generated CN-only feature matches the checked-in sources/features/cn.fea
         root.mkdir(parents=True, exist_ok=True)
@@ -445,6 +453,7 @@ class CJKVariableFeatureShapingTest(unittest.TestCase):
         out_path = root / f"vf-{cv99_mode}-out.ttf"
         config = ResolvedConfig()
         config.feature_freeze["cv99"] = cv99_mode
+        config.behavior.apply_fea_file = use_fea_file
         entry = ResolvedCJKBuildEntry(
             entry_id="cn",
             locale_name="CN",
@@ -460,10 +469,292 @@ class CJKVariableFeatureShapingTest(unittest.TestCase):
             is_builtin=True,
             preset_id="cn",
         )
+        runtime_context = make_runtime_context(root)
+        runtime_context.src_dir = str(root)
+        if use_fea_file:
+            from fontTools.subset import Options, Subsetter
+
+            feature_path = Path(runtime_context.feature_file_path(is_italic, True))
+            feature_path.parent.mkdir()
+            lib = (
+                root
+                / f"MapleMono-{'Italic' if is_italic else 'Regular'}.ufo"
+                / "lib.plist"
+            )
+            lib.parent.mkdir()
+            lib.write_bytes(
+                plistlib.dumps(
+                    {"public.postscriptNames": {"A-dev": "A", "A-alt-dev": "A.alt"}}
+                )
+            )
+            (feature_path.parent / "punctuation.fea").write_text(
+                "lookup PunctuationTW { sub uni3002 by uni3002.tw; } PunctuationTW;\n"
+                "feature cpct { lookup PunctuationTW; } cpct;\n"
+                "feature cv99 { lookup PunctuationTW; } cv99;\n"
+                "feature locl { language ZHT; lookup PunctuationTW; } locl;\n",
+                encoding="utf-8",
+            )
+            (feature_path.parent / "shared.fea").write_text(
+                "include(punctuation.fea);\n@Source = [A-dev];\n",
+                encoding="utf-8",
+            )
+            feature_tag = "ss02" if is_italic else "ss01"
+            feature_path.write_text(
+                "languagesystem DFLT dflt;\n"
+                "languagesystem DFLT ZHT;\n"
+                "include(shared.fea);\n"
+                f"feature {feature_tag} {{ sub @Source by A-alt-dev; }} {feature_tag};\n"
+                "feature dlig { sub A-dev A-dev by A-alt-dev; } dlig;\n",
+                encoding="utf-8",
+            )
+            core_path = root / "core.ttf"
+            with TTFont(font_path) as core:
+                subsetter = Subsetter(Options(glyph_names=True))
+                subsetter.populate(glyphs=[".notdef", "A", "A.alt"])
+                subsetter.subset(core)
+                core.save(core_path)
+            result = _merge_cjk_variable_font_job(
+                CJKVariableMergeJob(
+                    entry=entry,
+                    font_config=config,
+                    runtime_context=runtime_context,
+                    base_path=str(core_path),
+                    extra_path=str(font_path),
+                    output_dir=str(root),
+                    is_italic=is_italic,
+                    locale_suffix="CN",
+                    merge_nerd_font=False,
+                    is_proportional=False,
+                )
+            )
+            self.assertEqual(config.feature_freeze["cv99"], cv99_mode)
+            return result
+
         with TTFont(font_path) as font:
-            _apply_cjk_variable_features(font, entry, config)
+            _apply_cjk_variable_features(
+                font, entry, config, runtime_context, is_italic=is_italic
+            )
             font.save(out_path)
         return out_path
+
+    def test_kana_composition_in_generated_and_file_based_cjk_fonts(self) -> None:
+        from itertools import product
+
+        from fontTools.fontBuilder import FontBuilder
+
+        from scripts.cjk.static import postprocess_cjk_extended_static_font
+        from scripts.config.base import ResolvedConfig
+        from scripts.feature.apply import apply_binary_features
+        from scripts.font_ops.fonttools import TTFont
+        from scripts.pipeline.cjk.variable import _apply_cjk_variable_features
+        from scripts.tests.pipeline_fixtures import (
+            make_builtin_entry,
+            make_runtime_context,
+            write_test_font,
+        )
+
+        samples = {"か゚": "uni304B309A", "あ゙": "uni30423099", "カ゚": "uni30AB309A"}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            context = make_runtime_context(root)
+            context.src_dir = "sources"
+            Path(context.output_dir).mkdir()
+            entry = make_builtin_entry()
+            with TTFont(entry.build_config.feature_font_path) as cjk:
+                cjk_names = set(cjk.getGlyphOrder())
+                cmap = cjk.getBestCmap()
+                assert cmap is not None
+            for style in ("Regular", "Italic"):
+                italic = style == "Italic"
+                contents = (
+                    Path(context.src_dir)
+                    / f"MapleMono-{style}.ufo/glyphs/contents.plist"
+                )
+                with contents.open("rb") as stream:
+                    latin_names = set(plistlib.load(stream))
+                # Compile the complete feature files with the real glyph inventory,
+                # without rebuilding outlines for a shaping test.
+                order = (".notdef", *sorted((latin_names | cjk_names) - {".notdef"}))
+                fixture = root / "fixture.ttf"
+                write_test_font(fixture, glyph_order=order, cmap=cmap)
+                for variable, from_file in product((False, True), repeat=2):
+                    with (
+                        self.subTest(style=style, variable=variable, file=from_file),
+                        TTFont(fixture) as font,
+                    ):
+                        config = ResolvedConfig()
+                        config.behavior.apply_fea_file = from_file
+                        if variable:
+                            builder = FontBuilder(font=font)
+                            builder.setupFvar([("wght", 100, 400, 800, "Weight")], [])
+                            builder.setupGvar({})
+                            apply_binary_features(
+                                config,
+                                font,
+                                root,
+                                is_italic=italic,
+                                is_cn=False,
+                                fea_path=context.feature_file_path(italic),
+                            )
+                            _apply_cjk_variable_features(
+                                font, entry, config, context, is_italic=italic
+                            )
+                        else:
+                            postprocess_cjk_extended_static_font(
+                                font, entry, config, context, style
+                            )
+                        output = root / "kana.ttf"
+                        targets = {
+                            text: font.getGlyphID(name)
+                            for text, name in samples.items()
+                        }
+                        font.save(output)
+                        # Italic static outputs may omit glyph names (post format 3).
+                        with TTFont(output) as saved:
+                            for text, glyph_id in targets.items():
+                                self.assertEqual(
+                                    self._shape_glyph_names(
+                                        output, text, language="ja"
+                                    ),
+                                    [saved.getGlyphName(glyph_id)],
+                                )
+
+    def test_plain_cjk_metrics_are_kept_alongside_proportional_nf_profiles(
+        self,
+    ) -> None:
+        from shutil import copyfile
+        from unittest.mock import patch
+
+        from scripts.config.base import ResolvedConfig
+        from scripts.font_ops.fonttools import TTFont
+        from scripts.pipeline.cjk.variable import _build_variable_profiles_for_entry
+        from scripts.tests.pipeline_fixtures import (
+            make_builtin_entry,
+            make_runtime_context,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = ResolvedConfig()
+            config.metrics.pool_size = 1
+            config.nerd_font.enable = True
+            config.nerd_font.propo = True
+            config.nerd_font.variable = True
+            config.behavior.use_cjk_both = True
+            entry = make_builtin_entry()
+            context = make_runtime_context(root)
+            fixture = self._build_punctuation_vf(root / "core.ttf")
+            with TTFont(fixture) as font:
+                font.table("post").isFixedPitch = True
+                font.table("OS/2").panose.bProportion = 9
+                core = root / "core-with-fixed-metrics.ttf"
+                font.save(core)
+            for directory, suffix in (
+                (Path(context.output_variable), ""),
+                (Path(context.output_nf_variable), "-NFP"),
+            ):
+                directory.mkdir(parents=True)
+                for style in ("", "-Italic"):
+                    copyfile(
+                        core,
+                        directory
+                        / f"{config.family_name_compact}{suffix}{style}[wght].ttf",
+                    )
+
+            # Exercise both the prebuilt NF variable and the inline merge route.
+            for reuse_nf in (True, False):
+                with (
+                    self.subTest(reuse_nf=reuse_nf),
+                    patch(
+                        "scripts.pipeline.cjk.variable.ensure_cjk_variable_fonts",
+                        return_value=(fixture, fixture),
+                    ),
+                    patch(
+                        "scripts.pipeline.cjk.variable.load_nerd_font_variable_source",
+                        side_effect=lambda *_args: TTFont(fixture),
+                    ) as nf_source,
+                ):
+                    config.nerd_font.variable = reuse_nf
+                    paths = _build_variable_profiles_for_entry(
+                        entry,
+                        config,
+                        context,
+                        None,
+                        None,
+                        None,
+                    )
+                    self.assertEqual(len(paths), 4)
+                    self.assertEqual(
+                        {p.parent.name for p in paths},
+                        {"Variable-CN", "Variable-NFPropo-CN"},
+                    )
+                    self.assertEqual(nf_source.call_count, 0 if reuse_nf else 2)
+                    for path in paths:
+                        is_propo = path.parent.name == "Variable-NFPropo-CN"
+                        with TTFont(path) as font:
+                            panose = font.table("OS/2").panose
+                            self.assertEqual(
+                                (
+                                    bool(font.table("post").isFixedPitch),
+                                    panose.bProportion,
+                                ),
+                                (False, 0) if is_propo else (True, 9),
+                            )
+
+    def test_file_mode_compiles_each_style_and_applies_cjk_freeze(self) -> None:
+        from scripts.font_ops.fonttools import TTFont
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for style, mode, preset_freeze, changes_shape, frozen in (
+                ("regular", "ignore", None, True, False),
+                ("italic", "disable", None, False, False),
+                ("regular", "enable", None, True, True),
+                ("italic", "disable", "cv99", True, True),
+            ):
+                with self.subTest(style=style, mode=mode, preset=preset_freeze):
+                    italic = style == "italic"
+                    output = self._apply_mode(
+                        root / f"{style}-{mode}-{preset_freeze}",
+                        cv99_mode=mode,
+                        freeze_feature=preset_freeze,
+                        use_fea_file=True,
+                        is_italic=italic,
+                    )
+                    self.assertEqual(self._shape_glyph_names(output, "A"), ["A"])
+                    self.assertEqual(
+                        self._shape_glyph_names(
+                            output, "A", features={"ss02" if italic else "ss01": True}
+                        ),
+                        ["A.alt"],
+                    )
+                    self.assertEqual(
+                        self._shape_glyph_names(output, "AA", features={"dlig": True}),
+                        ["A.alt"],
+                    )
+                    self.assertEqual(self._shape_glyph_names(output, "。"), ["uni3002"])
+                    self.assertEqual(
+                        self._shape_glyph_names(output, "。", features={"cv99": True}),
+                        ["uni3002.tw" if changes_shape else "uni3002"],
+                    )
+                    self.assertEqual(
+                        self._shape_glyph_names(output, "。", features={"cpct": True}),
+                        ["uni3002.tw"],
+                    )
+                    self.assertEqual(
+                        self._shape_glyph_names(output, "。", language="zh-Hant"),
+                        ["uni3002.tw"],
+                    )
+                    with TTFont(output) as font:
+                        for weight in (400, 900):
+                            with instantiate_variable_font(
+                                font, {"wght": weight}, static=True
+                            ) as instance:
+                                self.assertEqual(
+                                    glyph_coordinates(instance, "uni3002")
+                                    == glyph_coordinates(instance, "uni3002.tw"),
+                                    frozen,
+                                )
 
     def test_cv99_disable_blocks_harfbuzz_reenable_while_keeping_cpct_and_locl(
         self,

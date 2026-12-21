@@ -16,6 +16,7 @@ from scripts.pipeline.cache.inputs import (
 )
 from scripts.pipeline.cache.manifest import stage_identity
 from scripts.pipeline.nerd_fonts import should_use_font_patcher
+from scripts.utils.downloads import cached_download_path
 
 if TYPE_CHECKING:
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
@@ -100,6 +101,7 @@ def cjk_base_identity(
     *,
     official: bool = False,
     official_variable: bool = False,
+    source_digest: str | None = None,
 ) -> dict[str, Any]:
     config = entry.build_config
     digest = published_digest(config, mode) if entry.download_locale else None
@@ -147,7 +149,22 @@ def cjk_base_identity(
         inputs["entry"] = {"locale_name": config.locale_name}
     else:
         source = Path(config.source.path)
-        inputs["source"] = tree_times(source) if source.is_dir() else file_time(source)
+        download = config.source.download
+        if download is not None:
+            if source_digest is None:
+                cached = cached_download_path(
+                    source, download.url, download.path_in_archive, download.sha256
+                )
+                signature = file_time(cached) if cached is not None else None
+                if cached is not None and signature is not None:
+                    digest = signature.rsplit(":", 1)[-1]
+                    if digest == cached.parent.name:
+                        source_digest = digest
+            inputs["source"] = source_digest
+        else:
+            inputs["source"] = (
+                tree_times(source) if source.is_dir() else file_time(source)
+            )
         inputs["source_transforms"] = module_times(
             (
                 "cjk/builder/runner.py",
@@ -194,6 +211,7 @@ def compute_stage_cache_identity(
     *,
     official_base: bool = False,
     official_variable: bool = False,
+    resolved_base: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     target_styles = plan.target_styles
     if stage in {"variable", "ttf", "otf"}:
@@ -235,7 +253,7 @@ def compute_stage_cache_identity(
         }
     elif plan.cjk_mode and stage in plan.cjk_targets:
         target = plan.cjk_targets[stage]
-        base = cjk_base_identity(
+        base = resolved_base or cjk_base_identity(
             font_config,
             target.entry,
             plan.cjk_mode,

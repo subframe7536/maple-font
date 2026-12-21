@@ -14,6 +14,7 @@ from scripts.cjk.outlines import (
     as_fonttools_glyph_mapping,
     cff_master_glyph_order,
     convert_cff_master_files_to_glyf_tables_parallel,
+    detect_outline_format,
     install_existing_glyf_tables,
 )
 from scripts.cjk.postprocess import recalculate_font
@@ -24,12 +25,13 @@ from scripts.cjk.variable import (
 )
 from scripts.font_ops.fonttools import TTFont, load_font
 from scripts.font_ops.subset import SubsetConfig, subset_to_codepoints
+from scripts.utils.downloads import resolve_cached_download
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
     from concurrent.futures import Executor
 
-    from scripts.cjk.config import CJKBuildConfig, CJKTransformConfig
+    from scripts.cjk.config import CJKBuildConfig, CJKSourceConfig, CJKTransformConfig
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,37 @@ class SourceBuildState:
     source_codepoints: set[int]
     keep_codepoints: set[int]
     master_paths: tuple[Path, Path, Path]
+
+
+def resolve_source_font(
+    source: CJKSourceConfig,
+    github_mirror: str,
+    *,
+    required_axes: set[str] | None = None,
+) -> Path:
+    """Resolve the input for a build or CLI axis inspection before opening it."""
+    download = source.download
+
+    def validate(candidate: Path) -> None:
+        with candidate.open("rb") as stream, TTFont(stream, lazy=True) as font:
+            if "fvar" not in font:
+                raise ValueError(f"Source font must be variable: {candidate}")
+            available = {axis.axisTag for axis in font["fvar"].axes}
+            if required_axes and not required_axes.issubset(available):
+                raise ValueError(
+                    f"Missing CJK source axes: {sorted(required_axes - available)}"
+                )
+            detect_outline_format(font, candidate)
+
+    return resolve_cached_download(
+        "CJK source font",
+        source.path,
+        download.url if download else None,
+        github_mirror,
+        path_in_archive=download.path_in_archive if download else None,
+        expected_sha256=download.sha256 if download else None,
+        validate=validate,
+    )
 
 
 def get_allowed_codepoints(source_font: TTFont, config: CJKBuildConfig) -> set[int]:

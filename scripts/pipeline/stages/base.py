@@ -42,19 +42,29 @@ def build_base_stage(
     session: BuildSession, execution: ExecutionPlan, process_executor: Executor
 ) -> None:
     context = execution.context
-    base_formats = execution.base_formats
-    directories = {
+    directories: dict[BaseCompileFormat, Path] = {
         "variable": Path(context.output_variable),
         "ttf": Path(context.output_ttf),
         "otf": Path(context.output_otf),
     }
-    if not base_formats:
-        for stage, directory in directories.items():
-            if stage in execution.reused and stage in session.requested_stages:
-                prune_stale_outputs(directory, session.base_paths(stage, context))
+    if execution.base_formats:
+        _build_missing_base_formats(session, execution, process_executor, directories)
+    else:
         _reuse_metrics(session, execution)
-        return
 
+    for stage, directory in directories.items():
+        if stage in execution.reused and stage in session.requested_stages:
+            prune_stale_outputs(directory, session.base_paths(stage, context))
+
+
+def _build_missing_base_formats(
+    session: BuildSession,
+    execution: ExecutionPlan,
+    process_executor: Executor,
+    directories: dict[BaseCompileFormat, Path],
+) -> None:
+    context = execution.context
+    base_formats = execution.base_formats
     for fmt in base_formats:
         directories[fmt].mkdir(parents=True, exist_ok=True)
 

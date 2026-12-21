@@ -47,9 +47,9 @@ def build_cjk_fonts(
     github_mirror: str = "github.com",
     *,
     publish: bool = True,
-) -> None:
-    """Build regular, italic, and optionally static CJK fonts."""
-    CJKBuilder(build_config, name_config, executor, github_mirror).build(
+) -> Path:
+    """Build CJK fonts and return the source path used."""
+    return CJKBuilder(build_config, name_config, executor, github_mirror).build(
         vf_only=vf_only, publish=publish
     )
 

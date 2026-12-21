@@ -88,7 +88,7 @@ class CJKBaseResolver:
         return True
 
     def _build_variable(self, entry: ResolvedCJKBuildEntry) -> None:
-        build_cjk_fonts(
+        source_path = build_cjk_fonts(
             entry.build_config,
             self.font_config,
             vf_only=True,
@@ -97,7 +97,7 @@ class CJKBaseResolver:
             publish=False,
         )
         if self.cache:
-            self.cache.cjk_base(entry, rebuilt=True)
+            self.cache.cjk_base(entry, rebuilt=True, source_path=source_path)
 
     def resolve_variable_base(self, entry: ResolvedCJKBuildEntry) -> tuple[Path, Path]:
         paths = variable_paths(entry.build_config)

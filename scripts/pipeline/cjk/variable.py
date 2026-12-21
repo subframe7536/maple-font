@@ -23,6 +23,7 @@ from scripts.cjk.variable import (
     merge_vf,
     recalculate_font_metrics,
 )
+from scripts.feature.apply import apply_binary_features
 from scripts.feature.compiler import CJK_FEATURES, generate_fea_string_cn_only
 from scripts.font_ops.fonttools import TTFont, load_font, save_font_atomic
 from scripts.font_ops.names import (
@@ -63,7 +64,8 @@ class CJKVariableMergeJob:
     output_dir: str
     is_italic: bool
     locale_suffix: str
-    include_nerd_font: bool
+    merge_nerd_font: bool
+    is_proportional: bool
 
 
 class _GSUBOTTables(Protocol):
@@ -317,11 +319,33 @@ def _apply_cjk_variable_features(
     merged_font: TTFont,
     entry: ResolvedCJKBuildEntry,
     font_config: ResolvedConfig,
+    runtime_context: BuildRuntimeContext,
+    *,
+    is_italic: bool,
 ) -> None:
-    """Compile and merge CN-only OpenType features and apply preset freeze_feature."""
+    """Apply the selected CJK feature source and bake frozen outlines."""
+    cjk_tags = frozenset(feature.tag for feature in CJK_FEATURES)
+    preset_freeze = entry.build_config.freeze_feature
+    if font_config.apply_fea_file:
+        if preset_freeze is not None:
+            font_config = deepcopy(font_config)
+            font_config.feature_freeze[preset_freeze] = "enable"
+        # The style-specific CJK file includes the Latin rules too, so compile
+        # it in place instead of appending a second copy of those lookups.
+        apply_binary_features(
+            config=font_config,
+            font=merged_font,
+            issue_fea_dir=runtime_context.output_dir,
+            is_italic=is_italic,
+            is_cn=True,
+            fea_path=runtime_context.feature_file_path(is_italic, True),
+            outline_tags=cjk_tags,
+            glyph_aliases=runtime_context.glyph_aliases(is_italic),
+        )
+        return
+
     glyph_order = merged_font.getGlyphOrder()
     glyph_set = set(glyph_order)
-    cjk_tags = {feature.tag for feature in CJK_FEATURES}
     freeze_tags = {
         tag
         for tag in cjk_tags
@@ -332,12 +356,9 @@ def _apply_cjk_variable_features(
         for tag in cjk_tags
         if font_config.feature_freeze.get(tag, "").upper().startswith("DISABLE")
     }
-    if (
-        entry.build_config.freeze_feature is not None
-        and entry.build_config.freeze_feature in cjk_tags
-    ):
-        freeze_tags.add(entry.build_config.freeze_feature)
-        disabled_tags.discard(entry.build_config.freeze_feature)
+    if preset_freeze is not None and preset_freeze in cjk_tags:
+        freeze_tags.add(preset_freeze)
+        disabled_tags.discard(preset_freeze)
     fea_source = _filter_cn_fea_for_glyphs(
         generate_fea_string_cn_only(),
         glyph_set,
@@ -379,19 +400,21 @@ def _merge_cjk_variable_font_job(job: CJKVariableMergeJob) -> Path:
     set_log_task(job.entry.locale_name.lower())
     nerd_font = (
         load_nerd_font_variable_source(job.font_config, job.runtime_context)
-        if job.include_nerd_font
+        if job.merge_nerd_font
         else None
     )
     try:
         return _merge_cjk_variable_font(
             job.entry,
             job.font_config,
+            job.runtime_context,
             Path(job.base_path),
             Path(job.extra_path),
             Path(job.output_dir),
             job.is_italic,
             job.locale_suffix,
             nerd_font,
+            is_proportional=job.is_proportional,
         )
     finally:
         if nerd_font is not None:
@@ -444,7 +467,8 @@ def _profile_jobs(
     base_variable_paths: tuple[Path, Path],
 ) -> list[CJKVariableMergeJob]:
     output_dir.mkdir(parents=True, exist_ok=True)
-    nf_symbol = font_config.get_nf_variant().symbol
+    nf_variant = font_config.get_nf_variant()
+    nf_symbol = nf_variant.symbol
     nf_var_dir = Path(runtime_context.output_nf_variable)
     nf_var_pairs = (
         (
@@ -493,7 +517,8 @@ def _profile_jobs(
             output_dir=str(output_dir),
             is_italic=is_italic,
             locale_suffix=output_locale or entry.locale_name,
-            include_nerd_font=need_nf_merge,
+            merge_nerd_font=need_nf_merge,
+            is_proportional=include_nerd_font and nf_variant.suffix == "Propo",
         )
         for (is_italic, base_path), (_, extra_path) in zip(
             core_pairs, base_pairs, strict=False
@@ -504,12 +529,15 @@ def _profile_jobs(
 def _merge_cjk_variable_font(
     entry: ResolvedCJKBuildEntry,
     font_config: ResolvedConfig,
+    runtime_context: BuildRuntimeContext,
     base_path: Path,
     extra_path: Path,
     output_dir: Path,
     is_italic: bool,
     locale_suffix: str,
     nerd_font,
+    *,
+    is_proportional: bool,
 ) -> Path:
     if not base_path.exists():
         raise FileNotFoundError(f"Core variable font not found: {base_path}")
@@ -539,8 +567,12 @@ def _merge_cjk_variable_font(
             merged_font, cjk_added_glyphs, cjk_added_codepoints = merge_vf(
                 merged_font, extra
             )
-        _apply_cjk_variable_features(merged_font, entry, font_config)
-        _postprocess_cjk_variable_font(merged_font, font_config, cjk_added_glyphs)
+        _apply_cjk_variable_features(
+            merged_font, entry, font_config, runtime_context, is_italic=is_italic
+        )
+        _postprocess_cjk_variable_font(
+            merged_font, font_config, cjk_added_glyphs, is_proportional=is_proportional
+        )
         postscript_prefix = _update_cjk_variable_names(
             merged_font, entry, font_config, locale_suffix, is_italic
         )
@@ -571,7 +603,11 @@ def _merge_nerd_font(merged_font, nerd_font) -> tuple[int, int]:
 
 
 def _postprocess_cjk_variable_font(
-    merged_font, font_config: ResolvedConfig, cjk_added_glyphs: list[str]
+    merged_font,
+    font_config: ResolvedConfig,
+    cjk_added_glyphs: list[str],
+    *,
+    is_proportional: bool,
 ) -> None:
     if font_config.get_width_name():
         reduce_glyph_side_bearings(
@@ -584,7 +620,7 @@ def _postprocess_cjk_variable_font(
         )
     recalculate_font_metrics(merged_font)
     merged_font.table("OS/2").xAvgCharWidth = font_config.get_target_width()
-    if font_config.get_nf_suffix() == "Propo":
+    if is_proportional:
         if "post" in merged_font:
             merged_font.table("post").isFixedPitch = False
         if "OS/2" in merged_font:

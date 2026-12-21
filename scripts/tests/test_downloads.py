@@ -143,8 +143,10 @@ class CachedDownloadTest(unittest.TestCase):
             with patch(
                 "scripts.utils.downloads.download_file", side_effect=fake_download
             ):
-                resolve_cached_download("font", target, "https://example.com/v1.ttf")
-                self.assertEqual(target.read_bytes(), b"v1-bytes")
+                v1 = resolve_cached_download(
+                    "font", target, "https://example.com/v1.ttf"
+                )
+                self.assertEqual(v1.read_bytes(), b"v1-bytes")
                 self.assertEqual(calls, ["https://example.com/v1.ttf"])
 
                 # Identical parameters hit hot cache without network.
@@ -152,12 +154,79 @@ class CachedDownloadTest(unittest.TestCase):
                 self.assertEqual(calls, ["https://example.com/v1.ttf"])
 
                 # Changing URL must re-fetch.
-                resolve_cached_download("font", target, "https://example.com/v2.ttf")
-                self.assertEqual(target.read_bytes(), b"v2-bytes")
+                v2 = resolve_cached_download(
+                    "font", target, "https://example.com/v2.ttf"
+                )
+                self.assertEqual(v2.read_bytes(), b"v2-bytes")
+                self.assertEqual(v1.read_bytes(), b"v1-bytes")
+                self.assertEqual(target.read_bytes(), b"legacy-unverified")
                 self.assertEqual(
                     calls,
                     ["https://example.com/v1.ttf", "https://example.com/v2.ttf"],
                 )
+
+    def test_corrupt_cache_refetches_without_claiming_unverified_bytes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "font.ttf"
+            url = "https://example.org/font.ttf"
+
+            def fetch(_url, path, _mirror):
+                path.write_bytes(b"source")
+
+            with patch(
+                "scripts.utils.downloads.download_file", side_effect=fetch
+            ) as download:
+                cached = resolve_cached_download("font", target, url)
+                cached.write_bytes(b"broken")
+                self.assertEqual(
+                    resolve_cached_download("font", target, url).read_bytes(), b"source"
+                )
+                self.assertEqual(download.call_count, 2)
+
+    def test_invalid_cached_zip_is_refetched_without_stale_members(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "base.zip"
+            output = root / "fonts"
+            first = root / "first.zip"
+            second = root / "second.zip"
+            with ZipFile(first, "w") as archive:
+                archive.writestr("old.ttf", b"old")
+            with ZipFile(second, "w") as archive:
+                archive.writestr("new.ttf", b"new")
+            calls = iter((first.read_bytes(), second.read_bytes()))
+
+            def fetch(_url: str, path: Path, _mirror: str) -> None:
+                path.write_bytes(next(calls))
+
+            def validate(path: Path) -> None:
+                if not (path / "new.ttf").is_file() or len(list(path.iterdir())) != 1:
+                    raise ValueError("unexpected extracted member")
+
+            with patch(
+                "scripts.utils.downloads.download_file", side_effect=fetch
+            ) as download:
+                self.assertTrue(
+                    download_zip_and_extract(
+                        "base",
+                        "https://example.com/base.zip",
+                        target,
+                        output,
+                    )
+                )
+                self.assertTrue((output / "old.ttf").is_file())
+                self.assertTrue(
+                    download_zip_and_extract(
+                        "base",
+                        "https://example.com/base.zip",
+                        target,
+                        output,
+                        validate_output=lambda extracted, _archive: validate(extracted),
+                    )
+                )
+                self.assertEqual(download.call_count, 2)
+            self.assertEqual((output / "new.ttf").read_bytes(), b"new")
+            self.assertFalse((output / "old.ttf").exists())
 
     def test_7z_cache_binds_archive_member_and_digest(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -181,14 +250,14 @@ class CachedDownloadTest(unittest.TestCase):
             with patch(
                 "scripts.utils.downloads.download_file", side_effect=fake_download
             ):
-                resolve_cached_download(
+                a = resolve_cached_download(
                     "font", target, url, path_in_archive="fonts/a.ttf"
                 )
-                self.assertEqual(target.read_bytes(), b"member-a")
+                self.assertEqual(a.read_bytes(), b"member-a")
                 self.assertEqual(len(calls), 1)
 
                 # Same URL + same member + matching digest -> no network.
-                digest_a = hash_file(target)
+                digest_a = hash_file(a)
                 resolve_cached_download(
                     "font",
                     target,
@@ -199,10 +268,11 @@ class CachedDownloadTest(unittest.TestCase):
                 self.assertEqual(len(calls), 1)
 
                 # Different archive member -> must re-fetch.
-                resolve_cached_download(
+                b = resolve_cached_download(
                     "font", target, url, path_in_archive="fonts/b.ttf"
                 )
-                self.assertEqual(target.read_bytes(), b"member-b")
+                self.assertEqual(b.read_bytes(), b"member-b")
+                self.assertEqual(a.read_bytes(), b"member-a")
                 self.assertEqual(len(calls), 2)
 
                 # Missing member fails atomically and never masks old file as new member.
@@ -210,7 +280,8 @@ class CachedDownloadTest(unittest.TestCase):
                     resolve_cached_download(
                         "font", target, url, path_in_archive="fonts/missing.ttf"
                     )
-                self.assertEqual(target.read_bytes(), b"member-b")
+                self.assertEqual(b.read_bytes(), b"member-b")
+                self.assertEqual(a.read_bytes(), b"member-a")
                 self.assertEqual(len(calls), 3)
 
     def test_failed_refetch_never_treats_old_file_as_new_url(self) -> None:
@@ -226,7 +297,9 @@ class CachedDownloadTest(unittest.TestCase):
             with patch(
                 "scripts.utils.downloads.download_file", side_effect=first_download
             ):
-                resolve_cached_download("font", target, "https://example.com/v1.ttf")
+                first = resolve_cached_download(
+                    "font", target, "https://example.com/v1.ttf"
+                )
 
             with (
                 patch(
@@ -237,7 +310,7 @@ class CachedDownloadTest(unittest.TestCase):
             ):
                 resolve_cached_download("font", target, "https://example.com/v2.ttf")
             self.assertEqual(failed_fetch.call_count, 1)
-            self.assertEqual(target.read_bytes(), b"v1-data")
+            self.assertEqual(first.read_bytes(), b"v1-data")
 
             # Retrying v2 must still attempt to fetch rather than reusing v1.
             with (
@@ -249,6 +322,38 @@ class CachedDownloadTest(unittest.TestCase):
             ):
                 resolve_cached_download("font", target, "https://example.com/v2.ttf")
             self.assertEqual(retry_fetch.call_count, 1)
+
+    def test_zip_with_bad_member_crc_is_not_cached(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            good = root / "original.zip"
+            with ZipFile(good, "w") as archive:
+                archive.writestr("font.ttf", b"unique-font-data")
+            data = good.read_bytes()
+            # The central directory remains readable, but the first payload
+            # fails CRC when extracted.
+            variants = iter(
+                [data.replace(b"unique-font-data", b"broken-font-data"), data]
+            )
+
+            def fetch(_url, path, _mirror):
+                path.write_bytes(next(variants))
+
+            args = (
+                "font",
+                "https://example.org/base.zip",
+                root / "base.zip",
+                root / "fonts",
+            )
+            with patch(
+                "scripts.utils.downloads.download_file", side_effect=fetch
+            ) as download:
+                self.assertFalse(download_zip_and_extract(*args))
+                self.assertTrue(download_zip_and_extract(*args))
+                self.assertEqual(download.call_count, 2)
+            self.assertEqual(
+                (root / "fonts/font.ttf").read_bytes(), b"unique-font-data"
+            )
 
     def test_download_zip_and_extract_binds_url_rejects_legacy_and_handles_failure(
         self,
