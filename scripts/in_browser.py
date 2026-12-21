@@ -1,3 +1,4 @@
+import copy
 import io
 import json
 from zipfile import ZipFile
@@ -35,6 +36,21 @@ def get_frozen_glyph(font, old_key, new_key):
     return tt_pen.glyph()
 
 
+def copy_cff_charstring(top_dict, old_key, new_key):
+    charstrings = top_dict.CharStrings
+    charstring, fd_index = charstrings.getItemAndSelector(new_key)
+    copied = copy.copy(charstring)
+    copied.program = list(charstring.program)
+    if fd_index is not None:
+        if charstrings.charStringsAreIndexed:
+            top_dict.FDSelect[charstrings.charStrings[old_key]] = fd_index
+        else:
+            copied.fdSelectIndex = fd_index
+            if hasattr(top_dict, "FDSelect") and len(top_dict.FDSelect) > 0:
+                top_dict.FDSelect[top_dict.charset.index(old_key)] = fd_index
+    charstrings[old_key] = copied
+
+
 def freeze_feature(font, moving_rules, config):
     feature_list = font["GSUB"].table.FeatureList
     feature_record = feature_list.FeatureRecord
@@ -68,8 +84,23 @@ def freeze_feature(font, moving_rules, config):
             for calt_feature in calt_features:
                 calt_feature.LookupListIndex.extend(target_feature.LookupListIndex)
         else:
-            glyph_dict = font["glyf"].glyphs
             hmtx_dict = font["hmtx"].metrics
+            glyf_dict = font["glyf"].glyphs if "glyf" in font else None
+            cff_tag = "CFF " if "CFF " in font else "CFF2" if "CFF2" in font else None
+            top_dict = (
+                font[cff_tag].cff.topDictIndex[0]
+                if glyf_dict is None and cff_tag is not None
+                else None
+            )
+            glyph_dict = (
+                glyf_dict
+                if glyf_dict is not None
+                else top_dict.CharStrings
+                if top_dict is not None
+                else None
+            )
+            if glyph_dict is None:
+                continue
             for lookup_index in target_feature.LookupListIndex:
                 mapping = getattr(
                     font["GSUB"].table.LookupList.Lookup[lookup_index].SubTable[0],
@@ -85,7 +116,12 @@ def freeze_feature(font, moving_rules, config):
                         and new_key in glyph_dict
                         and new_key in hmtx_dict
                     ):
-                        glyph_dict[old_key] = get_frozen_glyph(font, old_key, new_key)
+                        if glyf_dict is not None:
+                            glyf_dict[old_key] = get_frozen_glyph(
+                                font, old_key, new_key
+                            )
+                        elif top_dict is not None:
+                            copy_cff_charstring(top_dict, old_key, new_key)
                         hmtx_dict[old_key] = hmtx_dict[new_key]
 
     # Remove features's lookup list index in reverse order to maintain correct indices
