@@ -2,11 +2,10 @@
 <glyph name="iotadieresistonos" format="2">
   <advance width="600"/>
   <unicode hex="0390"/>
-  <anchor x="360" y="793" name="top"/>
+  <anchor x="340" y="793" name="top"/>
   <outline>
     <component base="iota"/>
-    <component base="dieresistonos"/>
-    <component base="dieresis"/>
+    <component base="dieresistonos" xOffset="-20"/>
   </outline>
   <lib>
     <dict>
@@ -27,14 +26,6 @@
           <integer>1</integer>
           <key>name</key>
           <string>dieresistonos</string>
-        </dict>
-        <dict>
-          <key>alignment</key>
-          <integer>-1</integer>
-          <key>index</key>
-          <integer>2</integer>
-          <key>name</key>
-          <string>dieresis</string>
         </dict>
       </array>
     </dict>

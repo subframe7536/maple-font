@@ -2,13 +2,8 @@
 <glyph name="upsilontonos" format="2">
   <advance width="600"/>
   <unicode hex="03CD"/>
-  <anchor x="300" y="0" name="bottom"/>
-  <anchor x="410" y="550" name="horn"/>
-  <anchor x="355" y="0" name="ogonek"/>
-  <anchor x="300" y="550" name="top"/>
-  <anchor x="580" y="550" name="topright"/>
   <outline>
-    <component base="u"/>
+    <component base="upsilon"/>
     <component base="tonos" xOffset="30"/>
   </outline>
   <lib>
@@ -21,7 +16,7 @@
           <key>index</key>
           <integer>0</integer>
           <key>name</key>
-          <string>u</string>
+          <string>upsilon</string>
         </dict>
         <dict>
           <key>alignment</key>
