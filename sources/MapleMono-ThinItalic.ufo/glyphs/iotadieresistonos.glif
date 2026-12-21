@@ -6,7 +6,6 @@
   <outline>
     <component base="iota"/>
     <component base="dieresistonos"/>
-    <component base="dieresis"/>
   </outline>
   <lib>
     <dict>
@@ -27,14 +26,6 @@
           <integer>1</integer>
           <key>name</key>
           <string>dieresistonos</string>
-        </dict>
-        <dict>
-          <key>alignment</key>
-          <integer>-1</integer>
-          <key>index</key>
-          <integer>2</integer>
-          <key>name</key>
-          <string>dieresis</string>
         </dict>
       </array>
     </dict>

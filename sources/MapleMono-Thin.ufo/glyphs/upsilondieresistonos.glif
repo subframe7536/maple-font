@@ -2,15 +2,10 @@
 <glyph name="upsilondieresistonos" format="2">
   <advance width="600"/>
   <unicode hex="03B0"/>
-  <anchor x="300" y="0" name="bottom"/>
-  <anchor x="410" y="550" name="horn"/>
-  <anchor x="355" y="0" name="ogonek"/>
   <anchor x="300" y="765" name="top"/>
-  <anchor x="580" y="550" name="topright"/>
   <outline>
-    <component base="u"/>
+    <component base="upsilon"/>
     <component base="dieresistonos"/>
-    <component base="dieresiscomb" xOffset="600"/>
   </outline>
   <lib>
     <dict>
@@ -22,7 +17,7 @@
           <key>index</key>
           <integer>0</integer>
           <key>name</key>
-          <string>u</string>
+          <string>upsilon</string>
         </dict>
         <dict>
           <key>alignment</key>
@@ -31,14 +26,6 @@
           <integer>1</integer>
           <key>name</key>
           <string>dieresistonos</string>
-        </dict>
-        <dict>
-          <key>alignment</key>
-          <integer>-1</integer>
-          <key>index</key>
-          <integer>2</integer>
-          <key>name</key>
-          <string>dieresiscomb</string>
         </dict>
       </array>
     </dict>

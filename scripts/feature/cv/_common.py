@@ -112,9 +112,6 @@ GLYPHS_U = [
     "uogonek",
     "uring",
     "utilde",
-    "upsilontonos",
-    "upsilondieresis",
-    "upsilondieresistonos",
 ]
 
 GLYPHS_Y = [

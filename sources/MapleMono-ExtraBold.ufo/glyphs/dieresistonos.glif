@@ -3,9 +3,10 @@
   <advance width="600"/>
   <unicode hex="0385"/>
   <anchor x="296" y="696" name="_top"/>
-  <anchor x="341" y="931" name="top"/>
+  <anchor x="300" y="793" name="top"/>
   <outline>
     <component base="acutecomb" xOffset="606" yOffset="146"/>
+    <component base="dieresiscomb" xOffset="600"/>
   </outline>
   <lib>
     <dict>
@@ -18,6 +19,14 @@
           <integer>0</integer>
           <key>name</key>
           <string>acutecomb</string>
+        </dict>
+        <dict>
+          <key>alignment</key>
+          <integer>-1</integer>
+          <key>index</key>
+          <integer>1</integer>
+          <key>name</key>
+          <string>dieresiscomb</string>
         </dict>
       </array>
     </dict>

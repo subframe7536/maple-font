@@ -5070,16 +5070,10 @@
     <string>upsilon-ipa.glif</string>
     <key>upsilondieresis</key>
     <string>upsilondieresis.glif</string>
-    <key>upsilondieresis.cv45</key>
-    <string>upsilondieresis.cv45.glif</string>
     <key>upsilondieresistonos</key>
     <string>upsilondieresistonos.glif</string>
-    <key>upsilondieresistonos.cv45</key>
-    <string>upsilondieresistonos.cv45.glif</string>
     <key>upsilontonos</key>
     <string>upsilontonos.glif</string>
-    <key>upsilontonos.cv45</key>
-    <string>upsilontonos.cv45.glif</string>
     <key>uring</key>
     <string>uring.glif</string>
     <key>uring.cv45</key>

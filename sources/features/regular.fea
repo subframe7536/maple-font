@@ -2233,9 +2233,6 @@ feature cv12 {
   sub uogonek by uogonek.cv12;
   sub uring by uring.cv12;
   sub utilde by utilde.cv12;
-  sub upsilontonos by upsilontonos.cv12;
-  sub upsilondieresis by upsilondieresis.cv12;
-  sub upsilondieresistonos by upsilondieresistonos.cv12;
 
 } cv12;
 

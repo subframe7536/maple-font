@@ -2553,9 +2553,6 @@ feature cv45 {
   sub uogonek by uogonek.cv45;
   sub uring by uring.cv45;
   sub utilde by utilde.cv45;
-  sub upsilontonos by upsilontonos.cv45;
-  sub upsilondieresis by upsilondieresis.cv45;
-  sub upsilondieresistonos by upsilondieresistonos.cv45;
 
 } cv45;
 
