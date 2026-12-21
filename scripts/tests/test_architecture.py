@@ -24,12 +24,11 @@ class ModuleBoundaryTest(unittest.TestCase):
             "base.py",
             "compile.py",
             "compiler/__init__.py",
-            "compiler/branches.py",
-            "compiler/googlefonts.py",
-            "compiler/ninja/__init__.py",
-            "compiler/ninja/parse.py",
-            "compiler/ninja/rewrite.py",
-            "compiler/stat_stamp.py",
+            *(
+                str(path.relative_to(SCRIPTS_DIR / "pipeline"))
+                for path in (SCRIPTS_DIR / "pipeline/compiler").rglob("*.py")
+                if path.name != "__init__.py"
+            ),
             "derived.py",
             "sources.py",
         ):

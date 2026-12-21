@@ -1,15 +1,13 @@
 from __future__ import annotations
 
 import json
-import os
+import re
 import stat
 from copy import deepcopy
-from functools import lru_cache
 from pathlib import Path, PureWindowsPath
 from typing import Any
 
 from scripts.utils.files import write_json
-from scripts.utils.hashing import hash_file
 from scripts.utils.logging import logger
 
 CACHE_FILE_NAME = "build-cache.json"
@@ -56,9 +54,13 @@ def _valid_record(name: str, record: object) -> bool:
         and set(snapshot) == {"files"}
         and isinstance(snapshot["files"], dict)
         and bool(snapshot["files"])
-        and all(isinstance(t, str) for t in snapshot["files"].values())
+        and all(
+            isinstance(t, str) and re.fullmatch(r"-?\d+:\d+", t)
+            for t in snapshot["files"].values()
+        )
         and all(
             isinstance(f, str)
+            and all(part not in ("", ".", "..") for part in f.split("/"))
             and "\\" not in f
             and not Path(f).is_absolute()
             and not PureWindowsPath(f).drive
@@ -72,21 +74,10 @@ def relative_cache_path(root: Path, path: Path) -> str:
     return path.resolve().relative_to(root.resolve()).as_posix()
 
 
-@lru_cache(maxsize=32768)
-def _digest(path: Path, _identity: tuple[int, ...]) -> str:
-    return hash_file(path)
-
-
 def file_signature(path: Path) -> str:
+    """Local cache stamp. Downloads and published assets use content digests."""
     info = path.stat()
-    # On Windows ctime may be creation time, so always check the bytes.
-    key = (info.st_dev, info.st_ino, info.st_ctime_ns, info.st_mtime_ns, info.st_size)
-    digest = (
-        _digest(path.absolute(), key)
-        if os.name == "posix" and info.st_ctime_ns % 1000000000
-        else hash_file(path)
-    )
-    return f"{info.st_mtime_ns}:{info.st_size}:{digest}"
+    return f"{info.st_mtime_ns}:{info.st_size}"
 
 
 def output_snapshot(root: Path, stage: str, paths: list[Path]) -> dict[str, object]:
@@ -163,13 +154,19 @@ def validated_stage_record(
     if not isinstance(stage_record, dict):
         logger.info("Cache miss: stage=%s, reason=missing-record", stage)
         return None
+    if any(path.is_symlink() for path in expected_paths):
+        return None
+    try:
+        expected = {relative_cache_path(root, path): path for path in expected_paths}
+    except (OSError, ValueError, RuntimeError):
+        return None
     if (
         stage in {"ttf", "ttf-autohint", "otf"}
         and stage_record.get("key") != identity
         and _covers_styles(stage_record.get("key", {}), identity)
     ):
         files = stage_record["snapshot"]["files"]
-        names = [relative_cache_path(root, p) for p in expected_paths]
+        names = expected.keys()
         stage_record = {
             "key": identity,
             "snapshot": {"files": {k: files[k] for k in names if k in files}},
@@ -186,11 +183,6 @@ def validated_stage_record(
     if not isinstance(files, dict) or not all(isinstance(item, str) for item in files):
         logger.info("Cache miss: stage=%s, reason=invalid-record", stage)
         return None
-    resolved_root = root.resolve()
-    expected = {
-        path.resolve().relative_to(resolved_root).as_posix(): path
-        for path in expected_paths
-    }
     if expected.keys() != files.keys():
         logger.info("Cache miss: stage=%s, reason=missing-output", stage)
         return None
@@ -203,7 +195,7 @@ def validated_stage_record(
         if not stat.S_ISREG(info.st_mode) or info.st_size == 0:
             logger.info("Cache miss: stage=%s, reason=missing-output", stage)
             return None
-        if path.is_symlink() or file_signature(path) != files[name]:
+        if f"{info.st_mtime_ns}:{info.st_size}" != files[name]:
             logger.info("Cache miss: stage=%s, reason=output-changed", stage)
             return None
     logger.info("Cache hit: stage=%s", stage)

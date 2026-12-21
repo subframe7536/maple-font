@@ -32,7 +32,7 @@ For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For exa
 | CJK base resolution    | `cjk/resolver.py`, `cjk/assets.py`, `cjk/cache.py`                 | Resolve reusable bases with validated archive installation and static/variable/source fallback.                                              |
 | Build orchestration    | [`pipeline/orchestrator.py`](pipeline/orchestrator.py), `pipeline/session.py` | Schedule stages, manage the executor and workspace, finalize records, archive and run QA. |
 | Outputs and cache      | `pipeline/artifacts.py`, `pipeline/cache/` | Define expected output paths, compare inputs and snapshots, and persist public and private cache records. |
-| Base & derived builds  | `pipeline/{sources,compile,base,derived}.py`                       | Prepare Designspace/UFO sources, compile gftools recipes, post-process Variable/TTF/OTF (and Google Fonts rules), and run AutoHint/WOFF2.  |
+| Base & derived builds  | `pipeline/{sources,compile,base,derived}.py`                       | Prepare Designspace/UFO sources, run the official gftools builder, apply Maple-specific metadata to its Variable/TTF/OTF products, and run AutoHint/WOFF2.  |
 | Google Fonts QA        | `pipeline/qa.py`                                                   | Run FontBakery Google Fonts checks on validated Variable artifacts and emit `fonts/report.md`.                                               |
 | Nerd Font              | `pipeline/nerd_fonts.py`, `font_ops/nerd_font.py`                  | Build from prebuilt Nerd Font assets or Font Patcher, then apply Maple naming and metrics.                                                  |
 | CJK integration        | `pipeline/stages/cjk.py`, `pipeline/cjk/`, `cjk/` | Resolve CJK bases, merge them with Maple or NF fonts, and publish static or variable profiles. |
@@ -43,7 +43,7 @@ For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For exa
 
 ## Build lifecycle
 
-1. **Resolve inputs.** `config.json` and CLI flags become `ResolvedConfig`, and normalization happens here rather than inside stages. `--googlefonts` selects `variable,ttf,otf` with Google Fonts normalization and disables Nerd Font, CJK, WOFF2, and AutoHint.
+1. **Resolve inputs.** `config.json` and CLI flags become `ResolvedConfig`, and normalization happens here rather than inside stages. `--googlefonts` selects the `variable,ttf,otf` delivery formats and disables Nerd Font, CJK, WOFF2, and AutoHint.
 2. **Handle dry-run early.** `main()` resolves `ResolvedConfig` and `BuildRuntimeContext`, then prints and exits for `--dry`; it does not create `BuildPlan`. Local stdout contains labeled `resolved_config` and `runtime_context` JSON, while CI stdout contains only the resolved config JSON so it can be parsed directly. Warnings remain on stderr.
 3. **Create the plan.** A normal build constructs `BuildPlan`, which maps explicit formats (`variable`, `ttf`, `ttf-autohint`, `otf`, `woff2`), target styles, Nerd Font, CJK profiles, internal-only upstream dependencies (`fonts/temp/internal/...`), QA, and archive policy once.
 4. **Prepare and compile base fonts.** `pipeline/sources.py` prepares Designspace/UFO sources (using committed canonical sources directly when no custom transform is needed); `pipeline/compile.py` and `pipeline/base.py` compile and post-process only requested or internally required formats.
@@ -76,7 +76,7 @@ Everything under `fonts/` is generated output. Change sources, configuration, or
 
 ## Cache contract
 
-The main cache is enabled by default and lives at `fonts/build-cache.json`. A cache hit requires the recorded stage identity, exact expected output paths, file existence, and modification time to match. A stage miss invalidates that stage's record before rebuilding while preserving untouched valid stage records (so switching `--format` or adding CJK profiles does not discard valid cached stages).
+The main cache is enabled by default and lives at `fonts/build-cache.json`. A cache hit requires the recorded stage identity, exact expected output paths, file size and nanosecond modification time to match. A stage miss invalidates that stage's record before rebuilding while preserving untouched valid stage records (so switching `--format` or adding CJK profiles does not discard valid cached stages).
 
 Stage identities capture the related resolved configuration, target styles, regular and italic Designspace/UFO inputs, generated feature files and includes, relevant transform/compiler module timestamps, key tool versions (`fonttools`, `ufo2ft`, `gftools`, `fontmake`, `ttfautohint`), Nerd Font/CJK base asset timestamps, and upstream stage identities. `qa` does not affect build artifact cache identities, allowing `--qa` to reuse valid Variable outputs and still run QA checks.
 

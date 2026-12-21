@@ -41,8 +41,7 @@ def build_derived_stage(
                 session.font_config, context, ttf_paths, process_executor
             )
             prune_stale_outputs(directory, hinted_paths)
-            if session.plan.expose_ttf_autohint:
-                session.cache.mark_stage_rebuilt("ttf-autohint", hinted_paths)
+            session.cache.mark_stage_rebuilt("ttf-autohint", hinted_paths)
         elif "ttf-autohint" in execution.reused:
             if session.plan.expose_ttf_autohint:
                 prune_stale_outputs(Path(context.output_ttf_hinted), hinted_paths)

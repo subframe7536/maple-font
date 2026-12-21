@@ -100,6 +100,7 @@ def _try_canonical_source(job: FontmakeSourceJob) -> PreparedFontmakeSource | No
         job.source_path,
         expected_fea,
         job.weight_mapping,
+        job.font_config.family_name,
     )
     if vertical_metric is None:
         return None
@@ -125,6 +126,7 @@ def build_fontmake_source_job(job: FontmakeSourceJob) -> PreparedFontmakeSource:
         original_ref_width=job.original_ref_width,
         weight_mapping=job.weight_mapping,
         line_height=job.line_height,
+        family_name=job.font_config.family_name,
     )
     prepare_designspace_features(
         job.font_config,

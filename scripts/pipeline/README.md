@@ -1,6 +1,6 @@
 # Maple Build Pipeline
 
-[`orchestrator.py`](orchestrator.py) coordinates stage selection, cache transitions, cleanup, and archiving using [`plan.py`](plan.py) (`BuildPlan`), [`artifacts.py`](artifacts.py), and [`reporting.py`](reporting.py). Base and derived execution is split across [`sources.py`](sources.py) (Designspace/UFO preparation), [`compile.py`](compile.py) and `compiler/` (gftools recipes and Ninja orchestration), [`base.py`](base.py) (Variable/TTF/OTF normalization and Google Fonts adaptation), [`derived.py`](derived.py) (AutoHint and WOFF2), and [`qa.py`](qa.py) (FontBakery validation).
+[`orchestrator.py`](orchestrator.py) coordinates stage selection, cache transitions, cleanup, and archiving using [`plan.py`](plan.py) (`BuildPlan`), [`artifacts.py`](artifacts.py), and [`reporting.py`](reporting.py). Base and derived execution is split across [`sources.py`](sources.py) (Designspace/UFO preparation), [`compile.py`](compile.py) and `compiler/` (official gftools builder), [`base.py`](base.py) (Variable/TTF/OTF normalization and Google Fonts adaptation), [`derived.py`](derived.py) (AutoHint and WOFF2), and [`qa.py`](qa.py) (FontBakery validation).
 
 Read this document with [`scripts/README.md`](../README.md), which defines package ownership and output layout. Follow [`scripts/maintenance.md`](../maintenance.md) for source, generated-file, CJK, and release procedures.
 
@@ -36,7 +36,7 @@ flowchart TD
     PLAN --> ROOT["prepare output root"]
     ROOT --> SCHEDULE["schedule cache misses"]
     SCHEDULE --> SOURCES["prepare Designspace/UFO sources if needed"]
-    SOURCES --> COMPILE["compile needed gftools recipes"]
+    SOURCES --> COMPILE["one gftools base build"]
     COMPILE --> BASE["post-process Variable/TTF/OTF"]
     BASE --> DERIVED["AutoHint and WOFF2"]
     DERIVED --> NF["Nerd Font stage"]
@@ -74,7 +74,7 @@ Preparation, compilation, post-processing and derived stages share an executor. 
 
 `prepare_fontmake_sources` loads committed regular and italic Designspace/UFO sources (taking a canonical fast path directly on `sources/*.designspace` when no metrics, width, weight-mapping, or feature-freeze transforms apply), or builds transformed inputs under `fonts/temp/fontmake/`.
 
-`compile_fontmake_formats` submits only the Variable, TTF, and/or OTF gftools recipes needed by `BuildPlan`, using Google Fonts production naming and component flattening when `--googlefonts` is active. `base.py` normalizes metadata, names, aliases, width verification, and (for `--googlefonts`) dropout control, `head.fontRevision`, variable `name` IDs, and `STAT` before publishing outputs to public or internal directories. Worker functions stay at module scope so process executors can pickle them.
+The official gftools builder compiles the requested Variable TTF, Static TTF and Static OTF from the staged sources. Static style filtering preserves the full variable family’s named instances. Maple does not generate recipes, inspect Ninja files, or cache interpolated UFOs. The finished binaries keep the provider’s dropout and STAT fixes and receive Maple-specific naming, aliases and CFF cleanup. `--googlefonts` selects the delivery preset; it does not switch compilers.
 
 ### Derived & QA stages (`derived.py`, `qa.py`)
 
@@ -86,28 +86,10 @@ AutoHint consumes static TTFs (from `fonts/TTF/` or `fonts/temp/internal/TTF/`) 
 
 ## Cache lifecycle and failure state
 
-Caching is enabled by default. `prepare_output_root` reads `fonts/build-cache.json` and preserves existing output files and valid stage records. It validates each stage using the recorded identity, exact relative output list, file existence, modification time, size and SHA-256 digest. Before rebuilding any missed stage, the pipeline removes that stage's stale record so partial failures cannot leave stale hits while untouched valid stage records remain reusable.
+Caching is enabled by default. The scheduler walks from requested stages to their dependencies and stops at matching artifacts. Local file fingerprints use relative names, size and nanosecond modification time. Cache keys use the normalized configuration for that stage rather than the spelling of CLI arguments or the raw JSON file. Do not preserve timestamps when deliberately replacing local content with different bytes of the same size; use `--no-cache` after restoring such a backup. Published and downloaded CJK assets still require their configured SHA-256 checks.
 
-Each requested stage is validated after its task log section starts, then reports `Cache hit` or `Cache miss` (`missing-cache-record`, `build-identity-mismatch`, `stage-identity-mismatch`, etc.).
+A compiler cache entry holds a complete requested format and style set. It skips both source preparation and gftools on a hit. Derived products are reusable separately by their input fonts and stage-specific options. Cache files are written atomically; a hit requires all expected files and matching signatures. An interrupted compile cannot publish a partial set. Only requested artifacts are archived. Temporary inputs used exclusively by derivatives live in `fonts/temp/internal/` and are cleaned in a `finally` block.
 
-With `--no-cache`, existing public output directories are cleared before the build. In all builds, `fonts/temp/` (including `fonts/temp/internal/...` and `fonts/temp/fontmake/`) is cleaned in `finally`.
+`--no-cache` builds from scratch instead of reusing old products. `--cleanup` removes the private cache after a successful build. The public build and cache records are written after the stages finish and before archiving or FontBakery.
 
-`build-config.json` and `build-cache.json` are written by `write_build_record()` after build stages succeed (before archiving and QA). The tracker persists invalidations before rebuilding. A failed compilation can leave the invalidated stages absent from `build-cache.json`.
-
-Stage identities record the related resolved configuration, target styles, regular and italic Designspace/UFO files, generated feature files and includes, relevant transform/compiler module sources, key tool versions (`fonttools`, `ufo2ft`, `gftools`, `fontmake`, `ttfautohint`), Nerd Font/CJK base assets, and upstream stage identities. `qa` is excluded from build artifact cache identities so `--qa` validates cached Variable artifacts without triggering recompilation.
-
-## Executor and exception boundaries
-
-The default static recipe persists interpolated UFO JSON under `fonts/.cache/instances/{regular,italic}/`. Each branch validates individual instances against a shared source snapshot and interpolation arguments. Hits enter the recipe as UFO sources; misses run `instantiateUfo` and are saved after Ninja succeeds. Subset builds retain other valid instances. `--no-cache` bypasses reuse and `--cleanup` removes private caches. The official Google Fonts provider manages its own graph and does not use this instance store.
-
-Private raw font snapshots exclude final version metadata, codepoint aliases, legacy Thin weight handling and post-processing modules. Instance snapshots additionally exclude production naming and compiler recipe modules. Both layers still track source preparation, features, Designspace/UFO timestamps and tool versions. Changes to either source branch currently invalidate both branches.
-
-Worker functions and job dataclasses stay at module scope so process spawning can pickle them. Pool size one uses `SynchronousExecutor`; larger pools use the process executor with thread fallback. Temporary workspaces are cleaned in `finally` blocks, while domain exceptions propagate so callers and tests can identify the failing stage. Only `BuildDependencyError` is converted by `main()` to a logged exit status.
-
-The scheduler walks `BuildPlan.dependencies` from requested outputs and stops at validated hits. Cache keys follow the same edges. A change to an AutoHint option therefore leaves plain TTF and WOFF2 reusable. Logs identify changed input groups and dependency keys. Private intermediates have separate snapshots under `fonts/.cache/<stage>/` and can be restored for later builds. The public manifest and ZIP files include only public outputs.
-
-The manifest stores shared inputs once under `base`, using the same resolved configuration as `build-config.json`. Stage records store local options, dependency keys and output paths mapped to file signatures (nanosecond modification time, size and SHA-256). Source trees include relative file names and signatures so edits with preserved timestamps invalidate dependent stages. An incompatible manifest is discarded as a whole. There is no manual cache version.
-
-For a downstream-only request such as WOFF2, the scheduler first validates the public TTF files. On a hit it reads them in place without adding them to the archive. Otherwise it restores or builds TTF under `fonts/temp/internal/` and preserves any public record for a different style selection.
-
-The default compiler runs a private gftools Builder recipe per source and shares each interpolated UFO between TTF and OTF when both formats need compilation. Each variable graph uses one worker and retains all named instances. Static Ninja graphs split the remaining worker budget even for a single requested format, with at least one worker per active graph. The outer executor limits concurrent graphs.
+The outer executor is shared by source preparation, Maple-specific postprocessing and derived work. Worker functions live at module scope for Windows process spawning. Pool size one uses an inline executor. Only `BuildDependencyError` is converted to a logged exit status by the CLI.

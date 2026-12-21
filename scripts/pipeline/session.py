@@ -9,6 +9,7 @@ from scripts.pipeline.artifacts import (
     expected_cjk_stage_paths,
     expected_nf_stage_paths,
     expected_nf_variable_stage_paths,
+    expected_stage_paths,
 )
 from scripts.pipeline.cache import StageCacheTracker
 from scripts.pipeline.plan import BaseCompileFormat, BuildPlan
@@ -42,16 +43,12 @@ class BuildSession:
         self.target_styles = self.plan.target_styles
 
     def validate_stage(self, stage: str) -> bool:
-        if stage == "nf":
-            paths = self.nf_paths()
-        elif stage == "nf-variable":
-            paths = self.nf_variable_paths()
-        elif target := self.plan.cjk_targets.get(stage):
-            if target.entry.common_options.clean_cache:
-                return False
-            paths = self.cjk_paths(target.output_locale)
-        else:
-            paths = self.base_paths(stage)
+        target = self.plan.cjk_targets.get(stage)
+        if target is not None and target.entry.common_options.clean_cache:
+            return False
+        paths = expected_stage_paths(
+            stage, self.font_config, self.runtime_context, self.plan
+        )
         return self.cache.validate_cached_stage(stage, paths)
 
     def cjk_paths(self, output_locale: str) -> list[Path]:

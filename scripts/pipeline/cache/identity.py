@@ -18,6 +18,7 @@ from scripts.pipeline.cache.inputs import (
 from scripts.pipeline.cache.manifest import stage_identity
 from scripts.pipeline.nerd_fonts import should_use_font_patcher
 from scripts.utils.downloads import cached_download_path
+from scripts.utils.hashing import hash_file
 
 if TYPE_CHECKING:
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
@@ -25,16 +26,14 @@ if TYPE_CHECKING:
     from scripts.pipeline.plan import BuildPlan, CJKTarget
 
 
-def compilation_identity(
-    base: dict[str, Any], *, instances: bool = False
-) -> dict[str, Any]:
+def compilation_identity(base: dict[str, Any]) -> dict[str, Any]:
     """Project the shared snapshot onto inputs consumed before post-processing."""
-    excluded = {"version_str", "legacy_thin"}
+    excluded = {"version_str", "beta", "legacy_thin", "vertical_metric"}
     inputs = {k: v for k, v in base.items() if k not in excluded}
     inputs["config"] = {
         k: v
         for k, v in base["config"].items()
-        if k not in {"version", "font_version", "codepoint_alias"}
+        if k not in {"font_version", "codepoint_alias"}
     }
     postprocess = {
         "pipeline/base.py",
@@ -43,9 +42,7 @@ def compilation_identity(
         "font_ops/opentype.py",
     }
     inputs["transforms"] = {
-        k: v
-        for k, v in base["transforms"].items()
-        if k not in postprocess and not (instances and k.startswith("pipeline/compile"))
+        k: v for k, v in base["transforms"].items() if k not in postprocess
     }
     return inputs
 
@@ -154,9 +151,9 @@ def cjk_base_identity(
                 cached = cached_download_path(
                     source, download.url, download.path_in_archive, download.sha256
                 )
-                signature = file_time(cached) if cached is not None else None
-                if cached is not None and signature is not None:
-                    digest = signature.rsplit(":", 1)[-1]
+                if cached is not None and cached.is_file() and not cached.is_symlink():
+                    # A managed download is an integrity boundary, not a local stamp.
+                    digest = hash_file(cached)
                     if digest == cached.parent.name:
                         source_digest = digest
             inputs["source"] = source_digest
@@ -218,11 +215,6 @@ def compute_stage_cache_identity(
             "family_name": font_config.family_name,
             "production_names": True,
             "target_styles": None if stage == "variable" else target_styles,
-        }
-    elif stage in {"raw-variable", "raw-ttf", "raw-otf"}:
-        inputs = {
-            "production_names": True,
-            "target_styles": None if stage == "raw-variable" else target_styles,
         }
     elif stage == "ttf-autohint":
         inputs = {
@@ -290,6 +282,7 @@ def _cjk_inputs(
         "metrics": [config.hhea_metrics, config.os2_metrics, config.post_metrics],
         "common_options": options_dict,
         "output_locale": target.output_locale,
+        "narrow_width": font_config.glyph_width_cn_narrow if options.narrow else None,
         "cjk_format": plan.cjk_mode,
         "target_styles": plan.target_styles if static else None,
         "ttfautohint_param": font_config.ttfautohint_param

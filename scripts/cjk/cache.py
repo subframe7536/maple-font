@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from zipfile import BadZipFile, ZipFile, ZipInfo
 
 from scripts.font_ops.fonttools import load_font
+from scripts.utils.files import atomic_output
 from scripts.utils.hashing import hash_directory, hash_files
 
 if TYPE_CHECKING:
@@ -58,11 +59,8 @@ def variable_paths(config: CJKBuildConfig) -> tuple[Path, Path]:
 def write_static_hash(config: CJKBuildConfig, static_dir: Path) -> None:
     """Write one directory digest for the complete static CJK stage."""
     digest = hash_directory(static_dir)
-    hash_path = static_hash_path(config)
-    hash_path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = hash_path.with_name(f".{hash_path.name}.tmp")
-    temporary.write_text(f"{digest}\n", encoding="utf-8")
-    temporary.replace(hash_path)
+    with atomic_output(static_hash_path(config)) as temporary:
+        temporary.write_text(f"{digest}\n", encoding="utf-8")
 
 
 def write_variable_hash(config: CJKBuildConfig) -> None:
@@ -75,11 +73,8 @@ def write_variable_hash(config: CJKBuildConfig) -> None:
             + ", ".join(str(path) for path in missing)
         )
     digest = hash_files({path.name: path for path in paths})
-    hash_path = variable_hash_path(config)
-    hash_path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = hash_path.with_name(f".{hash_path.name}.tmp")
-    temporary.write_text(f"{digest}\n", encoding="utf-8")
-    temporary.replace(hash_path)
+    with atomic_output(variable_hash_path(config)) as temporary:
+        temporary.write_text(f"{digest}\n", encoding="utf-8")
 
 
 def _validate_root_level_ttf_members(

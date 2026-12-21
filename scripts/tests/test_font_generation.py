@@ -28,21 +28,12 @@ from scripts.font_ops.designspace import (
     prepare_designspace_source,
 )
 from scripts.font_ops.fonttools import instantiate_variable_font, load_font
-from scripts.font_ops.names import (
-    INSTANCE_WEIGHT_MAPPING,
-    ensure_variable_instance_names,
-)
-from scripts.font_ops.opentype import (
-    add_ital_axis_to_stat,
-    add_weight_axis_values_to_stat,
-    alias_codepoints,
-)
+from scripts.font_ops.names import INSTANCE_WEIGHT_MAPPING
+from scripts.font_ops.opentype import alias_codepoints
 from scripts.font_ops.transform import SmartWidthThickenFilter
-from scripts.pipeline.compiler import (
-    FontmakeBranchJob,
-    compile_fontmake_branches,
-)
-from scripts.pipeline.compiler.branches import _compiler_args
+from scripts.pipeline.compile import compile_fontmake_formats
+from scripts.pipeline.compiler.googlefonts import _provider_extra_fontmake_args
+from scripts.pipeline.sources import FontmakeBuildContext, PreparedFontmakeSource
 from scripts.task.designspace import (
     convert_glyphs_source,
     prepare_static_source,
@@ -53,6 +44,8 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from ufoLib2 import Font as UFOFont
+
+    from scripts.pipeline.plan import BaseCompileFormat
 
 
 def write_glyphs_fixture(
@@ -120,26 +113,36 @@ def prepare_static_fixture(source_path: Path, style: SourceStyle):
     return prepare_static_source(convert_glyphs_source(source_path, style))
 
 
-def compile_fixture(
-    source_path: Path,
-    style: SourceStyle,
-    output_path: Path,
-) -> None:
+def build_source(
+    root: Path,
+    designspace: Path,
+    formats: tuple[BaseCompileFormat, ...],
+    style: SourceStyle = "regular",
+    target_styles: list[str] | None = None,
+    width_transform: tuple[int, int] | None = None,
+) -> Path:
+    context = FontmakeBuildContext(
+        root,
+        root / "variable",
+        root / "ttf",
+        root / "otf",
+        (PreparedFontmakeSource(style, str(designspace), (0, 0)),),
+        width_transform,
+    )
+    compile_fontmake_formats(
+        context,
+        formats,
+        target_styles=target_styles,
+        production_names=False,
+        worker_budget=2,
+    )
+    return context.raw_variable_dir / f"{style}.ttf"
+
+
+def compile_fixture(source_path: Path, style: SourceStyle) -> Path:
     prepared = prepare_glyphs_fixture(source_path, style)
-    designspace_path = materialize_prepared_source(
-        prepared, output_path.parent / f"{style}-prepared"
-    )
-    compile_fontmake_branches(
-        [
-            FontmakeBranchJob(designspace_path, "variable", output_path),
-            FontmakeBranchJob(
-                designspace_path,
-                "ttf",
-                output_path.parent / f"{style}-ttf",
-                interpolate=True,
-            ),
-        ]
-    )
+    designspace = materialize_prepared_source(prepared, source_path.parent / "prepared")
+    return build_source(source_path.parent, designspace, ("variable", "ttf"), style)
 
 
 class DesignspaceVariableSourceTest(unittest.TestCase):
@@ -209,7 +212,6 @@ class DesignspaceVariableSourceTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             source_path = root / "Fixture.glyphs"
-            output_path = root / "Fixture[wght].ttf"
             write_glyphs_fixture(
                 source_path,
                 {".notdef": ("Thin", "Regular", "ExtraBold")},
@@ -232,13 +234,8 @@ class DesignspaceVariableSourceTest(unittest.TestCase):
                 prepared,
                 root / "prepared",
             )
-            compile_fontmake_branches(
-                [
-                    FontmakeBranchJob(designspace_path, "variable", output_path),
-                    FontmakeBranchJob(
-                        designspace_path, "ttf", root / "ttf", interpolate=r".* Regular"
-                    ),
-                ]
+            output_path = build_source(
+                root, designspace_path, ("variable", "ttf"), target_styles=["Regular"]
             )
             self.assertEqual(
                 sorted(path.name for path in (root / "ttf").glob("*.ttf")),
@@ -404,7 +401,6 @@ class DesignspaceVariableSourceTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             source_path = tmp_path / "Fixture.glyphs"
-            output_path = tmp_path / "Fixture[wght].ttf"
             write_glyphs_fixture(
                 source_path,
                 {
@@ -417,7 +413,7 @@ class DesignspaceVariableSourceTest(unittest.TestCase):
             font.features.append(GSFeature("liga", "sub A.alt by A.alt;"))
             font.save(source_path)
 
-            compile_fixture(source_path, "regular", output_path)
+            output_path = compile_fixture(source_path, "regular")
             generated = load_font(output_path)
             axis = generated["fvar"].axes[0]
             self.assertEqual(
@@ -458,23 +454,17 @@ class DesignspaceVariableSourceTest(unittest.TestCase):
             prepared = prepare_glyphs_fixture(source_path, "regular")
 
             designspace_path = materialize_prepared_source(prepared, root / "prepared")
-            compile_fontmake_branches(
-                [
-                    FontmakeBranchJob(
-                        designspace_path, "ttf", root / "ttf", interpolate=True
-                    ),
-                    FontmakeBranchJob(
-                        designspace_path, "otf", root / "otf", interpolate=True
-                    ),
-                ]
-            )
+            build_source(root, designspace_path, ("ttf", "otf"))
             ttf = load_font(root / "ttf" / "Fixture-Regular.ttf")
             otf = load_font(root / "otf" / "Fixture-Regular.otf")
             self.assertIn("glyf", ttf.keys())
             self.assertNotIn("CFF ", ttf.keys())
             self.assertEqual(ttf["gasp"].gaspRange, {65535: 15})
             self.assertEqual(ttf.table("maxp").maxZones, 1)
-            self.assertFalse({"cvt ", "fpgm", "prep"} & set(ttf.keys()))
+            self.assertFalse({"cvt ", "fpgm"} & set(ttf.keys()))
+            self.assertEqual(
+                ttf.table("prep").program.getBytecode(), bytes.fromhex("b801ff85b0048d")
+            )
             self.assertEqual(
                 sum(
                     len(glyph.program.getBytecode())
@@ -495,29 +485,18 @@ class DesignspaceVariableSourceTest(unittest.TestCase):
             otf.close()
 
     def test_width_thickening_is_a_post_conversion_filter(self) -> None:
-        width_transform = (500, 600)
-        for output in ("variable", "ttf", "otf"):
-            with self.subTest(output=output):
-                job = FontmakeBranchJob(
-                    Path("Fixture.designspace"),
-                    output,
-                    Path("output.ttf"),
-                    interpolate=output != "variable",
-                    width_transform=width_transform,
-                )
-
-                width_filter = loadFilterFromString(
-                    shlex.split(_compiler_args(job))[-1]
-                )
-                self.assertIsInstance(width_filter, SmartWidthThickenFilter)
-                self.assertFalse(width_filter.pre)
-                self.assertEqual(width_filter.options.target_width, 500)
-                self.assertEqual(width_filter.options.original_ref_width, 600)
+        args = _provider_extra_fontmake_args(
+            production_names=True, width_transform=(500, 600)
+        )
+        width_filter = loadFilterFromString(shlex.split(args)[-1])
+        self.assertIsInstance(width_filter, SmartWidthThickenFilter)
+        self.assertFalse(width_filter.pre)
+        self.assertEqual(width_filter.options.target_width, 500)
+        self.assertEqual(width_filter.options.original_ref_width, 600)
 
     def test_slim_width_compiles_production_variable_source(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            output_path = root / "MapleMonoSL[wght].ttf"
             prepared = prepare_designspace_source(
                 "sources/MapleMono.designspace",
                 "regular",
@@ -529,22 +508,18 @@ class DesignspaceVariableSourceTest(unittest.TestCase):
                 root / "prepared",
             )
 
-            compile_fontmake_branches(
-                [
-                    FontmakeBranchJob(
-                        designspace_path,
-                        "variable",
-                        output_path,
-                        width_transform=(500, 600),
-                    )
-                ]
+            output_path = build_source(
+                root, designspace_path, ("variable",), width_transform=(500, 600)
             )
 
             variable_font = load_font(output_path)
             try:
                 self.assertEqual(len(variable_font["fvar"].instances), 8)
-                add_weight_axis_values_to_stat(variable_font)
-                stat_values = variable_font["STAT"].table.AxisValueArray.AxisValue
+                stat_values = [
+                    value
+                    for value in variable_font["STAT"].table.AxisValueArray.AxisValue
+                    if value.AxisIndex == 0
+                ]
                 self.assertEqual(len(stat_values), 8)
                 self.assertEqual(
                     {
@@ -577,53 +552,34 @@ class DesignspaceVariableSourceTest(unittest.TestCase):
             finally:
                 variable_font.close()
 
-    def test_italic_stat_axis_supports_fontmake_without_axis_values(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            source_path = tmp_path / "Fixture.glyphs"
-            output_path = tmp_path / "Fixture-Italic[wght].ttf"
+    def test_builder_emits_italic_stat_and_full_fvar(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="Maple build with spaces ") as tmp:
+            source_path = Path(tmp) / "Fixture.glyphs"
             write_glyphs_fixture(
-                source_path,
-                {".notdef": ("Thin", "Regular", "ExtraBold")},
+                source_path, {".notdef": ("Thin", "Regular", "ExtraBold")}
             )
-            compile_fixture(source_path, "italic", output_path)
-            generated = load_font(output_path)
-
-            self.assertIsNone(generated["STAT"].table.AxisValueArray)
-            ensure_variable_instance_names(generated, italic=True)
-            add_weight_axis_values_to_stat(generated)
-            axis_value_array = generated["STAT"].table.AxisValueArray
-            if axis_value_array is None:
-                self.fail("Weight STAT values were not created")
-            self.assertEqual(
-                generated["name"].getDebugName(
-                    axis_value_array.AxisValue[0].ValueNameID
-                ),
-                "Italic",
-            )
-            add_weight_axis_values_to_stat(generated, italic=True)
-
-            stat = generated["STAT"].table
-            self.assertEqual(stat.AxisValueCount, 1)
-            self.assertEqual(
-                generated["name"].getDebugName(
-                    generated["fvar"].instances[0].subfamilyNameID
-                ),
-                "Italic",
-            )
-            self.assertEqual(
-                [
-                    generated["name"].getDebugName(value.ValueNameID)
-                    for value in stat.AxisValueArray.AxisValue
-                ],
-                ["Regular"],
-            )
-
-            add_ital_axis_to_stat(generated)
-
-            self.assertEqual(
-                [axis.AxisTag for axis in stat.DesignAxisRecord.Axis],
-                ["wght", "ital"],
-            )
-            self.assertEqual(stat.AxisValueCount, 2)
-            self.assertEqual(stat.AxisValueArray.AxisValue[-1].Value, 1.0)
+            output_path = compile_fixture(source_path, "italic")
+            with load_font(output_path) as font:
+                stat = font["STAT"].table
+                self.assertEqual(
+                    [axis.AxisTag for axis in stat.DesignAxisRecord.Axis],
+                    ["wght", "ital"],
+                )
+                self.assertEqual(
+                    [
+                        (value.AxisIndex, value.Value)
+                        for value in stat.AxisValueArray.AxisValue
+                    ],
+                    [(0, 400.0), (1, 1.0)],
+                )
+                self.assertEqual(
+                    [
+                        font["name"].getDebugName(value.ValueNameID)
+                        for value in stat.AxisValueArray.AxisValue
+                    ],
+                    ["Regular", "Italic"],
+                )
+                self.assertEqual(
+                    [instance.coordinates for instance in font["fvar"].instances],
+                    [{"wght": 400}],
+                )

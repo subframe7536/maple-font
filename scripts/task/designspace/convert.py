@@ -12,7 +12,7 @@ from fontTools.designspaceLib import (
 from fontTools.pens.qu2cuPen import Qu2CuPen
 from fontTools.pens.recordingPen import RecordingPen
 from glyphsLib import load, to_designspace
-from ufo2ft.constants import FEATURE_WRITERS_KEY
+from ufo2ft.constants import FEATURE_WRITERS_KEY, FILTERS_KEY
 
 from scripts.task.designspace.stabilize import (
     _backfill_missing_glyphs_from_default,
@@ -236,6 +236,20 @@ def _normalize_source_master_infos(
                 "rangeGaspBehavior": [0, 1, 2, 3],
             }
         ]
+        # GlyphsLib adds this pre-filter by default. Maple keeps the exported
+        # contours, including their open corners, across local and GF builds.
+        filters = [
+            item
+            for item in source.font.lib.get(FILTERS_KEY, [])
+            if not (
+                item.get("namespace") == "glyphsLib.filters"
+                and item.get("name") == "eraseOpenCorners"
+            )
+        ]
+        if filters:
+            source.font.lib[FILTERS_KEY] = filters
+        else:
+            source.font.lib.pop(FILTERS_KEY, None)
         source.font.lib[FEATURE_WRITERS_KEY] = [
             writer
             for writer in source.font.lib.get(FEATURE_WRITERS_KEY, [])

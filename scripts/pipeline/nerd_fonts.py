@@ -22,11 +22,6 @@ from scripts.font_ops.names import (
     update_font_names,
 )
 from scripts.font_ops.nerd_font import parse_codes_from_json
-from scripts.font_ops.opentype import (
-    add_ital_axis_to_stat,
-    add_weight_axis_values_to_stat,
-    normalize_googlefonts_stat,
-)
 from scripts.font_ops.subset import subset_to_codepoints
 from scripts.font_ops.transform import smart_change_width
 from scripts.pipeline.artifacts import require_existing_files, require_unique_targets
@@ -379,10 +374,6 @@ def build_nf_variable_job(job: NerdFontVariableBuildJob) -> Path:
                 is_skip_subfamily=True,
                 variable=True,
             )
-            add_weight_axis_values_to_stat(font, italic=job.is_italic)
-            if job.is_italic:
-                add_ital_axis_to_stat(font)
-            normalize_googlefonts_stat(font, italic=job.is_italic)
             normalize_googlefonts_variable_names(font, italic=job.is_italic)
             if job.font_config.get_nf_suffix() == "Propo":
                 if "post" in font:

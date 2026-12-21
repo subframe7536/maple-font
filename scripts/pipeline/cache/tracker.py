@@ -10,29 +10,26 @@ from scripts.cjk.assets import static_base_dir, static_style_names
 from scripts.cjk.cache import variable_paths
 from scripts.pipeline.cache.identity import (
     cjk_base_identity,
+    compilation_identity,
     compute_stage_cache_identity,
 )
 from scripts.pipeline.cache.inputs import base_cache_identity
-from scripts.pipeline.cache.internal import (
-    cached_raw_paths,
-    internal_stage_root,
-    restore_internal_paths,
-    save_internal_paths,
-)
-from scripts.pipeline.cache.internal import (
-    save_internal_dir as save_internal_dir_store,
-)
+from scripts.pipeline.cache.internal import ArtifactSet, compilation_files
 from scripts.pipeline.cache.manifest import (
     file_signature,
     output_snapshot,
     read_cache_record,
     relative_cache_path,
+    stage_identity,
     validated_stage_record,
     write_cache_record,
 )
+from scripts.utils.hashing import hash_json
 from scripts.utils.logging import TaskName, log_task, logger
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
     from scripts.config.runtime import BuildRuntimeContext
     from scripts.pipeline.plan import BuildPlan
@@ -71,7 +68,9 @@ class StageCacheTracker:
         self._cjk_bases: dict[str, dict[str, Any]] = {}
         self._fresh_bases: set[str] = set()
         self._resolved_bases: set[str] = set()
-        self._build_identity: dict[str, object] | None = None
+        self._build_identity: dict[str, Any] | None = None
+        self._upstream_stamps: dict[str, dict[str, str]] = {}
+        self._build_digest: str | None = None
         self._lock = threading.Lock()
 
     def preserve_unselected_bases(self) -> None:
@@ -119,7 +118,7 @@ class StageCacheTracker:
             self._cache_identity_valid = False
         return self._cache_identity_valid
 
-    def current_build_identity(self) -> dict[str, object]:
+    def current_build_identity(self) -> dict[str, Any]:
         if self._build_identity is None:
             self._build_identity = base_cache_identity(
                 self.font_config,
@@ -145,84 +144,99 @@ class StageCacheTracker:
             stage,
         )
 
-    def stage_cache_record_available(self, stage: str) -> bool:
-        if self.cache_matches_build():
-            return True
-        logger.info(
-            "Cache miss: stage=%s, reason=missing-cache-record path=%s",
-            stage,
-            "build-cache.json",
-        )
-        return False
+    def _store(self, key: dict[str, Any]) -> ArtifactSet:
+        return ArtifactSet(Path(self.runtime_context.output_root) / ".cache", key)
 
-    def validate_cached_stage(
-        self,
-        stage: str,
-        paths: list[Path],
-    ) -> bool:
+    def _compilation_store(self, files: dict[str, Path]) -> ArtifactSet:
+        # Product names encode the requested format and selected static subset.
+        key = stage_identity(
+            {
+                "source": hash_json(
+                    compilation_identity(self.current_build_identity())
+                ),
+                "products": sorted(files),
+            },
+            "gftools",
+        )
+        return self._store(key)
+
+    def save_compilation(self, outputs: Mapping[str, list[Path]]) -> None:
+        if self.should_use_cache and not self.font_config.cleanup:
+            files = compilation_files(outputs)
+            self._compilation_store(files).save(files)
+
+    def restore_compilation(self, outputs: Mapping[str, list[Path]]) -> bool:
+        if not self.should_use_cache:
+            return False
+        files = compilation_files(outputs)
+        return self._compilation_store(files).restore(files)
+
+    def validate_cached_stage(self, stage: str, paths: list[Path]) -> bool:
         if not self.should_use_cache:
             return False
         self.log_stage_cache_validation(stage)
+        self.cache_matches_build()
         self._validated_stage_records.pop(stage, None)
-        if not self.stage_cache_record_available(stage):
-            return False
         identity = self.stage_cache_identity(stage)
-        stage_record = validated_stage_record(
-            Path(self.runtime_context.output_root),
-            self._cache_record,
-            stage,
-            identity,
-            paths,
+        root = Path(self.runtime_context.output_root)
+        stage_record: dict[str, object] | None = validated_stage_record(
+            root, self._cache_record, stage, identity, paths
         )
         if stage_record is None:
-            previous = (self._cache_record or {}).get("stages", {}).get(stage)
-            if isinstance(previous, dict) and isinstance(previous.get("key"), dict):
-                changed = [
-                    f"{group}.{name}"
-                    for group in ("inputs", "dependencies")
-                    for name, value in identity[group].items()
-                    if previous["key"].get(group, {}).get(name) != value
-                ]
-                if changed:
-                    logger.info(
-                        "Changed inputs: stage=%s, fields=%s", stage, ", ".join(changed)
-                    )
-            return False
-        # Preserve a complete public upstream before pruning a subset build.
-        if (
-            self._cache_record
-            and stage in ("ttf", "ttf-autohint")
-            and not self.font_config.cleanup
-            and stage in self.plan.requested_stages()
-        ):
-            previous = self._cache_record["stages"][stage]
-            if previous["key"] != identity:
-                root = Path(self.runtime_context.output_root)
-                full = [root / name for name in previous["snapshot"]["files"]]
-                if validated_stage_record(
-                    root, self._cache_record, stage, previous["key"], full
-                ):
-                    save_internal_paths(self, stage, full, identity=previous["key"])
+            # A hidden dependency is restored by BuildSession into its private
+            # workspace. Never republish it into a user-visible output directory.
+            if stage not in self.plan.requested_stages() or not self.restore_internal(
+                stage, paths
+            ):
+                return False
+            stage_record = {
+                "key": identity,
+                "snapshot": output_snapshot(root, stage, paths),
+            }
         self._validated_stage_records[stage] = stage_record
+        self._note_stamps(stage, paths)
         return True
 
-    def internal_root(self, stage: str) -> Path:
-        return internal_stage_root(self, stage)
+    def _note_stamps(self, stage: str, paths: list[Path]) -> None:
+        self._upstream_stamps[stage] = {p.name: file_signature(p) for p in paths}
 
     def save_internal(self, stage: str, paths: list[Path]) -> None:
-        save_internal_paths(self, stage, paths)
+        if self.should_use_cache and not self.font_config.cleanup:
+            identity = self.stage_cache_identity(stage, for_write=True)
+            self._store(identity).save({path.name: path for path in paths})
+        self._note_stamps(stage, paths)
 
     def restore_internal(self, stage: str, paths: list[Path]) -> bool:
-        return restore_internal_paths(self, stage, paths)
+        if not self.should_use_cache:
+            return False
+        store = self._store(self.stage_cache_identity(stage))
+        if not store.restore({p.name: p for p in paths}):
+            return False
+        self._note_stamps(stage, paths)
+        return True
 
-    def save_internal_dir(
-        self, stage: str, source_dir: Path, pattern: str = "*.ttf"
-    ) -> None:
-        save_internal_dir_store(self, stage, source_dir, pattern)
+    def _dependency_stamps(
+        self, stage: str, identity: dict[str, Any]
+    ) -> dict[str, str]:
+        from scripts.pipeline.artifacts import expected_stage_paths
 
-    def raw_paths(self, build_format: str) -> list[Path]:
-        styles = None if build_format == "variable" else self.target_styles
-        return cached_raw_paths(self, f"raw-{build_format}", required_styles=styles)
+        if stage in self._upstream_stamps:
+            return self._upstream_stamps[stage]
+        paths = expected_stage_paths(
+            stage, self.font_config, self.runtime_context, self.plan
+        )
+        record = ((self._cache_record or {}).get("stages", {})).get(stage)
+        if record and record["key"] == identity:
+            # Validate the actual public inputs, including removals and edits.
+            return {
+                path.name: file_signature(path)
+                if path.is_file() and not path.is_symlink()
+                else "missing"
+                for path in paths
+            }
+        # A different configuration can own the public paths, or this base
+        # may never have been requested for publication in the first place.
+        return self._store(identity).stamps([path.name for path in paths]) or {}
 
     def completed_paths(self, stage: str) -> list[Path]:
         if stage in self._rebuilt_stage_paths:
@@ -258,6 +272,7 @@ class StageCacheTracker:
         with self._lock:
             self._validated_stage_records.pop(stage, None)
             self._rebuilt_stage_paths[stage] = list(paths)
+            self._note_stamps(stage, paths)
 
     def invalidate_variable_base(self, entry: ResolvedCJKBuildEntry) -> None:
         stage = f"{entry.locale_name.lower()}-variable-base"
@@ -436,7 +451,7 @@ class StageCacheTracker:
             name: self.stage_cache_identity(name)
             for name in self.plan.dependencies(self.font_config, stage)
         }
-        return compute_stage_cache_identity(
+        identity = compute_stage_cache_identity(
             self.font_config,
             self.runtime_context,
             self.plan,
@@ -447,6 +462,16 @@ class StageCacheTracker:
             official_variable=official_variable,
             resolved_base=resolved_base,
         )
+        if stage in {"variable", "ttf", "otf"}:
+            if self._build_digest is None:
+                self._build_digest = hash_json(self.current_build_identity())
+            identity["inputs"]["base"] = self._build_digest
+        if dependencies:
+            identity["inputs"]["upstream_files"] = {
+                name: self._dependency_stamps(name, key)
+                for name, key in dependencies.items()
+            }
+        return identity
 
     def write_cache_record(
         self,
@@ -475,8 +500,11 @@ class StageCacheTracker:
                     raise FileNotFoundError(
                         f"Stage {stage} outputs changed before cache recording"
                     )
+                key = self.stage_cache_identity(stage, for_write=True)
+                if self.should_use_cache and not self.font_config.cleanup:
+                    self._store(key).save({p.name: p for p in rebuilt_paths})
                 stages[stage] = {
-                    "key": self.stage_cache_identity(stage, for_write=True),
+                    "key": key,
                     "snapshot": output_snapshot(
                         root,
                         stage,

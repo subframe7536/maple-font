@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 from fontTools.ttLib.tables._f_v_a_r import NamedInstance
 
@@ -77,6 +78,37 @@ class FontNameTest(unittest.TestCase):
             ],
             ["MapleMono-Thin", "MapleMono-Regular", "MapleMono-Bold"],
         )
+
+    def test_nonstandard_regular_weight_keeps_instance_name_and_postscript_prefix(
+        self,
+    ) -> None:
+        for style in ("Regular", "Italic"):
+            with self.subTest(style=style):
+                font = make_font()
+                font["fvar"] = newTable("fvar")
+                font["fvar"].axes = [SimpleNamespace(axisTag="wght", defaultValue=350)]
+                default = NamedInstance()
+                default.subfamilyNameID = 2
+                default.coordinates = {"wght": 350}
+                font["fvar"].instances = [default]
+                set_font_name(font, style, 2)
+                update_font_names(
+                    font,
+                    make_font_config(),
+                    family_name="Custom Slim NF CN",
+                    style_name=style,
+                    full_name=f"Custom Slim NF CN {style}",
+                    postscript_name=f"CustomSlim-NF-CN-{style}",
+                    is_skip_subfamily=True,
+                    variable=True,
+                )
+                self.assertEqual(
+                    font["name"].getDebugName(default.subfamilyNameID), style
+                )
+                self.assertEqual(
+                    font["name"].getDebugName(default.postscriptNameID),
+                    f"CustomSlim-NF-CN-{style}",
+                )
 
     def test_update_font_names_builds_identifier_from_config(self) -> None:
         font = make_font()

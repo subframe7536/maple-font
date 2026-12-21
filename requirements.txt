@@ -179,6 +179,7 @@ networkx==3.6.1 ; python_full_version >= '3.11'
 ninja==1.13.0
     # via
     #   gftools
+    #   maple-font
     #   nanoemoji
 openstep-plist==0.5.2
     # via

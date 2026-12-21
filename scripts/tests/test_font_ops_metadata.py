@@ -36,7 +36,6 @@ from scripts.config.base import (
 from scripts.font_ops.fonttools import MetaTable, TTFont, load_font
 from scripts.font_ops.metadata import (
     OBLIQUE_BIT,
-    apply_unhinted_dropout_control,
     fix_italic_metadata,
     set_meta_table,
     sync_ribbi_style_metadata,
@@ -45,11 +44,6 @@ from scripts.font_ops.names import (
     is_ribbi_bold,
     normalize_googlefonts_variable_names,
     sync_head_font_revision,
-)
-from scripts.font_ops.opentype import (
-    add_ital_axis_to_stat,
-    add_weight_axis_values_to_stat,
-    normalize_googlefonts_stat,
 )
 from scripts.font_ops.transform import (
     change_glyph_width_or_scale,
@@ -1351,7 +1345,6 @@ class FontMetadataTest(unittest.TestCase):
             font_path = root / "MapleMono-Italic[wght].ttf"
             font = build_test_font(font_path)
             from fontTools.fontBuilder import FontBuilder
-            from fontTools.otlLib.builder import buildStatTable
             from fontTools.pens.ttGlyphPen import TTGlyphPen
             from fontTools.ttLib.tables._f_v_a_r import NamedInstance
 
@@ -1387,20 +1380,15 @@ class FontMetadataTest(unittest.TestCase):
                 inst.postscriptNameID = ps_id
                 inst.coordinates = {"wght": weight_val}
                 fb.font["fvar"].instances.append(inst)
-            buildStatTable(fb.font, [{"tag": "wght", "name": "Weight"}])
             fb.save(font_path)
             font.close()
 
             loaded = load_font(font_path)
             try:
                 loaded["name"].setName("MapleMono-Italic", 25, 3, 1, 0x409)
-                add_weight_axis_values_to_stat(loaded, italic=True)
-                add_ital_axis_to_stat(loaded)
                 sync_head_font_revision(loaded, "8.004")
-                normalize_googlefonts_stat(loaded, italic=True)
                 normalize_googlefonts_variable_names(loaded, italic=True)
                 set_meta_table(loaded, "Latn", "Latn, Cyrl, Grek")
-                apply_unhinted_dropout_control(loaded)
 
                 self.assertAlmostEqual(
                     loaded.table("head").fontRevision, 8.004, places=3
@@ -1418,8 +1406,6 @@ class FontMetadataTest(unittest.TestCase):
                 self.assertEqual(
                     instance_names, ["Thin Italic", "Italic", "Bold Italic"]
                 )
-                self.assertIn("prep", loaded)
-                self.assertIn("gasp", loaded)
                 self.assertEqual(
                     cast("MetaTable", loaded["meta"]).data,
                     {"dlng": "Latn", "slng": "Latn, Cyrl, Grek"},

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import shutil
 import stat
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from os import environ, getpid
 from pathlib import Path
@@ -15,7 +16,7 @@ from scripts.utils.hashing import hash_file
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
 SOURCE_DATE_EPOCH = "SOURCE_DATE_EPOCH"
 ZIP_MIN_EPOCH = 315_532_800
@@ -32,6 +33,18 @@ def join_path(*parts: str | Path) -> str:
     return str(result)
 
 
+@contextmanager
+def atomic_output(path: Path) -> Iterator[Path]:
+    """Publish a completed sibling file without replacing the old one on failure."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{getpid()}.{get_ident()}.tmp")
+    try:
+        yield temporary
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def write_json(
     file_path: str | Path,
     data: Any,
@@ -42,14 +55,11 @@ def write_json(
     path = Path(file_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     if atomic:
-        temp_path = path.with_name(f".{path.name}.{getpid()}.{get_ident()}.tmp")
-        try:
-            with temp_path.open("w", encoding="utf-8", newline="\n") as file:
-                json.dump(data, file, indent=indent, sort_keys=sort_keys)
-            temp_path.replace(path)
-        except BaseException:
-            temp_path.unlink(missing_ok=True)
-            raise
+        with (
+            atomic_output(path) as temporary,
+            temporary.open("w", encoding="utf-8", newline="\n") as file,
+        ):
+            json.dump(data, file, indent=indent, sort_keys=sort_keys)
     else:
         with path.open("w", encoding="utf-8", newline="\n") as file:
             json.dump(data, file, indent=indent, sort_keys=sort_keys)

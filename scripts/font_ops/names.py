@@ -214,13 +214,20 @@ def ensure_variable_instance_names(
         value: name.title().replace("Semibold", "SemiBold")
         for name, value in INSTANCE_WEIGHT_MAPPING.items()
     }
+    default_weight = next(
+        (axis.defaultValue for axis in font["fvar"].axes if axis.axisTag == "wght"), 400
+    )
     used_name_ids = {record.nameID for record in name_table.names}
     next_name_id = max((*used_name_ids, 255)) + 1
     instance_names: set[str] = set()
 
     for instance_index, instance in enumerate(font["fvar"].instances, start=1):
         weight = round(float(instance.coordinates.get("wght", 400)))
-        fallback_name = weight_names.get(weight, str(weight))
+        fallback_name = (
+            "Regular"
+            if weight == default_weight
+            else weight_names.get(weight, str(weight))
+        )
         if italic:
             fallback_name = (
                 "Italic" if fallback_name == "Regular" else f"{fallback_name}Italic"

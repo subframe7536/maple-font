@@ -169,7 +169,7 @@ def _add_build_arguments(parser: argparse.ArgumentParser) -> None:
     build_group.add_argument(
         "--googlefonts",
         action="store_true",
-        help="Build Google Fonts outputs (variable,ttf,otf) using the official gftools recipe provider and normalization, disabling NF, CJK, WOFF2, and AutoHint",
+        help="Build the Google Fonts delivery formats (variable,ttf,otf) and disable NF, CJK, WOFF2, and AutoHint",
     )
     build_group.add_argument(
         "--qa",

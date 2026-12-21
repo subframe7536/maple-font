@@ -193,6 +193,30 @@ def expected_cjk_stage_paths(
     ]
 
 
+def expected_stage_paths(
+    stage: str,
+    font_config: ResolvedConfig,
+    runtime_context: BuildRuntimeContext,
+    plan: BuildPlan,
+) -> list[Path]:
+    """Return this invocation's complete owned artifact set for a stage."""
+    if stage == "nf":
+        return expected_nf_stage_paths(font_config, runtime_context, plan.target_styles)
+    if stage == "nf-variable":
+        return expected_nf_variable_stage_paths(font_config, runtime_context)
+    if target := plan.cjk_targets.get(stage):
+        return expected_cjk_stage_paths(
+            target.output_locale,
+            plan.cjk_mode,
+            font_config,
+            runtime_context,
+            plan.target_styles,
+        )
+    return expected_base_stage_paths(
+        stage, font_config, runtime_context, plan.target_styles
+    )
+
+
 def require_existing_files(paths: list[Path], stage: str) -> None:
     """Fail before scheduling a stage when an explicit input is unavailable."""
     missing = [path for path in paths if not path.is_file()]

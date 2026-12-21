@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import importlib.metadata
+from fnmatch import fnmatchcase
+from os import scandir
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from fontTools.designspaceLib import DesignSpaceDocument
 from fontTools.feaLib.lexer import Lexer
 
+from scripts.config.normalize import normalize_feature_freeze
 from scripts.pipeline.cache.manifest import file_signature
-from scripts.pipeline.compile import resolve_config_compiler_route
 from scripts.utils.hashing import hash_json
 
 if TYPE_CHECKING:
@@ -21,6 +23,7 @@ _BASE_TRANSFORM_FILES: tuple[str, ...] = (
     "feature/apply/__init__.py",
     "feature/apply/fonts.py",
     "feature/apply/source.py",
+    "feature/compiler.py",
     "font_ops/designspace.py",
     "font_ops/fonttools.py",
     "font_ops/transform/__init__.py",
@@ -33,12 +36,9 @@ _BASE_TRANSFORM_FILES: tuple[str, ...] = (
     "pipeline/base.py",
     "pipeline/compile.py",
     "pipeline/compiler/__init__.py",
-    "pipeline/compiler/branches.py",
     "pipeline/compiler/googlefonts.py",
-    "pipeline/compiler/ninja/__init__.py",
-    "pipeline/compiler/ninja/parse.py",
-    "pipeline/compiler/ninja/rewrite.py",
-    "pipeline/compiler/stat_stamp.py",
+    "pipeline/compiler/workers.py",
+    "config/normalize.py",
     "pipeline/sources.py",
 )
 _COMPILER_PACKAGES: tuple[str, ...] = (
@@ -70,16 +70,22 @@ def file_time(path: Path) -> str | None:
 
 
 def tree_times(root: Path, pattern: str = "*") -> str | None:
-    """Include relative names and content even when a checkout preserves times."""
+    """Fingerprint sorted relative names and local metadata without opening glyphs."""
     if not root.is_dir():
         return None
-    return hash_json(
-        {
-            path.relative_to(root).as_posix(): file_signature(path)
-            for path in root.rglob(pattern)
-            if path.is_file()
-        }
-    )
+    stamps: dict[str, str] = {}
+    pending = [(str(root), "")]
+    while pending:
+        directory, prefix = pending.pop()
+        with scandir(directory) as entries:
+            for entry in entries:
+                name = prefix + entry.name
+                if entry.is_dir(follow_symlinks=False):
+                    pending.append((entry.path, name + "/"))
+                elif fnmatchcase(entry.name, pattern) and entry.is_file():
+                    info = entry.stat()
+                    stamps[name] = f"{info.st_mtime_ns}:{info.st_size}"
+    return hash_json(stamps)
 
 
 def module_times(relative_paths: tuple[str, ...]) -> dict[str, str | None]:
@@ -162,26 +168,31 @@ def base_cache_identity(
     build_record: dict[str, Any],
 ) -> dict[str, Any]:
     record = {
-        k: v
-        for k, v in build_record.items()
-        if k
-        not in {
-            "formats",
-            "use_hinted",
-            "nerd_font",
-            "cjk",
-            "cjk_format",
+        name: build_record[name]
+        for name in (
             "family_name",
-        }
+            "font_version",
+            "line_height",
+            "width",
+            "ligature",
+            "remove_tag_liga",
+            "infinite_arrow",
+            "standard_zero",
+            "weight_mapping",
+            "codepoint_alias",
+        )
     }
+    record["feature_freeze"] = normalize_feature_freeze(
+        font_config.feature_freeze, font_config.enable_ligature
+    )
     return {
         "config": record,
-        "compiler_route": resolve_config_compiler_route(font_config),
         "normal": font_config.feature.normal,
         "legacy_thin": font_config.legacy_thin_weight_class,
         "vertical_metric": list(font_config.vertical_metric),
         "glyph_width": font_config.glyph_width,
         "version_str": font_config.version_str,
+        "beta": font_config.beta,
         "sources": _sources_identity(Path(runtime_context.src_dir)),
         "features": _base_feature_identity(font_config, runtime_context),
         "transforms": module_times(_BASE_TRANSFORM_FILES),

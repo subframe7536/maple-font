@@ -30,10 +30,6 @@ from scripts.font_ops.names import (
     normalize_googlefonts_variable_names,
     update_font_names,
 )
-from scripts.font_ops.opentype import (
-    add_weight_axis_values_to_stat,
-    normalize_googlefonts_stat,
-)
 from scripts.font_ops.transform import reduce_glyph_side_bearings
 from scripts.pipeline.artifacts import merged_variable_name, variable_output_dir
 from scripts.pipeline.nerd_fonts import load_nerd_font_variable_source
@@ -692,8 +688,6 @@ def _update_cjk_variable_names(
         narrow=False,
         variable=True,
     )
-    add_weight_axis_values_to_stat(merged_font, italic=is_italic)
-    normalize_googlefonts_stat(merged_font, italic=is_italic)
     normalize_googlefonts_variable_names(merged_font, italic=is_italic)
     apply_cjk_meta_table(merged_font, *resolve_cjk_meta_params(entry))
     return postscript_prefix

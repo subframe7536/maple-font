@@ -9,17 +9,6 @@
         <string>GdefFeatureWriter</string>
       </dict>
     </array>
-    <key>com.github.googlei18n.ufo2ft.filters</key>
-    <array>
-      <dict>
-        <key>name</key>
-        <string>eraseOpenCorners</string>
-        <key>namespace</key>
-        <string>glyphsLib.filters</string>
-        <key>pre</key>
-        <true/>
-      </dict>
-    </array>
     <key>com.schriftgestaltung.customParameter.GSFont.disablesAutomaticAlignment</key>
     <false/>
     <key>com.schriftgestaltung.customParameter.GSFont.useNiceNames</key>

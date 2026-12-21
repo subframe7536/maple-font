@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import cast
+from unittest.mock import patch
 
 from scripts.pipeline.cache import (
     output_snapshot,
@@ -59,7 +60,7 @@ class PipelineCacheTest(unittest.TestCase):
             self.assertNotIn("\\", files[0])
             self.assertEqual(set(snapshot), {"files"})
 
-    def test_preserved_mtime_does_not_hide_output_corruption(self) -> None:
+    def test_local_cache_stamps_check_size_and_nanosecond_mtime(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             output = root / "Variable" / "MapleMono[wght].ttf"
@@ -76,12 +77,13 @@ class PipelineCacheTest(unittest.TestCase):
                 },
             }
             saved = output.stat().st_mtime_ns
-            output.write_bytes(b"other")
+            output.write_bytes(b"truncated")
             os.utime(output, ns=(saved, saved))
             self.assertIsNone(
                 validated_stage_record(root, record, "variable", identity, [output])
             )
-            os.utime(output, ns=(saved, saved + 2_000_000_000))
+            output.write_bytes(b"other")
+            os.utime(output, ns=(saved, saved + 1))
 
             self.assertIsNone(
                 validated_stage_record(root, record, "variable", identity, [output])
@@ -129,7 +131,17 @@ class PipelineCacheTest(unittest.TestCase):
             write_cache_record(root, record)
 
             self.assertEqual(read_cache_record(root), record)
-            self.assertFalse((root / ".build-cache.json.tmp").exists())
+            with (
+                patch(
+                    "scripts.utils.files.json.dump", side_effect=OSError("disk full")
+                ),
+                self.assertRaises(OSError),
+            ):
+                write_cache_record(root, {"base": {"new": 1}, "stages": {}})
+            self.assertEqual(read_cache_record(root), record)
+            self.assertEqual(
+                sorted(p.name for p in root.iterdir()), ["build-cache.json"]
+            )
 
     def test_readable_inputs_round_trip_and_one_invalid_stage_rejects_all(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

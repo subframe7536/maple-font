@@ -1,15 +1,13 @@
 from __future__ import annotations
 
-import shutil
+import os
 import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from scripts.config.base import ResolvedConfig
 from scripts.pipeline.cache.identity import compilation_identity
-from scripts.pipeline.cache.instances import InstanceCache
 from scripts.pipeline.orchestrator import MapleBuildPipeline
 from scripts.tests.pipeline_fixtures import make_runtime_context, write_test_font
 
@@ -31,168 +29,141 @@ def _make_config(*, debug: bool = False, cleanup: bool = False) -> ResolvedConfi
 
 
 class RawCacheAndCleanupTest(unittest.TestCase):
-    def test_instance_cache_retains_subsets_and_rejects_stale_inputs(self) -> None:
+    def test_compiler_cache_reuses_only_complete_matching_sets(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            cache = InstanceCache(root / "instances", {"source": 1})
-            paths = [root / f"instance{i}.ufo.json" for i in range(2)]
-            for path in paths:
-                path.write_bytes(b"test")
-                cache.open("regular", "args").save([path])
-                path.unlink()
-            store = cache.open("regular", "args")
-            for path in paths:
-                self.assertTrue(store.restore(path))
-                self.assertEqual(path.read_bytes(), b"test")
-            self.assertFalse(cache.open("italic", "args").restore(paths[0]))
-            self.assertFalse(cache.open("regular", "new").restore(paths[0]))
-            changed = InstanceCache(cache.root, {"source": 2})
-            self.assertFalse(changed.open("regular", "args").restore(paths[0]))
-            (store.root / paths[0].name).write_bytes(b"")
-            self.assertFalse(store.restore(paths[0]))
-            self.assertTrue(store.restore(paths[1]))
+            config = _make_config()
+            context = make_runtime_context(root)
+            cache = MapleBuildPipeline(config, context).cache
+            outputs = {
+                "ttf": [root / "ttf" / "Regular.ttf"],
+                "variable": [root / "variable" / "regular.ttf"],
+            }
+            for fmt, paths in outputs.items():
+                paths[0].parent.mkdir()
+                paths[0].write_text(fmt)
+            cache.save_compilation(outputs)
+            stamp = outputs["ttf"][0].stat().st_mtime_ns
+            self.assertFalse(cache.restore_compilation({"ttf": outputs["ttf"]}))
+            for paths in outputs.values():
+                paths[0].unlink()
+            self.assertTrue(cache.restore_compilation(outputs))
+            self.assertEqual(outputs["ttf"][0].stat().st_mtime_ns, stamp)
+            self.assertEqual(outputs["variable"][0].read_text(), "variable")
 
-    def test_cache_keys_separate_interpolation_compilation_and_postprocessing(
-        self,
-    ) -> None:
+            # Neither an incomplete producer nor an interrupted copy can
+            # overwrite the prior complete generation.
+            outputs["variable"][0].unlink()
+            with self.assertRaises(FileNotFoundError):
+                cache.save_compilation(outputs)
+            self.assertTrue(cache.restore_compilation(outputs))
+            outputs["ttf"][0].write_text("replacement")
+            with (
+                patch("shutil.copy2", side_effect=OSError("copy failed")),
+                self.assertRaises(OSError),
+            ):
+                cache.save_compilation(outputs)
+            self.assertTrue(cache.restore_compilation(outputs))
+            self.assertEqual(outputs["ttf"][0].read_text(), "ttf")
+
+            # Check the entire set before making even the first output visible.
+            cache_dir = Path(context.output_root) / ".cache" / "gftools"
+            cached = next(cache_dir.glob("*/variable/regular.ttf"))
+            cached.write_text("broken")
+            outputs["ttf"][0].write_text("leave this alone")
+            self.assertFalse(cache.restore_compilation(outputs))
+            self.assertEqual(outputs["ttf"][0].read_text(), "leave this alone")
+
+    def test_configuration_switches_restore_the_previous_set(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            context = make_runtime_context(root)
+            config = _make_config()
+            outputs = {"variable": [root / "regular.ttf", root / "italic.ttf"]}
+            for setting in ("enable", "ignore"):
+                config.feature_freeze["cv01"] = setting
+                tracker = MapleBuildPipeline(config, context).cache
+                self.assertFalse(tracker.restore_compilation(outputs))
+                for path in outputs["variable"]:
+                    path.write_text(setting)
+                tracker.save_compilation(outputs)
+            config.feature_freeze["cv01"] = "enable"
+            self.assertTrue(
+                MapleBuildPipeline(config, context).cache.restore_compilation(outputs)
+            )
+            self.assertEqual(
+                [p.read_text() for p in outputs["variable"]], ["enable", "enable"]
+            )
+
+    def test_base_compilation_ignores_maple_postprocessing_only(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             pipeline = MapleBuildPipeline(
                 _make_config(), make_runtime_context(Path(tmp))
             )
             base = pipeline.cache.current_build_identity()
             raw = compilation_identity(base)
-            instances = compilation_identity(base, instances=True)
             updated = {
                 **base,
                 "version_str": "changed",
-                "config": {**raw["config"], "codepoint_alias": {"A": "B"}},
+                "config": {**base["config"], "codepoint_alias": {"A": "B"}},
             }
             self.assertEqual(raw, compilation_identity(updated))
-            self.assertNotIn("production_names", base)
-            self.assertEqual(instances, compilation_identity(updated, instances=True))
-            updated["sources"] = {"changed": True}
-            self.assertNotEqual(
-                instances, compilation_identity(updated, instances=True)
-            )
+            renamed = {
+                **base,
+                "config": {**base["config"], "family_name": "Custom Family"},
+            }
+            self.assertNotEqual(raw, compilation_identity(renamed))
 
-    def test_debug_build_reuses_raw_gftools_cache_without_recompiling(self) -> None:
+    def test_derived_only_builds_restore_after_config_switch(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            normal_cfg = _make_config(debug=False)
-            debug_cfg = _make_config(debug=True)
-            normal_ctx = make_runtime_context(root)
-            debug_ctx = make_runtime_context(root)
+            context = make_runtime_context(root)
+            config = _make_config()
+            config.behavior.formats = ["woff2"]
+            for width in ("default", "slim"):
+                config.feature.width = width
+                pipeline = MapleBuildPipeline(config, context)
+                execution = pipeline.session.schedule()
+                self.assertEqual(execution.base_formats, ("ttf",))
+                for stage in ("ttf", "woff2"):
+                    paths = pipeline.session.base_paths(stage, execution.context)
+                    for path in paths:
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        path.write_text(width)
+                    pipeline.cache.mark_stage_rebuilt(stage, paths)
+                pipeline.session.finish_stages(execution)
+                pipeline.write_build_record()
+            config.feature.width = "default"
+            third = MapleBuildPipeline(config, context)
+            self.assertEqual(third.session.schedule().reused, frozenset({"woff2"}))
+            self.assertFalse(Path(context.output_ttf).exists())
+            self.assertEqual(
+                [p.read_text() for p in third.session.base_paths("woff2")],
+                ["default"] * 4,
+            )
 
-            def fake_prepare(_cfg, ctx, _exec):
-                temp_path = Path(ctx.output_dir) / "temp" / "fontmake"
-                raw_var = temp_path / "raw" / "variable"
-                raw_ttf = temp_path / "raw" / "ttf"
-                raw_otf = temp_path / "raw" / "otf"
-                raw_var.mkdir(parents=True, exist_ok=True)
-                raw_ttf.mkdir(parents=True, exist_ok=True)
-                raw_otf.mkdir(parents=True, exist_ok=True)
-                return SimpleNamespace(
-                    temp_path=temp_path,
-                    raw_variable_dir=raw_var,
-                    raw_ttf_dir=raw_ttf,
-                    raw_otf_dir=raw_otf,
-                    sources=[
-                        SimpleNamespace(style="regular"),
-                        SimpleNamespace(style="italic"),
-                    ],
-                )
-
-            def fake_compile(fm_ctx, _formats, *_args, **_kwargs):
-                if "variable" in _formats:
-                    for style in ("regular", "italic"):
-                        (fm_ctx.raw_variable_dir / f"{style}.ttf").write_bytes(
-                            b"raw-vf"
-                        )
-                if "ttf" in _formats:
-                    for style in ("Regular", "Bold", "Italic", "BoldItalic"):
-                        (fm_ctx.raw_ttf_dir / f"MapleMono-{style}.ttf").write_bytes(
-                            b"raw-ttf"
-                        )
-                return "gftools-raw-recipe"
-
-            normal_cfg.metrics.pool_size = debug_cfg.metrics.pool_size = 1
-
-            def fake_var(job):
-                self.assertEqual(Path(job.raw_path).read_bytes(), b"raw-vf")
-                suffix = "-Italic" if job.style == "italic" else ""
-                out = (
-                    Path(job.runtime_context.output_variable)
-                    / f"{job.font_config.family_name_compact}{suffix}[wght].ttf"
-                )
-                out.write_bytes(b"var")
-                return out
-
-            def fake_static(job):
-                source = Path(job.input_path)
-                self.assertEqual(source.read_bytes(), b"raw-ttf")
-                if job.font_config.debug:
-                    self.assertEqual(
-                        {p.name for p in source.parent.glob("*.ttf")},
-                        {"MapleMono-Regular.ttf", "MapleMono-Italic.ttf"},
-                    )
-                style = source.stem.rsplit("-", 1)[1]
-                out = (
-                    Path(job.output_dir)
-                    / f"{job.font_config.family_name_compact}-{style}.ttf"
-                )
-                out.write_bytes(b"ttf")
-                return out
-
-            with (
-                patch(
-                    "scripts.pipeline.stages.base.prepare_fontmake_sources",
-                    side_effect=fake_prepare,
-                ) as prepare_mock,
-                patch(
-                    "scripts.pipeline.stages.base.compile_fontmake_formats",
-                    side_effect=fake_compile,
-                ) as compile_mock,
-                patch(
-                    "scripts.pipeline.stages.base.postprocess_variable_font_job",
-                    side_effect=fake_var,
-                ),
-                patch(
-                    "scripts.pipeline.stages.base.postprocess_static_font_job",
-                    side_effect=fake_static,
-                ),
-            ):
-                MapleBuildPipeline(normal_cfg, normal_ctx).build()
-                self.assertEqual(prepare_mock.call_count, 1)
-                self.assertEqual(compile_mock.call_count, 1)
-                cache_dir = Path(normal_ctx.output_root) / ".cache"
-                self.assertTrue((cache_dir / "raw-variable").is_dir())
-                self.assertTrue((cache_dir / "raw-ttf").is_dir())
-
-                prepare_mock.reset_mock()
-                compile_mock.reset_mock()
-                MapleBuildPipeline(debug_cfg, debug_ctx).build()
-                prepare_mock.assert_not_called()
-                compile_mock.assert_not_called()
-                self.assertEqual(
-                    sorted(p.name for p in Path(debug_ctx.output_variable).iterdir()),
-                    ["MapleMonoDebug-Italic[wght].ttf", "MapleMonoDebug[wght].ttf"],
-                )
-                self.assertEqual(
-                    sorted(p.name for p in Path(debug_ctx.output_ttf).iterdir()),
-                    ["MapleMonoDebug-Italic.ttf", "MapleMonoDebug-Regular.ttf"],
-                )
-
-                # A mixed hit must restore each cached TTF once, after preparation.
-                (cache_dir / "raw-variable" / "regular.ttf").unlink()
-                with patch("shutil.copyfile", wraps=shutil.copyfile) as copy:
-                    MapleBuildPipeline(normal_cfg, normal_ctx).build()
-                self.assertEqual(compile_mock.call_args.args[1], ("variable",))
-                restored = [
-                    call
-                    for call in copy.call_args_list
-                    if Path(call.args[0]).parent == cache_dir / "raw-ttf"
-                ]
-                self.assertEqual(len(restored), 4)
+    def test_derived_identity_uses_actual_public_upstream_stamps(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            context = make_runtime_context(Path(tmp))
+            config = _make_config()
+            config.behavior.formats = ["ttf", "woff2"]
+            first = MapleBuildPipeline(config, context)
+            for stage in ("ttf", "woff2"):
+                paths = first.session.base_paths(stage)
+                for path in paths:
+                    write_test_font(path)
+                first.cache.mark_stage_rebuilt(stage, paths)
+            first.write_build_record()
+            config.behavior.formats = ["woff2"]
+            self.assertIn(
+                "woff2", MapleBuildPipeline(config, context).session.schedule().reused
+            )
+            path = first.session.base_paths("ttf")[0]
+            stamp = path.stat().st_mtime_ns
+            os.utime(path, ns=(stamp, stamp + 1_000_000_000))
+            self.assertNotIn(
+                "woff2", MapleBuildPipeline(config, context).session.schedule().reused
+            )
 
     def test_mixed_cache_prunes_requested_ttf_after_otf_succeeds(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -222,7 +193,14 @@ class RawCacheAndCleanupTest(unittest.TestCase):
                 raw.mkdir(parents=True)
                 for path in MapleBuildPipeline(config, ctx).session.base_paths("otf"):
                     (raw / path.name).touch()
-                return SimpleNamespace(raw_otf_dir=raw)
+                return {
+                    "otf": [
+                        raw / p.name
+                        for p in MapleBuildPipeline(config, ctx).session.base_paths(
+                            "otf"
+                        )
+                    ]
+                }
 
             def postprocess(job):
                 output = Path(job.output_dir) / Path(job.input_path).name
@@ -231,7 +209,7 @@ class RawCacheAndCleanupTest(unittest.TestCase):
 
             with (
                 patch(
-                    "scripts.pipeline.stages.base._prepare_raw_fonts",
+                    "scripts.pipeline.stages.base._compile_or_restore",
                     side_effect=RuntimeError("OTF failed"),
                 ),
                 self.assertRaisesRegex(RuntimeError, "OTF failed"),
@@ -241,7 +219,7 @@ class RawCacheAndCleanupTest(unittest.TestCase):
 
             with (
                 patch(
-                    "scripts.pipeline.stages.base._prepare_raw_fonts",
+                    "scripts.pipeline.stages.base._compile_or_restore",
                     side_effect=prepare,
                 ),
                 patch(
@@ -265,8 +243,8 @@ class RawCacheAndCleanupTest(unittest.TestCase):
             cfg = _make_config(debug=False, cleanup=True)
             ctx = make_runtime_context(root)
             cache_dir = Path(ctx.output_root) / ".cache"
-            (cache_dir / "raw-variable").mkdir(parents=True, exist_ok=True)
-            (cache_dir / "raw-variable" / "dummy.ttf").write_bytes(b"x")
+            (cache_dir / "gftools").mkdir(parents=True, exist_ok=True)
+            (cache_dir / "gftools" / "dummy.ttf").write_bytes(b"x")
 
             with (
                 patch("scripts.pipeline.orchestrator.build_base_stage"),
