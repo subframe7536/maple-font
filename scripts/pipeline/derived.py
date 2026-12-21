@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
@@ -57,17 +58,23 @@ def build_mono_autohint(
     finally:
         font.close()
 
+    tmp_path = output_path.with_name(f".{output_path.name}.{os.getpid()}.tmp")
     options = {
         **in_source,
         "reference_file": str(reference_path),
-        "out_file": str(output_path),
+        "out_file": str(tmp_path),
         "windows_compatibility": True,
         # Base mono TTF default only (separate from final CJK autohint_static_font_job):
         # avoids referencing Windows blue zones absent from the fallback style's CVT.
         "fallback_scaling": True,
     }
     options.update(get_ttfautohint_options(font_config.ttfautohint_param))
-    ttfautohint(**options)
+    try:
+        ttfautohint(**options)
+        tmp_path.replace(output_path)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
     logger.info("Saved hinted font to %s", output_path)
     return output_path
 

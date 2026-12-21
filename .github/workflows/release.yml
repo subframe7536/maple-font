@@ -146,7 +146,7 @@ jobs:
           python-version: "3.12"
       - run: uv sync --locked --no-dev
       - name: Build release task
-        run: uv run task.py publish build "${{ matrix.task }}"
+        run: uv run --no-sync task.py publish build "${{ matrix.task }}"
       - uses: actions/upload-artifact@v7
         with:
           name: release-${{ matrix.task }}
@@ -179,7 +179,7 @@ jobs:
           prune-cache: false
           python-version: "3.12"
       - run: uv sync --locked --no-dev
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           pattern: release-*
           path: release
@@ -187,7 +187,7 @@ jobs:
       - name: Release artifacts
         run: |
           RELEASE_GH="$(command -v gh)" PATH="$RUNNER_TEMP/maple-release-bin:$PATH" \
-            uv run task.py publish release --tag "$RELEASE_TAG"
+            uv run --no-sync task.py publish release --tag "$RELEASE_TAG"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ needs.prepare-matrix.outputs.tag }}

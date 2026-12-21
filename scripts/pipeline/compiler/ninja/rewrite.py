@@ -51,7 +51,14 @@ def _quote_shell_arg(value: str, *, is_windows: bool) -> str:
     return quoted.replace("$", "$$")
 
 
-def _strip_outer_quotes(raw: str) -> str:
+def _strip_outer_quotes(raw: str, *, is_windows: bool = False) -> str:
+    if not is_windows and len(raw) >= 2 and raw[0] in ("'", '"'):
+        try:
+            parts = shlex.split(raw)
+        except ValueError:
+            parts = []
+        if len(parts) == 1:
+            return parts[0]
     if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ("'", '"'):
         return raw[1:-1]
     return raw
@@ -134,7 +141,8 @@ def _rewrite_stat_postprocess_rules(
             src_match = _STAT_SRC_ARG_RE.match(args_val)
             if src_match:
                 raw_src = _strip_outer_quotes(
-                    src_match.group(1).strip().replace("$$", "$")
+                    src_match.group(1).strip().replace("$$", "$"),
+                    is_windows=win,
                 )
                 quoted_src = _quote_shell_arg(raw_src, is_windows=win)
                 out_lines.append(f"{indent}maple_stat_args = --src {quoted_src}")
@@ -147,7 +155,8 @@ def _rewrite_stat_postprocess_rules(
         if in_fvar_build and stripped.startswith("args = "):
             _buf, joined, idx = _consume_ninja_continued(raw_lines, idx)
             raw_src = _strip_outer_quotes(
-                joined.lstrip().removeprefix("args = ").strip().replace("$$", "$")
+                joined.lstrip().removeprefix("args = ").strip().replace("$$", "$"),
+                is_windows=win,
             )
             quoted_src = _quote_shell_arg(raw_src, is_windows=win)
             out_lines.append(f"{indent}maple_fvar_args = {quoted_src}")
@@ -266,9 +275,9 @@ def _scan_shell_arg_tokens(text: str) -> list[tuple[int, int, str]]:
                     quote == '"'
                     and ch == "\\"
                     and idx + 1 < length
-                    and text[idx + 1] == '"'
+                    and text[idx + 1] in ('"', "\\")
                 ):
-                    unquoted.append('"')
+                    unquoted.append(text[idx + 1])
                     idx += 1
                 else:
                     unquoted.append(ch)
@@ -372,7 +381,12 @@ def _strip_implicit_ufo_filters_from_graph(graph: Path) -> None:
         graph.write_text("\n".join(out_lines) + "\n", encoding="utf-8", newline="\n")
 
 
-def _rewrite_windows_command_line(command_value: str, executable: str) -> str:
+def _rewrite_windows_command_line(
+    command_value: str,
+    executable: str,
+    *,
+    has_nonempty_stamp: bool = False,
+) -> str:
     """Rewrite a single joined Ninja command value safely for Windows."""
     python = subprocess.list2cmdline([executable]).replace("$", "$$")
     stat_match = _WIN_STAT_STAMP_RE.search(command_value)
@@ -385,8 +399,8 @@ def _rewrite_windows_command_line(command_value: str, executable: str) -> str:
             f"--gen-stat-stamp {stamp_target} -- {gen_stat_args}"
         )
 
-    has_shell_ops = (
-        bool(_SHELL_OPERATOR_RE.search(command_value)) or "$stamp" in command_value
+    has_shell_ops = bool(_SHELL_OPERATOR_RE.search(command_value)) or (
+        has_nonempty_stamp and "$stamp" in command_value
     )
     updated = command_value
     for tool_name, module_name in _WINDOWS_MODULE_LAUNCHERS:
@@ -403,22 +417,69 @@ def _rewrite_windows_command_line(command_value: str, executable: str) -> str:
                 lambda _, mod=module_name: f"{python} -m {mod}",
                 updated,
             )
+    if has_shell_ops and updated != command_value:
+        cmd_match = re.match(r"^(.*\bcmd\s+)/c\s+(.+)$", updated)
+        if cmd_match is not None:
+            body = cmd_match.group(2)
+            # cmd /c strips the first and last quote when the body starts with ".
+            # Use cmd /s /c "..." when additional quotes appear later in the command.
+            if body.lstrip().startswith('"') and body.count('"') > 2:
+                updated = f'{cmd_match.group(1)}/s /c "{body}"'
     return updated
+
+
+def _rules_with_nonempty_stamp(raw_lines: list[str]) -> set[str]:
+    rules: set[str] = set()
+    current_build_rule: str | None = None
+    idx = 0
+    while idx < len(raw_lines):
+        line = raw_lines[idx]
+        if line.startswith("build "):
+            _buf, joined, idx = _consume_ninja_continued(raw_lines, idx)
+            parsed = _split_ninja_build_line(joined)
+            current_build_rule = parsed[1] if parsed is not None else None
+            idx += 1
+            continue
+        if not line.startswith((" ", "\t")):
+            current_build_rule = None
+            idx += 1
+            continue
+        if current_build_rule is not None and line.lstrip().startswith("stamp ="):
+            _buf, joined, idx = _consume_ninja_continued(raw_lines, idx)
+            if joined.lstrip().removeprefix("stamp =").strip():
+                rules.add(current_build_rule)
+            idx += 1
+            continue
+        idx += 1
+    return rules
 
 
 def _use_windows_module_launcher(graph: Path, executable: str) -> None:
     """Bypass uv console launchers in the Windows rules emitted by gftools."""
     raw_lines = graph.read_text(encoding="utf-8").splitlines()
+    stamp_rules = _rules_with_nonempty_stamp(raw_lines)
     out_lines: list[str] = []
+    current_rule: str | None = None
     idx = 0
     changed = False
     while idx < len(raw_lines):
         line = raw_lines[idx]
+        if line.startswith("rule "):
+            current_rule = line.removeprefix("rule ").strip()
+            out_lines.append(line)
+            idx += 1
+            continue
+        if not line.startswith((" ", "\t")):
+            current_rule = None
         if line.lstrip().startswith("command = "):
             indent = line[: len(line) - len(line.lstrip())]
             buf, joined, idx = _consume_ninja_continued(raw_lines, idx)
             value = joined.lstrip().removeprefix("command = ")
-            rewritten = _rewrite_windows_command_line(value, executable)
+            rewritten = _rewrite_windows_command_line(
+                value,
+                executable,
+                has_nonempty_stamp=current_rule in stamp_rules,
+            )
             if rewritten != value:
                 out_lines.append(f"{indent}command = {rewritten}")
                 changed = True

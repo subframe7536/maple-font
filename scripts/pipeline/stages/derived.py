@@ -27,7 +27,11 @@ def build_derived_stage(
     ttf_paths = session.base_paths("ttf", context)
     hinted_paths = session.base_paths("ttf-autohint", context)
     needs_nf = session.plan.build_nerd_font or session.plan.build_nerd_font_variable
-    nf_needs_hinted = needs_nf and session.font_config.use_hinted
+    nf_needs_hinted = (
+        needs_nf
+        and session.font_config.use_hinted
+        and session.font_config.needs_nerd_font_static_base()
+    )
 
     def run_autohint() -> None:
         if execution.build_autohint:

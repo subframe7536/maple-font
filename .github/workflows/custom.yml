@@ -48,7 +48,7 @@ on:
         default: ''
         type: string
       build_args:
-        description: 'Other args for build.py (use --format or --ttf-only to select outputs)'
+        description: 'Other args for build.py (use --format to select outputs)'
         required: false
         default: ''
         type: string
@@ -84,7 +84,7 @@ jobs:
         run: |
           pip install -r requirements.txt
 
-          read -r -a extra_args <<< "${EXTRA_BUILD_ARGS//$'\n'/ }"
+          mapfile -d '' -t extra_args < <(python -c 'import os, shlex, sys; tokens = shlex.split(os.environ.get("EXTRA_BUILD_ARGS", "")); sys.stdout.write("".join(t + "\0" for t in tokens))')
           google_fonts=false
           explicit_format=false
           for arg in "${extra_args[@]}"; do

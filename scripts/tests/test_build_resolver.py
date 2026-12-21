@@ -1067,6 +1067,29 @@ class NerdFontDependencyTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "1200"):
                 BuildConfigResolver(project_root=root).resolve_project_config()
 
+    def test_font_patcher_implicitly_enables_nerd_font_unless_disabled(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            resolver = BuildConfigResolver(project_root=root, version_tag="v7.9")
+            enabled_cfg = resolver.resolve(
+                parse_args(["--font-patcher"], version="v7.9")
+            )
+            self.assertTrue(enabled_cfg.nerd_font.enable)
+            self.assertTrue(enabled_cfg.nerd_font.use_font_patcher)
+
+            disabled_cfg = resolver.resolve(
+                parse_args(["--font-patcher", "--no-nf"], version="v7.9")
+            )
+            self.assertFalse(disabled_cfg.nerd_font.enable)
+            self.assertTrue(disabled_cfg.nerd_font.use_font_patcher)
+
+    def test_empty_build_formats_raises_value_error(self) -> None:
+        from scripts.config.normalize import normalize_build_formats
+
+        for empty in ("", ",", []):
+            with self.assertRaisesRegex(ValueError, "At least one build format"):
+                normalize_build_formats(empty)
+
 
 if __name__ == "__main__":
     unittest.main()

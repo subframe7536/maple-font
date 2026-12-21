@@ -49,7 +49,7 @@ class BuildRuntimeContext:
             is_nf_built=False,
             is_cjk_built=False,
             effective_github_mirror=github_host(config.github_mirror),
-            font_forge_bin=get_font_forge_bin(),
+            font_forge_bin=config.nerd_font.font_forge_bin or get_font_forge_bin(),
             resolved_vertical_metric=config.vertical_metric,
         )
 

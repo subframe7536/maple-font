@@ -8,7 +8,7 @@ from typing import cast
 
 from scripts.feature import ast
 from scripts.feature.base import get_base_feature_cn_only, get_base_features
-from scripts.feature.base.lang import get_lang_list
+from scripts.feature.base.lang import get_lang_list, get_lang_list_cn_only
 from scripts.feature.calt import CaltOptions, get_calt, get_calt_lookup
 from scripts.feature.calt._infinite_utils import InfiniteOptions
 from scripts.feature.cv import cv95, cv96, cv97, cv98, cv99
@@ -168,6 +168,7 @@ def generate_fea_string_cn_only():
     logger.debug("Generate feature string: cn_only=True")
     return ast.create(
         [
+            get_lang_list_cn_only(),
             get_base_feature_cn_only(),
             cv_list_cn,
         ],

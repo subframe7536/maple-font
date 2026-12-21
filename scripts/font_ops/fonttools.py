@@ -69,7 +69,7 @@ class HheaTable(Protocol):
 
 
 class PostTable(Protocol):
-    isFixedPitch: bool
+    isFixedPitch: int | bool
     italicAngle: float
 
 
@@ -158,6 +158,9 @@ class TTFont(FontToolsTTFont):
 
     @overload
     def table(self, tag: Literal["maxp"]) -> MaxpTable: ...
+
+    @overload
+    def table(self, tag: Literal["meta"]) -> MetaTable: ...
 
     @overload
     def table(self, tag: Literal["hmtx", "vmtx"]) -> MetricsTable: ...

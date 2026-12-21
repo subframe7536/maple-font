@@ -199,6 +199,26 @@ def merge_masters_into_vf(
                     decomposed.recalcBounds(master_glyf)
                     master_glyf.glyphs[name] = decomposed
 
+    # Copy shared components privately so composites retain their own
+    # master coordinates/variations instead of inheriting base's gvar deltas.
+    used = (
+        set(base_glyph_order) | set(regular_master.getGlyphOrder()) | set(glyphs_to_add)
+    )
+    from scripts.font_ops.merge import _allocate_disambiguated_name
+
+    shared = set(base_glyph_order)
+    for name in source_glyphs:
+        glyph = reg_glyf[name]
+        if glyph.isComposite():
+            for component in glyph.components:
+                child = component.glyphName
+                if child in shared and child not in rename_map:
+                    private = _allocate_disambiguated_name(child, used)
+                    used.add(private)
+                    rename_map[child] = private
+                    source_glyphs.append(child)
+                    glyphs_to_add.append(private)
+
     for dest_name, source_name in zip(glyphs_to_add, source_glyphs, strict=True):
         _copy_glyph_outline_and_metrics(
             source_name,
@@ -210,6 +230,12 @@ def merge_masters_into_vf(
         )
         if strip_foreign_hints:
             _clear_glyph_program(base_glyf.glyphs[dest_name])
+        copied = base_glyf[dest_name]
+        if copied.isComposite():
+            for component in copied.components:
+                component.glyphName = rename_map.get(
+                    component.glyphName, component.glyphName
+                )
 
         reg_coords = _glyph_coordinates(regular_master, source_name)
         min_coords = _glyph_coordinates(min_master, source_name)
@@ -228,6 +254,7 @@ def merge_masters_into_vf(
             glyph_rename_map=rename_map,
         )
     )
+    drop_font_tables(base, ("HVAR", "VVAR"))
 
     return glyphs_to_add, added_codepoints
 

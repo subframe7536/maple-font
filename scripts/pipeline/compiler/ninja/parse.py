@@ -242,8 +242,13 @@ def _annotate_ninja_descriptions(graph: Path) -> dict[str, int]:
     out_lines: list[str] = []
     in_rule = False
     has_desc = False
+    skip_desc_continuation = False
     build_buf: list[str] = []
     for raw_line in text.splitlines():
+        if skip_desc_continuation:
+            if not _has_ninja_continuation(raw_line):
+                skip_desc_continuation = False
+            continue
         if build_buf:
             build_buf.append(raw_line)
             if not _has_ninja_continuation(raw_line):
@@ -269,8 +274,10 @@ def _annotate_ninja_descriptions(graph: Path) -> dict[str, int]:
         if in_rule and raw_line.strip().startswith("description = "):
             out_lines.append("  description = $maple_desc")
             has_desc = True
+            if _has_ninja_continuation(raw_line):
+                skip_desc_continuation = True
             continue
-        if in_rule and not raw_line.startswith(" "):
+        if in_rule and not raw_line.startswith((" ", "\t")):
             if not has_desc:
                 out_lines.append("  description = $maple_desc")
             in_rule = False
@@ -287,6 +294,21 @@ def _annotate_ninja_descriptions(graph: Path) -> dict[str, int]:
                     out_lines.append(f"  maple_desc = {desc.replace('$', '$$')}")
             continue
         out_lines.append(raw_line)
+
+    if in_rule and not has_desc:
+        out_lines.append("  description = $maple_desc")
+    if build_buf:
+        out_lines.extend(build_buf)
+        joined = "".join(
+            part[:-1] if _has_ninja_continuation(part) else part
+            for i, raw in enumerate(build_buf)
+            for part in (raw if i == 0 else raw.lstrip(),)
+        )
+        parsed = _split_ninja_build_line(joined)
+        if parsed is not None:
+            desc = target_desc.get(parsed[0][0])
+            if desc:
+                out_lines.append(f"  maple_desc = {desc.replace('$', '$$')}")
 
     graph.write_text("\n".join(out_lines) + "\n", encoding="utf-8", newline="\n")
     return rule_counts

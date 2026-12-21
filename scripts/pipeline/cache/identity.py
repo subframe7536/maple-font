@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from scripts.cjk.assets import static_base_dir
 from scripts.cjk.cache import published_digest, variable_paths
 from scripts.cjk.config import serialize_cjk_build_config
+from scripts.pipeline.artifacts import expected_static_styles
 from scripts.pipeline.cache.inputs import (
     fea_tree_times,
     file_time,
@@ -29,8 +30,6 @@ def compilation_identity(
 ) -> dict[str, Any]:
     """Project the shared snapshot onto inputs consumed before post-processing."""
     excluded = {"version_str", "legacy_thin"}
-    if instances:
-        excluded.add("production_names")
     inputs = {k: v for k, v in base.items() if k not in excluded}
     inputs["config"] = {
         k: v
@@ -277,13 +276,11 @@ def _cjk_inputs(
     config = target.entry.build_config
     options = target.entry.common_options
     static = plan.cjk_mode == "static"
-    if static and plan.target_styles:
+    if static:
         assets = [
             static_base_dir(config) / f"{config.naming.static_file_prefix}-{style}.ttf"
-            for style in plan.target_styles
+            for style in expected_static_styles(plan.target_styles)
         ]
-    elif static:
-        assets = sorted(static_base_dir(config).glob("*.ttf"))
     else:
         assets = variable_paths(config)
     options_dict = {k: v for k, v in options.to_dict().items() if k != "clean_cache"}

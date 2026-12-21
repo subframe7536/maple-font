@@ -30,14 +30,17 @@ if TYPE_CHECKING:
 
     from scripts.font_ops.designspace import SourceStyle
 
-_CANONICAL_SOURCE_NAMES: dict[SourceStyle, str] = {
-    "regular": "MapleMono.designspace",
-    "italic": "MapleMono-Italic.designspace",
-}
-_CANONICAL_VF_NAMES: dict[SourceStyle, str] = {
-    "regular": "MapleMono[wght].ttf",
-    "italic": "MapleMono-Italic[wght].ttf",
-}
+
+def _vf_filename(family_name: str, style: SourceStyle) -> str:
+    compact = family_name.replace(" ", "")
+    suffix = "-Italic" if style == "italic" else ""
+    return f"{compact}{suffix}[wght].ttf"
+
+
+def _staged_designspace_name(family_name: str, style: SourceStyle) -> str:
+    compact = family_name.replace(" ", "")
+    suffix = "-Italic" if style == "italic" else ""
+    return f"{compact}{suffix}.designspace"
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,59 +93,14 @@ def _stage_designspace_for_provider(
         )
         if ufo_path is None:
             continue
-        source.filename = os.path.relpath(ufo_path, dest_dir)
         source.path = str(ufo_path)
+    for instance in document.instances:
+        if instance.filename:
+            instance.path = str(
+                dest_dir / "instance_ufos" / Path(instance.filename).name
+            )
     document.write(dest_path)
     return document
-
-
-def _sync_stat_weight_values(
-    stat_config: Any,
-    documents: Mapping[SourceStyle, DesignSpaceDocument],
-) -> Any:
-    """Filter STAT entries to active VFs and sync custom weight-mapping coordinates."""
-    if not isinstance(stat_config, dict):
-        return stat_config
-
-    updated: dict[str, Any] = {}
-    for style, document in documents.items():
-        vf_name = _CANONICAL_VF_NAMES[style]
-        if vf_name not in stat_config:
-            continue
-        weight_axis = document.getAxis("Weight")
-        weight_by_name: dict[str, float] = {}
-        for instance in document.instances:
-            style_name = (instance.styleName or "").strip()
-            base_weight_name = style_name.removesuffix("Italic").strip() or "Regular"
-            if instance.location and "Weight" in instance.location:
-                raw_weight = instance.location["Weight"]
-                if isinstance(raw_weight, (int, float)):
-                    user_weight = (
-                        weight_axis.map_backward(float(raw_weight))
-                        if weight_axis is not None
-                        else float(raw_weight)
-                    )
-                    weight_by_name[base_weight_name] = float(user_weight)
-        bold_weight = weight_by_name.get("Bold")
-        axes_out: list[dict[str, Any]] = []
-        for axis in stat_config[vf_name]:
-            axis_copy = dict(axis)
-            if axis_copy.get("tag") == "wght" and isinstance(
-                axis_copy.get("values"), list
-            ):
-                new_values: list[dict[str, Any]] = []
-                for entry in axis_copy["values"]:
-                    entry_copy = dict(entry)
-                    name = entry_copy.get("name")
-                    if isinstance(name, str) and name in weight_by_name:
-                        entry_copy["value"] = round(weight_by_name[name])
-                    if "linkedValue" in entry_copy and bold_weight is not None:
-                        entry_copy["linkedValue"] = round(bold_weight)
-                    new_values.append(entry_copy)
-                axis_copy["values"] = new_values
-            axes_out.append(axis_copy)
-        updated[vf_name] = axes_out
-    return updated
 
 
 def _derive_family_name_from_designspaces(
@@ -161,7 +119,11 @@ def _derive_family_name_from_designspaces(
 def _extract_designspace_weight_entries(
     document: DesignSpaceDocument,
 ) -> tuple[list[tuple[str, str, int]], int]:
-    weight_axis = document.getAxis("Weight")
+    weight_axis = next(
+        (axis for axis in document.axes if getattr(axis, "tag", None) == "wght"),
+        None,
+    )
+    axis_name = weight_axis.name if weight_axis is not None else "Weight"
     default_weight = (
         round(float(weight_axis.default))
         if weight_axis is not None and weight_axis.default is not None
@@ -175,15 +137,11 @@ def _extract_designspace_weight_entries(
         if not style_name:
             continue
         base_weight_name = style_name.removesuffix("Italic").strip() or "Regular"
-        if instance.location and "Weight" in instance.location:
-            raw_weight = instance.location["Weight"]
+        user_location = instance.getFullUserLocation(document)
+        if axis_name in user_location:
+            raw_weight = user_location[axis_name]
             if isinstance(raw_weight, (int, float)):
-                user_weight = (
-                    weight_axis.map_backward(float(raw_weight))
-                    if weight_axis is not None
-                    else float(raw_weight)
-                )
-                seen[base_weight_name] = (style_name, round(float(user_weight)))
+                seen[base_weight_name] = (style_name, round(float(raw_weight)))
     entries = sorted(
         [
             (base_name, style_name, weight)
@@ -191,16 +149,23 @@ def _extract_designspace_weight_entries(
         ],
         key=lambda item: item[2],
     )
+    if not entries:
+        raise ValueError(
+            f"Designspace has no exportable instances with {axis_name!r} coordinates"
+        )
     return entries, default_weight
 
 
 def _build_stat_config_from_designspaces(
     documents: Mapping[SourceStyle, DesignSpaceDocument],
+    *,
+    family_name: str | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """Derive official gftools STAT config directly from effective staged sources."""
+    resolved_family = family_name or _derive_family_name_from_designspaces(documents)
     stat_config: dict[str, list[dict[str, Any]]] = {}
     for style, document in documents.items():
-        vf_name = _CANONICAL_VF_NAMES[style]
+        vf_name = _vf_filename(resolved_family, style)
         entries, default_weight = _extract_designspace_weight_entries(document)
         bold_weight = next(
             (
@@ -232,11 +197,14 @@ def _build_stat_config_from_designspaces(
 
 def _build_fvar_instances_from_designspaces(
     documents: Mapping[SourceStyle, DesignSpaceDocument],
+    *,
+    family_name: str | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """Derive official gftools fvarInstances config so custom weight mappings survive fix."""
+    resolved_family = family_name or _derive_family_name_from_designspaces(documents)
     fvar_config: dict[str, list[dict[str, Any]]] = {}
     for style, document in documents.items():
-        vf_name = _CANONICAL_VF_NAMES[style]
+        vf_name = _vf_filename(resolved_family, style)
         entries, _default_weight = _extract_designspace_weight_entries(document)
         fvar_config[vf_name] = [
             {"name": style_name, "coordinates": {"wght": weight}}
@@ -293,19 +261,23 @@ def compile_googlefonts_provider(request: GoogleFontsProviderRequest) -> None:
     )
     with tempfile.TemporaryDirectory(dir=workspace, prefix="gf-provider-") as tmp:
         root = Path(tmp)
+        loaded_docs = {
+            style: DesignSpaceDocument.fromfile(source_path.resolve())
+            for style, source_path in request.sources
+        }
+        family_name = _derive_family_name_from_designspaces(loaded_docs)
         staged_docs: dict[SourceStyle, DesignSpaceDocument] = {}
         staged_source_names: list[str] = []
         for style, source_path in request.sources:
-            canonical_name = _CANONICAL_SOURCE_NAMES[style]
+            canonical_name = _staged_designspace_name(family_name, style)
             staged_docs[style] = _stage_designspace_for_provider(
                 source_path, root / canonical_name
             )
             staged_source_names.append(canonical_name)
-
         config: dict[str, Any] = {
             "sources": staged_source_names,
             "axisOrder": ["wght", "ital"],
-            "familyName": _derive_family_name_from_designspaces(staged_docs),
+            "familyName": family_name,
             "reverseOutlineDirection": True,
             "outputDir": "out",
             "vfDir": "$outputDir/variable",
@@ -331,9 +303,11 @@ def compile_googlefonts_provider(request: GoogleFontsProviderRequest) -> None:
             "extraStaticFontmakeArgs": "--overlaps-backend pathops --optimize-cff 2",
         }
         if "variable" in request.build_formats:
-            config["stat"] = _build_stat_config_from_designspaces(staged_docs)
+            config["stat"] = _build_stat_config_from_designspaces(
+                staged_docs, family_name=family_name
+            )
             config["fvarInstances"] = _build_fvar_instances_from_designspaces(
-                staged_docs
+                staged_docs, family_name=family_name
             )
 
         (root / "config.yaml").write_text(
@@ -394,7 +368,7 @@ def compile_googlefonts_provider(request: GoogleFontsProviderRequest) -> None:
         if "variable" in request.build_formats:
             request.raw_variable_dir.mkdir(parents=True, exist_ok=True)
             for style, _source_path in request.sources:
-                vf_src = out_root / "variable" / _CANONICAL_VF_NAMES[style]
+                vf_src = out_root / "variable" / _vf_filename(family_name, style)
                 if not vf_src.is_file():
                     raise FileNotFoundError(
                         f"Expected variable output missing: {vf_src}"

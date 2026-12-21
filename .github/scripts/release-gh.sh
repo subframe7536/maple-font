@@ -39,4 +39,14 @@ if ! git fetch --quiet --no-tags origin "refs/tags/$RELEASE_TAG" ||
   echo "Error: Remote tag $RELEASE_TAG no longer points to build commit $RELEASE_SHA." >&2
   exit 1
 fi
-exec "$RELEASE_GH" release create --verify-tag "${args[@]}"
+has_verify_tag=false
+for arg in "${args[@]}"; do
+  if [[ "$arg" == "--verify-tag" ]]; then
+    has_verify_tag=true
+    break
+  fi
+done
+if [[ "$has_verify_tag" == false ]]; then
+  args=(--verify-tag "${args[@]}")
+fi
+exec "$RELEASE_GH" release create "${args[@]}"

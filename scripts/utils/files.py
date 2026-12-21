@@ -4,8 +4,9 @@ import json
 import shutil
 import stat
 from datetime import datetime, timezone
-from os import environ
+from os import environ, getpid
 from pathlib import Path
+from threading import get_ident
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 from zipfile import ZIP_BZIP2, ZIP_DEFLATED, ZipFile, ZipInfo
@@ -41,10 +42,14 @@ def write_json(
     path = Path(file_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     if atomic:
-        temp_path = path.with_name(f".{path.name}.tmp")
-        with temp_path.open("w", encoding="utf-8", newline="\n") as file:
-            json.dump(data, file, indent=indent, sort_keys=sort_keys)
-        temp_path.replace(path)
+        temp_path = path.with_name(f".{path.name}.{getpid()}.{get_ident()}.tmp")
+        try:
+            with temp_path.open("w", encoding="utf-8", newline="\n") as file:
+                json.dump(data, file, indent=indent, sort_keys=sort_keys)
+            temp_path.replace(path)
+        except BaseException:
+            temp_path.unlink(missing_ok=True)
+            raise
     else:
         with path.open("w", encoding="utf-8", newline="\n") as file:
             json.dump(data, file, indent=indent, sort_keys=sort_keys)
@@ -120,7 +125,9 @@ def archive(
         raise NotADirectoryError(f"Invalid archive source directory: {source_path}")
     target_path = Path(target)
     target_path.parent.mkdir(parents=True, exist_ok=True)
-    temporary_path = target_path.with_name(f".{target_path.name}.tmp")
+    temporary_path = target_path.with_name(
+        f".{target_path.name}.{getpid()}.{get_ident()}.tmp"
+    )
     timestamp = _archive_timestamp()
     try:
         with ZipFile(
@@ -177,26 +184,38 @@ def archive_fonts(
         "README.md": archive_font_readme(zip_name_without_ext, font_files),
     }
 
-    with ZipFile(zip_path, "w", compression=ZIP_DEFLATED, compresslevel=5) as zip_file:
-        for archive_path in sorted(source_files.keys() | generated_text.keys()):
-            if archive_path in generated_text:
-                _write_archive_text(
+    zip_target = Path(zip_path)
+    zip_target.parent.mkdir(parents=True, exist_ok=True)
+    temporary_zip = zip_target.with_name(
+        f".{zip_target.name}.{getpid()}.{get_ident()}.tmp"
+    )
+    try:
+        with ZipFile(
+            temporary_zip, "w", compression=ZIP_DEFLATED, compresslevel=5
+        ) as zip_file:
+            for archive_path in sorted(source_files.keys() | generated_text.keys()):
+                if archive_path in generated_text:
+                    _write_archive_text(
+                        zip_file,
+                        generated_text[archive_path],
+                        archive_path,
+                        timestamp,
+                        ZIP_DEFLATED,
+                    )
+                    continue
+                _write_archive_file(
                     zip_file,
-                    generated_text[archive_path],
+                    source_files[archive_path],
                     archive_path,
                     timestamp,
                     ZIP_DEFLATED,
                 )
-                continue
-            _write_archive_file(
-                zip_file,
-                source_files[archive_path],
-                archive_path,
-                timestamp,
-                ZIP_DEFLATED,
-            )
+        temporary_zip.replace(zip_target)
+    except BaseException:
+        temporary_zip.unlink(missing_ok=True)
+        raise
 
-    return hash_file(Path(zip_path)), zip_name_without_ext
+    return hash_file(zip_target), zip_name_without_ext
 
 
 def archive_output_label(source_folder_name: str) -> str:

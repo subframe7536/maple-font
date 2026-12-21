@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from os import getenv
 from pathlib import Path
 from typing import Any
 
@@ -120,7 +121,9 @@ class BuildConfigResolver:
         data: dict[str, Any],
     ) -> None:
         if "pool_size" in data:
-            config.metrics.pool_size = int(data["pool_size"])
+            config.metrics.pool_size = (
+                1 if getenv("CODESPACE_NAME") else int(data["pool_size"])
+            )
         if "ttfautohint_param" in data:
             config.metrics.ttfautohint_param = dict(data["ttfautohint_param"])
         if "github_mirror" in data:
@@ -231,6 +234,11 @@ class BuildConfigResolver:
             if "extra_args" in nerd_font:
                 config.nerd_font.extra_args = require_string_list(
                     nerd_font["extra_args"], "nerd_font.extra_args"
+                )
+            if "font_forge_bin" in nerd_font:
+                raw_bin = nerd_font["font_forge_bin"]
+                config.nerd_font.font_forge_bin = (
+                    str(raw_bin) if raw_bin is not None else None
                 )
 
     def _apply_identity(self, config: ResolvedConfig) -> None:

@@ -27,3 +27,21 @@ def get_lang_list(cn: bool = False):
             else []
         ),
     ]
+
+
+def get_lang_list_cn_only():
+    return [
+        ast.Line(""),
+        ast.langsys("DFLT", "dflt"),
+        ast.langsys("DFLT", "ZHH"),
+        ast.langsys("DFLT", "ZHT"),
+        ast.Line(""),
+        ast.langsys("latn", "dflt"),
+        ast.langsys("latn", "ZHH"),
+        ast.langsys("latn", "ZHT"),
+        ast.langsys("hani", "dflt"),
+        ast.langsys("hani", "ZHH"),
+        ast.langsys("hani", "ZHT"),
+        ast.langsys("kana", "dflt"),
+        ast.langsys("hang", "dflt"),
+    ]

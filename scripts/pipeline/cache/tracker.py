@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -71,6 +72,7 @@ class StageCacheTracker:
         self._fresh_bases: set[str] = set()
         self._resolved_bases: set[str] = set()
         self._build_identity: dict[str, object] | None = None
+        self._lock = threading.Lock()
 
     def preserve_unselected_bases(self) -> None:
         record = read_cache_record(Path(self.runtime_context.output_root))
@@ -87,7 +89,9 @@ class StageCacheTracker:
             }
 
     def cache_matches_build(self) -> bool:
-        if not self.should_use_cache or self._cache_identity_checked:
+        if not self.should_use_cache:
+            return False
+        if self._cache_identity_checked:
             return self._cache_identity_valid
 
         self._cache_identity_checked = True
@@ -251,8 +255,9 @@ class StageCacheTracker:
             raise FileNotFoundError(
                 f"Stage {stage} did not produce all expected output files"
             )
-        self._validated_stage_records.pop(stage, None)
-        self._rebuilt_stage_paths[stage] = list(paths)
+        with self._lock:
+            self._validated_stage_records.pop(stage, None)
+            self._rebuilt_stage_paths[stage] = list(paths)
 
     def invalidate_variable_base(self, entry: ResolvedCJKBuildEntry) -> None:
         stage = f"{entry.locale_name.lower()}-variable-base"

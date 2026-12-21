@@ -60,7 +60,13 @@ def select_same_drive_workspace(
         workspace.drive.casefold() != src_dir.drive.casefold()
         for src_dir in source_dirs
     ):
-        workspace = source_dirs[0]
+        target_drive = source_dirs[0].drive.casefold()
+        system_temp = Path(tempfile.gettempdir()).resolve()
+        workspace = (
+            system_temp
+            if system_temp.drive.casefold() == target_drive
+            else source_dirs[0]
+        )
     workspace.mkdir(parents=True, exist_ok=True)
     return workspace
 

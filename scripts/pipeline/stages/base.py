@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import shutil
-from concurrent.futures import Future, as_completed
+from concurrent.futures import Future, as_completed, wait
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -120,9 +120,13 @@ def _build_missing_base_formats(
             for future in as_completed(all_futures):
                 future.result()
         except BaseException:
-            for future in all_futures:
-                if not future.done():
-                    future.cancel()
+            running = [
+                future
+                for future in all_futures
+                if not future.cancel() and not future.done()
+            ]
+            if running:
+                wait(running)
             raise
 
         summary = []
@@ -153,6 +157,7 @@ def _prepare_raw_fonts(
             session.font_config, context, process_executor
         )
     else:
+        shutil.rmtree(temp_path, ignore_errors=True)
         fontmake_context = FontmakeBuildContext(
             temp_path,
             temp_path / "variable",

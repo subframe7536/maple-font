@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import threading
 from array import array
 from dataclasses import dataclass
@@ -70,8 +71,13 @@ class CFFChunkWorkerState:
         cls,
         input_paths: tuple[str, str, str],
     ) -> tuple[tuple[TTFont, TTFont, TTFont], dict[str, str]]:
+        signatures = tuple(
+            (st.st_ino, st.st_mtime_ns, st.st_size, st.st_ctime_ns)
+            for st in (os.stat(path) for path in input_paths)
+        )
+        cache_key = (input_paths, signatures)
         state = getattr(cls._local, "state", None)
-        if state is not None and state[0] == input_paths:
+        if state is not None and state[0] == cache_key:
             return state[1], state[2]
         cls.clear()
 
@@ -80,7 +86,7 @@ class CFFChunkWorkerState:
             tuple(load_font(path, decompile=True) for path in input_paths),
         )
         labels = glyph_labels(fonts[0], fonts[0].getGlyphOrder())
-        cls._local.state = (input_paths, fonts, labels)
+        cls._local.state = (cache_key, fonts, labels)
         return fonts, labels
 
     @classmethod

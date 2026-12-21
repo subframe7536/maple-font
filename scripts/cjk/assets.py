@@ -145,6 +145,7 @@ class CJKBaseArchiveStore:
                 extracted_dir=extracted,
             )
 
+        output_dir.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(
             prefix=f".{output_dir.name}-variable-", dir=output_dir
         ) as temporary_dir:

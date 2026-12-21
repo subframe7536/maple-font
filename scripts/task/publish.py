@@ -227,6 +227,7 @@ def publish(write: bool, tag: str | None = None, dry: bool = not is_ci()):
     )
 
     template_path = Path(".github/release_template.md")
+    notes_path = template_path if write else RELEASE_ASSET_DIR / "release-notes.md"
     title = " ".join(part.capitalize() for part in tag.split("-"))
     archive_args = (
         ["release/*.zip"]
@@ -242,24 +243,28 @@ def publish(write: bool, tag: str | None = None, dry: bool = not is_ci()):
         "release/release-manifest.json",
         "--verify-tag",
         "--notes-file",
-        template_path.as_posix(),
+        notes_path.as_posix(),
         "-t",
         title,
         "--draft",
     ]
 
-    template = template_path.read_text().replace("<!-- changelog -->", changelog)
+    template = template_path.read_text(encoding="utf-8").replace(
+        "<!-- changelog -->", changelog
+    )
     template = template.replace(
         "https://<url>",
         f"https://github.com/subframe7536/maple-font/releases/download/{tag}",
     )
-    if write or not dry:
-        template_path.write_text(template)
 
     if dry:
+        if write:
+            notes_path.write_text(template, encoding="utf-8")
         print(f"changelog:\n{changelog}\n\nRun command: {' '.join(cmd)}")
     else:
         prepare_release_assets()
+        notes_path.parent.mkdir(parents=True, exist_ok=True)
+        notes_path.write_text(template, encoding="utf-8")
         subprocess.run(cmd, check=True)
 
 

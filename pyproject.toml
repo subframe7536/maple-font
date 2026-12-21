@@ -5,9 +5,13 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "gftools==0.9.97",
+    "fontmake>=3.12",
     "fonttools[woff]~=4.63",
+    "gftools==0.9.97",
+    "glyphsLib>=6.13",
     "py7zr~=1.1",
+    "skia-pathops>=0.9",
+    "ttfautohint-py>=0.6",
 ]
 
 [dependency-groups]

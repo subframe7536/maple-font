@@ -32,10 +32,11 @@ def apply_deprecated_cli_overrides(
         config.behavior.formats = ["ttf"]
 
     if args.cn is not None:
-        logger.warning("--cn is deprecated; use --cjk cn instead")
         if args.cn:
+            logger.warning("--cn is deprecated; use --cjk cn instead")
             enabled_locales.add("cn")
         else:
+            logger.warning("--no-cn is deprecated; use --cjk without cn instead")
             enabled_locales.discard("cn")
 
     if args.cn_narrow:
@@ -114,14 +115,17 @@ def apply_nerd_font_cli(config: ResolvedConfig, args: argparse.Namespace) -> Non
     if args.nf_variable:
         config.nerd_font.variable = True
         config.nerd_font.enable = True
-    if args.nerd_font is not None:
-        config.nerd_font.enable = bool(args.nerd_font)
     if args.font_patcher:
         config.nerd_font.use_font_patcher = True
+        config.nerd_font.enable = True
+    if args.nerd_font is not None:
+        config.nerd_font.enable = bool(args.nerd_font)
 
 
 def apply_cli_overrides(config: ResolvedConfig, args: argparse.Namespace) -> None:
     apply_behavior_cli(config, args)
+    if config.behavior.googlefonts:
+        _validate_googlefonts_cli_conflicts(args)
     apply_feature_cli(config, args)
     apply_nerd_font_cli(config, args)
     enabled_locales = set(config.cjk.locales.builtin_enabled_locales())
@@ -146,7 +150,6 @@ def apply_cli_overrides(config: ResolvedConfig, args: argparse.Namespace) -> Non
     apply_deprecated_cli_overrides(config, args, enabled_locales)
 
     if config.behavior.googlefonts:
-        _validate_googlefonts_cli_conflicts(args)
         config.behavior.formats = ["variable", "ttf", "otf"]
         config.behavior.cjk_output_format = "static"
         config.behavior.use_cjk_both = False

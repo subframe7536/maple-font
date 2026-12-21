@@ -1446,9 +1446,13 @@ name = "maple-font"
 version = "8.0b4"
 source = { virtual = "." }
 dependencies = [
+    { name = "fontmake" },
     { name = "fonttools", extra = ["woff"] },
     { name = "gftools" },
+    { name = "glyphslib" },
     { name = "py7zr" },
+    { name = "skia-pathops" },
+    { name = "ttfautohint-py" },
 ]
 
 [package.dev-dependencies]
@@ -1462,9 +1466,13 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "fontmake", specifier = ">=3.12" },
     { name = "fonttools", extras = ["woff"], specifier = "~=4.63" },
     { name = "gftools", specifier = "==0.9.97" },
+    { name = "glyphslib", specifier = ">=6.13" },
     { name = "py7zr", specifier = "~=1.1" },
+    { name = "skia-pathops", specifier = ">=0.9" },
+    { name = "ttfautohint-py", specifier = ">=0.6" },
 ]
 
 [package.metadata.requires-dev]

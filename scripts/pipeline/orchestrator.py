@@ -90,13 +90,14 @@ class MapleBuildPipeline:
                 Path(self.runtime_context.output_dir) / "temp",
                 ignore_errors=True,
             )
-            if self.font_config.cleanup:
-                shutil.rmtree(
-                    Path(self.runtime_context.output_root) / ".cache",
-                    ignore_errors=True,
-                )
             if not self.should_use_cache and self.plan.cleanup_base_static:
                 cleanup_unselected_base_formats(self.font_config, self.runtime_context)
+
+        if self.font_config.cleanup:
+            shutil.rmtree(
+                Path(self.runtime_context.output_root) / ".cache",
+                ignore_errors=True,
+            )
 
         self.write_build_record()
 

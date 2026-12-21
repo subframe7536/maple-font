@@ -179,8 +179,9 @@ def _merge_gsub_table(target_font: TTFont, source_font: TTFont) -> None:
     variations = getattr(dst_gsub, "FeatureVariations", None)
     if variations:
         for variation in variations.FeatureVariationRecord:
-            for sub in variation.FeatureTableSubstitution.SubstitutionRecord:
-                sub.FeatureIndex = indices[sub.FeatureIndex]
+            if variation.FeatureTableSubstitution:
+                for sub in variation.FeatureTableSubstitution.SubstitutionRecord:
+                    sub.FeatureIndex = indices[sub.FeatureIndex]
 
 
 def _filter_cn_fea_for_glyphs(
@@ -207,6 +208,14 @@ def _filter_cn_fea_for_glyphs(
                 if stmt.replacement in glyph_set and all(
                     g in glyph_set for group in stmt.glyphs for g in group.glyphSet()
                 ):
+                    kept.append(stmt)
+            elif isinstance(stmt, fea_ast.GlyphClassDefinition):
+                stmt.glyphs.glyphs = [
+                    g
+                    for g in stmt.glyphs.glyphs
+                    if not isinstance(g, str) or g in glyph_set
+                ]
+                if stmt.glyphs.glyphs:
                     kept.append(stmt)
             elif isinstance(stmt, fea_ast.FeatureBlock) and stmt.name in disabled:
                 # Drop the disabled feature block while preserving any nested
@@ -240,9 +249,17 @@ def _filter_cn_fea_for_glyphs(
 
     parsed.statements = filter_statements(parsed.statements)
     # Remove lookup references pointing to filtered-out lookups.
-    defined_lookups = {
-        s.name for s in parsed.statements if isinstance(s, fea_ast.LookupBlock)
-    }
+    defined_lookups: set[str] = set()
+
+    def collect_lookups(statements: list[Any]) -> None:
+        for s in statements:
+            if isinstance(s, fea_ast.LookupBlock):
+                defined_lookups.add(s.name)
+                collect_lookups(s.statements)
+            elif isinstance(s, fea_ast.FeatureBlock):
+                collect_lookups(s.statements)
+
+    collect_lookups(parsed.statements)
 
     def prune_refs(statements: list[Any]) -> list[Any]:
         kept: list[Any] = []
@@ -296,13 +313,16 @@ def _freeze_variable_cjk_features(
             continue
         for lookup_index in record.Feature.LookupListIndex:
             lookup = gsub.LookupList.Lookup[lookup_index]
-            if lookup.LookupType != 1:
+            if lookup.LookupType not in (1, 7):
                 continue
             for subtable in lookup.SubTable:
+                if lookup.LookupType == 7:
+                    if getattr(subtable, "ExtensionLookupType", None) != 1:
+                        continue
+                    subtable = getattr(subtable, "ExtSubTable", None)
+                    if subtable is None:
+                        continue
                 mapping = getattr(subtable, "mapping", None)
-                if mapping is None:
-                    ext = getattr(subtable, "ExtSubTable", None)
-                    mapping = getattr(ext, "mapping", None)
                 if not mapping:
                     continue
                 for source, target in mapping.items():
@@ -327,9 +347,11 @@ def _apply_cjk_variable_features(
     cjk_tags = frozenset(feature.tag for feature in CJK_FEATURES)
     preset_freeze = entry.build_config.freeze_feature
     if font_config.apply_fea_file:
+        outline_tags = set(cjk_tags)
         if preset_freeze is not None:
             font_config = deepcopy(font_config)
             font_config.feature_freeze[preset_freeze] = "enable"
+            outline_tags.add(preset_freeze)
         # The style-specific CJK file includes the Latin rules too, so compile
         # it in place instead of appending a second copy of those lookups.
         apply_binary_features(
@@ -339,7 +361,7 @@ def _apply_cjk_variable_features(
             is_italic=is_italic,
             is_cn=True,
             fea_path=runtime_context.feature_file_path(is_italic, True),
-            outline_tags=cjk_tags,
+            outline_tags=frozenset(outline_tags),
             glyph_aliases=runtime_context.glyph_aliases(is_italic),
         )
         return
@@ -567,11 +589,12 @@ def _merge_cjk_variable_font(
             merged_font, cjk_added_glyphs, cjk_added_codepoints = merge_vf(
                 merged_font, extra
             )
+        _reduce_cjk_variable_widths(merged_font, font_config, cjk_added_glyphs)
         _apply_cjk_variable_features(
             merged_font, entry, font_config, runtime_context, is_italic=is_italic
         )
         _postprocess_cjk_variable_font(
-            merged_font, font_config, cjk_added_glyphs, is_proportional=is_proportional
+            merged_font, font_config, is_proportional=is_proportional
         )
         postscript_prefix = _update_cjk_variable_names(
             merged_font, entry, font_config, locale_suffix, is_italic
@@ -602,12 +625,10 @@ def _merge_nerd_font(merged_font, nerd_font) -> tuple[int, int]:
     return len(added), added_codepoints
 
 
-def _postprocess_cjk_variable_font(
+def _reduce_cjk_variable_widths(
     merged_font,
     font_config: ResolvedConfig,
     cjk_added_glyphs: list[str],
-    *,
-    is_proportional: bool,
 ) -> None:
     if font_config.get_width_name():
         reduce_glyph_side_bearings(
@@ -618,6 +639,14 @@ def _postprocess_cjk_variable_font(
                 2 * font_config.glyph_width: 2 * font_config.get_target_width(),
             },
         )
+
+
+def _postprocess_cjk_variable_font(
+    merged_font,
+    font_config: ResolvedConfig,
+    *,
+    is_proportional: bool,
+) -> None:
     recalculate_font_metrics(merged_font)
     merged_font.table("OS/2").xAvgCharWidth = font_config.get_target_width()
     if is_proportional:

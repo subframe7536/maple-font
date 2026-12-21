@@ -5,7 +5,7 @@ import os
 import stat
 from copy import deepcopy
 from functools import lru_cache
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 from scripts.utils.files import write_json
@@ -59,7 +59,9 @@ def _valid_record(name: str, record: object) -> bool:
         and all(isinstance(t, str) for t in snapshot["files"].values())
         and all(
             isinstance(f, str)
+            and "\\" not in f
             and not Path(f).is_absolute()
+            and not PureWindowsPath(f).drive
             and ".." not in Path(f).parts
             for f in snapshot["files"]
         )

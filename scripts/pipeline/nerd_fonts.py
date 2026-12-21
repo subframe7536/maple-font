@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import shutil
+import tempfile
 from dataclasses import dataclass
 from os import makedirs, path, remove
 from pathlib import Path
@@ -169,29 +170,34 @@ def build_nf_by_font_patcher(
         raise BuildDependencyError(
             "FontForge bin is unavailable after dependency validation"
         )
-    patcher_output_dir = output_dir or runtime_context.output_nf
-    makedirs(patcher_output_dir, exist_ok=True)
-    patcher_args = [
-        runtime_context.font_forge_bin,
-        "FontPatcher/font-patcher",
-        "-l",
-        "--careful",
-        "--outputdir",
-        str(patcher_output_dir),
-        *font_config.nerd_font.glyphs,
-    ]
-    if font_config.nerd_font.propo:
-        patcher_args.append("--variable-width-glyphs")
-    elif font_config.nerd_font.mono:
-        patcher_args.append("--mono")
-    patcher_args.extend(font_config.nerd_font.extra_args)
-    patcher_args.append(str(font_path))
-    run_command(patcher_args)
+    patcher_root = Path(
+        output_dir or Path(runtime_context.output_root) / "temp" / "nf-patcher"
+    )
+    makedirs(patcher_root, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=patcher_root) as patcher_tmp:
+        patcher_output_dir = Path(patcher_tmp)
+        patcher_args = [
+            runtime_context.font_forge_bin,
+            "FontPatcher/font-patcher",
+            "-l",
+            "--careful",
+            "--outputdir",
+            str(patcher_output_dir),
+            *font_config.nerd_font.glyphs,
+        ]
+        if font_config.nerd_font.propo:
+            patcher_args.append("--variable-width-glyphs")
+        elif font_config.nerd_font.mono:
+            patcher_args.append("--mono")
+        patcher_args.extend(font_config.nerd_font.extra_args)
+        patcher_args.append(str(font_path))
+        run_command(patcher_args)
 
-    variant = font_config.get_nf_variant()
-    generated_path = str(variant.patched_font_path(patcher_output_dir, font_path.name))
-    font = load_font(generated_path)
-    remove(generated_path)
+        variant = font_config.get_nf_variant()
+        generated_path = str(
+            variant.patched_font_path(patcher_output_dir, font_path.name)
+        )
+        font = load_font(generated_path)
     if "nonmarkingreturn" in font.getGlyphNames():
         font["hmtx"]["nonmarkingreturn"] = (font_config.get_cell_width(), 0)
     return font

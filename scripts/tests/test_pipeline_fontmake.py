@@ -16,7 +16,6 @@ from scripts.pipeline.compiler.googlefonts import (
     _build_fvar_instances_from_designspaces,
     _build_stat_config_from_designspaces,
     _stream_command,
-    _sync_stat_weight_values,
 )
 from scripts.pipeline.compiler.ninja import (
     _annotate_ninja_descriptions,
@@ -343,6 +342,20 @@ class PipelineFontmakeTest(unittest.TestCase):
             )
             self.assertIn("cmd /c copy $in $out", updated)
 
+    def test_windows_compound_command_with_extra_quotes_uses_cmd_s_c(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            graph = Path(tmp) / "build.ninja"
+            graph.write_text(
+                '  command = cmd /c fontmake --filter "foo::Bar" -o ttf $in && echo done\n',
+                encoding="utf-8",
+            )
+            _use_windows_module_launcher(graph, r"C:\Program Files\Python\python.exe")
+            updated = graph.read_text(encoding="utf-8")
+            self.assertIn(
+                r'cmd /s /c ""C:\Program Files\Python\python.exe" -m fontmake --filter "foo::Bar" -o ttf $in && echo done"',
+                updated,
+            )
+
     def test_annotate_ninja_descriptions_and_select_targets(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             graph = Path(tmp) / "build.ninja"
@@ -600,7 +613,9 @@ class PipelineFontmakeTest(unittest.TestCase):
             )
             self.assertEqual(targets, ["out/ttf/MapleMono-Regular.ttf"])
 
-    def test_sync_stat_weight_values_uses_user_space_coordinates(self) -> None:
+    def test_build_stat_config_uses_user_space_coordinates_and_family_name(
+        self,
+    ) -> None:
         from fontTools.designspaceLib import (
             AxisDescriptor,
             DesignSpaceDocument,
@@ -619,27 +634,14 @@ class PipelineFontmakeTest(unittest.TestCase):
         doc.addAxis(axis)
         for style, design_w in (("ExtraLight", 210), ("Regular", 400), ("Bold", 680)):
             inst = InstanceDescriptor(
-                familyName="Maple Mono",
+                familyName="Custom Mono",
                 styleName=style,
                 location={"Weight": design_w},
             )
             doc.addInstance(inst)
 
-        stat_cfg = {
-            "MapleMono[wght].ttf": [
-                {
-                    "name": "Weight",
-                    "tag": "wght",
-                    "values": [
-                        {"name": "ExtraLight", "value": 200},
-                        {"name": "Regular", "value": 400, "linkedValue": 700},
-                        {"name": "Bold", "value": 700},
-                    ],
-                }
-            ]
-        }
-        synced = _sync_stat_weight_values(stat_cfg, {"regular": doc})
-        values = synced["MapleMono[wght].ttf"][0]["values"]
+        stat_cfg = _build_stat_config_from_designspaces({"regular": doc})
+        values = stat_cfg["CustomMono[wght].ttf"][0]["values"]
         self.assertEqual(values[0]["value"], 200)
         self.assertEqual(values[1]["value"], 400)
         self.assertEqual(values[1]["linkedValue"], 700)

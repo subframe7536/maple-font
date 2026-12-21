@@ -165,7 +165,7 @@ def parse_scale_factor(value: Any) -> tuple[float, float]:
         return float(value[0]), float(value[1])
     if isinstance(value, float):
         return value, value
-    if isinstance(value, int):
+    if not isinstance(value, bool) and isinstance(value, int):
         factor = float(value)
         return factor, factor
     if isinstance(value, list):
@@ -210,7 +210,9 @@ def normalize_build_formats(value: Any) -> list[BuildFormatId]:
         build_format = item
         if build_format not in normalized:
             normalized.append(build_format)
-    return normalized or list(DEFAULT_BUILD_FORMATS)
+    if not normalized:
+        raise ValueError("At least one build format must be specified")
+    return normalized
 
 
 def normalize_cjk_output_format(value: Any) -> CJKOutputFormat:

@@ -34,8 +34,7 @@ flowchart TD
     DRY -->|yes| PRINT["print config/runtime and exit"]
     DRY -->|no| PLAN["construct BuildPlan"]
     PLAN --> ROOT["prepare output root"]
-    ROOT --> CONFIG["write build-config.json"]
-    CONFIG --> SCHEDULE["schedule cache misses"]
+    ROOT --> SCHEDULE["schedule cache misses"]
     SCHEDULE --> SOURCES["prepare Designspace/UFO sources if needed"]
     SOURCES --> COMPILE["compile needed gftools recipes"]
     COMPILE --> BASE["post-process Variable/TTF/OTF"]
@@ -93,7 +92,7 @@ Each requested stage is validated after its task log section starts, then report
 
 With `--no-cache`, existing public output directories are cleared before the build. In all builds, `fonts/temp/` (including `fonts/temp/internal/...` and `fonts/temp/fontmake/`) is cleaned in `finally`.
 
-`build-config.json` is written before work starts and rewritten by successful finalization. The tracker persists invalidations before rebuilding. `write_build_record()` records successful outputs before archiving and QA. A failed compilation can leave the attempted configuration on disk with the invalidated stages absent from `build-cache.json`.
+`build-config.json` and `build-cache.json` are written by `write_build_record()` after build stages succeed (before archiving and QA). The tracker persists invalidations before rebuilding. A failed compilation can leave the invalidated stages absent from `build-cache.json`.
 
 Stage identities record the related resolved configuration, target styles, regular and italic Designspace/UFO files, generated feature files and includes, relevant transform/compiler module sources, key tool versions (`fonttools`, `ufo2ft`, `gftools`, `fontmake`, `ttfautohint`), Nerd Font/CJK base assets, and upstream stage identities. `qa` is excluded from build artifact cache identities so `--qa` validates cached Variable artifacts without triggering recompilation.
 

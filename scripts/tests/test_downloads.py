@@ -449,6 +449,32 @@ class ArchivePathValidationTest(unittest.TestCase):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 validate_archive_path(path)
 
+    def test_zip_validation_rejects_symlinks_and_dot_members(self) -> None:
+        import stat
+        from zipfile import ZipInfo
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            symlink_zip = root / "symlink.zip"
+            with ZipFile(symlink_zip, "w") as archive:
+                info = ZipInfo("link.txt")
+                info.external_attr = (stat.S_IFLNK | 0o777) << 16
+                archive.writestr(info, "/etc/passwd")
+            self.assertFalse(
+                download_zip_and_extract(
+                    "symlink", None, symlink_zip, root / "out1", preserve_archive=True
+                )
+            )
+
+            dot_zip = root / "dot.zip"
+            with ZipFile(dot_zip, "w") as archive:
+                archive.writestr(".", b"bad")
+            self.assertFalse(
+                download_zip_and_extract(
+                    "dot", None, dot_zip, root / "out2", preserve_archive=True
+                )
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -78,7 +78,9 @@ font-v==2.1.0
 fontfeatures==1.9.0
     # via gftools
 fontmake==3.12.1
-    # via gftools
+    # via
+    #   gftools
+    #   maple-font
 fontmath==0.10.0
     # via
     #   afdko
@@ -142,6 +144,7 @@ glyphslib==6.13.1
     #   fontmake
     #   gftools
     #   glyphsets
+    #   maple-font
 idna==3.18
     # via requests
 importlib-resources==7.1.0
@@ -262,6 +265,7 @@ six==1.17.0
 skia-pathops==0.9.2
     # via
     #   gftools
+    #   maple-font
     #   picosvg
 smmap==5.0.3
     # via gitdb
@@ -284,7 +288,9 @@ tomli==2.4.1 ; python_full_version < '3.11'
 tqdm==4.70.0
     # via afdko
 ttfautohint-py==0.6.0
-    # via gftools
+    # via
+    #   gftools
+    #   maple-font
 typing-extensions==4.16.0
     # via
     #   afdko

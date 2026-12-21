@@ -306,10 +306,17 @@ def materialize_prepared_source(
         if missing_source is not None:
             raise ValueError(f"Prepared source has no UFO font: {missing_source.name}")
 
+        used_names: set[str] = set()
         for index, (source, font) in enumerate(fonts_to_close):
             filename = Path(source.filename or f"master-{index}.ufo").name
+            if filename in used_names:
+                stem = Path(filename).stem
+                suffix = Path(filename).suffix or ".ufo"
+                filename = f"{stem}-{index}{suffix}"
+            used_names.add(filename)
             ufo_path = root / filename
             font.save(ufo_path, overwrite=True)
+            source.filename = filename
             source.path = str(ufo_path.resolve())
 
         while fonts_to_close:

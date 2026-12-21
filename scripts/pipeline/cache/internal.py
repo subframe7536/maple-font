@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import os
 import shutil
+import threading
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from scripts.pipeline.cache.identity import compilation_identity
 from scripts.pipeline.cache.manifest import (
+    CACHE_FILE_NAME,
     output_snapshot,
     read_cache_record,
     validated_stage_record,
@@ -38,14 +41,21 @@ def save_internal_paths(
     copies = []
     for path in paths:
         target = root / path.name
-        shutil.copyfile(path, target)
+        tmp_target = root / f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp"
+        try:
+            shutil.copyfile(path, tmp_target)
+            tmp_target.replace(target)
+        except BaseException:
+            tmp_target.unlink(missing_ok=True)
+            raise
         copies.append(target)
     record = {
         "key": identity or tracker.stage_cache_identity(stage),
         "snapshot": output_snapshot(root, stage, copies),
     }
-    for old in root.glob("*.ttf"):
-        if old not in copies:
+    copied = set(copies)
+    for old in root.iterdir():
+        if old.is_file() and old.name != CACHE_FILE_NAME and old not in copied:
             old.unlink()
     write_cache_record(
         root, {"base": _internal_base(tracker, stage), "stages": {stage: record}}
@@ -86,7 +96,6 @@ def save_internal_dir(
     paths = sorted(source_dir.glob(pattern))
     if not paths:
         return
-    shutil.rmtree(internal_stage_root(tracker, stage), ignore_errors=True)
     save_internal_paths(tracker, stage, paths)
 
 
@@ -143,7 +152,9 @@ def cached_raw_paths(
         return []
 
     cached_files = [root / Path(rel).name for rel in sorted(files)]
-    if any(not p.is_file() or p.stat().st_size == 0 for p in cached_files):
+    if any(
+        p.is_symlink() or not p.is_file() or p.stat().st_size == 0 for p in cached_files
+    ):
         return []
     if stage_record.get("snapshot") != output_snapshot(root, stage, cached_files):
         return []

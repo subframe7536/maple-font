@@ -314,13 +314,16 @@ def _single_substitutions(
             continue
         for lookup_index in feature.LookupListIndex:
             lookup = gsub.LookupList.Lookup[lookup_index]
-            if lookup.LookupType != 1:
+            if lookup.LookupType not in (1, 7):
                 continue
             for subtable in lookup.SubTable:
+                if lookup.LookupType == 7:
+                    if getattr(subtable, "ExtensionLookupType", None) != 1:
+                        continue
+                    subtable = getattr(subtable, "ExtSubTable", None)
+                    if subtable is None:
+                        continue
                 mapping = getattr(subtable, "mapping", None)
-                if mapping is None:
-                    extension = getattr(subtable, "ExtSubTable", None)
-                    mapping = getattr(extension, "mapping", None)
                 if not mapping:
                     continue
                 result.extend(

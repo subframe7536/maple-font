@@ -404,10 +404,13 @@ def postprocess_cjk_extended_static_font(
     )
     apply_cjk_meta_table(font, *resolve_cjk_meta_params(entry))
     apply_cjk_metrics(font, font_config, runtime_context)
+    outline_tags = {feature.tag for feature in CJK_FEATURES}
+    if entry.build_config.freeze_feature is not None:
+        outline_tags.add(entry.build_config.freeze_feature)
     apply_ttfont_substitutions(
         font,
         substitutions,
-        frozenset(feature.tag for feature in CJK_FEATURES),
+        frozenset(outline_tags),
     )
     _finalize_cjk_width_metadata(
         font,

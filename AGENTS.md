@@ -56,8 +56,8 @@ Useful build commands:
 
 ```sh
 uv run build.py --dry
-uv run build.py --ttf-only --debug
-uv run build.py --ttf-only --cn --debug
+uv run build.py --format ttf --debug
+uv run build.py --format ttf --cn --debug
 uv run task.py fea
 ```
 
@@ -68,7 +68,7 @@ The downloaded `FontPatcher/` tool are intentionally excluded from root Python R
 - **Python changes:** Run Ruff format check, Ruff lint, Pyrefly, and the unit suite. Apply formatting with `uv run ruff format <paths>` when needed; do not hand-format generated files.
 - **FontTools type-adaptation changes:** Run `uv run pyrefly check`; keep table-field types in `scripts/font_ops/fonttools.py` precise enough to expose invalid field names and values.
 - **Feature changes under `scripts/feature/`:** Run `uv run task.py fea`, then inspect all generated changes before keeping them.
-- **Build configuration or pipeline changes:** Start with `uv run build.py --dry`. Use `--debug`, `--ttf-only`, and `--least-styles` before attempting a full build.
+- **Build configuration or pipeline changes:** Start with `uv run build.py --dry`. Use `--debug`, `--format ttf`, and `--least-styles` before attempting a full build.
 - **CJK changes:** Avoid full CJK builds unless required; they may download large source archives and take a long time.
 
 ## Safe Auto-fix Workflow

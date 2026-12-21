@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import os
 import shutil
+import threading
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -60,9 +62,15 @@ class InstanceStore:
         self.root.mkdir(parents=True, exist_ok=True)
         for path in paths:
             target = self.root / path.name
-            temporary = target.with_suffix(".tmp")
-            shutil.copyfile(path, temporary)
-            temporary.replace(target)
+            temporary = self.root / (
+                f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp"
+            )
+            try:
+                shutil.copyfile(path, temporary)
+                temporary.replace(target)
+            except BaseException:
+                temporary.unlink(missing_ok=True)
+                raise
             self.record["stages"][path.name] = {
                 "key": stage_identity({}, path.name),
                 "snapshot": output_snapshot(self.root, path.name, [target]),

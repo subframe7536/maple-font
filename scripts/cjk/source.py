@@ -171,6 +171,7 @@ def transform_glyph(
             glyph.coordinates = coordinates
         coordinates.scale((transform.x_scale, transform.y_scale))
         coordinates.translate((transform.x_shift, transform.y_shift))
+        coordinates.toInt()
     glyph.recalcBounds(glyf)
 
 
@@ -232,17 +233,23 @@ def apply_source_master_transform(font: TTFont, config: CJKBuildConfig) -> None:
 
     if "CFF " in font or "CFF2" in font:
         transform_cff_source_glyphs(font, config.transform, transform_glyphs)
-        if config.transform.x_shift:
+        if config.transform.x_scale != 1.0 or config.transform.x_shift:
             for glyph_name in transform_glyphs:
                 advance_width, lsb = font["hmtx"].metrics[glyph_name]
                 font["hmtx"].metrics[glyph_name] = (
                     advance_width,
-                    lsb + config.transform.x_shift,
+                    round(lsb * config.transform.x_scale) + config.transform.x_shift,
                 )
     else:
         glyf = font["glyf"]
+        composites: list[str] = []
         for glyph_name in transform_glyphs:
+            if glyf[glyph_name].isComposite():
+                composites.append(glyph_name)
             transform_glyph(font, glyph_name, config.transform)
+        for glyph_name in composites:
+            glyf[glyph_name].recalcBounds(glyf)
+        for glyph_name in transform_glyphs:
             glyph = glyf[glyph_name]
             if getattr(glyph, "numberOfContours", 0) != 0 and hasattr(glyph, "xMin"):
                 advance_width, _ = font["hmtx"].metrics[glyph_name]

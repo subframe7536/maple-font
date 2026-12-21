@@ -72,6 +72,7 @@ class NerdFontBuildConfig:
     use_font_patcher: bool = False
     glyphs: list[str] = field(default_factory=lambda: ["--complete"])
     extra_args: list[str] = field(default_factory=list)
+    font_forge_bin: str | None = None
 
     def uses_font_patcher(self) -> bool:
         return bool(
@@ -82,6 +83,8 @@ class NerdFontBuildConfig:
         data = asdict(self)
         if not include_enable:
             data.pop("enable", None)
+        if self.font_forge_bin is None:
+            data.pop("font_forge_bin", None)
         return data
 
 
@@ -200,7 +203,7 @@ class BuildMetricsConfig:
     glyph_width: int = 600
     glyph_width_cn_narrow: int = 1000
     ttfautohint_param: dict[str, Any] = field(default_factory=dict)
-    pool_size: int = 1 if not getenv("CODESPACE_NAME") else 4
+    pool_size: int = 1 if getenv("CODESPACE_NAME") else 4
     github_mirror: str = "github.com"
 
 

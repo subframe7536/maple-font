@@ -111,7 +111,7 @@
       "type": "string",
       "description": "The three-digit version embedded in generated fonts",
       "pattern": "^\\d+\\.\\d{3}$",
-      "default": "7.900"
+      "default": "8.004"
     },
     "weight_mapping": {
       "type": "object",
@@ -139,12 +139,12 @@
         "semibold": {
           "type": "number",
           "description": "Weight mapping of semibold",
-          "default": 500
+          "default": 600
         },
         "medium": {
           "type": "number",
           "description": "Weight mapping of medium",
-          "default": 600
+          "default": 500
         },
         "bold": {
           "type": "number",

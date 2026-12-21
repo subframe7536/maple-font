@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import tempfile
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import TYPE_CHECKING, Any
@@ -262,6 +263,7 @@ def resolve_cached_download(
     if (
         cached is not None
         and cached.is_file()
+        and not cached.is_symlink()
         and hash_file(cached) == cached.parent.name
     ):
         try:
@@ -306,7 +308,16 @@ def resolve_cached_download(
             validate(staged)
         blob = origin / digest / target.name
         blob.parent.mkdir(exist_ok=True)
-        staged.replace(blob)
+        if not (blob.is_file() and not blob.is_symlink() and hash_file(blob) == digest):
+            try:
+                staged.replace(blob)
+            except PermissionError:
+                if not (
+                    blob.is_file()
+                    and not blob.is_symlink()
+                    and hash_file(blob) == digest
+                ):
+                    raise
         # Publish the pointer only after its immutable payload exists. A
         # concurrent refresh can change the pointer but not our returned bytes.
         pointer = staging / "current"
@@ -330,7 +341,11 @@ def _extract_7z_member(
     except Exception as error:
         raise ArchiveError(f"Failed to extract {member_path}: {error}") from error
     extracted = directory.joinpath(*member_path.split("/"))
-    if not extracted.is_file() or extracted.stat().st_size > MAX_EXTRACTED_BYTES:
+    if (
+        extracted.is_symlink()
+        or not extracted.is_file()
+        or extracted.stat().st_size > MAX_EXTRACTED_BYTES
+    ):
         raise ArchiveError(f"Invalid extracted archive member: {member_path!r}")
     return extracted
 
@@ -391,15 +406,51 @@ def _validate_zip_resources(zip_file: ZipFile) -> None:
         )
 
     for member in members:
+        if stat.S_ISLNK(member.external_attr >> 16):
+            raise ValueError(f"archive member cannot be a symlink: {member.filename}")
         if "\\" in member.filename or ":" in member.filename:
             raise ValueError(
                 f"archive member uses invalid path syntax: {member.filename}"
             )
         member_path = PurePosixPath(member.filename)
-        if member_path.is_absolute() or ".." in member_path.parts:
+        if (
+            not member_path.parts
+            or member_path.is_absolute()
+            or any(part in {".", ".."} for part in member_path.parts)
+        ):
             raise ValueError(
                 f"archive member escapes extraction root: {member.filename}"
             )
+
+
+def _extract_zip_safely(archive: ZipFile, destination: Path) -> None:
+    total_bytes = 0
+    chunk_size = 65536
+    dest_root = destination.resolve()
+    for member in archive.infolist():
+        target_path = (destination / member.filename).resolve()
+        if target_path != dest_root and dest_root not in target_path.parents:
+            raise ValueError(
+                f"archive member escapes extraction root: {member.filename}"
+            )
+        if member.is_dir():
+            target_path.mkdir(parents=True, exist_ok=True)
+            continue
+        if dest_root not in target_path.parents:
+            raise ValueError(
+                f"archive member escapes extraction root: {member.filename}"
+            )
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        with archive.open(member, "r") as src, target_path.open("wb") as dst:
+            while chunk := src.read(chunk_size):
+                total_bytes += len(chunk)
+                if total_bytes > MAX_EXTRACTED_BYTES:
+                    raise ValueError(
+                        "ZIP archive exceeds extracted size limit: "
+                        f"{_format_size(total_bytes)} > "
+                        f"{_format_size(MAX_EXTRACTED_BYTES)}"
+                    )
+                dst.write(chunk)
 
 
 def download_zip_and_extract(
@@ -429,7 +480,7 @@ def download_zip_and_extract(
                 temporary_output.mkdir()
                 with ZipFile(path) as archive:
                     _validate_zip_resources(archive)
-                    archive.extractall(temporary_output)
+                    _extract_zip_safely(archive, temporary_output)
                 if validate_output is not None:
                     validate_output(temporary_output, path)
 
@@ -447,7 +498,7 @@ def download_zip_and_extract(
                 if url is None and not preserve_archive:
                     target.unlink(missing_ok=True)
                 raise
-            if output_path.exists():
+            if output_path.exists() or output_path.is_symlink():
                 backup_dir = Path(temporary_dir) / "backup"
                 output_path.replace(backup_dir)
                 try:
@@ -488,26 +539,31 @@ def check_font_patcher(
         logger.info("Remove mismatched FontPatcher version: path=%s", target_path)
         shutil.rmtree(target_path, ignore_errors=True)
 
-    zip_path = Path(f"FontPatcher-{version}.zip")
+    zip_path = target_path.parent / f"FontPatcher-{version}.zip"
     url = (
         "https://github.com/ryanoasis/nerd-fonts/releases/"
         f"download/v{version}/FontPatcher.zip"
     )
+
+    def validate_patcher(extracted_dir: Path, _archive_path: Path) -> None:
+        candidate = extracted_dir / "font-patcher"
+        if not candidate.is_file() or f"# Nerd Fonts Version: {version}" not in (
+            candidate.read_text(encoding="utf-8")
+        ):
+            raise ValueError(
+                f"FontPatcher version mismatch: expected {version} from {url}"
+            )
+
     if not download_zip_and_extract(
         name="Nerd Font Patcher",
         url=url,
         zip_path=zip_path,
         output_dir=target_path,
         github_mirror=github_mirror,
+        validate_output=validate_patcher,
     ):
         return False
 
-    if patcher_path.is_file() and f"# Nerd Fonts Version: {version}" in (
+    return patcher_path.is_file() and f"# Nerd Fonts Version: {version}" in (
         patcher_path.read_text(encoding="utf-8")
-    ):
-        return True
-
-    zip_path.unlink(missing_ok=True)
-    (_origin_directory(zip_path, url, None) / "current").unlink(missing_ok=True)
-    logger.error("FontPatcher version mismatch: version=%s, url=%s", version, url)
-    return False
+    )
