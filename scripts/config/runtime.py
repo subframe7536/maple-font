@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import plistlib
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -59,6 +60,14 @@ class BuildRuntimeContext:
     @property
     def output_nf_variable(self) -> str:
         return join_path(self.output_root, f"Variable-{Path(self.output_nf).name}")
+
+    def glyph_aliases(self, is_italic: bool) -> dict[str, str]:
+        style = "Italic" if is_italic else "Regular"
+        lib = Path(self.src_dir) / f"MapleMono-{style}.ufo" / "lib.plist"
+        if not lib.is_file():
+            return {}
+        with lib.open("rb") as stream:
+            return plistlib.load(stream).get("public.postscriptNames", {})
 
     def feature_file_path(self, is_italic: bool, is_cjk: bool = False) -> str:
         return join_path(

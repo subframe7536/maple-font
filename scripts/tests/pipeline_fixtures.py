@@ -42,7 +42,8 @@ def make_font_config():
 
 def make_runtime_context(tmp_path: Path) -> BuildRuntimeContext:
     return BuildRuntimeContext(
-        src_dir="sources",
+        # Cache tests should only fingerprint sources created by the test.
+        src_dir=str(tmp_path / "sources"),
         output_root=str(tmp_path / "fonts"),
         output_otf=str(tmp_path / "fonts" / "OTF"),
         output_ttf=str(tmp_path / "fonts" / "TTF"),

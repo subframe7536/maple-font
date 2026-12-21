@@ -183,6 +183,51 @@ class CachedDownloadTest(unittest.TestCase):
                 )
                 self.assertEqual(download.call_count, 2)
 
+    def test_invalid_cached_zip_is_refetched_without_stale_members(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "base.zip"
+            output = root / "fonts"
+            first = root / "first.zip"
+            second = root / "second.zip"
+            with ZipFile(first, "w") as archive:
+                archive.writestr("old.ttf", b"old")
+            with ZipFile(second, "w") as archive:
+                archive.writestr("new.ttf", b"new")
+            calls = iter((first.read_bytes(), second.read_bytes()))
+
+            def fetch(_url: str, path: Path, _mirror: str) -> None:
+                path.write_bytes(next(calls))
+
+            def validate(path: Path) -> None:
+                if not (path / "new.ttf").is_file() or len(list(path.iterdir())) != 1:
+                    raise ValueError("unexpected extracted member")
+
+            with patch(
+                "scripts.utils.downloads.download_file", side_effect=fetch
+            ) as download:
+                self.assertTrue(
+                    download_zip_and_extract(
+                        "base",
+                        "https://example.com/base.zip",
+                        target,
+                        output,
+                    )
+                )
+                self.assertTrue((output / "old.ttf").is_file())
+                self.assertTrue(
+                    download_zip_and_extract(
+                        "base",
+                        "https://example.com/base.zip",
+                        target,
+                        output,
+                        validate_output=lambda extracted, _archive: validate(extracted),
+                    )
+                )
+                self.assertEqual(download.call_count, 2)
+            self.assertEqual((output / "new.ttf").read_bytes(), b"new")
+            self.assertFalse((output / "old.ttf").exists())
+
     def test_7z_cache_binds_archive_member_and_digest(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

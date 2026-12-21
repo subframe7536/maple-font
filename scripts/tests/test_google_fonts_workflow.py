@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import tempfile
 import unittest
@@ -9,10 +8,12 @@ from pathlib import Path
 
 import yaml
 
+from scripts.tests.workflow_fixtures import require_bash
+
 
 class GoogleFontsWorkflowTest(unittest.TestCase):
-    @unittest.skipUnless(shutil.which("bash"), "requires bash")
     def test_push_and_pull_request_track_build_inputs(self) -> None:
+        bash = require_bash()
         workflow = yaml.safe_load(
             Path(".github/workflows/google-fonts.yml").read_text(encoding="utf-8")
         )
@@ -61,7 +62,7 @@ class GoogleFontsWorkflowTest(unittest.TestCase):
                 with self.subTest(path=path):
                     result = subprocess.run(
                         [
-                            "bash",
+                            bash,
                             "-e",
                             "-c",
                             """git() {

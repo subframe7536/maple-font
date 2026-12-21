@@ -557,6 +557,7 @@ class CJKVariableFeatureShapingTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             context = make_runtime_context(root)
+            context.src_dir = "sources"
             Path(context.output_dir).mkdir()
             entry = make_builtin_entry()
             with TTFont(entry.build_config.feature_font_path) as cjk:

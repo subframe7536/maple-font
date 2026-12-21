@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import plistlib
 from copy import deepcopy
 from dataclasses import dataclass
 from io import StringIO
@@ -331,12 +330,6 @@ def _apply_cjk_variable_features(
         if preset_freeze is not None:
             font_config = deepcopy(font_config)
             font_config.feature_freeze[preset_freeze] = "enable"
-        style = "Italic" if is_italic else "Regular"
-        lib = Path(runtime_context.src_dir) / f"MapleMono-{style}.ufo" / "lib.plist"
-        glyph_aliases = {}
-        if lib.is_file():
-            with lib.open("rb") as stream:
-                glyph_aliases = plistlib.load(stream).get("public.postscriptNames", {})
         # The style-specific CJK file includes the Latin rules too, so compile
         # it in place instead of appending a second copy of those lookups.
         apply_binary_features(
@@ -347,7 +340,7 @@ def _apply_cjk_variable_features(
             is_cn=True,
             fea_path=runtime_context.feature_file_path(is_italic, True),
             outline_tags=cjk_tags,
-            glyph_aliases=glyph_aliases,
+            glyph_aliases=runtime_context.glyph_aliases(is_italic),
         )
         return
 

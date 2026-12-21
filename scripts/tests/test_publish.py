@@ -20,6 +20,7 @@ from scripts.task.publish import (
     release_matrix,
     resolve_release_task,
 )
+from scripts.tests.workflow_fixtures import require_bash
 
 
 class PublishTest(unittest.TestCase):
@@ -254,10 +255,10 @@ class ReleaseTargetValidationTest(unittest.TestCase):
             "${{ needs.prepare-matrix.outputs.tag }}",
         )
 
-    @unittest.skipUnless(shutil.which("bash"), "requires bash")
     def test_workflow_validates_checked_out_tag_without_publish_validate(self) -> None:
         import yaml
 
+        bash = require_bash()
         workflow = yaml.safe_load(
             Path(".github/workflows/release.yml").read_text(encoding="utf-8")
         )
@@ -310,7 +311,7 @@ class ReleaseTargetValidationTest(unittest.TestCase):
             ):
                 with self.subTest(tag=tag):
                     result = subprocess.run(
-                        ["bash", "-e", "-c", command],
+                        [bash, "-e", "-c", command],
                         cwd=repo,
                         env={**os.environ, "RELEASE_TAG": tag},
                         capture_output=True,
@@ -319,10 +320,10 @@ class ReleaseTargetValidationTest(unittest.TestCase):
                     )
                     self.assertEqual(result.returncode == 0, valid, result.stderr)
 
-    @unittest.skipUnless(shutil.which("bash"), "requires bash")
     def test_workflow_normalizes_legacy_and_unified_release_matrices(self) -> None:
         import yaml
 
+        bash = require_bash()
         workflow = yaml.safe_load(
             Path(".github/workflows/release.yml").read_text(encoding="utf-8")
         )
@@ -344,7 +345,7 @@ class ReleaseTargetValidationTest(unittest.TestCase):
 
             def run_matrix(cwd: Path):
                 return subprocess.run(
-                    ["bash", "-e", "-c", command],
+                    [bash, "-e", "-c", command],
                     cwd=cwd,
                     env=env,
                     capture_output=True,
@@ -389,10 +390,10 @@ print(json.dumps({"include": [{"task": name}]}))
             )
             self.assertFalse(output.exists())
 
-    @unittest.skipUnless(shutil.which("bash"), "requires bash")
     def test_release_guard_uses_live_peeled_tag_and_expands_legacy_archive_glob(
         self,
     ) -> None:
+        bash = require_bash()
         guard = Path(".github/scripts/release-gh.sh").resolve()
         with tempfile.TemporaryDirectory() as tmp:
             remote = Path(tmp) / "origin"
@@ -419,14 +420,14 @@ print(json.dumps({"include": [{"task": name}]}))
             gh.chmod(0o755)
 
             def invoke(tag: str) -> subprocess.CompletedProcess[str]:
+                # Quote the literal glob inside Bash to avoid MSYS startup expansion.
                 return subprocess.run(
                     [
-                        "bash",
+                        bash,
+                        "-c",
+                        '''exec "$BASH" "$0" release create "$1" 'release/*.zip' "${@:2}"''',
                         str(guard),
-                        "release",
-                        "create",
                         tag,
-                        "release/*.zip",
                         "release/release-manifest.json",
                         "--notes-file",
                         "tagged notes.md",

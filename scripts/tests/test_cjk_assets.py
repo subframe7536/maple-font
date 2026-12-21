@@ -7,10 +7,15 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 from scripts.cjk.assets import CJKBaseArchiveStore
-from scripts.cjk.cache import static_hash_path
+from scripts.cjk.cache import (
+    has_valid_variable_base,
+    static_hash_path,
+    variable_paths,
+    write_variable_hash,
+)
 from scripts.cjk.config import CJKBuildConfig, CJKOutputConfig, CJKSourceConfig
 from scripts.config.base import CJKCommonBuildOptions, ResolvedCJKBuildEntry
-from scripts.utils.downloads import download_zip_and_extract
+from scripts.tests.cjk_font_fixtures import build_test_font
 from scripts.utils.hashing import hash_directory
 
 
@@ -35,27 +40,7 @@ class CJKBaseArchiveStoreTest(unittest.TestCase):
             ),
         )
 
-    def test_static_base_reuses_archive_from_project_root(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            config = self.make_config(root)
-            archive = root / config.output.archive_name
-            archive.write_bytes(b"local archive")
-            store = CJKBaseArchiveStore("github.com")
-
-            with (
-                patch("scripts.cjk.assets.Path.cwd", return_value=root),
-                patch.object(
-                    store, "_install_local_archive", return_value=True
-                ) as local,
-                patch.object(store, "_install_static_archive") as remote,
-            ):
-                self.assertTrue(store.install_static_base("cn", config))
-
-            self.assertEqual(local.call_args.args[0], archive)
-            remote.assert_not_called()
-
-    def test_static_base_replaces_existing_invalid_directory(self) -> None:
+    def test_project_root_archive_replaces_invalid_static_directory(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             config = self.make_config(root)
@@ -77,7 +62,7 @@ class CJKBaseArchiveStoreTest(unittest.TestCase):
             store = CJKBaseArchiveStore("github.com")
 
             with patch("scripts.cjk.assets.Path.cwd", return_value=root):
-                self.assertTrue(store.install_static_base("cn", config))
+                self.assertTrue(store.install_static_base("cn", config, remote=False))
 
             self.assertFalse(stale_font.exists())
             self.assertEqual(
@@ -100,41 +85,41 @@ class CJKBaseArchiveStoreTest(unittest.TestCase):
             static_hash_path(config).write_text("0" * 64 + "\n", encoding="utf-8")
             store = CJKBaseArchiveStore("github.com")
 
-            def fake_download(
-                name, url, zip_path, extract_dir, github_mirror, **kwargs
-            ):
-                if url is not None:
-                    return False
-                return download_zip_and_extract(
-                    name,
-                    url,
-                    zip_path,
-                    extract_dir,
-                    github_mirror=github_mirror,
-                    **kwargs,
-                )
-
-            with (
-                patch("scripts.cjk.assets.Path.cwd", return_value=root),
-                patch(
-                    "scripts.cjk.assets.download_zip_and_extract",
-                    side_effect=fake_download,
-                ),
-            ):
-                self.assertFalse(store.install_static_base("cn", config))
+            with patch("scripts.cjk.assets.Path.cwd", return_value=root):
+                self.assertFalse(store.install_static_base("cn", config, remote=False))
 
             self.assertEqual(stale_font.read_bytes(), b"stale")
+            self.assertTrue(archive.is_file())
+
+    def test_quarantines_outdated_managed_static_archive(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = self.make_config(root)
+            config.output.dir.mkdir(parents=True)
+            archive = config.output.dir / config.output.archive_name
+            with ZipFile(archive, "w") as zf:
+                zf.writestr("MapleMonoCN-Regular.ttf", b"old")
+            static_hash_path(config).write_text("0" * 64, encoding="utf-8")
+            store = CJKBaseArchiveStore("github.com")
+            with patch("scripts.cjk.assets.Path.cwd", return_value=root):
+                self.assertFalse(store.install_static_base("cn", config, remote=False))
+            self.assertFalse(archive.exists())
+            self.assertTrue(archive.with_suffix(".stale.zip").is_file())
 
     def test_variable_base_reuses_archive_from_project_root(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             config = self.make_config(root)
             config.output.dir.mkdir(parents=True)
-            config.output.dir.joinpath(config.output.variable_hash).write_text(
-                "0" * 64, encoding="utf-8"
-            )
             archive = root / config.output.variable_archive_name
-            archive.write_bytes(b"local archive")
+            paths = variable_paths(config)
+            for path in paths:
+                build_test_font(path, variable=True).close()
+            write_variable_hash(config)
+            with ZipFile(archive, "w") as zf:
+                for path in paths:
+                    zf.write(path, path.name)
+                    path.unlink()
             entry = ResolvedCJKBuildEntry(
                 entry_id="cn",
                 locale_name="CN",
@@ -145,17 +130,10 @@ class CJKBaseArchiveStoreTest(unittest.TestCase):
             )
             store = CJKBaseArchiveStore("github.com")
 
-            with (
-                patch("scripts.cjk.assets.Path.cwd", return_value=root),
-                patch.object(
-                    store, "_install_local_archive", return_value=True
-                ) as local,
-                patch.object(store, "_install_variable_archive") as remote,
-            ):
-                self.assertTrue(store.ensure_variable_base(entry))
+            with patch("scripts.cjk.assets.Path.cwd", return_value=root):
+                self.assertTrue(store.ensure_variable_base(entry, remote=False))
 
-            self.assertEqual(local.call_args.args[0], archive)
-            remote.assert_not_called()
+            self.assertTrue(has_valid_variable_base(config))
 
 
 if __name__ == "__main__":

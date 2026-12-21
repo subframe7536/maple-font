@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import os
 import shlex
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -34,6 +33,7 @@ from scripts.pipeline.nerd_fonts import (
     should_use_font_patcher,
 )
 from scripts.tests.cjk_font_fixtures import build_test_font
+from scripts.tests.workflow_fixtures import require_bash
 from scripts.utils.errors import BuildDependencyError
 
 
@@ -974,12 +974,12 @@ class NerdFontDependencyTest(unittest.TestCase):
                         )
                     )
 
-    @unittest.skipUnless(shutil.which("bash"), "requires bash")
     def test_custom_workflow_preserves_archives_and_explicit_format_selection(
         self,
     ) -> None:
         import yaml
 
+        bash = require_bash()
         workflow = yaml.safe_load(
             Path(".github/workflows/custom.yml").read_text(encoding="utf-8")
         )
@@ -1011,7 +1011,7 @@ class NerdFontDependencyTest(unittest.TestCase):
                 with self.subTest(extra=extra, no_hinted=no_hinted):
                     result = subprocess.run(
                         [
-                            "bash",
+                            bash,
                             "-e",
                             "-c",
                             "pip() { :; }; sudo() { return 1; }\n"

@@ -264,9 +264,17 @@ def resolve_cached_download(
         and cached.is_file()
         and hash_file(cached) == cached.parent.name
     ):
-        if validate:
-            validate(cached)
-        return cached
+        try:
+            if validate:
+                validate(cached)
+            return cached
+        except Exception:
+            # A release asset may have been replaced at the same URL.
+            logger.info(
+                "Cached download failed validation; refresh it: name=%s, url=%s",
+                name,
+                url,
+            )
 
     origin.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=origin) as tmp:
@@ -404,6 +412,7 @@ def download_zip_and_extract(
     *,
     preserve_archive: bool = False,
     expected_sha256: str | None = None,
+    validate_output: Callable[[Path, Path], None] | None = None,
 ) -> bool:
     target = Path(zip_path)
     output_path = Path(output_dir)
@@ -413,12 +422,16 @@ def download_zip_and_extract(
             prefix=f".{output_path.name}.extract-", dir=output_path.parent
         ) as temporary_dir:
             temporary_output = Path(temporary_dir) / "files"
-            temporary_output.mkdir()
 
             def extract(path: Path) -> None:
+                # A retry must not inherit files from a rejected cached archive.
+                shutil.rmtree(temporary_output, ignore_errors=True)
+                temporary_output.mkdir()
                 with ZipFile(path) as archive:
                     _validate_zip_resources(archive)
                     archive.extractall(temporary_output)
+                if validate_output is not None:
+                    validate_output(temporary_output, path)
 
             # Extraction verifies member CRCs before a new cache entry is published.
             try:
