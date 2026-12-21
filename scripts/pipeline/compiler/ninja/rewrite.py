@@ -418,12 +418,16 @@ def _rewrite_windows_command_line(
                 updated,
             )
     if has_shell_ops and updated != command_value:
-        cmd_match = re.match(r"^(.*\bcmd\s+)/c\s+(.+)$", updated)
+        cmd_match = re.match(r"^(\s*cmd\s+)/c\s+(.+)$", updated)
         if cmd_match is not None:
             body = cmd_match.group(2)
-            # cmd /c strips the first and last quote when the body starts with ".
-            # Use cmd /s /c "..." when additional quotes appear later in the command.
-            if body.lstrip().startswith('"') and body.count('"') > 2:
+            # cmd /c strips outer quotes when the body starts with " and contains
+            # extra quotes (including from expanded $args/$stamp) or special chars.
+            if body.lstrip().startswith('"') and (
+                body.count('"') > 2
+                or bool(re.search(r"\$(?:args|stamp)\b", body))
+                or any(ch in python for ch in "&<>()@^|")
+            ):
                 updated = f'{cmd_match.group(1)}/s /c "{body}"'
     return updated
 

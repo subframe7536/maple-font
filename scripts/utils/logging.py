@@ -33,7 +33,6 @@ class TaskName(str, Enum):
     DESIGNSPACE = "designspace"
     FEA = "fea"
     NF = "nf"
-    GOOGLEFONTS = "googlefonts"
     RELEASE = "release"
     PUBLISH = "publish"
 

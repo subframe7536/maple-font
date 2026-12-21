@@ -49,6 +49,11 @@ def build_static_fonts(
                 for style in sorted(set(required_styles))
             ]
         install_files(staged, targets)
+        if required_styles is None and static_dir.exists():
+            expected_names = {target.name for target in targets}
+            for existing in static_dir.glob("*.ttf"):
+                if existing.name not in expected_names:
+                    existing.unlink()
     return static_dir
 
 

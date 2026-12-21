@@ -904,6 +904,35 @@ class PipelineFontmakeTest(unittest.TestCase):
             # Non-fontmake rule args are untouched
             self.assertIn("  args = --filter ... --keep-me", out)
 
+    def test_windows_cmd_quoting_handles_unexpanded_args_parens_and_jobrunner(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            graph = Path(tmp) / "build.ninja"
+            graph.write_text(
+                "rule directCmd\n"
+                "  command = cmd /c fontmake $args $stamp\n"
+                "rule jobrunnerCmd\n"
+                "  command = python -m gftools.builder.jobrunner cmd /c fontmake $args $stamp\n"
+                "build out/a.ttf: directCmd source.ufo\n"
+                "  stamp = && touch a.stamp\n"
+                "build out/b.ttf: jobrunnerCmd source.ufo\n"
+                "  stamp = && touch b.stamp\n",
+                encoding="utf-8",
+            )
+            _use_windows_module_launcher(
+                graph, r"C:\Program Files (x86)\Python\python.exe"
+            )
+            out = graph.read_text(encoding="utf-8")
+            self.assertIn(
+                '  command = cmd /s /c ""C:\\Program Files (x86)\\Python\\python.exe" -m fontmake $args $stamp"',
+                out,
+            )
+            self.assertIn(
+                '  command = python -m gftools.builder.jobrunner cmd /c "C:\\Program Files (x86)\\Python\\python.exe" -m fontmake $args $stamp',
+                out,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

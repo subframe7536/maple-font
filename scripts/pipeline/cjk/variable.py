@@ -386,23 +386,26 @@ def _apply_cjk_variable_features(
         glyph_set,
         disabled_tags=disabled_tags,
     )
-    if not fea_source.strip():
-        return
-    cn_feat_font = TTFont(recalcTimestamp=False)
-    try:
-        cn_feat_font.setGlyphOrder(list(glyph_order))
-        if "name" in merged_font:
-            cn_feat_font["name"] = deepcopy(merged_font["name"])
-        addOpenTypeFeaturesFromString(cn_feat_font, fea_source)
-        if "GSUB" not in cn_feat_font:
-            return
-        _merge_gsub_table(merged_font, cn_feat_font)
-        if "name" in cn_feat_font:
-            merged_font["name"] = cn_feat_font["name"]
-        if freeze_tags:
-            _freeze_variable_cjk_features(merged_font, cn_feat_font, freeze_tags)
-    finally:
-        cn_feat_font.close()
+    if fea_source.strip():
+        cn_feat_font = TTFont(recalcTimestamp=False)
+        try:
+            cn_feat_font.setGlyphOrder(list(glyph_order))
+            if "name" in merged_font:
+                cn_feat_font["name"] = deepcopy(merged_font["name"])
+            addOpenTypeFeaturesFromString(cn_feat_font, fea_source)
+            if "GSUB" in cn_feat_font:
+                _merge_gsub_table(merged_font, cn_feat_font)
+                if "name" in cn_feat_font:
+                    merged_font["name"] = cn_feat_font["name"]
+                if freeze_tags:
+                    _freeze_variable_cjk_features(
+                        merged_font, cn_feat_font, freeze_tags
+                    )
+        finally:
+            cn_feat_font.close()
+
+    if preset_freeze is not None and preset_freeze not in cjk_tags:
+        _freeze_variable_cjk_features(merged_font, merged_font, {preset_freeze})
 
 
 def ensure_cjk_variable_fonts(

@@ -135,6 +135,49 @@ class CJKBaseArchiveStoreTest(unittest.TestCase):
 
             self.assertTrue(has_valid_variable_base(config))
 
+    def test_build_static_fonts_prunes_stale_ttfs_on_full_rebuild(self) -> None:
+        from concurrent.futures import ThreadPoolExecutor
+
+        from scripts.cjk.assets import static_base_dir
+        from scripts.cjk.builder.static import build_static_fonts
+        from scripts.config.base import ResolvedConfig
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = self.make_config(root)
+            static_dir = static_base_dir(config)
+            static_dir.mkdir(parents=True)
+            stale_font = static_dir / "MapleMonoCN-Stale.ttf"
+            stale_font.write_bytes(b"stale")
+            font_config = ResolvedConfig()
+
+            def fake_generate(
+                _cfg,
+                _fc,
+                _exec,
+                _req,
+                staged: Path,
+                _var_names,
+            ) -> None:
+                (staged / "MapleMonoCN-Regular.ttf").write_bytes(b"fresh")
+
+            with (
+                patch(
+                    "scripts.cjk.builder.static._generate_instances",
+                    side_effect=fake_generate,
+                ),
+                ThreadPoolExecutor(max_workers=1) as executor,
+            ):
+                result_dir = build_static_fonts(
+                    config, font_config, executor, required_styles=None
+                )
+
+            self.assertEqual(result_dir, static_dir)
+            self.assertFalse(stale_font.exists())
+            self.assertEqual(
+                (static_dir / "MapleMonoCN-Regular.ttf").read_bytes(), b"fresh"
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

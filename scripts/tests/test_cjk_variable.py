@@ -854,6 +854,59 @@ class CJKVariableFeatureShapingTest(unittest.TestCase):
                         ["uni3002.tw"],
                     )
 
+    def test_apply_cjk_variable_features_freezes_non_cjk_preset_feature(
+        self,
+    ) -> None:
+        from dataclasses import replace
+
+        from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
+
+        from scripts.config.base import ResolvedConfig
+        from scripts.font_ops.fonttools import TTFont
+        from scripts.pipeline.cjk.variable import _apply_cjk_variable_features
+        from scripts.tests.pipeline_fixtures import (
+            make_builtin_entry,
+            make_runtime_context,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fixture = self._build_punctuation_vf(root / "core.ttf")
+            base_entry = make_builtin_entry()
+            entry = replace(
+                base_entry,
+                build_config=replace(base_entry.build_config, freeze_feature="cv01"),
+            )
+            config = ResolvedConfig()
+            config.behavior.apply_fea_file = False
+            context = make_runtime_context(root)
+            with TTFont(fixture) as font:
+                addOpenTypeFeaturesFromString(
+                    font,
+                    "feature cv01 { sub uni3002 by uni3002.tw; } cv01;",
+                )
+                _apply_cjk_variable_features(
+                    font, entry, config, context, is_italic=False
+                )
+                self.assertEqual(
+                    glyph_coordinates(font, "uni3002"),
+                    glyph_coordinates(font, "uni3002.tw"),
+                )
+                self.assertEqual(
+                    font["hmtx"].metrics["uni3002"],
+                    font["hmtx"].metrics["uni3002.tw"],
+                )
+                self.assertEqual(
+                    [
+                        (v.axes, list(v.coordinates or ()))
+                        for v in font["gvar"].variations["uni3002"]
+                    ],
+                    [
+                        (v.axes, list(v.coordinates or ()))
+                        for v in font["gvar"].variations["uni3002.tw"]
+                    ],
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
