@@ -80,7 +80,11 @@ jobs:
       - name: Build Google Fonts outputs
         run: uv run build.py --googlefonts
       - name: Run Google Fonts QA
-        run: uv run build.py --googlefonts --qa
+        run: |
+          if ! uv run build.py --googlefonts --qa >/tmp/qa.log 2>&1; then
+            test -f fonts/report.md && head -n 180 fonts/report.md || tail -n 80 /tmp/qa.log
+            exit 1
+          fi
       - name: Publish Google Fonts QA report
         if: always()
         run: test ! -f fonts/report.md || cat fonts/report.md >> "$GITHUB_STEP_SUMMARY"
