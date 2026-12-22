@@ -135,4 +135,4 @@ Default arguments: `-l --careful --outputdir dir`
 
 ## Output Formats
 
-`--format` selects the requested output formats as a comma-separated list (`variable,ttf,ttf-autohint,otf,woff2`); defaults to `variable,ttf,otf`. `--least-styles` only builds the Regular / Bold / Italic / BoldItalic styles. See the [CLI reference](./cli.md) for `--googlefonts`, `--qa`, cache, archive, and debug options.
+`--format` selects the requested output formats as a comma-separated list (`variable,ttf,ttf-autohint,otf,woff2`); defaults to `variable,ttf,otf`. `--least-styles` only builds the Regular / Bold / Italic / BoldItalic styles. These are ordinary build options. [Google Fonts mode](./google-fonts.md) uses the checked-in recipe, ignores `config.json`, and rejects customization flags. See the [CLI reference](./cli.md) for QA, cache, archive, and debug options.

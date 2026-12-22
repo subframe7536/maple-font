@@ -113,15 +113,15 @@ The task rebuilds the regular and italic variable bases, writes their standalone
    uv run task.py release
    ```
 
-   Choose `minor`, `major`, `pre-minor`, or `pre-major`. The task updates the PEP 440 project version in `pyproject.toml`, updates the three-digit embedded version in `config.json`, builds the release inputs, regenerates Fontsource and default, Narrow, and Slim variable WOFF2 assets under `woff2/variable/`, exports `requirements.txt`, copies CN assets, commits the intended release files, pushes the commit, and pushes the new tag.
+   Choose `minor`, `major`, `pre-minor`, or `pre-major`. The task updates the PEP 440 project version in `pyproject.toml`, synchronizes the three-digit embedded version in `config.json` and all six UFO masters referenced by the two Designspaces in [`sources/config.yaml`](../sources/config.yaml), builds the release inputs, regenerates Fontsource and default, Narrow, and Slim variable WOFF2 assets under `woff2/variable/`, exports `requirements.txt`, copies CN assets, commits the intended release files, pushes the commit, and pushes the new tag.
 
-   Pre-releases use tags such as `v8.0-beta.1` and embedded versions such as `Version 8.001`. Repeating `pre-major` creates `v8.0-beta.2` and `Version 8.002`; choosing `major` while on that release line finalizes `v8.0` with the next embedded version, `Version 8.003`.
+   The Designspace files only point to the UFOs. The version lives in each UFO’s `fontinfo.plist` (`versionMajor` and `versionMinor`). These files are included in the release commit before the tag is created. For example, the next beta after `v8.0-beta.4` uses tag `v8.0-beta.5` and embedded version `Version 8.005`.
 
 ### Build and publish GitHub release assets
 
-The `Build All Formats and Release` workflow starts from a `v*` tag. It builds 12 profile/width bundles in parallel; each builds base outputs and all four CJK locales on the same runner. Default-width bundles produce 22 archives each; Narrow and Slim bundles produce 11 each. The final manifest still contains 176 archives, and the workflow creates a draft GitHub release with `uv run task.py publish release`.
+The `Build All Formats and Release` workflow starts from a `v*` tag and runs the current single-matrix layout. The older split build workflow is not supported. It builds 12 profile/width bundles in parallel; each builds base outputs and all four CJK locales on the same runner. Default-width bundles produce 22 archives each; Narrow and Slim bundles produce 11 each. The final manifest still contains 176 archives, and the workflow creates a draft GitHub release with `uv run task.py publish release`.
 
-For a manual rerun, use **Run workflow** and enter the existing release tag in the `tag` field (for example, `v8.1`), or leave it empty to select the latest `v*` tag by Git version sort. The workflow pins the tag’s commit for the matrix, builds, and draft release, and checks the remote tag again before creating the draft. Do not pass a branch name or an unpushed tag.
+For a manual rerun, use **Run workflow**. There is no tag input: it selects the latest `v*` tag by Git version sort. The workflow checks the tag against the project version, pins its commit for the matrix and draft release, and checks the remote tag again before creating the draft.
 
 Before handing off a release, verify the draft contains the generated release manifest and all base, Nerd Font, and locale archives. If an asset is missing, fix the matrix/build input in `scripts/task/matrix.py` and rerun the workflow rather than uploading an ad-hoc archive.
 
