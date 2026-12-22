@@ -15,3 +15,5 @@ uv run build.py --googlefonts --qa
 - `--qa` runs FontBakery's `check-googlefonts` profile (excluding `family/win_ascent_and_descent`) against the built variable fonts (including cached runs) and writes the markdown report to `fonts/report.md`. Warnings must be reviewed rather than automatically suppressed.
 
 To check only the variable fonts, run `uv run build.py --format variable --no-nf --no-cn --qa` with no other CJK profiles enabled.
+
+The release command synchronizes the embedded version in every UFO master referenced by the official recipe before building and tagging. The Designspace files reference those masters; they do not store the version.

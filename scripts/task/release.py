@@ -2,16 +2,20 @@ from __future__ import annotations
 
 import json
 import os
+import plistlib
 import re
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+import yaml
+from fontTools.designspaceLib import DesignSpaceDocument
+
 from scripts.font_ops.conversion import convert_to_web
 from scripts.font_ops.names import INSTANCE_WEIGHT_MAPPING
 from scripts.pipeline.main import main as build_main
-from scripts.utils.files import join_path
+from scripts.utils.files import atomic_output, join_path
 from scripts.utils.logging import logger
 from scripts.utils.process import run as run_command
 from scripts.utils.version import (
@@ -184,6 +188,49 @@ def update_font_version(font_version: str, config_path: str = "config.json") -> 
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
+def update_source_font_versions(
+    font_version: str, recipe: Path = Path("sources/config.yaml")
+) -> list[Path]:
+    """Update all UFO masters read by the official gftools recipe."""
+    major, minor = parse_font_version(font_version)
+    source_names = yaml.safe_load(recipe.read_text(encoding="utf-8"))["sources"]
+    updates: dict[Path, bytes] = {}
+    for source_name in source_names:
+        document = DesignSpaceDocument.fromfile(recipe.parent / source_name)
+        for source in document.sources:
+            if not source.path:
+                raise ValueError(f"Missing UFO path in {source_name}")
+            path = Path(source.path) / "fontinfo.plist"
+            updates[path] = path.read_bytes()
+
+    if not updates:
+        raise ValueError(f"No UFO masters found in {recipe}")
+    for path, original in updates.items():
+        data = plistlib.loads(original)
+        for name, value in (("versionMajor", major), ("versionMinor", minor)):
+            # Preserve the existing plist formatting, including unrelated metadata.
+            pattern = (
+                rb"(<key>" + name.encode() + rb"</key>\s*<integer>)-?[0-9]+(</integer>)"
+            )
+            replacement = str(value).encode()
+            original, count = re.subn(
+                pattern,
+                lambda match, replacement=replacement: (
+                    match[1] + replacement + match[2]
+                ),
+                original,
+            )
+            if count != 1 or type(data.get(name)) is not int:
+                raise ValueError(f"Expected one integer {name} in {path}")
+        updates[path] = original
+
+    for path, content in updates.items():
+        if content != path.read_bytes():
+            with atomic_output(path) as temporary:
+                temporary.write_bytes(content)
+    return sorted(updates)
+
+
 def _format_release_choice(bump: ReleaseBump, plan: ReleasePlan) -> str:
     return f"{bump:<11} → {plan.tag:<16} (font {plan.font_version})"
 
@@ -295,7 +342,7 @@ def generate_release_assets(plan: ReleasePlan) -> None:
         logger.info("Generated %s variable WOFF2 files", width)
 
 
-def publish_release(plan: ReleasePlan) -> None:
+def publish_release(plan: ReleasePlan, version_files: list[Path]) -> None:
     git_release_commit(
         plan.tag,
         [
@@ -304,6 +351,7 @@ def publish_release(plan: ReleasePlan) -> None:
             "config.json",
             "pyproject.toml",
             "uv.lock",
+            *(str(path) for path in version_files),
         ],
     )
 
@@ -330,9 +378,10 @@ def release(bump: ReleaseBump | None, dry: bool) -> None:
         return
 
     run_command(["uv", "version", plan.project_version])
+    version_files = update_source_font_versions(plan.font_version)
     update_font_version(plan.font_version)
     generate_release_assets(plan)
-    publish_release(plan)
+    publish_release(plan, version_files)
 
 
 def run(args: argparse.Namespace) -> None:
