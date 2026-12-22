@@ -1,241 +1,147 @@
+"""Merge a static CJK base into Maple's static fonts, style by style."""
+
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from scripts.cjk.resolver import CJKBaseResolver
-from scripts.font_ops.fonttools import (
-    save_font_atomic,
-)
-from scripts.font_ops.hinting import (
-    AutoHintJob,
-    hint_loaded_font,
-)
+from scripts.font_ops.fonttools import save_font_atomic
+from scripts.font_ops.hinting import AutoHintJob, hint_loaded_font
 from scripts.font_ops.merge import merge_ttfonts
-from scripts.pipeline.artifacts import (
-    static_output_dir,
-)
-from scripts.pipeline.cjk.jobs import (
-    CJKStaticBaseProfile,
-    CJKStaticMergeJob,
-)
 from scripts.pipeline.cjk.postprocess import (
     get_core_static_font_styles,
     get_static_style_name,
     postprocess_cjk_extended_static_font,
 )
-from scripts.utils.logging import (
-    logger,
-    set_log_task,
-)
+from scripts.pipeline.outputs import static_base, target_styles
+from scripts.utils.logging import logger, set_log_task
 from scripts.utils.process import run_process_jobs
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
     from concurrent.futures import Executor
 
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
-    from scripts.config.runtime import BuildRuntimeContext
-    from scripts.pipeline.cache import StageCacheTracker
-    from scripts.pipeline.plan import CJKTarget
+    from scripts.pipeline.cjk import CJKOutput
+    from scripts.pipeline.outputs import Layout
 
 
-def cjk_static_base_profiles(
-    font_config: ResolvedConfig,
-    runtime_context: BuildRuntimeContext,
-    targets: Sequence[CJKTarget],
-) -> list[CJKStaticBaseProfile]:
-    """Describe the Maple (or Maple NF) base each target merges its CJK base into."""
-    profiles: list[CJKStaticBaseProfile] = []
-    for target in targets:
-        if not target.include_nf:
-            profiles.append(
-                CJKStaticBaseProfile(
-                    output_locale=target.output_locale,
-                    base_dir=runtime_context.ttf_base_dir,
-                    family_name_compact=font_config.family_name_compact,
-                    font_config=font_config,
-                )
-            )
-            continue
-        nf_suffix = font_config.get_nf_variant().symbol
-        nf_font_config = deepcopy(font_config)
-        nf_font_config.identity.family_name = f"{font_config.family_name} {nf_suffix}"
-        nf_font_config.identity.family_name_compact = (
-            f"{font_config.family_name_compact}-{nf_suffix}"
-        )
-        profiles.append(
-            CJKStaticBaseProfile(
-                output_locale=target.output_locale,
-                base_dir=runtime_context.output_nf,
-                family_name_compact=f"{font_config.family_name_compact}-{nf_suffix}",
-                font_config=nf_font_config,
-            )
-        )
-    return profiles
+@dataclass(frozen=True)
+class CJKStaticMergeJob:
+    entry: ResolvedCJKBuildEntry
+    style_compact: str
+    core_path: str
+    cjk_base_path: str
+    output_dir: str
+    font_config: ResolvedConfig
+    locale_suffix: str
+    autohint_params: dict[str, Any] | None = None
 
 
-def merge_cached_cjk_static_font_job(job: CJKStaticMergeJob) -> Path:
+def merge_job(job: CJKStaticMergeJob) -> Path:
     set_log_task(job.entry.locale_name.lower())
     logger.debug(
         "Merge cached CJK static font: locale=%s, style=%s",
         job.entry.display_name,
         job.style_compact,
     )
-    static_font = merge_ttfonts(
+    font = merge_ttfonts(
         base_font_path=job.core_path,
         extra_font_path=job.cjk_base_path,
         remove_extra_overlaps=True,
     )
-    return _save_cjk_static_font(static_font, job)
-
-
-def _save_cjk_static_font(
-    static_font,
-    job: CJKStaticMergeJob,
-) -> Path:
     try:
         postscript_name = postprocess_cjk_extended_static_font(
-            static_font,
-            job.entry,
-            job.font_config,
-            job.runtime_context,
-            job.style_compact,
-            job.locale_suffix,
+            font, job.entry, job.font_config, job.style_compact, job.locale_suffix
         )
         output_path = Path(job.output_dir) / f"{postscript_name}.ttf"
         if job.autohint_params is not None:
             hint_loaded_font(
-                static_font, AutoHintJob(str(output_path), dict(job.autohint_params))
+                font, AutoHintJob(str(output_path), dict(job.autohint_params))
             )
         else:
-            save_font_atomic(static_font, output_path)
+            save_font_atomic(font, output_path)
         logger.info("Saved CJK static font to %s", output_path)
         return output_path
     finally:
-        static_font.close()
+        font.close()
 
 
-def load_cached_cjk_static_fonts(
-    cache_dir: Path,
-    static_file_prefix: str,
-) -> dict[str, Path]:
-    cached_fonts: dict[str, Path] = {}
-    if not cache_dir.is_dir():
-        return cached_fonts
-    for font_path in sorted(cache_dir.glob("*.ttf")):
-        style_compact = get_static_style_name(font_path, static_file_prefix)
-        if not style_compact:
-            continue
-        cached_fonts[style_compact] = font_path
-    return cached_fonts
+def load_cjk_static_fonts(directory: Path, prefix: str) -> dict[str, Path]:
+    """Style name -> font path for every CJK static base font in ``directory``."""
+    if not directory.is_dir():
+        return {}
+    fonts: dict[str, Path] = {}
+    for path in sorted(directory.glob("*.ttf")):
+        style = get_static_style_name(path, prefix)
+        if style:
+            fonts[style] = path
+    return fonts
 
 
-def build_cjk_extended_static_fonts_from_cache(
-    targets: Sequence[CJKTarget],
-    font_config: ResolvedConfig,
-    runtime_context: BuildRuntimeContext,
-    target_styles: list[str] | None,
-    executor: Executor | None = None,
-    cache: StageCacheTracker | None = None,
+def build(
+    cfg: ResolvedConfig, layout: Layout, executor: Executor, outs: list[CJKOutput]
 ) -> int:
-    """Merge one locale's cached CJK base into the given output profiles."""
-    entry = targets[0].entry
-    base_profiles = cjk_static_base_profiles(font_config, runtime_context, targets)
-    profile_core_fonts = [
-        (
-            profile,
-            get_core_static_font_styles(
-                profile.base_dir,
-                profile.family_name_compact,
-                target_styles,
-            ),
+    """Merge one locale's CJK base into each profile in ``outs``. Returns the font count."""
+    entry = outs[0].entry
+    styles = target_styles(cfg)
+
+    # Each profile merges into either the Nerd Font or the plain Maple static fonts.
+    profiles: list[tuple[CJKOutput, ResolvedConfig, list[tuple[str, Path]]]] = []
+    for out in outs:
+        profile_cfg = cfg
+        if out.nf:
+            symbol = cfg.get_nf_variant().symbol
+            profile_cfg = deepcopy(cfg)
+            profile_cfg.identity.family_name = f"{cfg.family_name} {symbol}"
+            profile_cfg.identity.family_name_compact = (
+                f"{cfg.family_name_compact}-{symbol}"
+            )
+        base_dir = layout["nf"] if out.nf else layout[static_base(cfg)]
+        core_fonts = get_core_static_font_styles(
+            base_dir, profile_cfg.family_name_compact, styles
         )
-        for profile in base_profiles
-    ]
-    profile_core_fonts = [
-        (profile, core_fonts)
-        for profile, core_fonts in profile_core_fonts
-        if core_fonts
-    ]
-    if not profile_core_fonts or len(profile_core_fonts) != len(base_profiles):
-        raise FileNotFoundError(f"Missing static input fonts for {entry.locale_name}")
+        if not core_fonts:
+            raise FileNotFoundError(
+                f"Missing static input fonts for {entry.locale_name}"
+            )
+        profiles.append((out, profile_cfg, core_fonts))
 
-    required_styles = sorted(
-        {style for _, core_fonts in profile_core_fonts for style, _ in core_fonts}
-    )
-    resolved_base = CJKBaseResolver(
-        runtime_context, font_config, executor, cache
-    ).resolve_static_base(entry, required_styles)
-    cached_fonts = load_cached_cjk_static_fonts(
-        resolved_base.static_dir,
-        resolved_base.static_file_prefix,
-    )
-    missing_styles = [style for style in required_styles if style not in cached_fonts]
-
-    if missing_styles:
+    required = sorted({style for _, _, fonts in profiles for style, _ in fonts})
+    base = CJKBaseResolver(cfg, executor).resolve_static_base(entry, required)
+    cjk_fonts = load_cjk_static_fonts(base.static_dir, base.static_file_prefix)
+    missing = [style for style in required if style not in cjk_fonts]
+    if missing:
         raise FileNotFoundError(
-            f"Resolved {entry.locale_name} static CJK base from "
-            f"{resolved_base.source_kind}, but style(s) are missing: "
-            f"{', '.join(missing_styles)}"
+            f"Resolved {entry.locale_name} static CJK base from {base.source_kind}, "
+            f"but style(s) are missing: {', '.join(missing)}"
         )
-
     logger.debug(
         "Use cached CJK static fonts: locale=%s, source=%s, path=%s",
         entry.display_name,
-        resolved_base.source_kind,
-        resolved_base.static_dir,
+        base.source_kind,
+        base.static_dir,
     )
 
-    jobs = _cached_static_merge_jobs(
-        entry,
-        runtime_context,
-        profile_core_fonts,
-        cached_fonts,
-        autohint_params=(
-            dict(font_config.ttfautohint_param)
-            if entry.common_options.use_hinted
-            else None
-        ),
-    )
-
-    run_process_jobs(
-        font_config.pool_size,
-        merge_cached_cjk_static_font_job,
-        jobs,
-        executor,
-    )
-
-    return len(jobs)
-
-
-def _cached_static_merge_jobs(
-    entry: ResolvedCJKBuildEntry,
-    runtime_context: BuildRuntimeContext,
-    profile_core_fonts: list[tuple[CJKStaticBaseProfile, list[tuple[str, Path]]]],
-    cached_fonts: dict[str, Path],
-    *,
-    autohint_params: dict[str, object] | None = None,
-) -> list[CJKStaticMergeJob]:
+    autohint = dict(cfg.ttfautohint_param) if entry.common_options.use_hinted else None
     jobs: list[CJKStaticMergeJob] = []
-    for profile, core_fonts in profile_core_fonts:
-        output_dir = static_output_dir(
-            runtime_context.output_dir, profile.output_locale
-        )
+    for out, profile_cfg, core_fonts in profiles:
+        output_dir = layout[out.name]
         output_dir.mkdir(parents=True, exist_ok=True)
         jobs.extend(
             CJKStaticMergeJob(
                 entry=entry,
-                style_compact=style_compact,
+                style_compact=style,
                 core_path=str(core_path),
-                cjk_base_path=str(cached_fonts[style_compact]),
+                cjk_base_path=str(cjk_fonts[style]),
                 output_dir=str(output_dir),
-                font_config=profile.font_config,
-                runtime_context=runtime_context,
-                locale_suffix=profile.output_locale,
-                autohint_params=autohint_params,
+                font_config=profile_cfg,
+                locale_suffix=out.locale,
+                autohint_params=autohint,
             )
-            for style_compact, core_path in core_fonts
+            for style, core_path in core_fonts
         )
-    return jobs
+    run_process_jobs(cfg.pool_size, merge_job, jobs, executor)
+    return len(jobs)

@@ -5,7 +5,7 @@ import shutil
 import stat
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from os import environ, getpid
+from os import environ, getpid, scandir
 from pathlib import Path
 from threading import get_ident
 from typing import TYPE_CHECKING, Any
@@ -16,7 +16,7 @@ from scripts.utils.hashing import hash_file
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Iterable, Iterator
 
 SOURCE_DATE_EPOCH = "SOURCE_DATE_EPOCH"
 ZIP_MIN_EPOCH = 315_532_800
@@ -31,6 +31,45 @@ def join_path(*parts: str | Path) -> str:
     for part in parts[1:]:
         result /= part
     return str(result)
+
+
+_SKIP_DIRS = frozenset({"__pycache__", "tests"})
+
+
+def newest_mtime(paths: Iterable[Path]) -> int:
+    """Latest modification time (ns) under the given files and directories."""
+    latest = 0
+    pending = [str(path) for path in paths]
+    while pending:
+        current = pending.pop()
+        try:
+            info = Path(current).stat()
+        except FileNotFoundError:
+            continue
+        latest = max(latest, info.st_mtime_ns)
+        if stat.S_ISDIR(info.st_mode):
+            with scandir(current) as entries:
+                pending.extend(
+                    entry.path for entry in entries if entry.name not in _SKIP_DIRS
+                )
+    return latest
+
+
+def is_fresh(files: Iterable[Path], inputs: Iterable[Path], since: int = 0) -> bool:
+    """True when every file exists, has content and is newer than all inputs.
+
+    ``since`` is an extra modification time (ns) the files must not predate.
+    """
+    oldest: int | None = None
+    for path in files:
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            return False
+        if not stat.S_ISREG(info.st_mode) or info.st_size == 0:
+            return False
+        oldest = info.st_mtime_ns if oldest is None else min(oldest, info.st_mtime_ns)
+    return oldest is not None and oldest >= max(newest_mtime(inputs), since)
 
 
 @contextmanager

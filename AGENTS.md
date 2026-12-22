@@ -20,10 +20,10 @@ Maple Mono is an open-source monospace font project. Keep changes small, determi
 - `build.py`: Public font-build CLI.
 - `task.py`: Public task-runner CLI.
 - `scripts/`: Python implementation package. Use `scripts.*` imports for cross-module imports.
-  - `scripts/config/`: Build configuration, CLI parsing, and output paths.
-  - `scripts/pipeline/`: Public build entrypoint, `BuildPlan` (`plan.py`), source preparation (`sources.py`), compilation (`compiler.py`), base/derived builders (`base.py`, `derived.py`), Google Fonts QA (`qa.py`), stage orchestration (`orchestrator.py`, `reporting.py`), and output/cache lifecycle (`artifacts.py`, `cache/`).
-  - `scripts/config/resolver.py`: Build configuration and runtime resolution.
-  - `scripts/cjk/cache.py`: CJK variable cache identity and manifest validation.
+  - `scripts/config/`: Build configuration and CLI parsing.
+  - `scripts/pipeline/`: The build. `build.py` is the whole flow, `outputs.py` defines the shared interface, and each output type has its own module: `variable.py`, `ttf.py`, `otf.py`, `ttf_autohint.py`, `woff2.py`, `nerd_font/`, `cjk/`. `compile.py` runs gftools once for Variable, TTF and OTF, `cache.py` is the make-style cache, and `qa.py` and `archive.py` handle QA and zips.
+  - `scripts/config/resolver.py`: Build configuration resolution.
+  - `scripts/cjk/cache.py`: Published digests of the CJK bases.
   - `scripts/utils/`: Filesystem, process, archive, download, errors, and version helpers.
   - `scripts/font_ops/`: Shared font and glyph operations, Designspace/UFO source preparation (`designspace.py`), transforms, and protocols.
   - `scripts/cjk/`: CJK models, configuration, outline conversion,
@@ -31,7 +31,7 @@ Maple Mono is an open-source monospace font project. Keep changes small, determi
   - `scripts/feature/`: Typed feature catalog, compiler, freeze logic, and feature application.
   - `scripts/task/`: Task-runner commands and release matrix (`matrix.py`).
   - `scripts/tests/`: Python unit tests.
-- `scripts/pipeline/README.md`: Orchestrator data flow, stage dependencies, cache transitions, and executor lifecycle.
+- `scripts/pipeline/README.md`: How outputs are chosen, skipped and built, and how the cache decides.
 - `scripts/README.md`: Global build-system architecture and ownership map.
 - `scripts/maintenance.md`: Maintainer workflow for source updates, CJK bases, validation, and releases.
 - `scripts/cjk/README.md`: CJK source, configuration, generation, and cache guide.

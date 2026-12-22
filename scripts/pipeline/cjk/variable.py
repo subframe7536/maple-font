@@ -25,14 +25,14 @@ from scripts.font_ops.variable import (
     merge_vf,
     recalculate_font_metrics,
 )
-from scripts.pipeline.artifacts import merged_variable_name, variable_output_dir
 from scripts.pipeline.cjk.postprocess import (
     apply_cjk_meta_table,
     build_cjk_family_name,
     build_cjk_postscript_prefix,
     resolve_cjk_meta_params,
 )
-from scripts.pipeline.nerd_fonts import load_nerd_font_variable_source
+from scripts.pipeline.nerd_font.source import load_nerd_font_variable_source
+from scripts.pipeline.outputs import OUT, feature_file, glyph_aliases, variable_files
 from scripts.utils.logging import (
     logger,
     set_log_task,
@@ -40,20 +40,18 @@ from scripts.utils.logging import (
 from scripts.utils.process import run_process_jobs
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
     from concurrent.futures import Executor
 
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
-    from scripts.config.runtime import BuildRuntimeContext
-    from scripts.pipeline.cache import StageCacheTracker
-    from scripts.pipeline.plan import CJKTarget
+    from scripts.pipeline.cjk import CJKOutput
+    from scripts.pipeline.outputs import Layout
 
 
 @dataclass(frozen=True)
 class CJKVariableMergeJob:
     entry: ResolvedCJKBuildEntry
     font_config: ResolvedConfig
-    runtime_context: BuildRuntimeContext
+    layout: Layout
     base_path: str
     extra_path: str
     output_dir: str
@@ -334,7 +332,6 @@ def _apply_cjk_variable_features(
     merged_font: TTFont,
     entry: ResolvedCJKBuildEntry,
     font_config: ResolvedConfig,
-    runtime_context: BuildRuntimeContext,
     *,
     is_italic: bool,
 ) -> None:
@@ -352,12 +349,12 @@ def _apply_cjk_variable_features(
         apply_binary_features(
             config=font_config,
             font=merged_font,
-            issue_fea_dir=runtime_context.output_dir,
+            issue_fea_dir=OUT,
             is_italic=is_italic,
             is_cn=True,
-            fea_path=runtime_context.feature_file_path(is_italic, True),
+            fea_path=str(feature_file(is_italic, True)),
             outline_tags=frozenset(outline_tags),
-            glyph_aliases=runtime_context.glyph_aliases(is_italic),
+            glyph_aliases=glyph_aliases(is_italic),
         )
         return
 
@@ -403,23 +400,10 @@ def _apply_cjk_variable_features(
         _freeze_variable_cjk_features(merged_font, merged_font, {preset_freeze})
 
 
-def ensure_cjk_variable_fonts(
-    entry: ResolvedCJKBuildEntry,
-    font_config: ResolvedConfig,
-    github_mirror: str,
-    executor: Executor | None = None,
-    runtime_context: BuildRuntimeContext | None = None,
-    cache: StageCacheTracker | None = None,
-) -> tuple[Path, Path]:
-    return CJKBaseResolver(
-        runtime_context, font_config, executor, cache, github_mirror=github_mirror
-    ).resolve_variable_base(entry)
-
-
 def _merge_cjk_variable_font_job(job: CJKVariableMergeJob) -> Path:
     set_log_task(job.entry.locale_name.lower())
     nerd_font = (
-        load_nerd_font_variable_source(job.font_config, job.runtime_context)
+        load_nerd_font_variable_source(job.font_config, job.layout)
         if job.merge_nerd_font
         else None
     )
@@ -427,7 +411,6 @@ def _merge_cjk_variable_font_job(job: CJKVariableMergeJob) -> Path:
         return _merge_cjk_variable_font(
             job.entry,
             job.font_config,
-            job.runtime_context,
             Path(job.base_path),
             Path(job.extra_path),
             Path(job.output_dir),
@@ -442,70 +425,36 @@ def _merge_cjk_variable_font_job(job: CJKVariableMergeJob) -> Path:
 
 
 def _profile_jobs(
-    entry: ResolvedCJKBuildEntry,
-    font_config: ResolvedConfig,
-    runtime_context: BuildRuntimeContext,
-    output_dir: Path,
-    output_locale: str,
-    include_nerd_font: bool,
+    cfg: ResolvedConfig,
+    layout: Layout,
+    out: CJKOutput,
     base_variable_paths: tuple[Path, Path],
 ) -> list[CJKVariableMergeJob]:
-    output_dir.mkdir(parents=True, exist_ok=True)
-    nf_variant = font_config.get_nf_variant()
-    nf_symbol = nf_variant.symbol
-    nf_var_dir = Path(runtime_context.output_nf_variable)
-    nf_var_pairs = (
-        (
-            False,
-            nf_var_dir / f"{font_config.family_name_compact}-{nf_symbol}[wght].ttf",
-        ),
-        (
-            True,
-            nf_var_dir
-            / f"{font_config.family_name_compact}-{nf_symbol}-Italic[wght].ttf",
-        ),
-    )
-    reuse_nf_variable = (
-        include_nerd_font
-        and font_config.nerd_font.variable
-        and all(p.is_file() for _, p in nf_var_pairs)
-    )
-    core_pairs = (
-        nf_var_pairs
-        if reuse_nf_variable
-        else (
-            (
-                False,
-                Path(runtime_context.output_variable)
-                / f"{font_config.family_name_compact}[wght].ttf",
-            ),
-            (
-                True,
-                Path(runtime_context.output_variable)
-                / f"{font_config.family_name_compact}-Italic[wght].ttf",
-            ),
-        )
-    )
-    base_pairs = (
-        (False, base_variable_paths[0]),
-        (True, base_variable_paths[1]),
-    )
-    need_nf_merge = include_nerd_font and not reuse_nf_variable
+    """Regular and italic merge jobs for one output profile."""
+    layout[out.name].mkdir(parents=True, exist_ok=True)
+    nf_variant = cfg.get_nf_variant()
+    # With variable Nerd Font the Nerd Font glyphs are already in the core fonts.
+    reuse_nf_variable = out.nf and cfg.nerd_font.variable
+    core_dir = layout["nf-variable"] if reuse_nf_variable else layout["variable"]
+    prefix = cfg.family_name_compact
+    if reuse_nf_variable:
+        prefix += f"-{nf_variant.symbol}"
+    core_paths = variable_files(core_dir, prefix)
     return [
         CJKVariableMergeJob(
-            entry=entry,
-            font_config=font_config,
-            runtime_context=runtime_context,
-            base_path=str(base_path),
-            extra_path=str(extra_path),
-            output_dir=str(output_dir),
+            entry=out.entry,
+            font_config=cfg,
+            layout=layout,
+            base_path=str(core_path),
+            extra_path=str(cjk_path),
+            output_dir=str(layout[out.name]),
             is_italic=is_italic,
-            locale_suffix=output_locale or entry.locale_name,
-            merge_nerd_font=need_nf_merge,
-            is_proportional=include_nerd_font and nf_variant.suffix == "Propo",
+            locale_suffix=out.locale,
+            merge_nerd_font=out.nf and not reuse_nf_variable,
+            is_proportional=out.nf and nf_variant.suffix == "Propo",
         )
-        for (is_italic, base_path), (_, extra_path) in zip(
-            core_pairs, base_pairs, strict=False
+        for is_italic, core_path, cjk_path in zip(
+            (False, True), core_paths, base_variable_paths, strict=True
         )
     ]
 
@@ -513,7 +462,6 @@ def _profile_jobs(
 def _merge_cjk_variable_font(
     entry: ResolvedCJKBuildEntry,
     font_config: ResolvedConfig,
-    runtime_context: BuildRuntimeContext,
     base_path: Path,
     extra_path: Path,
     output_dir: Path,
@@ -553,7 +501,7 @@ def _merge_cjk_variable_font(
             )
         _reduce_cjk_variable_widths(merged_font, font_config, cjk_added_glyphs)
         _apply_cjk_variable_features(
-            merged_font, entry, font_config, runtime_context, is_italic=is_italic
+            merged_font, entry, font_config, is_italic=is_italic
         )
         _postprocess_cjk_variable_font(
             merged_font, font_config, is_proportional=is_proportional
@@ -561,7 +509,8 @@ def _merge_cjk_variable_font(
         postscript_prefix = _update_cjk_variable_names(
             merged_font, entry, font_config, locale_suffix, is_italic
         )
-        output_path = output_dir / merged_variable_name(postscript_prefix, is_italic)
+        suffix = "-Italic" if is_italic else ""
+        output_path = output_dir / f"{postscript_prefix}{suffix}[wght].ttf"
         logger.debug(
             "Merge CJK variable font: locale=%s, nf_glyphs_added=%s, "
             "nf_unicodes_added=%s, cjk_glyphs_added=%s, cjk_unicodes_added=%s",
@@ -656,38 +605,12 @@ def _update_cjk_variable_names(
     return postscript_prefix
 
 
-def build_cjk_variable_profiles(
-    targets: Sequence[CJKTarget],
-    font_config: ResolvedConfig,
-    runtime_context: BuildRuntimeContext,
-    executor: Executor | None,
-    cache: StageCacheTracker | None,
-) -> list[Path]:
-    """Merge one locale's variable CJK base into each requested output profile."""
-    if not targets:
-        return []
-    entry = targets[0].entry
-    bases = ensure_cjk_variable_fonts(
-        entry,
-        font_config,
-        runtime_context.effective_github_mirror,
-        executor,
-        runtime_context,
-        cache,
-    )
-    jobs = [
-        job
-        for target in targets
-        for job in _profile_jobs(
-            entry,
-            font_config,
-            runtime_context,
-            variable_output_dir(runtime_context.output_dir, target.output_locale),
-            target.output_locale,
-            target.include_nf,
-            bases,
-        )
-    ]
-    return run_process_jobs(
-        font_config.pool_size, _merge_cjk_variable_font_job, jobs, executor
+def build(
+    cfg: ResolvedConfig, layout: Layout, executor: Executor, outs: list[CJKOutput]
+) -> int:
+    """Merge one locale's variable CJK base into each profile in ``outs``."""
+    bases = CJKBaseResolver(cfg, executor).resolve_variable_base(outs[0].entry)
+    jobs = [job for out in outs for job in _profile_jobs(cfg, layout, out, bases)]
+    return len(
+        run_process_jobs(cfg.pool_size, _merge_cjk_variable_font_job, jobs, executor)
     )

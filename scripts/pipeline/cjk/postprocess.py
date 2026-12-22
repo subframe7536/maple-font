@@ -25,6 +25,7 @@ from scripts.font_ops.transform import (
     smart_change_width,
     update_advance_width_max,
 )
+from scripts.pipeline.outputs import OUT, feature_file, glyph_aliases, vertical_metric
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
@@ -36,7 +37,6 @@ if TYPE_CHECKING:
         ResolvedCJKBuildEntry,
         ResolvedConfig,
     )
-    from scripts.config.runtime import BuildRuntimeContext
     from scripts.font_ops.fonttools import TTFont
 
 
@@ -111,15 +111,9 @@ def apply_cjk_names(
     return postscript_name
 
 
-def apply_cjk_metrics(
-    font: TTFont,
-    font_config: ResolvedConfig,
-    runtime_context: BuildRuntimeContext,
-) -> None:
+def apply_cjk_metrics(font: TTFont, font_config: ResolvedConfig) -> None:
     font.table("OS/2").xAvgCharWidth = font_config.get_target_width()
-    adjust_line_height(
-        font, font_config.line_height, runtime_context.resolved_vertical_metric
-    )
+    adjust_line_height(font, font_config.line_height, vertical_metric())
 
 
 def _collect_single_substitutions(
@@ -352,7 +346,6 @@ def postprocess_cjk_extended_static_font(
     font: TTFont,
     entry: ResolvedCJKBuildEntry,
     font_config: ResolvedConfig,
-    runtime_context: BuildRuntimeContext,
     style_compact: str,
     locale_suffix: str | None = None,
 ) -> str:
@@ -381,11 +374,11 @@ def postprocess_cjk_extended_static_font(
     substitutions = apply_binary_features(
         config=font_config,
         font=font,
-        issue_fea_dir=runtime_context.output_dir,
+        issue_fea_dir=OUT,
         is_italic=is_italic,
         is_cn=True,
-        fea_path=runtime_context.feature_file_path(is_italic, True),
-        glyph_aliases=runtime_context.glyph_aliases(is_italic),
+        fea_path=str(feature_file(is_italic, True)),
+        glyph_aliases=glyph_aliases(is_italic),
         outline_tags=frozenset(),
     )
     expected_custom_widths = resolve_narrowed_glyph_widths(
@@ -403,7 +396,7 @@ def postprocess_cjk_extended_static_font(
         finalize_metadata=False,
     )
     apply_cjk_meta_table(font, *resolve_cjk_meta_params(entry))
-    apply_cjk_metrics(font, font_config, runtime_context)
+    apply_cjk_metrics(font, font_config)
     outline_tags = {feature.tag for feature in CJK_FEATURES}
     if entry.build_config.freeze_feature is not None:
         outline_tags.add(entry.build_config.freeze_feature)

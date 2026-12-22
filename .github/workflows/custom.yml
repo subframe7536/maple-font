@@ -138,7 +138,7 @@ jobs:
           printf '%s\0' "${build_args[@]}" > "$RUNNER_TEMP/maple-custom-build-args"
 
           # https://github.com/ryanoasis/nerd-fonts/blob/b3c1b0cf424ac32915cf4fd822c3938d4a815566/.github/workflows/release.yml#L144-L166
-          needs_fontforge="$(python -c 'import sys; from scripts.pipeline.nerd_fonts import needs_font_patcher_for_args; print("true" if needs_font_patcher_for_args(sys.argv[1:]) else "false")' "${build_args[@]}")"
+          needs_fontforge="$(python -c 'import sys; from scripts.pipeline.nerd_font import needs_font_patcher_for_args; print("true" if needs_font_patcher_for_args(sys.argv[1:]) else "false")' "${build_args[@]}")"
           if [ "$needs_fontforge" = "true" ]; then
             sudo apt update -y -q
             sudo apt install software-properties-common -y -q

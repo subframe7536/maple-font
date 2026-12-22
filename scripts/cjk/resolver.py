@@ -10,7 +10,9 @@ from scripts.cjk.cache import (
     has_valid_variable_base,
     variable_paths,
 )
+from scripts.utils.downloads import github_host
 from scripts.utils.errors import CJKBaseUnavailable
+from scripts.utils.files import is_fresh
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
@@ -18,9 +20,8 @@ if TYPE_CHECKING:
     from concurrent.futures import Executor
     from pathlib import Path
 
+    from scripts.cjk.config import CJKBuildConfig
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
-    from scripts.config.runtime import BuildRuntimeContext
-    from scripts.pipeline.cache import StageCacheTracker
 
 CJKStaticBaseSource = Literal[
     "local-static",
@@ -38,55 +39,45 @@ class CJKStaticBaseResolution:
     source_kind: CJKStaticBaseSource
 
 
-class CJKBaseResolver:
-    """Prefer verified local assets before downloading or generating bases."""
+def _static_paths(config: CJKBuildConfig, styles: list[str]) -> list[Path]:
+    directory = static_base_dir(config)
+    prefix = config.naming.static_file_prefix
+    return [directory / f"{prefix}-{style}.ttf" for style in styles]
 
-    def __init__(
-        self,
-        runtime_context: BuildRuntimeContext | None,
-        font_config: ResolvedConfig,
-        executor: Executor | None = None,
-        cache: StageCacheTracker | None = None,
-        *,
-        github_mirror: str = "github.com",
-    ) -> None:
-        self.font_config = font_config
+
+class CJKBaseResolver:
+    """Prefer verified local assets before downloading or generating bases.
+
+    A local base is usable when it matches the published digest, or when it is
+    newer than the files it was made from.
+    """
+
+    def __init__(self, cfg: ResolvedConfig, executor: Executor | None = None) -> None:
+        self.font_config = cfg
         self.executor = executor
-        self.cache = cache
-        self.archive_store = CJKBaseArchiveStore(
-            runtime_context.effective_github_mirror
-            if runtime_context
-            else github_mirror
-        )
+        self.archive_store = CJKBaseArchiveStore(github_host(cfg.github_mirror))
 
     def _local(
         self, entry: ResolvedCJKBuildEntry, styles: list[str] | None = None
     ) -> bool:
-        if self.cache and self.cache.cjk_base(entry, styles):
-            return True
-        if entry.common_options.clean_cache or not entry.download_locale:
+        if entry.common_options.clean_cache:
             return False
         config = entry.build_config
-        verified = (
-            has_valid_variable_base(config)
-            if styles is None
-            else has_valid_cjk_static_cache(
-                config, static_base_dir(config), set(styles)
-            )
+        variable = list(variable_paths(config))
+        if styles is None:
+            return is_fresh(
+                variable, [config.feature_font_path, config.source.path]
+            ) or (bool(entry.download_locale) and has_valid_variable_base(config))
+        return is_fresh(_static_paths(config, styles), variable) or (
+            bool(entry.download_locale)
+            and has_valid_cjk_static_cache(config, static_base_dir(config), set(styles))
         )
-        if verified and self.cache:
-            self.cache.cjk_base(entry, styles, rebuilt=True, official=True)
-        return verified
 
     def _variable_archive(self, entry: ResolvedCJKBuildEntry, *, remote: bool) -> bool:
-        if not self.archive_store.ensure_variable_base(entry, remote=remote):
-            return False
-        if self.cache:
-            self.cache.cjk_base(entry, rebuilt=True, official=True)
-        return True
+        return self.archive_store.ensure_variable_base(entry, remote=remote)
 
     def _build_variable(self, entry: ResolvedCJKBuildEntry) -> None:
-        source_path = build_cjk_fonts(
+        build_cjk_fonts(
             entry.build_config,
             self.font_config,
             vf_only=True,
@@ -94,8 +85,6 @@ class CJKBaseResolver:
             github_mirror=self.archive_store.github_mirror,
             publish=False,
         )
-        if self.cache:
-            self.cache.cjk_base(entry, rebuilt=True, source_path=source_path)
 
     def resolve_variable_base(self, entry: ResolvedCJKBuildEntry) -> tuple[Path, Path]:
         paths = variable_paths(entry.build_config)
@@ -107,6 +96,20 @@ class CJKBaseResolver:
                     return paths
         self._build_variable(entry)
         return paths
+
+    def _missing_static_styles(
+        self, entry: ResolvedCJKBuildEntry, styles: list[str]
+    ) -> list[str]:
+        """Styles that must be instantiated again from the variable pair."""
+        config = entry.build_config
+        if entry.common_options.clean_cache:
+            return styles
+        variable = list(variable_paths(config))
+        return [
+            style
+            for style in styles
+            if not is_fresh(_static_paths(config, [style]), variable)
+        ]
 
     def resolve_static_base(
         self, entry: ResolvedCJKBuildEntry, required_styles: list[str]
@@ -120,11 +123,7 @@ class CJKBaseResolver:
             return CJKStaticBaseResolution(directory, prefix, "local-static")
 
         def instantiate(kind: CJKStaticBaseSource) -> CJKStaticBaseResolution:
-            missing = (
-                self.cache.missing_static_styles(entry, styles)
-                if self.cache
-                else styles
-            )
+            missing = self._missing_static_styles(entry, styles)
             if missing:
                 instantiate_cjk_static_from_variable(
                     config,
@@ -132,8 +131,6 @@ class CJKBaseResolver:
                     executor=self.executor,
                     required_styles=missing,
                 )
-            if self.cache:
-                self.cache.cjk_base(entry, styles, rebuilt=True)
             return CJKStaticBaseResolution(directory, prefix, kind)
 
         if not entry.common_options.clean_cache:
@@ -142,8 +139,6 @@ class CJKBaseResolver:
                 if entry.download_locale and self.archive_store.install_static_base(
                     entry.download_locale, config, styles=styles, remote=remote
                 ):
-                    if self.cache:
-                        self.cache.cjk_base(entry, styles, rebuilt=True, official=True)
                     return CJKStaticBaseResolution(
                         directory, prefix, "remote-static" if remote else "local-static"
                     )
@@ -168,8 +163,6 @@ class CJKBaseResolver:
                 try:
                     return instantiate(kind)
                 except Exception as error:
-                    if self.cache:
-                        self.cache.invalidate_variable_base(entry)
                     failures.append(f"{label}: {error}")
                     logger.warning("Cannot instantiate CJK base (%s): %s", label, error)
         try:

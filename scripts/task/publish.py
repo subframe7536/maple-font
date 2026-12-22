@@ -129,7 +129,7 @@ def archive_release_step(task: ReleaseTask, step: ReleaseBuildStep) -> None:
 
 
 def build_release_task(task_id: str, build_args: str = "") -> None:
-    from scripts.pipeline import main as build_main
+    from scripts.pipeline.build import main as build_main
 
     task = resolve_release_task(task_id)
     for build_step in release_build_steps(task, tuple(shlex.split(build_args))):
