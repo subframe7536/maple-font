@@ -5,8 +5,8 @@ from itertools import groupby
 from typing import TYPE_CHECKING
 
 from scripts.pipeline.artifacts import prune_stale_outputs
-from scripts.pipeline.cjk.static import build_cjk_extended_static_outputs
-from scripts.pipeline.cjk.variable import build_cjk_extended_variable_outputs
+from scripts.pipeline.cjk.static import build_cjk_extended_static_fonts_from_cache
+from scripts.pipeline.cjk.variable import build_cjk_variable_profiles_for_entry
 from scripts.utils.logging import (
     TaskName,
     log_task,
@@ -79,24 +79,27 @@ def build_cjk_stage(
         )
         output_locale_set = {locale for _, locale in missing_profiles}
         if session.plan.cjk_mode == "variable":
-            build_cjk_extended_variable_outputs(
-                scoped_config,
-                context,
-                process_executor,
-                output_locale_set,
-                started_at=started_at,
-                cache=session.cache,
+            built = len(
+                build_cjk_variable_profiles_for_entry(
+                    entry,
+                    scoped_config,
+                    context,
+                    process_executor,
+                    output_locale_set,
+                    session.cache,
+                )
             )
         else:
-            build_cjk_extended_static_outputs(
+            built = build_cjk_extended_static_fonts_from_cache(
+                entry,
                 scoped_config,
                 context,
                 session.target_styles,
                 process_executor,
                 output_locale_set,
-                started_at=started_at,
-                cache=session.cache,
+                session.cache,
             )
+        log_task_complete(started_at, f"{built} fonts")
 
         output_error: FileNotFoundError | None = None
         for stage, output_locale in missing_profiles:

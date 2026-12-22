@@ -103,7 +103,7 @@ class BuildSession:
             pending.add(stage)
             if stage in self.requested_stages:
                 self.cache.invalidate_recorded_stage(stage)
-            for dependency in self.plan.dependencies(self.font_config, stage):
+            for dependency in self.plan.dependencies(stage):
                 visit(dependency)
 
         for target in self.requested_stages:
@@ -123,9 +123,7 @@ class BuildSession:
         )
         need_autohint = "ttf-autohint" in pending
 
-        context.ttf_base_dir = (
-            context.output_ttf_hinted
-            if self.font_config.use_hinted
-            else context.output_ttf
+        context.ttf_base_dir = getattr(
+            context, STAGE_SPECS[self.plan.static_base_stage].output_attr
         )
         return ExecutionPlan(base_formats, need_autohint, context, frozenset(reused))

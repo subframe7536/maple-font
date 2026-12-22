@@ -627,7 +627,7 @@ class CJKVariableFeatureShapingTest(unittest.TestCase):
 
         from scripts.config.base import ResolvedConfig
         from scripts.font_ops.fonttools import TTFont
-        from scripts.pipeline.cjk.variable import _build_variable_profiles_for_entry
+        from scripts.pipeline.cjk.variable import build_cjk_variable_profiles_for_entry
         from scripts.tests.pipeline_fixtures import (
             make_builtin_entry,
             make_runtime_context,
@@ -675,7 +675,7 @@ class CJKVariableFeatureShapingTest(unittest.TestCase):
                     ) as nf_source,
                 ):
                     config.nerd_font.variable = reuse_nf
-                    paths = _build_variable_profiles_for_entry(
+                    paths = build_cjk_variable_profiles_for_entry(
                         entry,
                         config,
                         context,

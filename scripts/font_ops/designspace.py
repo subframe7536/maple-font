@@ -246,6 +246,26 @@ def read_canonical_designspace_vertical_metric(
         default_source.font = None
 
 
+def read_default_source_vertical_metric(
+    designspace_path: str | Path,
+) -> tuple[int, int] | None:
+    """Return the unscaled vertical metric of a Designspace's default source."""
+    default_source = DesignSpaceDocument.fromfile(designspace_path).findDefault()
+    if default_source is None or default_source.path is None:
+        return None
+    ufo_path = Path(default_source.path)
+    if not ufo_path.is_dir():
+        return None
+    default_font = UFOFont.open(ufo_path, validate=False)
+    try:
+        default_source.font = default_font
+        return _resolve_default_source_vertical_metric(default_source)
+    finally:
+        with suppress(Exception):
+            default_font.close()
+        default_source.font = None
+
+
 def prepare_designspace_source(
     source_path: str | Path,
     style: SourceStyle,
@@ -386,10 +406,8 @@ __all__ = [
     "PreparedDesignspaceSource",
     "SourceStyle",
     "_apply_designspace_weight_mapping",
-    "_apply_metrics_and_width_to_sources",
-    "_extract_weight_axis_mapping",
-    "_resolve_default_source_vertical_metric",
     "materialize_prepared_source",
     "prepare_designspace_source",
     "read_canonical_designspace_vertical_metric",
+    "read_default_source_vertical_metric",
 ]

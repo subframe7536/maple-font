@@ -225,7 +225,10 @@ class PipelineCJKOutputsTest(unittest.TestCase):
             note = output_dir / "notes.txt"
             note.write_text("keep")
             execution = ExecutionPlan((), False, runtime_context, frozenset())
-            with patch("scripts.pipeline.stages.cjk.build_cjk_extended_static_outputs"):
+            with patch(
+                "scripts.pipeline.stages.cjk.build_cjk_extended_static_fonts_from_cache",
+                return_value=0,
+            ):
                 build_cjk_stage(pipeline.session, execution, SynchronousExecutor())
             self.assertFalse((output_dir / "MapleMono-JP-Bold.ttf").exists())
             self.assertTrue(note.is_file())

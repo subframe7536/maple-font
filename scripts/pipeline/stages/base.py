@@ -5,6 +5,7 @@ from concurrent.futures import Future, as_completed, wait
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from scripts.font_ops.designspace import read_default_source_vertical_metric
 from scripts.font_ops.metrics import read_font_vertical_metric
 from scripts.pipeline.artifacts import prune_stale_outputs, require_existing_files
 from scripts.pipeline.base import (
@@ -169,30 +170,11 @@ def _unscaled_vertical_metric(
     Raw and base fonts already have line_height baked into their hhea tables,
     so reading hhea from them during cache reuse would scale line_height twice.
     """
-    src_dir = Path(session.runtime_context.src_dir)
-    designspace_path = src_dir / "MapleMono.designspace"
+    designspace_path = Path(session.runtime_context.src_dir) / "MapleMono.designspace"
     if designspace_path.is_file():
-        from fontTools.designspaceLib import DesignSpaceDocument
-        from ufoLib2 import Font as UfoFont
-
-        from scripts.font_ops.designspace import _resolve_default_source_vertical_metric
-
-        document = DesignSpaceDocument.fromfile(designspace_path)
-        default_source = document.findDefault()
-        if default_source is not None:
-            ufo_path = (
-                Path(default_source.path)
-                if default_source.path is not None
-                else (
-                    src_dir / default_source.filename
-                    if default_source.filename
-                    else None
-                )
-            )
-            if ufo_path is not None and ufo_path.is_dir():
-                with UfoFont.open(ufo_path) as ufo:
-                    default_source.font = ufo
-                    return _resolve_default_source_vertical_metric(default_source)
+        metric = read_default_source_vertical_metric(designspace_path)
+        if metric is not None:
+            return metric
     if fallback_font is not None and session.font_config.line_height == 1:
         return read_font_vertical_metric(fallback_font)
     return session.runtime_context.resolved_vertical_metric

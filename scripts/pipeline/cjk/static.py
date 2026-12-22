@@ -26,13 +26,10 @@ from scripts.pipeline.cjk.jobs import (
     CJKStaticMergeJob,
 )
 from scripts.utils.logging import (
-    TaskName,
-    log_task,
-    log_task_complete,
     logger,
     set_log_task,
 )
-from scripts.utils.process import is_ci, run_process_jobs
+from scripts.utils.process import run_process_jobs
 
 if TYPE_CHECKING:
     from concurrent.futures import Executor
@@ -253,45 +250,3 @@ def _cached_static_merge_jobs(
             for style_compact, core_path in core_fonts
         )
     return jobs
-
-
-def build_cjk_extended_static_outputs(
-    font_config: ResolvedConfig,
-    runtime_context: BuildRuntimeContext,
-    target_styles: list[str] | None,
-    executor: Executor | None = None,
-    output_locales: set[str] | None = None,
-    started_at: float | None = None,
-    cache: StageCacheTracker | None = None,
-) -> None:
-    entries = font_config.get_selected_cjk_entries()
-    if not entries:
-        if is_ci():
-            logger.debug("Skip CJK outputs because no locale is selected")
-        else:
-            logger.info("Skip CJK outputs: reason=no CJK locale selected")
-        return
-
-    for entry in entries:
-        start = (
-            started_at
-            if started_at is not None
-            else log_task(
-                TaskName.CJK,
-                "Build CJK static outputs (%s)",
-                entry.display_name,
-                task_label=entry.locale_name.lower(),
-            )
-        )
-        started_at = None
-        count = build_cjk_extended_static_fonts_from_cache(
-            entry,
-            font_config,
-            runtime_context,
-            target_styles,
-            executor,
-            output_locales,
-            cache,
-        )
-        log_task_complete(start, f"{count} fonts")
-    runtime_context.is_cjk_built = True

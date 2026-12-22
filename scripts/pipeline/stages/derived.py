@@ -30,11 +30,10 @@ def build_derived_stage(
     plan = session.plan
     if plan.build_nerd_font or plan.build_nerd_font_variable:
         context = execution.context
-        static_stage = "ttf-autohint" if session.font_config.use_hinted else "ttf"
         _build_nerd_font(
             session,
             execution,
-            session.paths(static_stage, context),
+            session.paths(plan.static_base_stage, context),
             process_executor,
         )
 
@@ -97,7 +96,7 @@ def _build_nerd_font(
     else:
         if variable:
             patcher_sources = None
-            if config.nerd_font.uses_font_patcher():
+            if session.plan.use_font_patcher:
                 patcher_sources = [
                     path
                     for style in ("Regular", "Italic")

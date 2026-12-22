@@ -423,7 +423,7 @@ class StageCacheTracker:
             )
         dependencies = {
             name: self.stage_cache_identity(name)
-            for name in self.plan.dependencies(self.font_config, stage)
+            for name in self.plan.dependencies(stage)
         }
         identity = compute_stage_cache_identity(
             self.font_config,

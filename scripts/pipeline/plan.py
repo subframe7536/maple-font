@@ -30,6 +30,8 @@ class BuildPlan:
     build_nerd_font_variable: bool
     cjk_mode: Literal["variable", "static"] | None
     archive: bool
+    static_base_stage: Literal["ttf", "ttf-autohint"] = "ttf"
+    use_font_patcher: bool = False
     expose_variable: bool = False
     expose_ttf: bool = False
     expose_ttf_autohint: bool = False
@@ -82,6 +84,8 @@ class BuildPlan:
             build_nerd_font_variable=build_nerd_font_variable,
             cjk_mode=cjk_mode,
             archive=config.archive,
+            static_base_stage="ttf-autohint" if config.use_hinted else "ttf",
+            use_font_patcher=config.nerd_font.uses_font_patcher(),
             expose_variable=expose_variable,
             expose_ttf=expose_ttf,
             expose_ttf_autohint=expose_ttf_autohint,
@@ -89,22 +93,14 @@ class BuildPlan:
             cjk_targets=_cjk_targets(config, cjk_entries),
         )
 
-    def dependencies(
-        self,
-        config: ResolvedConfig,
-        stage: str,
-    ) -> tuple[str, ...]:
-        static = "ttf-autohint" if config.use_hinted else "ttf"
+    def dependencies(self, stage: str) -> tuple[str, ...]:
+        static = self.static_base_stage
         if stage in {"ttf-autohint", "woff2"}:
             return ("ttf",)
         if stage == "nf":
             return (static,)
         if stage == "nf-variable":
-            return (
-                ("variable", static)
-                if config.nerd_font.uses_font_patcher()
-                else ("variable",)
-            )
+            return ("variable", static) if self.use_font_patcher else ("variable",)
         target = self.cjk_targets.get(stage)
         if target is None:
             return ()
@@ -112,7 +108,7 @@ class BuildPlan:
             return ("nf" if target.include_nf else static,)
         if target.include_nf and self.build_nerd_font_variable:
             return ("nf-variable",)
-        if target.include_nf and config.nerd_font.uses_font_patcher():
+        if target.include_nf and self.use_font_patcher:
             return ("variable", "nf")
         return ("variable",)
 

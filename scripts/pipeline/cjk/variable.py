@@ -34,13 +34,10 @@ from scripts.font_ops.transform import reduce_glyph_side_bearings
 from scripts.pipeline.artifacts import merged_variable_name, variable_output_dir
 from scripts.pipeline.nerd_fonts import load_nerd_font_variable_source
 from scripts.utils.logging import (
-    TaskName,
-    log_task,
-    log_task_complete,
     logger,
     set_log_task,
 )
-from scripts.utils.process import is_ci, run_process_jobs
+from scripts.utils.process import run_process_jobs
 
 if TYPE_CHECKING:
     from concurrent.futures import Executor
@@ -657,7 +654,7 @@ def _update_cjk_variable_names(
     return postscript_prefix
 
 
-def _build_variable_profiles_for_entry(
+def build_cjk_variable_profiles_for_entry(
     entry: ResolvedCJKBuildEntry,
     font_config: ResolvedConfig,
     runtime_context: BuildRuntimeContext,
@@ -705,39 +702,3 @@ def _build_variable_profiles_for_entry(
     return run_process_jobs(
         font_config.pool_size, _merge_cjk_variable_font_job, jobs, executor
     )
-
-
-def build_cjk_extended_variable_outputs(
-    font_config: ResolvedConfig,
-    runtime_context: BuildRuntimeContext,
-    executor: Executor | None = None,
-    output_locales: set[str] | None = None,
-    started_at: float | None = None,
-    cache: StageCacheTracker | None = None,
-) -> None:
-    entries = font_config.get_selected_cjk_entries()
-    if not entries:
-        if is_ci():
-            logger.debug("Skip CJK outputs because no locale is selected")
-        else:
-            logger.info("Skip CJK outputs: reason=no CJK locale selected")
-        return
-
-    for entry in entries:
-        task_started_at = (
-            started_at
-            if started_at is not None
-            else log_task(
-                TaskName.CJK,
-                "Build CJK variable outputs (%s)",
-                entry.display_name,
-                task_label=entry.locale_name.lower(),
-            )
-        )
-        started_at = None
-        output_paths = _build_variable_profiles_for_entry(
-            entry, font_config, runtime_context, executor, output_locales, cache
-        )
-        log_task_complete(task_started_at, f"{len(output_paths)} fonts")
-
-    runtime_context.is_cjk_built = True
