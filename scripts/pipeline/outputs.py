@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from scripts.config.normalize import normalize_feature_freeze
 from scripts.font_ops.designspace import read_default_source_vertical_metric
+from scripts.utils.version import tool_versions
 
 if TYPE_CHECKING:
     from concurrent.futures import Executor
@@ -88,7 +89,7 @@ class Output(ABC):
 
     def inputs(self) -> list[Path]:
         """Files and directories whose modification time can make this output stale."""
-        return base_inputs()
+        return base_inputs(googlefonts=self.cfg.googlefonts)
 
     def force_rebuild(self) -> bool:
         """True when this output must bypass the cache and rebuild."""
@@ -168,6 +169,8 @@ def vertical_metric() -> tuple[int, int]:
 def base_key(cfg: ResolvedConfig) -> dict[str, Any]:
     """Config that shapes every Maple font (variable, TTF and OTF)."""
     record = cfg.to_build_record()
+    if cfg.googlefonts:
+        return record
     return {
         **{
             name: record[name]
@@ -184,6 +187,9 @@ def base_key(cfg: ResolvedConfig) -> dict[str, Any]:
                 "codepoint_alias",
             )
         },
+        "compiler": tool_versions(
+            "fontmake", "fonttools", "gftools", "ninja", "skia-pathops", "ufo2ft"
+        ),
         "feature_freeze": normalize_feature_freeze(
             cfg.feature_freeze, cfg.enable_ligature
         ),
@@ -197,9 +203,10 @@ def base_key(cfg: ResolvedConfig) -> dict[str, Any]:
     }
 
 
-def base_inputs() -> list[Path]:
+def base_inputs(*, googlefonts: bool = False) -> list[Path]:
     """Committed sources every Maple font is built from."""
     return [
+        *([SRC / "config.yaml"] if googlefonts else []),
         SRC / "MapleMono.designspace",
         SRC / "MapleMono-Italic.designspace",
         *sorted(SRC.glob("*.ufo")),

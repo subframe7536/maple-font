@@ -19,7 +19,7 @@ from scripts.font_ops.designspace import (
     materialize_prepared_source,
     prepare_designspace_source,
 )
-from scripts.pipeline.builder import compile_fontmake_formats
+from scripts.pipeline.builder import compile_fontmake_formats, compile_googlefonts
 from scripts.pipeline.cache import CompileCache
 from scripts.pipeline.outputs import (
     OUT,
@@ -119,7 +119,6 @@ _POSTPROCESS_ONLY = frozenset(
         "legacy_thin",
         "version_str",
         "beta",
-        "googlefonts",
     }
 )
 
@@ -169,7 +168,7 @@ def compile_fonts(
     keys = {name: _compile_key(cfg, name) for name in names}
     reused: list[str] = []
     missing_formats: list[str] = []
-    inputs = base_inputs()
+    inputs = base_inputs(googlefonts=cfg.googlefonts)
     for name in names:
         if cache.restore(keys[name], {name: products[name]}, inputs):
             reused.append(name)
@@ -181,17 +180,22 @@ def compile_fonts(
         for fmt in missing_formats:
             for path in products[fmt]:
                 path.unlink(missing_ok=True)
-        prepared = prepare_fontmake_sources(cfg, executor)
-        compile_fontmake_formats(
-            prepared,
-            missing_formats,
-            output_dir=RAW,
-            width_transform=(cfg.get_target_width(), cfg.glyph_width)
-            if cfg.get_width_name()
-            else None,
-            target_styles=target_styles(cfg),
-            worker_budget=cfg.pool_size,
-        )
+        if cfg.googlefonts:
+            compile_googlefonts(
+                SRC, RAW, {fmt: products[fmt] for fmt in missing_formats}, cfg.pool_size
+            )
+        else:
+            prepared = prepare_fontmake_sources(cfg, executor)
+            compile_fontmake_formats(
+                prepared,
+                missing_formats,
+                output_dir=RAW,
+                width_transform=(cfg.get_target_width(), cfg.glyph_width)
+                if cfg.get_width_name()
+                else None,
+                target_styles=target_styles(cfg),
+                worker_budget=cfg.pool_size,
+            )
         for fmt in missing_formats:
             require_files(products[fmt], f"gftools {fmt}")
             cache.save(keys[fmt], {fmt: products[fmt]})

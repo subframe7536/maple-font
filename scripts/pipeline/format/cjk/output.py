@@ -6,6 +6,7 @@ from abc import abstractmethod
 from dataclasses import asdict, replace
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
+from scripts.cjk.cache import has_matching_local_base_config, local_base_config_path
 from scripts.cjk.config import serialize_cjk_build_config
 from scripts.pipeline.outputs import SRC, Output
 from scripts.utils.logging import TaskName, log_task, log_task_complete
@@ -79,7 +80,13 @@ class CJKOutput(Output):
         return [config.output.dir, config.feature_font_path, SRC / "features"]
 
     def force_rebuild(self) -> bool:
-        return self.entry.common_options.clean_cache
+        if self.entry.common_options.clean_cache:
+            return True
+        config = self.entry.build_config
+        # A published preset base does not require the original source download.
+        if self.entry.download_locale and not local_base_config_path(config).exists():
+            return False
+        return not has_matching_local_base_config(config)
 
     @property
     def group(self) -> type[Output]:

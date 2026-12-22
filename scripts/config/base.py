@@ -423,6 +423,14 @@ class ResolvedConfig:
         return result
 
     def to_dict(self) -> dict[str, Any]:
+        if self.googlefonts:
+            return {
+                **self.to_build_record(),
+                "archive": self.archive,
+                "cache": self.cache,
+                "cleanup": self.cleanup,
+                "qa": self.qa,
+            }
         return {
             "behavior": asdict(self.behavior),
             "feature": {
@@ -443,6 +451,12 @@ class ResolvedConfig:
         }
 
     def to_build_record(self) -> dict[str, Any]:
+        if self.googlefonts:
+            return {
+                "googlefonts": True,
+                "recipe": "sources/config.yaml",
+                "formats": list(self.formats),
+            }
         return {
             "version": self.version_tag,
             "font_version": self.font_version,

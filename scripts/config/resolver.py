@@ -36,6 +36,16 @@ class BuildConfigResolver:
         return config
 
     def resolve(self, args) -> ResolvedConfig:
+        if args.googlefonts:
+            # Never open config.json: even a broken local config must not affect delivery.
+            config = ResolvedConfig()
+            config.behavior.googlefonts = True
+            config.behavior.archive = args.archive
+            config.behavior.cache = args.cache
+            config.behavior.cleanup = args.cleanup
+            config.behavior.qa = args.qa
+            config.feature.hinted = False
+            return config
         config = self.resolve_project_config()
         apply_cli_overrides(config, args)
         self._apply_identity(config)

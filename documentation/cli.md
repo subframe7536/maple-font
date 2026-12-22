@@ -1,6 +1,6 @@
 # `build.py` CLI
 
-`build.py` builds Maple Mono from source. Command-line options take precedence over [`config.json`](../config.json). Install the dependencies, then run `python build.py --help` (or `uv run build.py --help`) to print this reference.
+`build.py` builds Maple Mono from source. For ordinary builds, command-line options take precedence over [`config.json`](../config.json); `--googlefonts` bypasses this file. Install the dependencies, then run `python build.py --help` (or `uv run build.py --help`) to print this reference.
 
 ```text
 usage: build.py [-h] [-v] [-d] [--debug] [-n] [--standard-zero]
@@ -65,9 +65,8 @@ Build Options:
                         finishes
   --archive             Archive each existing non-JSON output directory with
                         config and license
-  --googlefonts         Build the Google Fonts delivery formats
-                        (variable,ttf,otf) and disable NF, CJK, WOFF2, and
-                        AutoHint
+  --googlefonts         Build the fixed Google Fonts recipe; ignore
+                        config.json and reject font customization options
   --qa                  Run FontBakery Google Fonts QA on the built variable
                         fonts and write fonts/report.md
 

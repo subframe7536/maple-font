@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from functools import cache
+from importlib.metadata import version
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -20,6 +22,12 @@ TAG_PATTERN = re.compile(
     r"^v?(?P<major>\d+)\.(?P<minor>\d+)"
     r"(?:-beta(?:\.)?(?P<beta>\d+))?$"
 )
+
+
+@cache
+def tool_versions(*packages: str) -> dict[str, str]:
+    """Versions of installed producers, shared by all cache keys in this build."""
+    return {package: version(package) for package in packages}
 
 
 @dataclass(frozen=True, slots=True)

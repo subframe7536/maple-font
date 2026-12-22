@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from scripts.pipeline import main as build_pipeline
 from scripts.pipeline.cache import Cache, CompileCache
+from scripts.pipeline.compile import _compile_key
 from scripts.pipeline.selection import Outputs
 from scripts.tests.helpers import resolve, scratch
 from scripts.utils.files import is_fresh, newest_mtime
@@ -98,6 +99,24 @@ class CacheTest(unittest.TestCase):
         self.assertTrue(cache.restore("key", products, []))
         self.assertEqual(raw.read_bytes(), b"font")
         self.assertFalse(cache.restore("other-key", products, []))
+
+    def test_compiler_change_misses_public_and_raw_outputs(self) -> None:
+        public = Outputs(self.cfg, Cache(self.cfg))
+        ttf = public.get("ttf")
+        products = {"ttf": public.public_files(ttf)}
+        for path in products["ttf"]:
+            touch(path, self.future)
+        public.cache.record("ttf", public.key(ttf))
+        public.cache.save()
+        raw = CompileCache(self.cfg)
+        raw.save(_compile_key(self.cfg, "ttf"), products)
+        self.assertTrue(Outputs(self.cfg, Cache(self.cfg)).is_up_to_date(ttf))
+        self.assertTrue(raw.restore(_compile_key(self.cfg, "ttf"), products, []))
+        with patch(
+            "scripts.pipeline.outputs.tool_versions", return_value={"fontmake": "next"}
+        ):
+            self.assertFalse(Outputs(self.cfg, Cache(self.cfg)).is_up_to_date(ttf))
+            self.assertFalse(raw.restore(_compile_key(self.cfg, "ttf"), products, []))
 
     def test_compile_output_overwrite_replaces_previous_entry(self) -> None:
         cache = CompileCache(self.cfg)

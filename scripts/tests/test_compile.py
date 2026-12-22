@@ -238,31 +238,39 @@ class CompileCacheStrategyTest(unittest.TestCase):
             finally:
                 os.chdir(previous)
 
-    def test_googlefonts_skips_postprocess_and_separates_output_key(self) -> None:
+    def test_googlefonts_keys_and_inputs_follow_the_official_recipe(self) -> None:
         normal = resolve("--format", "variable,ttf,otf", "--no-nf")
         gf = resolve("--googlefonts")
-        self.assertEqual(_compile_key(normal, "variable"), _compile_key(gf, "variable"))
+        self.assertNotEqual(
+            _compile_key(normal, "variable"), _compile_key(gf, "variable")
+        )
         self.assertNotEqual(base_key(normal), base_key(gf))
+        self.assertIn(Path("sources/config.yaml"), Variable(gf).inputs())
 
+    def test_googlefonts_only_sets_language_metadata(self) -> None:
+        gf = resolve("--googlefonts")
         with scratch() as tmp:
             root = Path(tmp)
-            raw_vf = root / "regular.ttf"
-            raw_ttf = root / "MapleMono-Regular.ttf"
-            raw_otf = root / "MapleMono-Regular.otf"
-            raw_vf.write_bytes(b"raw-vf")
-            raw_ttf.write_bytes(b"raw-ttf")
-            raw_otf.write_bytes(b"raw-otf")
             out_dir = root / "out"
             out_dir.mkdir()
-
-            with patch("scripts.pipeline.format.compiled_base.load_font") as load:
-                vf_out = Variable(gf).postprocess(raw_vf, out_dir)
-                ttf_out = Ttf(gf).postprocess(raw_ttf, out_dir)
-                otf_out = Otf(gf).postprocess(raw_otf, out_dir)
-            load.assert_not_called()
-            self.assertEqual(vf_out.read_bytes(), b"raw-vf")
-            self.assertEqual(ttf_out.read_bytes(), b"raw-ttf")
-            self.assertEqual(otf_out.read_bytes(), b"raw-otf")
+            for stage, filename in (
+                (Variable(gf), "regular.ttf"),
+                (Ttf(gf), "MapleMono-Regular.ttf"),
+                (Otf(gf), "MapleMono-Regular.otf"),
+            ):
+                with self.subTest(stage=stage.name):
+                    raw = root / filename
+                    builder = FontBuilder(1000)
+                    builder.setupGlyphOrder([".notdef"])
+                    builder.setupNameTable({"version": "Version 7.000"})
+                    builder.save(raw)
+                    output = stage.postprocess(raw, out_dir)
+                    with load_font(output) as font:
+                        self.assertEqual(
+                            font["meta"].data,
+                            {"dlng": "Latn", "slng": "Latn, Cyrl, Grek"},
+                        )
+                        self.assertEqual(font["name"].getDebugName(5), "Version 7.000")
 
 
 if __name__ == "__main__":

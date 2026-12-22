@@ -184,10 +184,7 @@ def _collect_variable(source: Path, output: Path, weights: dict[str, float]) -> 
     shutil.copyfile(source, output)
 
 
-def _run_builder(root: Path, config: dict[str, Any], workers: int) -> None:
-    (root / "gftools.yaml").write_text(
-        yaml.safe_dump(config, sort_keys=False), encoding="utf-8"
-    )
+def _run_builder(root: Path, config_path: Path, workers: int) -> None:
     env = os.environ.copy()
     env.update(dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(root)))
     for key, path in (
@@ -199,11 +196,40 @@ def _run_builder(root: Path, config: dict[str, Any], workers: int) -> None:
     with builder_jobserver(root, workers) as flags:
         env["MAKEFLAGS"] = flags
         subprocess.run(
-            [sys.executable, "-m", "gftools.builder", "gftools.yaml"],
+            [sys.executable, "-m", "gftools.builder", str(config_path)],
             check=True,
             cwd=root,
             env=env,
         )
+
+
+def compile_googlefonts(
+    source_dir: Path,
+    output_dir: Path,
+    products: dict[str, list[Path]],
+    worker_budget: int,
+) -> None:
+    """Run the unmodified distribution recipe in isolation from other build outputs."""
+    with tempfile.TemporaryDirectory(
+        prefix="maple-gf-", dir=_workspace_parent(output_dir)
+    ) as tmp:
+        root = Path(tmp)
+        source = root / "sources"
+        source.mkdir()
+        for path in [source_dir / "config.yaml", *source_dir.glob("*.designspace")]:
+            shutil.copyfile(path, source / path.name)
+        for path in [*source_dir.glob("*.ufo"), source_dir / "features"]:
+            shutil.copytree(path, source / path.name)
+        _run_builder(root, source / "config.yaml", worker_budget)
+        for fmt, paths in products.items():
+            for target in paths:
+                name = target.name
+                if fmt == "variable":
+                    name = (
+                        "MapleMono-Italic" if target.stem == "italic" else "MapleMono"
+                    ) + "[wght].ttf"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(root / "fonts" / fmt / name, target)
 
 
 def compile_fontmake_formats(
@@ -278,7 +304,9 @@ def compile_fontmake_formats(
         logger.info(
             "Compile %s with gftools (%d workers)", ", ".join(build_formats), workers
         )
-        _run_builder(root, config, workers)
+        recipe = root / "gftools.yaml"
+        recipe.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+        _run_builder(root, recipe, workers)
 
         if variable:
             directory = output_dir / "variable"

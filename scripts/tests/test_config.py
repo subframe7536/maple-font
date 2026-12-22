@@ -1,8 +1,11 @@
 import contextlib
 import io
 import unittest
+from pathlib import Path
 
-from scripts.tests.helpers import resolve
+from scripts.config.cli import parse_args
+from scripts.config.resolver import BuildConfigResolver
+from scripts.tests.helpers import resolve, scratch
 
 
 class ConfigTest(unittest.TestCase):
@@ -26,9 +29,51 @@ class ConfigTest(unittest.TestCase):
         )
         self.assertEqual(cfg.cjk_output_format, "variable")
 
-    def test_googlefonts_rejects_nerd_font_flags(self) -> None:
-        with self.assertRaises(ValueError):
-            resolve("--googlefonts", "--nf")
+    def test_googlefonts_rejects_font_customization_flags(self) -> None:
+        for flags in (
+            ["--nf"],
+            ["--no-nf"],
+            ["--no-hinted"],
+            ["--debug"],
+            ["--least-styles"],
+            ["--format", "variable,ttf,otf"],
+            ["--normal"],
+            ["--width", "slim"],
+            ["--feat", "ss01"],
+            ["--line-height", "1.3"],
+            ["--cjk", "cn"],
+        ):
+            with (
+                self.subTest(flags=flags),
+                contextlib.redirect_stderr(io.StringIO()) as error,
+            ):
+                with self.assertRaises(SystemExit) as result:
+                    resolve("--googlefonts", *flags)
+                self.assertEqual(result.exception.code, 2)
+                self.assertIn("fixed sources/config.yaml recipe", error.getvalue())
+
+    def test_googlefonts_never_reads_config_json(self) -> None:
+        args = parse_args(
+            ["--googlefonts", "--dry", "--qa", "--archive", "--no-cache", "--cleanup"]
+        )
+        with scratch() as tmp:
+            Path(tmp, "config.json").write_text("invalid JSON")
+            resolver = BuildConfigResolver(tmp)
+            cfg = resolver.resolve(args)
+            self.assertEqual(
+                cfg.to_dict(),
+                {
+                    "googlefonts": True,
+                    "recipe": "sources/config.yaml",
+                    "formats": ["variable", "ttf", "otf"],
+                    "qa": True,
+                    "archive": True,
+                    "cache": False,
+                    "cleanup": True,
+                },
+            )
+            with self.assertRaisesRegex(ValueError, "Invalid JSON"):
+                resolver.resolve(parse_args([]))
 
     def test_variable_nerd_font_needs_variable_cjk(self) -> None:
         with self.assertRaises(ValueError):

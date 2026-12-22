@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import shutil
 from abc import abstractmethod
 from functools import partial
 from typing import TYPE_CHECKING
@@ -44,10 +43,8 @@ class Compiled(Output):
         cfg = self.cfg
         set_log_task(self.name)
         output = directory / self.output_name(raw)
-        if cfg.googlefonts:
-            shutil.copyfile(raw, output)
-        else:
-            with load_font(raw) as font:
+        with load_font(raw) as font:
+            if not cfg.googlefonts:
                 self.update_metadata(font, raw)
                 if cfg.codepoint_alias:
                     alias_codepoints(font, cfg.codepoint_alias)
@@ -55,7 +52,7 @@ class Compiled(Output):
                 # and correct average/max advances, including scaled widths.
                 verify_glyph_width(font, cfg.get_valid_glyph_width_list(), output.name)
                 sync_head_font_revision(font, cfg.font_version)
-                set_meta_table(font, "Latn", "Latn, Cyrl, Grek")
-                save_font_atomic(font, output)
+            set_meta_table(font, "Latn", "Latn, Cyrl, Grek")
+            save_font_atomic(font, output)
         logger.info("Saved %s font to %s", self.name, output)
         return output

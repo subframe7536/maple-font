@@ -7,12 +7,11 @@ from typing import TYPE_CHECKING, Literal
 from scripts.cjk.assets import CJKBaseArchiveStore, static_base_dir
 from scripts.cjk.builder import build_cjk_fonts, instantiate_cjk_static_from_variable
 from scripts.cjk.cache import (
-    clear_local_base_config,
+    base_code_mtime,
     has_matching_local_base_config,
     has_valid_cjk_static_cache,
     has_valid_variable_base,
     variable_paths,
-    write_local_base_config,
 )
 from scripts.utils.downloads import github_host
 from scripts.utils.errors import CJKBaseUnavailable
@@ -59,6 +58,7 @@ class CJKBaseResolver:
     def __init__(self, cfg: ResolvedConfig, executor: Executor | None = None) -> None:
         self.font_config = cfg
         self.executor = executor
+        self._code_mtime = base_code_mtime()
         self.archive_store = CJKBaseArchiveStore(github_host(cfg.github_mirror))
 
     def _local(
@@ -70,11 +70,18 @@ class CJKBaseResolver:
         variable = list(variable_paths(config))
         if styles is None:
             return (
-                has_matching_local_base_config(config)
-                and is_fresh(variable, [config.feature_font_path, config.source.path])
+                self.font_config.cache
+                and has_matching_local_base_config(config)
+                and is_fresh(variable, [config.feature_font_path], self._code_mtime)
             ) or (bool(entry.download_locale) and has_valid_variable_base(config))
         return (
-            self._local(entry) and is_fresh(_static_paths(config, styles), variable)
+            self.font_config.cache
+            and self._local(entry)
+            and is_fresh(
+                _static_paths(config, styles),
+                [*variable, config.feature_font_path],
+                self._code_mtime,
+            )
         ) or (
             bool(entry.download_locale)
             and has_valid_cjk_static_cache(config, static_base_dir(config), set(styles))
@@ -84,7 +91,6 @@ class CJKBaseResolver:
         return self.archive_store.ensure_variable_base(entry, remote=remote)
 
     def _build_variable(self, entry: ResolvedCJKBuildEntry) -> None:
-        clear_local_base_config(entry.build_config)
         build_cjk_fonts(
             entry.build_config,
             self.font_config,
@@ -93,7 +99,6 @@ class CJKBaseResolver:
             github_mirror=self.archive_store.github_mirror,
             publish=False,
         )
-        write_local_base_config(entry.build_config)
 
     def resolve_variable_base(self, entry: ResolvedCJKBuildEntry) -> tuple[Path, Path]:
         paths = variable_paths(entry.build_config)
@@ -111,13 +116,17 @@ class CJKBaseResolver:
     ) -> list[str]:
         """Styles that must be instantiated again from the variable pair."""
         config = entry.build_config
-        if force or entry.common_options.clean_cache:
+        if force or entry.common_options.clean_cache or not self.font_config.cache:
             return styles
         variable = list(variable_paths(config))
         return [
             style
             for style in styles
-            if not is_fresh(_static_paths(config, [style]), variable)
+            if not is_fresh(
+                _static_paths(config, [style]),
+                [*variable, config.feature_font_path],
+                self._code_mtime,
+            )
         ]
 
     def _instantiate(

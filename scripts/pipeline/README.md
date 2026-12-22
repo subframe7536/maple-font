@@ -69,7 +69,7 @@ Outputs of the same `group` are built by one call to `build_all`; only the CJK o
 
 - [`command.py`](command.py) handles the CLI and reports build settings and results. [`main.py`](main.py) owns the build sequence and temporary directories.
 - [`compile.py`](compile.py) restores cached formats and prepares the two Designspaces for any remaining formats. [`builder.py`](builder.py) stages them, runs gftools once and collects the raw files. It preserves the builder's named instances and adjusts `fvar` weights only when they differ from Designspace user coordinates.
-- `task.py designspace` sets style links, italic angles and caret slopes in the sources. [`format/compiled_base.py`](format/compiled_base.py) with [`format/variable.py`](format/variable.py), [`format/ttf.py`](format/ttf.py) and [`format/otf.py`](format/otf.py) applies the configured family and instance names, weight classes, version, language metadata and CFF fixes. `--googlefonts` copies the collected fonts directly. [`format/ttf_autohint.py`](format/ttf_autohint.py) and [`format/woff2.py`](format/woff2.py) consume unhinted TTFs.
+- `task.py designspace` sets style links, italic angles and caret slopes in the sources. [`format/compiled_base.py`](format/compiled_base.py) with [`format/variable.py`](format/variable.py), [`format/ttf.py`](format/ttf.py) and [`format/otf.py`](format/otf.py) applies the configured family and instance names, weight classes, version, language metadata and CFF fixes. `--googlefonts` uses the committed gftools recipe and sources unchanged, then adds only fixed language metadata. It has an independent raw-cache key. [`format/ttf_autohint.py`](format/ttf_autohint.py) and [`format/woff2.py`](format/woff2.py) consume unhinted TTFs.
 - [`finish.py`](finish.py) runs optional archiving and FontBakery checks.
 - [`format/nerd_font/source.py`](format/nerd_font/source.py) gets the Nerd Font glyphs from a prebuilt base or FontPatcher.
 - `CJKStatic` and `CJKVariable` are `CJKOutput`s ([`format/cjk/output.py`](format/cjk/output.py)). `CJKOutput.build_all` merges the outputs of one locale together so they share one CJK base. [`format/cjk/postprocess.py`](format/cjk/postprocess.py) and [`format/cjk/feature_filter.py`](format/cjk/feature_filter.py) support the merge.
@@ -79,7 +79,7 @@ Outputs of the same `group` are built by one call to `build_all`; only the CJK o
 
 [`cache.py`](cache.py) works like `make`. An output is up to date when all of this holds:
 
-1. Its key matches the one recorded in `fonts/build-cache.json`. The key hashes the output's own config (`key()`) and the keys of everything it is made from.
+1. Its key matches the one recorded in `fonts/build-cache.json`. The key hashes the installed compiler versions, the output's own config (`key()`) and the keys of everything it is made from.
 2. Every file it owns exists and has content.
 3. Every file is newer than its inputs: `inputs()`, the outputs it is made from that already exist in `fonts/`, and the code under `scripts/`.
 

@@ -6,10 +6,18 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.cjk.assets import static_base_dir
-from scripts.cjk.cache import variable_paths
+from scripts.cjk.cache import (
+    base_config_key,
+    variable_paths,
+    write_local_base_config,
+    write_variable_hash,
+)
+from scripts.cjk.config import CJKDownloadConfig
 from scripts.cjk.resolver import CJKBaseResolver
 from scripts.pipeline.selection import cjk_outputs
 from scripts.tests.helpers import resolve, scratch
+from scripts.utils.downloads import resolve_cached_download
+from scripts.utils.hashing import hash_file
 
 
 class StaticBaseOrderTest(unittest.TestCase):
@@ -106,6 +114,7 @@ class CJKBaseConfigCacheTest(unittest.TestCase):
                 source=replace(
                     output.entry.build_config.source,
                     path=source_path,
+                    download=None,
                     masters={
                         100: {"wght": 200.0},
                         400: {"wght": 400.0},
@@ -139,6 +148,9 @@ class CJKBaseConfigCacheTest(unittest.TestCase):
                 for path in variable_paths(build_cfg):
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_bytes(repr(build_cfg.source.masters).encode())
+                write_local_base_config(
+                    build_cfg, base_config_key(build_cfg, build_cfg.source.path)
+                )
                 return build_cfg.source.path
 
             def fake_instantiate(
@@ -170,6 +182,92 @@ class CJKBaseConfigCacheTest(unittest.TestCase):
                 resolver.resolve_static_base(entry_b, ["Regular"])
                 self.assertEqual(build.call_count, 2)
                 self.assertEqual(instantiate.call_count, 2)
+
+    def test_custom_source_and_generator_invalidate_final_and_base(self) -> None:
+        with scratch() as tmp:
+            root = Path(tmp)
+            cfg = resolve("--cjk", "jp", "--format", "ttf", "--no-nf")
+            (output,) = cjk_outputs(cfg)
+            template = output.entry.build_config
+            source = root / "source.ttf"
+            source.write_bytes(b"original")
+            feature = root / "feature.ttf"
+            feature.write_bytes(b"feature")
+            config = replace(
+                template,
+                source=replace(template.source, path=source, download=None),
+                output=replace(template.output, dir=root),
+                feature_font_path=feature,
+            )
+            output.entry = replace(output.entry, build_config=config, is_builtin=False)
+            for base in variable_paths(config):
+                base.write_bytes(b"base")
+            write_local_base_config(config, base_config_key(config, source))
+            resolver = CJKBaseResolver(cfg)
+            self.assertTrue(resolver._local(output.entry))
+            self.assertFalse(output.force_rebuild())
+
+            # Same size replacement, keeping the path. Even an older mtime invalidates it.
+            source.write_bytes(b"modified")
+            os.utime(source, ns=(10**9, 10**9))
+            self.assertFalse(resolver._local(output.entry))
+            self.assertTrue(output.force_rebuild())
+
+            # Rebuild from that source, then change only the base producer code.
+            write_local_base_config(config, base_config_key(config, source))
+            future = time.time_ns() + 60 * 10**9
+            with patch("scripts.cjk.resolver.base_code_mtime", return_value=future):
+                self.assertFalse(CJKBaseResolver(cfg)._local(output.entry))
+
+    def test_managed_source_reuse_checks_digest_and_actual_origin(self) -> None:
+        with scratch() as tmp:
+            root = Path(tmp)
+            cfg = resolve("--cjk", "jp", "--format", "variable", "--no-nf")
+            (output,) = cjk_outputs(cfg)
+            template = output.entry.build_config
+            remote = root / "remote.ttf"
+            remote.write_bytes(b"verified source")
+            url, target = remote.as_uri(), root / "nominal.ttf"
+            # No source at target, only the origin/digest managed blob.
+            for pin in (None, hash_file(remote)):
+                with self.subTest(pin=pin):
+                    path = resolve_cached_download(
+                        "source", target, url, expected_sha256=pin
+                    )
+                    self.assertFalse(target.exists())
+                    source = replace(
+                        template.source,
+                        path=target,
+                        download=CJKDownloadConfig(url, sha256=pin),
+                    )
+                    config = replace(
+                        template,
+                        source=source,
+                        output=replace(template.output, dir=root),
+                        feature_font_path=remote,
+                    )
+                    custom = replace(
+                        output.entry, build_config=config, is_builtin=False
+                    )
+                    output.entry = custom
+                    for base in variable_paths(config):
+                        base.write_bytes(b"base")
+                    write_local_base_config(config, base_config_key(config, path))
+                    resolver = CJKBaseResolver(cfg)
+                    self.assertTrue(resolver._local(custom))
+                    self.assertFalse(output.force_rebuild())
+                    path.write_bytes(b"wrong source")
+                    self.assertFalse(resolver._local(custom))
+                    self.assertTrue(output.force_rebuild())
+                    resolve_cached_download("source", target, url, expected_sha256=pin)
+
+                    # No cache: only a preset matching its published digest can bypass the build.
+                    uncached = CJKBaseResolver(
+                        replace(cfg, behavior=replace(cfg.behavior, cache=False))
+                    )
+                    write_variable_hash(config)
+                    self.assertFalse(uncached._local(custom))
+                    self.assertTrue(uncached._local(replace(custom, is_builtin=True)))
 
 
 if __name__ == "__main__":

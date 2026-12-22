@@ -169,7 +169,7 @@ def _add_build_arguments(parser: argparse.ArgumentParser) -> None:
     build_group.add_argument(
         "--googlefonts",
         action="store_true",
-        help="Build the Google Fonts delivery formats (variable,ttf,otf) and disable NF, CJK, WOFF2, and AutoHint",
+        help="Build the fixed Google Fonts recipe; ignore config.json and reject font customization options",
     )
     build_group.add_argument(
         "--qa",
@@ -330,7 +330,20 @@ def build_parser(version: str | None = None) -> argparse.ArgumentParser:
 def parse_args(
     args: list[str] | None = None, version: str | None = None
 ) -> argparse.Namespace:
-    return build_parser(version=version).parse_args(args)
+    parser = build_parser(version=version)
+    options = parser.parse_args(args)
+    if options.googlefonts:
+        operational = {"googlefonts", "dry", "cache", "cleanup", "archive", "qa"}
+        if any(
+            value != parser.get_default(key)
+            for key, value in vars(options).items()
+            if key not in operational
+        ):
+            parser.error(
+                "--googlefonts builds the fixed sources/config.yaml recipe; "
+                "only --dry, --no-cache, --cleanup, --archive and --qa are supported"
+            )
+    return options
 
 
 __all__ = ["build_parser", "parse_args"]

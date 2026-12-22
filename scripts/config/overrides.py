@@ -61,7 +61,6 @@ def apply_behavior_cli(config: ResolvedConfig, args: argparse.Namespace) -> None
     config.behavior.cache = bool(args.cache)
     config.behavior.least_styles = bool(args.least_styles)
     config.behavior.apply_fea_file = bool(args.apply_fea_file)
-    config.behavior.googlefonts = bool(getattr(args, "googlefonts", False))
     config.behavior.qa = bool(getattr(args, "qa", False))
     if args.cjk_variable:
         config.behavior.cjk_output_format = "variable"
@@ -124,8 +123,6 @@ def apply_nerd_font_cli(config: ResolvedConfig, args: argparse.Namespace) -> Non
 
 def apply_cli_overrides(config: ResolvedConfig, args: argparse.Namespace) -> None:
     apply_behavior_cli(config, args)
-    if config.behavior.googlefonts:
-        _validate_googlefonts_cli_conflicts(args)
     apply_feature_cli(config, args)
     apply_nerd_font_cli(config, args)
     enabled_locales = set(config.cjk.locales.builtin_enabled_locales())
@@ -149,27 +146,13 @@ def apply_cli_overrides(config: ResolvedConfig, args: argparse.Namespace) -> Non
 
     apply_deprecated_cli_overrides(config, args, enabled_locales)
 
-    if config.behavior.googlefonts:
-        config.behavior.formats = ["variable", "ttf", "otf"]
-        config.behavior.cjk_output_format = "static"
-        config.behavior.use_cjk_both = False
-        config.nerd_font.enable = False
-        config.feature.hinted = False
-        enabled_locales.clear()
-
     for locale in BUILTIN_CJK_LOCALES:
         config.cjk.locales.set_builtin_enabled(locale, locale in enabled_locales)
-    if config.behavior.googlefonts:
-        config.cjk.entries = []
-        config.cjk.locales.custom = [
-            entry for entry in config.cjk.locales.custom if not entry.enable
-        ]
-    else:
-        config.cjk.entries = build_cjk_entries(
-            config.cjk.locales,
-            config.cjk.common_options,
-            max_cjk_width=2 * config.glyph_width,
-        )
+    config.cjk.entries = build_cjk_entries(
+        config.cjk.locales,
+        config.cjk.common_options,
+        max_cjk_width=2 * config.glyph_width,
+    )
 
     if (
         config.nerd_font.enable
@@ -191,36 +174,3 @@ def apply_cli_overrides(config: ResolvedConfig, args: argparse.Namespace) -> Non
             )
     if config.behavior.qa and not config.wants_format("variable"):
         raise ValueError("--qa requires variable format output")
-
-
-def _validate_googlefonts_cli_conflicts(args: argparse.Namespace) -> None:
-    formats = getattr(args, "formats", None)
-    if formats is not None and set(formats) != {"variable", "ttf", "otf"}:
-        raise ValueError("--googlefonts cannot be combined with conflicting --format")
-    if getattr(args, "ttf_only", False):
-        raise ValueError("--googlefonts cannot be combined with --ttf-only")
-    if getattr(args, "hinted", None) is True:
-        raise ValueError("--googlefonts cannot be combined with --hinted")
-    if getattr(args, "nerd_font", None) is True or any(
-        bool(getattr(args, attr, False))
-        for attr in ("nf_mono", "nf_propo", "nf_variable", "font_patcher")
-    ):
-        raise ValueError("--googlefonts cannot be combined with Nerd Font CLI options")
-    if any(
-        (
-            bool(getattr(args, "cjk", None)),
-            bool(getattr(args, "cjk_variable", None)),
-            bool(getattr(args, "cjk_narrow", False)),
-            getattr(args, "cjk_lang", None) is not None,
-            getattr(args, "cjk_scale_factor", None) is not None,
-            getattr(args, "cjk_scale_punctuation_factor", None) is not None,
-            bool(getattr(args, "cjk_both", False)),
-            getattr(args, "cjk_hinted", None) is True,
-            getattr(args, "cn", None) is True,
-            bool(getattr(args, "cn_narrow", False)),
-            getattr(args, "cn_scale_factor", None) is not None,
-            bool(getattr(args, "cn_both", False)),
-            bool(getattr(args, "cn_rebuild", False)),
-        )
-    ):
-        raise ValueError("--googlefonts cannot be combined with CJK CLI options")

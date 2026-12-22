@@ -43,7 +43,7 @@ For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For exa
 
 ## Build lifecycle
 
-1. **Resolve inputs.** `config.json` and CLI flags become `ResolvedConfig`, and normalization happens here rather than inside builders. `--googlefonts` selects the `variable,ttf,otf` delivery formats and disables Nerd Font, CJK and WOFF2. `--dry` prints the config and exits.
+1. **Resolve inputs.** `config.json` and CLI flags become `ResolvedConfig`, and normalization happens here rather than inside builders. `--googlefonts` ignores local font settings and builds only the checked-in `sources/config.yaml` recipe. `--dry` prints the config and exits.
 2. **Choose outputs.** `Outputs.wanted()` lists what the config asks for. Anything that is already up to date is skipped; anything missing pulls in the outputs it is made from.
 3. **Build.** Variable, TTF and OTF come from one gftools run, then each is named and tidied. AutoHint, WOFF2 and Nerd Font follow in dependency order, then CJK per locale.
 4. **Finish.** Remove `fonts/temp/`, prune stale files from the requested directories, write `fonts/build-config.json` and `fonts/build-cache.json`, then archive (`--archive`) and run FontBakery (`--qa`).

@@ -9,12 +9,15 @@ from zipfile import BadZipFile, ZipFile, ZipInfo
 
 from scripts.cjk.config import serialize_cjk_build_config
 from scripts.font_ops.fonttools import load_font
-from scripts.utils.files import atomic_output
-from scripts.utils.hashing import hash_directory, hash_files, hash_json
+from scripts.utils.downloads import cached_download_path
+from scripts.utils.files import atomic_output, newest_mtime
+from scripts.utils.hashing import hash_directory, hash_file, hash_files, hash_json
+from scripts.utils.version import tool_versions
 
 if TYPE_CHECKING:
     from scripts.cjk.config import CJKBuildConfig
 
+_SCRIPTS = Path(__file__).resolve().parents[1]
 HASH_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 VARIABLE_NAME_PATTERN = re.compile(
     r"^MapleMono-(?P<locale>[A-Za-z0-9]+)(?P<italic>-Italic)?-VF\.ttf$"
@@ -36,11 +39,23 @@ def local_base_config_path(config: CJKBuildConfig) -> Path:
     return config.output.dir / ".local-base-config.sha256"
 
 
-def base_config_key(config: CJKBuildConfig) -> str:
+def base_code_mtime() -> int:
+    return newest_mtime([_SCRIPTS / "cjk", _SCRIPTS / "font_ops"])
+
+
+def base_config_key(config: CJKBuildConfig, source_path: Path) -> str:
     """Hash of the config that shapes locally built CJK variable and static bases."""
+    if config.source.download:
+        # resolve_cached_download returns the verified origin/digest/name path.
+        source_identity = source_path.parent.name
+    else:
+        stat = source_path.stat()
+        source_identity = (stat.st_mtime_ns, stat.st_size)
     return hash_json(
         {
             "build": serialize_cjk_build_config(config),
+            "source": source_identity,
+            "tools": tool_versions("fonttools", "skia-pathops"),
             "naming": asdict(config.naming),
             "metrics": [config.hhea_metrics, config.os2_metrics, config.post_metrics],
             "feature_font_path": str(config.feature_font_path),
@@ -52,14 +67,23 @@ def has_matching_local_base_config(config: CJKBuildConfig) -> bool:
     """True when locally built CJK base outputs match ``config``."""
     try:
         recorded = local_base_config_path(config).read_text(encoding="utf-8").strip()
-    except (OSError, UnicodeError):
+        source = config.source
+        path = source.path
+        if download := source.download:
+            cached = cached_download_path(
+                path, download.url, download.path_in_archive, download.sha256
+            )
+            if cached is None or hash_file(cached) != cached.parent.name:
+                return False
+            path = cached
+        return recorded == base_config_key(config, path)
+    except (OSError, ValueError):
         return False
-    return recorded == base_config_key(config)
 
 
-def write_local_base_config(config: CJKBuildConfig) -> None:
+def write_local_base_config(config: CJKBuildConfig, key: str) -> None:
     with atomic_output(local_base_config_path(config)) as temporary:
-        temporary.write_text(f"{base_config_key(config)}\n", encoding="utf-8")
+        temporary.write_text(f"{key}\n", encoding="utf-8")
 
 
 def clear_local_base_config(config: CJKBuildConfig) -> None:

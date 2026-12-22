@@ -70,6 +70,9 @@ def run_command(
 
 def announce_build(cfg: ResolvedConfig) -> float:
     """Log what is about to be built and return the start time."""
+    if cfg.googlefonts:
+        log_task(TaskName.BUILD, "Build Google Fonts delivery from sources/config.yaml")
+        return time.time()
     cjk_entries = cfg.get_selected_cjk_entries()
     cjk_summary = "off"
     if cjk_entries:
@@ -112,6 +115,14 @@ def announce_build(cfg: ResolvedConfig) -> float:
 
 
 def announce_finish(cfg: ResolvedConfig, started: float) -> None:
+    if cfg.googlefonts:
+        log_task(
+            TaskName.BUILD,
+            "Google Fonts delivery completed in %.2fs: %s",
+            time.time() - started,
+            OUT.resolve(),
+        )
+        return
     cjk_entries = cfg.get_selected_cjk_entries()
     log_task(
         TaskName.BUILD,
