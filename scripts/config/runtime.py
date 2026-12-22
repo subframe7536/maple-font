@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 @dataclass(slots=True)
 class BuildRuntimeContext:
     src_dir: str
-    output_root: str
+    output_dir: str
     output_otf: str
     output_ttf: str
     output_ttf_hinted: str
@@ -32,19 +32,19 @@ class BuildRuntimeContext:
 
     @classmethod
     def from_config(cls, config: ResolvedConfig) -> BuildRuntimeContext:
-        output_root = "fonts"
-        output_ttf = join_path(output_root, "TTF")
-        output_ttf_hinted = join_path(output_root, "TTF-AutoHint")
+        output_dir = "fonts"
+        output_ttf = join_path(output_dir, "TTF")
+        output_ttf_hinted = join_path(output_dir, "TTF-AutoHint")
         nf_variant = config.get_nf_variant()
         return cls(
             src_dir="sources",
-            output_root=output_root,
-            output_otf=join_path(output_root, "OTF"),
+            output_dir=output_dir,
+            output_otf=join_path(output_dir, "OTF"),
             output_ttf=output_ttf,
             output_ttf_hinted=output_ttf_hinted,
-            output_variable=join_path(output_root, "Variable"),
-            output_woff2=join_path(output_root, "Woff2"),
-            output_nf=join_path(output_root, nf_variant.directory_name),
+            output_variable=join_path(output_dir, "Variable"),
+            output_woff2=join_path(output_dir, "Woff2"),
+            output_nf=join_path(output_dir, nf_variant.directory_name),
             ttf_base_dir=output_ttf_hinted if config.use_hinted else output_ttf,
             is_nf_built=False,
             is_cjk_built=False,
@@ -54,12 +54,18 @@ class BuildRuntimeContext:
         )
 
     @property
-    def output_dir(self) -> str:
-        return self.output_root
+    def temp_dir(self) -> Path:
+        """Scratch directory removed at the end of every build."""
+        return Path(self.output_dir) / "temp"
+
+    @property
+    def internal_dir(self) -> Path:
+        """Private output root for upstream formats that were not requested."""
+        return self.temp_dir / "internal"
 
     @property
     def output_nf_variable(self) -> str:
-        return join_path(self.output_root, f"Variable-{Path(self.output_nf).name}")
+        return join_path(self.output_dir, f"Variable-{Path(self.output_nf).name}")
 
     def glyph_aliases(self, is_italic: bool) -> dict[str, str]:
         style = "Italic" if is_italic else "Regular"

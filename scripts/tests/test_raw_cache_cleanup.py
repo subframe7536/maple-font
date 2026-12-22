@@ -67,7 +67,7 @@ class RawCacheAndCleanupTest(unittest.TestCase):
             self.assertEqual(outputs["ttf"][0].read_text(), "ttf")
 
             # Check the entire set before making even the first output visible.
-            cache_dir = Path(context.output_root) / ".cache" / "gftools"
+            cache_dir = Path(context.output_dir) / ".cache" / "gftools"
             cached = next(cache_dir.glob("*/variable/regular.ttf"))
             cached.write_text("broken")
             outputs["ttf"][0].write_text("leave this alone")
@@ -121,7 +121,7 @@ class RawCacheAndCleanupTest(unittest.TestCase):
             config.behavior.formats = ["ttf", "woff2"]
             first = MapleBuildPipeline(config, context)
             for stage in ("ttf", "woff2"):
-                paths = first.session.base_paths(stage)
+                paths = first.session.paths(stage)
                 for path in paths:
                     write_test_font(path)
                 first.cache.mark_stage_rebuilt(stage, paths)
@@ -130,7 +130,7 @@ class RawCacheAndCleanupTest(unittest.TestCase):
             self.assertIn(
                 "woff2", MapleBuildPipeline(config, context).session.schedule().reused
             )
-            path = first.session.base_paths("ttf")[0]
+            path = first.session.paths("ttf")[0]
             stamp = path.stat().st_mtime_ns
             os.utime(path, ns=(stamp, stamp + 1_000_000_000))
             self.assertNotIn(
@@ -146,7 +146,7 @@ class RawCacheAndCleanupTest(unittest.TestCase):
             config.metrics.pool_size = 1
             ctx = make_runtime_context(root)
             warm = MapleBuildPipeline(config, ctx)
-            original = warm.session.base_paths("ttf")
+            original = warm.session.paths("ttf")
             for path in original:
                 write_test_font(path)
             warm.cache.mark_stage_rebuilt("ttf", original)
@@ -163,14 +163,12 @@ class RawCacheAndCleanupTest(unittest.TestCase):
                 counts.append(len(list(Path(ctx.output_ttf).glob("*.ttf"))))
                 raw = temp_path / "otf"
                 raw.mkdir(parents=True)
-                for path in MapleBuildPipeline(config, ctx).session.base_paths("otf"):
+                for path in MapleBuildPipeline(config, ctx).session.paths("otf"):
                     (raw / path.name).touch()
                 return {
                     "otf": [
                         raw / p.name
-                        for p in MapleBuildPipeline(config, ctx).session.base_paths(
-                            "otf"
-                        )
+                        for p in MapleBuildPipeline(config, ctx).session.paths("otf")
                     ]
                 }
 
@@ -202,11 +200,11 @@ class RawCacheAndCleanupTest(unittest.TestCase):
                 warm_subset = MapleBuildPipeline(config, ctx)
                 warm_subset.build()
             self.assertEqual(counts, [16])
-            self.assertEqual(len(warm_subset.session.base_paths("otf")), 4)
+            self.assertEqual(len(warm_subset.session.paths("otf")), 4)
             for stage, directory in (("ttf", ctx.output_ttf), ("otf", ctx.output_otf)):
                 self.assertEqual(
                     set(Path(directory).iterdir()),
-                    set(warm_subset.session.base_paths(stage)),
+                    set(warm_subset.session.paths(stage)),
                 )
 
     def test_cleanup_flag_removes_intermediate_cache_dir(self) -> None:
@@ -214,7 +212,7 @@ class RawCacheAndCleanupTest(unittest.TestCase):
             root = Path(tmp)
             cfg = _make_config(debug=False, cleanup=True)
             ctx = make_runtime_context(root)
-            cache_dir = Path(ctx.output_root) / ".cache"
+            cache_dir = Path(ctx.output_dir) / ".cache"
             (cache_dir / "gftools").mkdir(parents=True, exist_ok=True)
             (cache_dir / "gftools" / "dummy.ttf").write_bytes(b"x")
 

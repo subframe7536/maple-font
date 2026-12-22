@@ -5,10 +5,12 @@ from os import makedirs
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+from scripts.pipeline.stage_specs import STAGE_SPECS
+
 if TYPE_CHECKING:
     from scripts.config.base import ResolvedConfig
     from scripts.config.runtime import BuildRuntimeContext
-    from scripts.pipeline.plan import BuildPlan
+    from scripts.pipeline.plan import BuildPlan, CJKTarget
 
 DEFAULT_STATIC_STYLES: tuple[str, ...] = (
     "Thin",
@@ -77,103 +79,8 @@ def expected_static_font_paths(
     ]
 
 
-def expected_base_stage_paths(
-    stage: str,
-    font_config: ResolvedConfig,
-    runtime_context: BuildRuntimeContext,
-    target_styles: list[str] | None,
-) -> list[Path]:
-    if stage == "variable":
-        return expected_variable_font_paths(
-            runtime_context.output_variable,
-            font_config.family_name_compact,
-        )
-
-    if stage in {"ttf", "otf"}:
-        output_dir = Path(
-            runtime_context.output_ttf if stage == "ttf" else runtime_context.output_otf
-        )
-        return expected_static_font_paths(
-            output_dir,
-            font_config.family_name_compact,
-            target_styles,
-            f".{stage}",
-        )
-
-    if stage == "ttf-autohint":
-        return expected_static_font_paths(
-            runtime_context.output_ttf_hinted,
-            font_config.family_name_compact,
-            target_styles,
-        )
-
-    if stage == "woff2":
-        return expected_static_font_paths(
-            runtime_context.output_woff2,
-            font_config.family_name_compact,
-            target_styles,
-            ".woff2",
-        )
-
-    raise ValueError(f"Unknown base stage: {stage}")
-
-
-def expected_nf_stage_paths(
-    font_config: ResolvedConfig,
-    runtime_context: BuildRuntimeContext,
-    target_styles: list[str] | None,
-) -> list[Path]:
-    symbol = font_config.get_nf_variant().symbol
-    output_dir = Path(runtime_context.output_nf)
-    return [
-        output_dir / f"{font_config.family_name_compact}-{symbol}-{style}.ttf"
-        for style in expected_static_styles(target_styles)
-    ]
-
-
-def expected_nf_variable_stage_paths(
-    font_config: ResolvedConfig,
-    runtime_context: BuildRuntimeContext,
-) -> list[Path]:
-    output_dir = Path(runtime_context.output_nf_variable)
-    symbol = font_config.get_nf_variant().symbol
-    prefix = f"{font_config.family_name_compact}-{symbol}"
-    return [
-        output_dir / f"{prefix}[wght].ttf",
-        output_dir / f"{prefix}-Italic[wght].ttf",
-    ]
-
-
-def expected_cjk_stage_paths(
-    output_locale: str,
-    cjk_mode: Literal["variable", "static"] | None,
-    font_config: ResolvedConfig,
-    runtime_context: BuildRuntimeContext,
-    target_styles: list[str] | None,
-) -> list[Path]:
-    nf_directory_name = font_config.get_nf_variant().directory_name
-    nf_prefix = f"{nf_directory_name}-"
-    is_nf_output = output_locale.startswith(nf_prefix)
-    locale_name = output_locale.removeprefix(nf_prefix)
-    prefix = f"{font_config.family_name_compact}-{locale_name}"
-    if is_nf_output:
-        prefix = (
-            f"{font_config.family_name_compact}-"
-            f"{font_config.get_nf_variant().symbol}-{locale_name}"
-        )
-    if cjk_mode == "variable":
-        directory = variable_output_dir(
-            runtime_context.output_dir,
-            output_locale,
-        )
-        return [
-            directory / merged_variable_name(prefix, italic) for italic in (False, True)
-        ]
-    directory = static_output_dir(runtime_context.output_dir, output_locale)
-    return [
-        directory / f"{prefix}-{style}.ttf"
-        for style in expected_static_styles(target_styles)
-    ]
+def _nf_prefix(font_config: ResolvedConfig) -> str:
+    return f"{font_config.family_name_compact}-{font_config.get_nf_variant().symbol}"
 
 
 def expected_stage_paths(
@@ -183,21 +90,65 @@ def expected_stage_paths(
     plan: BuildPlan,
 ) -> list[Path]:
     """Return this invocation's complete owned artifact set for a stage."""
-    if stage == "nf":
-        return expected_nf_stage_paths(font_config, runtime_context, plan.target_styles)
-    if stage == "nf-variable":
-        return expected_nf_variable_stage_paths(font_config, runtime_context)
     if target := plan.cjk_targets.get(stage):
         return expected_cjk_stage_paths(
-            target.output_locale,
+            target,
             plan.cjk_mode,
             font_config,
             runtime_context,
             plan.target_styles,
         )
-    return expected_base_stage_paths(
+    return expected_font_stage_paths(
         stage, font_config, runtime_context, plan.target_styles
     )
+
+
+def expected_font_stage_paths(
+    stage: str,
+    font_config: ResolvedConfig,
+    runtime_context: BuildRuntimeContext,
+    target_styles: list[str] | None,
+) -> list[Path]:
+    """Return artifacts of a base, derived or Nerd Font stage."""
+    spec = STAGE_SPECS.get(stage)
+    if spec is None:
+        raise ValueError(f"Unknown font stage: {stage}")
+    directory = Path(getattr(runtime_context, spec.output_attr))
+    prefix = (
+        _nf_prefix(font_config)
+        if stage in {"nf", "nf-variable"}
+        else font_config.family_name_compact
+    )
+    if stage in {"variable", "nf-variable"}:
+        return expected_variable_font_paths(directory, prefix)
+    return expected_static_font_paths(directory, prefix, target_styles, spec.extension)
+
+
+def expected_cjk_stage_paths(
+    target: CJKTarget,
+    cjk_mode: Literal["variable", "static"] | None,
+    font_config: ResolvedConfig,
+    runtime_context: BuildRuntimeContext,
+    target_styles: list[str] | None,
+) -> list[Path]:
+    locale_name = target.entry.locale_name
+    prefix = (
+        f"{_nf_prefix(font_config)}-{locale_name}"
+        if target.include_nf
+        else f"{font_config.family_name_compact}-{locale_name}"
+    )
+    if cjk_mode == "variable":
+        directory = variable_output_dir(
+            runtime_context.output_dir, target.output_locale
+        )
+        return [
+            directory / merged_variable_name(prefix, italic) for italic in (False, True)
+        ]
+    directory = static_output_dir(runtime_context.output_dir, target.output_locale)
+    return [
+        directory / f"{prefix}-{style}.ttf"
+        for style in expected_static_styles(target_styles)
+    ]
 
 
 def require_existing_files(paths: list[Path], stage: str) -> None:

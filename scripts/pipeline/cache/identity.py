@@ -15,7 +15,7 @@ from scripts.pipeline.cache.inputs import (
     package_version_map,
     tree_times,
 )
-from scripts.pipeline.cache.manifest import stage_identity
+from scripts.pipeline.cache.manifest import cjk_base_stage, stage_identity
 from scripts.utils.downloads import cached_download_path
 from scripts.utils.hashing import hash_file
 
@@ -91,7 +91,7 @@ def cjk_base_identity(
                 "published": digest,
                 "root": str(config.output.dir.resolve()),
             },
-            f"{entry.locale_name.lower()}-{mode}-base",
+            cjk_base_stage(entry.locale_name, mode),
         )
     inputs: dict[str, object] = {
         "published": digest,
@@ -134,7 +134,7 @@ def cjk_base_identity(
             inputs["source"] = (
                 tree_times(source) if source.is_dir() else file_time(source)
             )
-    return stage_identity(inputs, f"{entry.locale_name.lower()}-{mode}-base")
+    return stage_identity(inputs, cjk_base_stage(entry.locale_name, mode))
 
 
 def cjk_feature_identity(

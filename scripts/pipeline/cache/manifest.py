@@ -13,6 +13,14 @@ from scripts.utils.logging import logger
 CACHE_FILE_NAME = "build-cache.json"
 
 
+CJK_BASE_SUFFIXES = ("-static-base", "-variable-base")
+
+
+def cjk_base_stage(locale_name: str, mode: str) -> str:
+    """Return the cache record name for a locale's reusable CJK base."""
+    return f"{locale_name.lower()}-{mode}-base"
+
+
 def cache_record_path(output_root: str | Path) -> Path:
     return Path(output_root) / CACHE_FILE_NAME
 

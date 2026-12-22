@@ -40,7 +40,7 @@ from scripts.utils.errors import BuildDependencyError
 def make_runtime_context(tmp_path: Path) -> BuildRuntimeContext:
     return BuildRuntimeContext(
         src_dir="sources",
-        output_root=str(tmp_path / "fonts"),
+        output_dir=str(tmp_path / "fonts"),
         output_otf=str(tmp_path / "fonts" / "OTF"),
         output_ttf=str(tmp_path / "fonts" / "TTF"),
         output_ttf_hinted=str(tmp_path / "fonts" / "TTF-AutoHint"),

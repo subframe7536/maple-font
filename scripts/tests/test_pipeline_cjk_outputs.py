@@ -211,7 +211,7 @@ class PipelineCJKOutputsTest(unittest.TestCase):
             font_config.behavior.debug = True
             font_config.cjk.entries = [make_custom_entry("JP")]
             runtime_context = make_runtime_context(Path(tmp))
-            output_dir = Path(runtime_context.output_root) / "JP"
+            output_dir = Path(runtime_context.output_dir) / "JP"
             write_test_font(output_dir / "MapleMono-JP-Regular.ttf")
             write_test_font(output_dir / "MapleMono-JP-Italic.ttf")
             write_test_font(output_dir / "MapleMono-JP-Bold.ttf")
@@ -236,7 +236,7 @@ class PipelineCJKOutputsTest(unittest.TestCase):
             font_config.behavior.cjk_output_format = "variable"
             font_config.cjk.entries = [make_custom_entry("JP")]
             runtime_context = make_runtime_context(Path(tmp))
-            output_dir = Path(runtime_context.output_root) / "Variable-JP"
+            output_dir = Path(runtime_context.output_dir) / "Variable-JP"
             write_test_font(output_dir / "MapleMono-JP[wght].ttf")
             write_test_font(output_dir / "MapleMono-JP-Italic[wght].ttf")
             write_test_font(output_dir / "MapleMono-OLD[wght].ttf")
@@ -287,7 +287,7 @@ class PipelineCJKOutputsTest(unittest.TestCase):
             pipeline.write_cache_record()
 
             record = json.loads(
-                (Path(runtime_context.output_root) / "build-cache.json").read_text()
+                (Path(runtime_context.output_dir) / "build-cache.json").read_text()
             )
             self.assertEqual(
                 record["stages"]["jp-static"]["key"],

@@ -342,7 +342,7 @@ class CJKResolutionTest(unittest.TestCase):
         paths = pipeline.session.cjk_paths("HK")
         pipeline.cache.mark_stage_rebuilt(stage, paths)
         pipeline.write_cache_record()
-        record = read_cache_record(Path(runtime.output_root))
+        record = read_cache_record(Path(runtime.output_dir))
         fresh = MapleBuildPipeline(font, runtime)
         self.assertFalse(fresh.session.validate_stage(stage))
         if mode == "static":

@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from scripts.pipeline.artifacts import expected_base_stage_paths
+from scripts.pipeline.artifacts import expected_font_stage_paths
 from scripts.utils.errors import BuildDependencyError
 from scripts.utils.logging import TaskName, log_task, log_task_complete, logger
 
@@ -25,7 +25,7 @@ def run_googlefonts_qa(
 ) -> Path:
     """Run FontBakery Google Fonts checks on built variable fonts and write report."""
     started_at = log_task(TaskName.BUILD, "Run FontBakery Google Fonts QA")
-    variable_paths = expected_base_stage_paths(
+    variable_paths = expected_font_stage_paths(
         "variable",
         font_config,
         runtime_context,

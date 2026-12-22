@@ -24,7 +24,7 @@ from scripts.tests.cjk_font_fixtures import build_test_font
 def make_runtime_context() -> BuildRuntimeContext:
     return BuildRuntimeContext(
         src_dir="sources",
-        output_root="fonts",
+        output_dir="fonts",
         output_otf="fonts/OTF",
         output_ttf="fonts/TTF",
         output_ttf_hinted="fonts/TTF-AutoHint",

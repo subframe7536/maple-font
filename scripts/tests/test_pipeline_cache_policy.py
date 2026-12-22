@@ -156,11 +156,11 @@ class PipelineCachePolicyTest(unittest.TestCase):
             font_config.behavior.cache = True
             runtime_context = make_runtime_context(tmp_path)
             runtime_context.src_dir = str(source_dir)
-            Path(runtime_context.output_root).mkdir(parents=True)
+            Path(runtime_context.output_dir).mkdir(parents=True)
             pipeline = MapleBuildPipeline(font_config, runtime_context)
             pipeline.write_build_record()
             build_config = json.loads(
-                (Path(runtime_context.output_root) / "build-config.json").read_text(
+                (Path(runtime_context.output_dir) / "build-config.json").read_text(
                     encoding="utf-8"
                 )
             )
@@ -229,19 +229,19 @@ class PipelineCachePolicyTest(unittest.TestCase):
             variable_dir = Path(runtime_context.output_variable)
             write_test_font(variable_dir / "MapleMono[wght].ttf")
             write_test_font(variable_dir / "MapleMono-Italic[wght].ttf")
-            archive_dir = Path(runtime_context.output_root) / "archive"
+            archive_dir = Path(runtime_context.output_dir) / "archive"
             archive_dir.mkdir(parents=True)
             (archive_dir / "release.zip").write_bytes(b"archive")
 
             pipeline = MapleBuildPipeline(font_config, runtime_context)
             pipeline.cache.mark_stage_rebuilt(
                 "variable",
-                pipeline.session.base_paths("variable"),
+                pipeline.session.paths("variable"),
             )
             pipeline.write_build_record()
 
             record = json.loads(
-                (Path(runtime_context.output_root) / "build-cache.json").read_text(
+                (Path(runtime_context.output_dir) / "build-cache.json").read_text(
                     encoding="utf-8"
                 )
             )
@@ -304,7 +304,7 @@ class PipelineCachePolicyTest(unittest.TestCase):
                 )
             pipeline.write_cache_record()
             record = json.loads(
-                (Path(runtime.output_root) / "build-cache.json").read_text()
+                (Path(runtime.output_dir) / "build-cache.json").read_text()
             )
             self.assertEqual(
                 set(record["stages"]), {"jp-variable-base", "jp-static-base"}
@@ -353,7 +353,7 @@ class PipelineCachePolicyTest(unittest.TestCase):
             pipeline.write_build_record()
 
             record = json.loads(
-                (Path(runtime_context.output_root) / "build-cache.json").read_text(
+                (Path(runtime_context.output_dir) / "build-cache.json").read_text(
                     encoding="utf-8"
                 )
             )
@@ -382,11 +382,11 @@ class PipelineCachePolicyTest(unittest.TestCase):
             var_config.behavior.debug = True
             var_config.behavior.formats = ["variable"]
             var_pipeline = MapleBuildPipeline(var_config, runtime_context)
-            for path in var_pipeline.session.base_paths("variable"):
+            for path in var_pipeline.session.paths("variable"):
                 write_test_font(path)
             var_pipeline.cache.mark_stage_rebuilt(
                 "variable",
-                var_pipeline.session.base_paths("variable"),
+                var_pipeline.session.paths("variable"),
             )
             var_pipeline.write_build_record()
 
@@ -397,11 +397,11 @@ class PipelineCachePolicyTest(unittest.TestCase):
             ttf_config.behavior.formats = ["ttf"]
             ttf_pipeline = MapleBuildPipeline(ttf_config, runtime_context)
             ttf_pipeline.cache.cache_matches_build()
-            for path in ttf_pipeline.session.base_paths("ttf"):
+            for path in ttf_pipeline.session.paths("ttf"):
                 write_test_font(path)
             ttf_pipeline.cache.mark_stage_rebuilt(
                 "ttf",
-                ttf_pipeline.session.base_paths("ttf"),
+                ttf_pipeline.session.paths("ttf"),
             )
             ttf_pipeline.write_build_record()
 
@@ -413,7 +413,7 @@ class PipelineCachePolicyTest(unittest.TestCase):
             both_pipeline = MapleBuildPipeline(both_config, runtime_context)
             self.assertEqual(both_pipeline.session.schedule().base_formats, ())
             data = json.loads(
-                (Path(runtime_context.output_root) / "build-cache.json").read_text()
+                (Path(runtime_context.output_dir) / "build-cache.json").read_text()
             )
             self.assertEqual(data["base"]["config"]["width"], both_config.width)
             self.assertNotIn("feature_freeze", json.dumps(data["stages"]))
@@ -432,11 +432,11 @@ class PipelineCachePolicyTest(unittest.TestCase):
             font_config.behavior.cache = True
             font_config.behavior.formats = ["woff2"]
             first_pipeline = MapleBuildPipeline(font_config, runtime_context)
-            for path in first_pipeline.session.base_paths("woff2"):
+            for path in first_pipeline.session.paths("woff2"):
                 write_test_font(path)
             first_pipeline.cache.mark_stage_rebuilt(
                 "woff2",
-                first_pipeline.session.base_paths("woff2"),
+                first_pipeline.session.paths("woff2"),
             )
             first_pipeline.write_build_record()
 
@@ -453,7 +453,7 @@ class PipelineCachePolicyTest(unittest.TestCase):
             config.behavior.formats = ["ttf"]
             config.behavior.least_styles = True
             first = MapleBuildPipeline(config, runtime)
-            paths = first.session.base_paths("ttf")
+            paths = first.session.paths("ttf")
             for path in paths:
                 write_test_font(path)
             first.cache.mark_stage_rebuilt("ttf", paths)
@@ -493,7 +493,7 @@ class PipelineCachePolicyTest(unittest.TestCase):
             self.assertNotIn("woff2", execution.reused)
             self.assertEqual(
                 Path(execution.context.output_ttf),
-                Path(runtime_context.output_dir) / "temp" / "internal" / "TTF",
+                runtime_context.internal_dir / "TTF",
             )
 
 

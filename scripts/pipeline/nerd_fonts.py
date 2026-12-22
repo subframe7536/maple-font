@@ -133,7 +133,7 @@ def build_nf_by_prebuild_nerd_font(
                 original_ref_width=font_config.glyph_width,
                 also_scale_y=True,
             )
-            temp_dir = Path(runtime_context.output_dir) / "temp" / "nf-base"
+            temp_dir = runtime_context.temp_dir / "nf-base"
             temp_dir.mkdir(parents=True, exist_ok=True)
             temporary_path = str(temp_dir / f"NF-Base-{font_path.name}")
             save_font_atomic(temporary_font, temporary_path)
@@ -161,9 +161,7 @@ def build_nf_by_font_patcher(
         raise BuildDependencyError(
             "FontForge bin is unavailable after dependency validation"
         )
-    patcher_root = Path(
-        output_dir or Path(runtime_context.output_root) / "temp" / "nf-patcher"
-    )
+    patcher_root = Path(output_dir or runtime_context.temp_dir / "nf-patcher")
     makedirs(patcher_root, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=patcher_root) as patcher_tmp:
         patcher_output_dir = Path(patcher_tmp)
@@ -222,7 +220,7 @@ def load_nerd_font_variable_source(
                 source_font_path,
                 font_config,
                 runtime_context,
-                output_dir=Path(runtime_context.output_root) / "temp" / "nf-patcher",
+                output_dir=runtime_context.temp_dir / "nf-patcher",
             )
         return subset_to_codepoints(font, parse_codes_from_json())
 
@@ -405,7 +403,7 @@ def build_nerd_fonts(
     prescaled_dir: Path | None = None
     prebuilt_base_path: Path | None = None
     if not use_font_patcher and font_config.get_width_name():
-        prescaled_dir = Path(runtime_context.output_dir) / "temp" / "nf-base"
+        prescaled_dir = runtime_context.temp_dir / "nf-base"
         prescaled_dir.mkdir(parents=True, exist_ok=True)
         variant = font_config.get_nf_variant()
         raw_nf_base = variant.base_path(runtime_context.src_dir)

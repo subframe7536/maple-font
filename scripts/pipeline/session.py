@@ -1,20 +1,20 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from scripts.pipeline.artifacts import (
-    expected_base_stage_paths,
     expected_cjk_stage_paths,
-    expected_nf_stage_paths,
-    expected_nf_variable_stage_paths,
+    expected_font_stage_paths,
     expected_stage_paths,
 )
 from scripts.pipeline.cache import StageCacheTracker
 from scripts.pipeline.plan import BaseCompileFormat, BuildPlan
+from scripts.pipeline.stage_specs import STAGE_SPECS
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from scripts.config.base import ResolvedConfig
     from scripts.config.runtime import BuildRuntimeContext
 
@@ -52,8 +52,13 @@ class BuildSession:
         return self.cache.validate_cached_stage(stage, paths)
 
     def cjk_paths(self, output_locale: str) -> list[Path]:
+        target = next(
+            target
+            for target in self.plan.cjk_targets.values()
+            if target.output_locale == output_locale
+        )
         return expected_cjk_stage_paths(
-            output_locale,
+            target,
             self.plan.cjk_mode,
             self.font_config,
             self.runtime_context,
@@ -63,29 +68,17 @@ class BuildSession:
     def existing_cjk_paths(self, output_locale: str) -> list[Path]:
         return [path for path in self.cjk_paths(output_locale) if path.is_file()]
 
-    def base_paths(
+    def paths(
         self,
         stage: str,
         runtime_context: BuildRuntimeContext | None = None,
     ) -> list[Path]:
-        return expected_base_stage_paths(
+        """Expected files for a base, derived or Nerd Font stage."""
+        return expected_font_stage_paths(
             stage,
             self.font_config,
             runtime_context or self.runtime_context,
             self.target_styles,
-        )
-
-    def nf_paths(self) -> list[Path]:
-        return expected_nf_stage_paths(
-            self.font_config,
-            self.runtime_context,
-            self.target_styles,
-        )
-
-    def nf_variable_paths(self) -> list[Path]:
-        return expected_nf_variable_stage_paths(
-            self.font_config,
-            self.runtime_context,
         )
 
     def finish_stages(self, execution: ExecutionPlan) -> None:
@@ -116,14 +109,14 @@ class BuildSession:
         for target in self.requested_stages:
             visit(target)
         # Unrequested upstream formats are built in a private workspace.
-        private = Path(context.output_dir) / "temp" / "internal"
-        for stage, attr, name in (
-            ("variable", "output_variable", "Variable"),
-            ("ttf", "output_ttf", "TTF"),
-            ("ttf-autohint", "output_ttf_hinted", "TTF-AutoHint"),
-        ):
-            if stage in pending and stage not in self.requested_stages:
-                setattr(context, attr, str(private / name))
+        private = context.internal_dir
+        for stage, spec in STAGE_SPECS.items():
+            if (
+                spec.private_when_unrequested
+                and stage in pending
+                and stage not in self.requested_stages
+            ):
+                setattr(context, spec.output_attr, str(private / spec.label))
                 self.cache.mark_private(stage)
         base_formats = tuple(
             fmt for fmt in self.plan.required_base_formats if fmt in pending

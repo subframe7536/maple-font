@@ -16,6 +16,8 @@ from scripts.pipeline.cache.identity import (
 from scripts.pipeline.cache.inputs import base_cache_identity
 from scripts.pipeline.cache.internal import ArtifactSet, compilation_files
 from scripts.pipeline.cache.manifest import (
+    CJK_BASE_SUFFIXES,
+    cjk_base_stage,
     file_signature,
     output_snapshot,
     read_cache_record,
@@ -24,6 +26,7 @@ from scripts.pipeline.cache.manifest import (
     validated_stage_record,
     write_cache_record,
 )
+from scripts.pipeline.stage_specs import STAGE_SPECS
 from scripts.utils.hashing import hash_json
 from scripts.utils.logging import TaskName, log_task, logger
 
@@ -33,16 +36,6 @@ if TYPE_CHECKING:
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
     from scripts.config.runtime import BuildRuntimeContext
     from scripts.pipeline.plan import BuildPlan
-
-_CACHE_STAGE_TASKS = {
-    "variable": TaskName.VARIABLE,
-    "ttf": TaskName.TTF,
-    "otf": TaskName.OTF,
-    "ttf-autohint": TaskName.TTF_AUTOHINT,
-    "woff2": TaskName.WOFF2,
-    "nf": TaskName.NERD_FONT,
-    "nf-variable": TaskName.NERD_FONT,
-}
 
 
 class StageCacheTracker:
@@ -74,7 +67,7 @@ class StageCacheTracker:
         self._lock = threading.Lock()
 
     def preserve_unselected_bases(self) -> None:
-        record = read_cache_record(Path(self.runtime_context.output_root))
+        record = read_cache_record(Path(self.runtime_context.output_dir))
         selected = {
             entry.locale_name.lower()
             for entry in self.font_config.get_selected_cjk_entries()
@@ -83,8 +76,7 @@ class StageCacheTracker:
             self._cjk_bases = {
                 k: v
                 for k, v in record["stages"].items()
-                if k.endswith(("-static-base", "-variable-base"))
-                and k.rsplit("-", 2)[0] not in selected
+                if k.endswith(CJK_BASE_SUFFIXES) and k.rsplit("-", 2)[0] not in selected
             }
 
     def cache_matches_build(self) -> bool:
@@ -94,13 +86,13 @@ class StageCacheTracker:
             return self._cache_identity_valid
 
         self._cache_identity_checked = True
-        self._cache_record = read_cache_record(Path(self.runtime_context.output_root))
+        self._cache_record = read_cache_record(Path(self.runtime_context.output_dir))
         if self._cache_record:
             # CJK bases do not depend on the Latin build identity.
             self._cjk_bases = {
                 name: value
                 for name, value in self._cache_record["stages"].items()
-                if name.endswith(("-static-base", "-variable-base"))
+                if name.endswith(CJK_BASE_SUFFIXES)
             }
         if (
             not self._cache_record
@@ -129,7 +121,8 @@ class StageCacheTracker:
         return self._build_identity
 
     def log_stage_cache_validation(self, stage: str) -> None:
-        task = _CACHE_STAGE_TASKS.get(stage)
+        spec = STAGE_SPECS.get(stage)
+        task = spec.task if spec else None
         if task is not None:
             log_task(
                 task,
@@ -145,7 +138,7 @@ class StageCacheTracker:
         )
 
     def _store(self, key: dict[str, Any]) -> ArtifactSet:
-        return ArtifactSet(Path(self.runtime_context.output_root) / ".cache", key)
+        return ArtifactSet(Path(self.runtime_context.output_dir) / ".cache", key)
 
     def _compilation_store(self, files: dict[str, Path]) -> ArtifactSet:
         # Product names encode the requested format and selected static subset.
@@ -178,7 +171,7 @@ class StageCacheTracker:
         self.cache_matches_build()
         self._validated_stage_records.pop(stage, None)
         identity = self.stage_cache_identity(stage)
-        root = Path(self.runtime_context.output_root)
+        root = Path(self.runtime_context.output_dir)
         stage_record: dict[str, object] | None = validated_stage_record(
             root, self._cache_record, stage, identity, paths
         )
@@ -223,7 +216,7 @@ class StageCacheTracker:
         if not isinstance(snapshot, dict):
             return []
         return [
-            Path(self.runtime_context.output_root) / name for name in snapshot["files"]
+            Path(self.runtime_context.output_dir) / name for name in snapshot["files"]
         ]
 
     def invalidate_recorded_stage(self, stage: str) -> None:
@@ -236,7 +229,7 @@ class StageCacheTracker:
             return
         del stages[stage]
         write_cache_record(
-            Path(self.runtime_context.output_root),
+            Path(self.runtime_context.output_dir),
             self._cache_record,
         )
 
@@ -257,20 +250,20 @@ class StageCacheTracker:
             self._note_stamps(stage, paths)
 
     def invalidate_variable_base(self, entry: ResolvedCJKBuildEntry) -> None:
-        stage = f"{entry.locale_name.lower()}-variable-base"
+        stage = cjk_base_stage(entry.locale_name, "variable")
         self._cjk_bases.pop(stage, None)
         self._fresh_bases.discard(stage)
         self._resolved_bases.discard(stage)
         self.invalidate_recorded_stage(stage)
 
     def _official_variable(self, entry: ResolvedCJKBuildEntry) -> bool:
-        record = self._cjk_bases.get(f"{entry.locale_name.lower()}-variable-base")
+        record = self._cjk_bases.get(cjk_base_stage(entry.locale_name, "variable"))
         return bool(record and record["key"]["inputs"].get("origin") == "official")
 
     def _resolved_base_identity(
         self, entry: ResolvedCJKBuildEntry, mode: str
     ) -> dict[str, Any] | None:
-        stage = f"{entry.locale_name.lower()}-{mode}-base"
+        stage = cjk_base_stage(entry.locale_name, mode)
         if stage in self._resolved_bases and (record := self._cjk_bases.get(stage)):
             return record["key"]
         return None
@@ -330,7 +323,7 @@ class StageCacheTracker:
         config = entry.build_config
         root = config.output.dir
         mode = "static" if styles is not None else "variable"
-        stage = f"{entry.locale_name.lower()}-{mode}-base"
+        stage = cjk_base_stage(entry.locale_name, mode)
         previous = self._cjk_bases.get(stage)
         if not rebuilt and previous:
             official = previous["key"]["inputs"].get("origin") == "official"
@@ -418,13 +411,12 @@ class StageCacheTracker:
         official = False
         official_variable = False
         resolved_base = None
-        if target := self.plan.cjk_targets.get(stage):
-            if for_write and self.plan.cjk_mode is not None:
-                resolved_base = self._resolved_base_identity(
-                    target.entry, self.plan.cjk_mode
-                )
+        mode = self.plan.cjk_mode
+        if (target := self.plan.cjk_targets.get(stage)) and mode is not None:
+            if for_write:
+                resolved_base = self._resolved_base_identity(target.entry, mode)
             official_variable = self._official_variable(target.entry)
-            name = f"{target.entry.locale_name.lower()}-{self.plan.cjk_mode}-base"
+            name = cjk_base_stage(target.entry.locale_name, mode)
             record = self._cjk_bases.get(name)
             official = bool(
                 record and record["key"]["inputs"].get("origin") == "official"
@@ -460,7 +452,7 @@ class StageCacheTracker:
         requested_stages: list[str],
     ) -> None:
         log_task(TaskName.BUILD, "Write cache record", force_separator=True)
-        root = Path(self.runtime_context.output_root)
+        root = Path(self.runtime_context.output_dir)
         stages: dict[str, dict[str, object]] = {}
         if self.should_use_cache and isinstance(self._cache_record, dict):
             existing_stages = self._cache_record.get("stages")

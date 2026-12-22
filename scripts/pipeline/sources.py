@@ -150,7 +150,7 @@ def prepare_fontmake_sources(
     """Prepare committed Designspace/UFO sources for later format tasks."""
     started_at = log_task(TaskName.PREPARE, "Prepare font sources")
     source_dir = Path(runtime_context.src_dir)
-    temp_path = Path(runtime_context.output_dir) / "temp" / "fontmake"
+    temp_path = runtime_context.temp_dir / "fontmake"
     raw_variable_dir = temp_path / "variable"
     raw_ttf_dir = temp_path / "ttf"
     raw_otf_dir = temp_path / "otf"

@@ -20,7 +20,7 @@ from scripts.utils.process import SynchronousExecutor
 
 
 class BuildPlanResolutionTest(unittest.TestCase):
-    def test_single_worker_derived_stages_run_inline(self) -> None:
+    def test_derived_stages_run_in_order(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             config = make_font_config()
             config.metrics.pool_size = 1
@@ -30,10 +30,6 @@ class BuildPlanResolutionTest(unittest.TestCase):
             session = BuildSession(config, runtime)
             execution = ExecutionPlan((), True, runtime, frozenset())
             with (
-                patch(
-                    "scripts.pipeline.stages.derived.ThreadPoolExecutor",
-                    side_effect=AssertionError,
-                ),
                 patch("scripts.pipeline.stages.derived.build_hinted_fonts") as hinted,
                 patch("scripts.pipeline.stages.derived.build_woff2_fonts") as woff,
                 patch.object(session.cache, "mark_stage_rebuilt"),

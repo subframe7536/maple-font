@@ -139,9 +139,7 @@ class PipelineFontmakeTest(unittest.TestCase):
                 Path(__file__).resolve().parents[2] / "sources"
             )
 
-            internal_dir = (
-                Path(runtime_context.output_dir) / "temp" / "internal" / "TTF"
-            )
+            internal_dir = runtime_context.internal_dir / "TTF"
             internal_dir.mkdir(parents=True)
             marker = internal_dir / "keep.ttf"
             marker.write_bytes(b"internal")

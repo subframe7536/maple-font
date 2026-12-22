@@ -78,7 +78,7 @@ class MapleBuildPipeline:
                 self.session.finish_stages(execution)
         finally:
             shutil.rmtree(
-                Path(self.runtime_context.output_dir) / "temp",
+                self.runtime_context.temp_dir,
                 ignore_errors=True,
             )
             if not self.font_config.cache and not self.plan.expose_ttf:
@@ -86,7 +86,7 @@ class MapleBuildPipeline:
 
         if self.font_config.cleanup:
             shutil.rmtree(
-                Path(self.runtime_context.output_root) / ".cache",
+                Path(self.runtime_context.output_dir) / ".cache",
                 ignore_errors=True,
             )
 

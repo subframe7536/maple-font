@@ -44,7 +44,7 @@ def make_runtime_context(tmp_path: Path) -> BuildRuntimeContext:
     return BuildRuntimeContext(
         # Cache tests should only fingerprint sources created by the test.
         src_dir=str(tmp_path / "sources"),
-        output_root=str(tmp_path / "fonts"),
+        output_dir=str(tmp_path / "fonts"),
         output_otf=str(tmp_path / "fonts" / "OTF"),
         output_ttf=str(tmp_path / "fonts" / "TTF"),
         output_ttf_hinted=str(tmp_path / "fonts" / "TTF-AutoHint"),
@@ -96,7 +96,7 @@ def make_stage_record(
     return {
         "key": pipeline.cache.stage_cache_identity(stage),
         "snapshot": output_snapshot(
-            Path(pipeline.runtime_context.output_root),
+            Path(pipeline.runtime_context.output_dir),
             stage,
             paths,
         ),

@@ -15,6 +15,7 @@ from scripts.pipeline.base import (
 )
 from scripts.pipeline.compiler import compile_fontmake_formats
 from scripts.pipeline.sources import prepare_fontmake_sources
+from scripts.pipeline.stage_specs import STAGE_SPECS
 from scripts.utils.logging import (
     TaskName,
     log_task,
@@ -34,9 +35,8 @@ def build_base_stage(
 ) -> None:
     context = execution.context
     directories: dict[BaseCompileFormat, Path] = {
-        "variable": Path(context.output_variable),
-        "ttf": Path(context.output_ttf),
-        "otf": Path(context.output_otf),
+        fmt: Path(getattr(context, STAGE_SPECS[fmt].output_attr))
+        for fmt in ("variable", "ttf", "otf")
     }
     if execution.base_formats:
         _build_missing_base_formats(session, execution, process_executor, directories)
@@ -45,7 +45,7 @@ def build_base_stage(
 
     for stage, directory in directories.items():
         if stage in execution.reused and stage in session.requested_stages:
-            prune_stale_outputs(directory, session.base_paths(stage, context))
+            prune_stale_outputs(directory, session.paths(stage, context))
 
 
 def _build_missing_base_formats(
@@ -59,10 +59,9 @@ def _build_missing_base_formats(
     for fmt in base_formats:
         directories[fmt].mkdir(parents=True, exist_ok=True)
 
-    temp_path = Path(context.output_dir) / "temp" / "fontmake"
+    temp_path = context.temp_dir / "fontmake"
     try:
-        labels = {"variable": "Variable", "ttf": "TTF", "otf": "OTF"}
-        format_labels = ", ".join(labels[fmt] for fmt in base_formats)
+        format_labels = ", ".join(STAGE_SPECS[fmt].label for fmt in base_formats)
         started_at = log_task(TaskName.GFTOOLS, "Build %s", format_labels)
         products = _compile_or_restore(session, execution, process_executor, temp_path)
         # Submit all independent base postprocessing jobs together so variable,
@@ -111,10 +110,10 @@ def _build_missing_base_formats(
         summary = []
         for fmt in base_formats:
             built = [future.result() for future in futures_by_format[fmt]]
-            expected = session.base_paths(fmt, context)
+            expected = session.paths(fmt, context)
             prune_stale_outputs(directories[fmt], expected)
             session.cache.mark_stage_rebuilt(fmt, expected)
-            summary.append(f"{labels[fmt]}: {len(built)}")
+            summary.append(f"{STAGE_SPECS[fmt].label}: {len(built)}")
         log_task_complete(started_at, ", ".join(summary))
     finally:
         shutil.rmtree(temp_path, ignore_errors=True)
@@ -134,7 +133,7 @@ def _compile_or_restore(
             for name in (
                 ("regular.ttf", "italic.ttf")
                 if fmt == "variable"
-                else [path.name for path in session.base_paths(fmt, context)]
+                else [path.name for path in session.paths(fmt, context)]
             )
         ]
         for fmt in execution.base_formats
@@ -208,7 +207,7 @@ def _reuse_metrics(session: BuildSession, execution: ExecutionPlan) -> None:
         path
         for stage in ("variable", "ttf", "otf", "ttf-autohint")
         if stage in execution.reused
-        for path in session.base_paths(stage, context)
+        for path in session.paths(stage, context)
     ]
     for candidate in candidate_paths:
         if candidate.is_file():
