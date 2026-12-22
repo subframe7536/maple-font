@@ -10,11 +10,11 @@ from fontTools.pens.cu2quPen import Cu2QuMultiPen
 from fontTools.pens.recordingPen import RecordingPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
-from scripts.cjk.variable import (
+from scripts.font_ops.fonttools import GlyfTable, TTFont, load_font, newTable
+from scripts.font_ops.variable import (
     drop_font_tables,
     get_unicode_cmap,
 )
-from scripts.font_ops.fonttools import GlyfTable, TTFont, load_font, newTable
 from scripts.utils.logging import configure_logging
 
 if TYPE_CHECKING:

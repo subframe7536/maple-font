@@ -14,10 +14,10 @@ from scripts.cjk.instances import (
     map_weight_coordinate,
 )
 from scripts.cjk.postprocess import load_feature_variable_font
-from scripts.cjk.variable import (
+from scripts.font_ops.fonttools import load_font
+from scripts.font_ops.variable import (
     weight_axis,
 )
-from scripts.font_ops.fonttools import load_font
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:

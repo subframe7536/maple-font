@@ -7,11 +7,6 @@ from os import makedirs, path, remove
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from scripts.cjk.variable import (
-    drop_font_tables,
-    merge_masters_into_vf,
-    recalculate_font_metrics,
-)
 from scripts.font_ops.fonttools import TTFont, load_font, save_font_atomic
 from scripts.font_ops.merge import merge_ttfonts
 from scripts.font_ops.metadata import sync_ribbi_style_metadata
@@ -24,6 +19,11 @@ from scripts.font_ops.names import (
 from scripts.font_ops.nerd_font import parse_codes_from_json
 from scripts.font_ops.subset import subset_to_codepoints
 from scripts.font_ops.transform import smart_change_width
+from scripts.font_ops.variable import (
+    drop_font_tables,
+    merge_masters_into_vf,
+    recalculate_font_metrics,
+)
 from scripts.pipeline.artifacts import require_existing_files, require_unique_targets
 from scripts.utils.downloads import check_font_patcher
 from scripts.utils.errors import BuildDependencyError

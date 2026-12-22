@@ -4,14 +4,14 @@ from typing import TYPE_CHECKING, Any
 
 from scripts.cjk.italic import update_italic_metadata
 from scripts.cjk.outlines import convert_cff_static_to_glyf
-from scripts.cjk.variable import (
+from scripts.font_ops.fonttools import load_font
+from scripts.font_ops.metadata import sync_ribbi_style_metadata
+from scripts.font_ops.names import is_ribbi_bold, set_font_name, update_font_names
+from scripts.font_ops.variable import (
     drop_font_tables,
     recalculate_font_metrics,
     weight_axis,
 )
-from scripts.font_ops.fonttools import load_font
-from scripts.font_ops.metadata import sync_ribbi_style_metadata
-from scripts.font_ops.names import is_ribbi_bold, set_font_name, update_font_names
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:

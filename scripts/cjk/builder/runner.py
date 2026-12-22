@@ -26,13 +26,13 @@ from scripts.cjk.source import (
     prepare_source_subset,
     resolve_source_font,
 )
-from scripts.cjk.variable import (
+from scripts.font_ops.fonttools import TTFont, load_font, save_font_atomic
+from scripts.font_ops.variable import (
     get_cmap_codepoints,
     get_unicode_cmap,
     merge_masters_into_vf,
     weight_axis,
 )
-from scripts.font_ops.fonttools import TTFont, load_font, save_font_atomic
 from scripts.utils.errors import CJKSourceUnavailable
 from scripts.utils.files import archive
 from scripts.utils.logging import logger, set_log_task

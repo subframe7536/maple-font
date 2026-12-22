@@ -14,8 +14,8 @@ from scripts.cjk.config import (
     CJKUnicodeConfig,
 )
 from scripts.cjk.config.validation import finite_number
-from scripts.cjk.variable import weight_axis
 from scripts.font_ops.fonttools import load_font
+from scripts.font_ops.variable import weight_axis
 
 if TYPE_CHECKING:
     from collections.abc import Iterable

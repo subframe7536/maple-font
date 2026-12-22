@@ -18,13 +18,13 @@ from scripts.cjk.outlines import (
     install_existing_glyf_tables,
 )
 from scripts.cjk.postprocess import recalculate_font
-from scripts.cjk.variable import (
+from scripts.font_ops.fonttools import TTFont, load_font
+from scripts.font_ops.subset import SubsetConfig, subset_to_codepoints
+from scripts.font_ops.variable import (
     drop_font_tables,
     get_cmap_codepoints,
     get_unicode_cmap,
 )
-from scripts.font_ops.fonttools import TTFont, load_font
-from scripts.font_ops.subset import SubsetConfig, subset_to_codepoints
 from scripts.utils.downloads import resolve_cached_download
 from scripts.utils.logging import logger
 

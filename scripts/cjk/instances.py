@@ -12,15 +12,15 @@ from scripts.cjk.italic import skew_glyphs, update_italic_metadata
 from scripts.cjk.masters import ordered_master_locations
 from scripts.cjk.outlines import convert_cff_static_to_glyf
 from scripts.cjk.postprocess import finalize_static_font_instance
-from scripts.cjk.variable import (
-    drop_font_tables,
-    recalculate_font_metrics,
-)
 from scripts.font_ops.fonttools import (
     HeadTable,
     TTFont,
     instantiate_variable_font,
     load_font,
+)
+from scripts.font_ops.variable import (
+    drop_font_tables,
+    recalculate_font_metrics,
 )
 from scripts.utils.logging import logger, set_log_task
 

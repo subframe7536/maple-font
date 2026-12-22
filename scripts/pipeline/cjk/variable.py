@@ -11,12 +11,6 @@ from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.feaLib.parser import Parser
 
 from scripts.cjk.resolver import CJKBaseResolver
-from scripts.cjk.variable import (
-    drop_font_tables,
-    merge_masters_into_vf,
-    merge_vf,
-    recalculate_font_metrics,
-)
 from scripts.feature.apply import apply_binary_features
 from scripts.feature.compiler import CJK_FEATURES, generate_fea_string_cn_only
 from scripts.font_ops.fonttools import TTFont, load_font, save_font_atomic
@@ -25,6 +19,12 @@ from scripts.font_ops.names import (
     update_font_names,
 )
 from scripts.font_ops.transform import reduce_glyph_side_bearings
+from scripts.font_ops.variable import (
+    drop_font_tables,
+    merge_masters_into_vf,
+    merge_vf,
+    recalculate_font_metrics,
+)
 from scripts.pipeline.artifacts import merged_variable_name, variable_output_dir
 from scripts.pipeline.cjk.postprocess import (
     apply_cjk_meta_table,

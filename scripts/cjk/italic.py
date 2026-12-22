@@ -5,12 +5,12 @@ from typing import TYPE_CHECKING
 
 from fontTools.varLib.instancer import otRound
 
-from scripts.cjk.variable import (
+from scripts.font_ops.fonttools import TTFont, load_font
+from scripts.font_ops.metadata import BOLD_BIT, sync_ribbi_style_metadata
+from scripts.font_ops.variable import (
     rebuild_weight_masters_with_regular_default,
     recalculate_font_metrics,
 )
-from scripts.font_ops.fonttools import TTFont, load_font
-from scripts.font_ops.metadata import BOLD_BIT, sync_ribbi_style_metadata
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:

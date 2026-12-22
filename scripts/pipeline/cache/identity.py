@@ -69,7 +69,7 @@ def nf_asset_identity(
             if use_patcher and glyphnames_json.is_file()
             else None
         ),
-        "logic": logic_digest("font_ops", "cjk/variable.py", "pipeline/nerd_fonts.py"),
+        "logic": logic_digest("font_ops", "pipeline/nerd_fonts.py"),
     }
 
 
