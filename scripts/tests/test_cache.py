@@ -178,7 +178,11 @@ class CacheTest(unittest.TestCase):
         )
 
     def test_cjk_clean_cache_forces_rebuild_on_hot_cache(self) -> None:
-        cfg = resolve("--cjk", "jp", "--format", "ttf", "--debug", "--no-nf")
+        os.chdir(self.previous)
+        try:
+            cfg = resolve("--cjk", "jp", "--format", "ttf", "--debug", "--no-nf")
+        finally:
+            os.chdir(self.tmp.name)
         cache = Cache(cfg)
         outputs = Outputs(cfg, cache)
         for output in outputs.wanted():
