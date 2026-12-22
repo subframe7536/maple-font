@@ -1,0 +1,50 @@
+"""Variable font output."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from scripts.font_ops.names import (
+    normalize_googlefonts_variable_names,
+    update_font_names,
+)
+from scripts.pipeline.format.compiled_base import Compiled
+from scripts.pipeline.outputs import base_key, variable_files
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from scripts.font_ops.fonttools import TTFont
+
+
+class Variable(Compiled):
+    name = "variable"
+
+    def dirname(self) -> str:
+        return "Variable"
+
+    def files(self, directory: Path) -> list[Path]:
+        return variable_files(directory, self.cfg.family_name_compact)
+
+    def key(self) -> dict[str, Any]:
+        return {"base": base_key(self.cfg)}
+
+    def output_name(self, raw: Path) -> str:
+        suffix = "-Italic" if raw.stem == "italic" else ""
+        return f"{self.cfg.family_name_compact}{suffix}[wght].ttf"
+
+    def update_metadata(self, font: TTFont, raw: Path) -> None:
+        cfg = self.cfg
+        italic = raw.stem == "italic"
+        style = "Italic" if italic else "Regular"
+        update_font_names(
+            font,
+            cfg,
+            family_name=cfg.family_name,
+            style_name=style,
+            full_name=f"{cfg.family_name} {style}",
+            postscript_name=f"{cfg.family_name_compact}-{style}",
+            variable=True,
+        )
+        normalize_googlefonts_variable_names(font, italic=italic)
+        font.table("OS/2").usWeightClass = cfg.weight_mapping["regular"]

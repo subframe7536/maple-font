@@ -64,23 +64,6 @@ def _vf_filename(style: SourceStyle) -> str:
     return f"{style}[wght].ttf"
 
 
-def _fontmake_args(
-    width_transform: tuple[int, int] | None,
-) -> str:
-    args = [
-        "--feature-writer None",
-        "--no-generate-GDEF",
-        "--no-subset",
-        "--production-names",
-    ]
-    if width_transform is not None:
-        width, reference = width_transform
-        args.append(
-            f'--filter "scripts.font_ops.transform::SmartWidthThickenFilter(target_width={width},original_ref_width={reference})"'
-        )
-    return " ".join(args)
-
-
 def _variable_metadata(
     document: DesignSpaceDocument, style: SourceStyle
 ) -> tuple[list[dict[str, Any]], dict[str, float]]:
@@ -249,9 +232,15 @@ def compile_fontmake_formats(
         "buildWebfont": False,
         "autohintTTF": False,
         "buildSmallCap": False,
-        "extraFontmakeArgs": _fontmake_args(width_transform),
-        "extraStaticFontmakeArgs": "--overlaps-backend pathops --optimize-cff 2",
+        # fontmake's default overlap backend changes outlines and side bearings.
+        "extraStaticFontmakeArgs": "--overlaps-backend pathops",
     }
+    if width_transform is not None:
+        width, reference = width_transform
+        config["extraFontmakeArgs"] = (
+            '--filter "scripts.font_ops.transform::SmartWidthThickenFilter('
+            f'target_width={width},original_ref_width={reference})"'
+        )
     # Keep all named VF instances/STAT values, regardless of a static style filter.
     fvar = {}
     if variable:

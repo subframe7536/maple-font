@@ -8,7 +8,7 @@ from os import makedirs
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from scripts.pipeline.format.compiled import Variable
+from scripts.pipeline.format.variable import Variable
 from scripts.pipeline.outputs import OUT
 from scripts.utils.errors import BuildDependencyError
 from scripts.utils.files import archive_fonts, join_path
