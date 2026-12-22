@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from scripts.pipeline.cache import Cache, CompileCache
+from scripts.pipeline.selection import Outputs
 from scripts.tests.helpers import resolve, scratch
 from scripts.utils.files import is_fresh, newest_mtime
 
@@ -86,6 +87,57 @@ class CacheTest(unittest.TestCase):
         self.assertTrue(cache.restore("key", products, []))
         self.assertEqual(raw.read_bytes(), b"font")
         self.assertFalse(cache.restore("other-key", products, []))
+
+    def test_compile_output_overwrite_replaces_previous_entry(self) -> None:
+        cache = CompileCache(self.cfg)
+        raw = touch(Path("fonts/temp/fontmake/ttf/a.ttf"), self.future, b"v1")
+        cache.save("key", {"ttf": [raw]})
+        touch(raw, self.future + 1, b"v2")
+        cache.save("key", {"ttf": [raw]})
+        raw.unlink()
+        self.assertTrue(cache.restore("key", {"ttf": [raw]}, []))
+        self.assertEqual(raw.read_bytes(), b"v2")
+
+    def test_stale_unrequested_upstream_does_not_invalidate_downstream(self) -> None:
+        cfg_a = resolve("--format", "ttf", "--debug")
+        cache_a = Cache(cfg_a)
+        outputs_a = Outputs(cfg_a, cache_a)
+        ttf_a = outputs_a.get("ttf")
+        for path in outputs_a.public_files(ttf_a):
+            touch(path, self.future)
+        cache_a.record("ttf", outputs_a.key(ttf_a))
+        cache_a.save()
+
+        cfg_b = resolve("--format", "ttf-autohint", "--debug", "--line-height", "1.2")
+        cache_b = Cache(cfg_b)
+        outputs_b = Outputs(cfg_b, cache_b)
+        hinted_b = outputs_b.get("ttf-autohint")
+        for path in outputs_b.public_files(hinted_b):
+            touch(path, self.future + 10**9)
+        cache_b.record("ttf-autohint", outputs_b.key(hinted_b))
+        cache_b.save()
+
+        reloaded = Outputs(cfg_b, Cache(cfg_b))
+        self.assertEqual(reloaded.stale(), [])
+
+    def test_upstream_source_change_invalidates_downstream_when_upstream_missing(
+        self,
+    ) -> None:
+        cfg = resolve("--format", "ttf-autohint", "--debug")
+        cache = Cache(cfg)
+        outputs = Outputs(cfg, cache)
+        hinted = outputs.get("ttf-autohint")
+        for path in outputs.public_files(hinted):
+            touch(path, self.future)
+        cache.record("ttf-autohint", outputs.key(hinted))
+        cache.save()
+
+        self.assertEqual(Outputs(cfg, Cache(cfg)).stale(), [])
+        touch(Path("sources/MapleMono.designspace"), self.future + 10**9)
+        self.assertEqual(
+            [output.name for output in Outputs(cfg, Cache(cfg)).stale()],
+            ["ttf", "ttf-autohint"],
+        )
 
 
 if __name__ == "__main__":

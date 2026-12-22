@@ -2,6 +2,7 @@ import unittest
 from pathlib import Path
 
 from scripts.pipeline.cache import Cache
+from scripts.pipeline.nerd_font.source import asset_inputs
 from scripts.pipeline.selection import Outputs
 from scripts.tests.helpers import resolve
 
@@ -76,6 +77,22 @@ class DependencyTest(unittest.TestCase):
         )
         self.assertEqual(outputs.get("nf-jp-variable").deps(), ("nf-variable",))
         self.assertIn("variable", closure(outputs, ["nf-jp-variable"]))
+
+    def test_cjk_variable_inline_nerd_font_tracks_asset_inputs(self) -> None:
+        inline_cfg = resolve("--nf", "--cjk", "jp", "--cjk-variable")
+        inline_outputs = Outputs(inline_cfg, Cache(resolve("--no-cache")))
+        self.assertTrue(
+            set(asset_inputs(inline_cfg)).issubset(
+                set(inline_outputs.get("nf-jp-variable").inputs())
+            )
+        )
+        vf_nf_cfg = resolve("--nf", "--nf-variable", "--cjk", "jp", "--cjk-variable")
+        vf_nf_outputs = Outputs(vf_nf_cfg, Cache(resolve("--no-cache")))
+        self.assertTrue(
+            set(asset_inputs(vf_nf_cfg)).isdisjoint(
+                set(vf_nf_outputs.get("nf-jp-variable").inputs())
+            )
+        )
 
 
 class FilesTest(unittest.TestCase):
