@@ -1,8 +1,8 @@
-"""Build cache that works like make: an output is reusable when it was made with
+"""Build caches that work like make: something is reusable when it was made with
 the same config and is newer than everything it was made from.
 
-It is meant for one person rebuilding on one machine, so file modification times
-are trusted and file contents are never hashed.
+They are meant for one person rebuilding on one machine, so file modification
+times are trusted and file contents are never hashed.
 """
 
 from __future__ import annotations
@@ -37,12 +37,12 @@ _COMPILE_CODE = (
 
 
 class Cache:
+    """Which outputs were built with which config, remembered between runs."""
+
     def __init__(self, cfg: ResolvedConfig) -> None:
         self.enabled = cfg.cache
-        self.save_compiles = cfg.cache and not cfg.cleanup
         self.keys: dict[str, str] = self._load() if self.enabled else {}
         self._code_mtime = newest_mtime([_SCRIPTS])
-        self._compile_code_mtime = newest_mtime(_SCRIPTS / n for n in _COMPILE_CODE)
 
     @staticmethod
     def _load() -> dict[str, str]:
@@ -54,6 +54,7 @@ class Cache:
         return keys if isinstance(keys, dict) else {}
 
     def valid(self, name: str, key: str, files: list[Path], inputs: list[Path]) -> bool:
+        """True when ``name`` was built with ``key`` and its files are newer than the inputs and the code."""
         if not self.enabled or self.keys.get(name) != key:
             return False
         return is_fresh(files, inputs, self._code_mtime)
@@ -64,30 +65,35 @@ class Cache:
     def save(self) -> None:
         write_json(CACHE_FILE, {"keys": self.keys}, indent=2, atomic=True)
 
-    # Raw gftools output is kept separately so changing only post-processing
-    # does not recompile.
-    def restore_compile(
+
+class CompileCache:
+    """Raw gftools output, kept so that changing only post-processing does not recompile."""
+
+    def __init__(self, cfg: ResolvedConfig) -> None:
+        self.enabled = cfg.cache
+        self.saving = cfg.cache and not cfg.cleanup
+        self._code_mtime = newest_mtime(_SCRIPTS / name for name in _COMPILE_CODE)
+
+    def restore(
         self, key: str, products: Mapping[str, list[Path]], inputs: list[Path]
     ) -> bool:
+        """Copy the cached products back when they are newer than the inputs."""
         if not self.enabled:
             return False
-        cached = COMPILE_CACHE / key
         pairs = [
-            (cached / fmt / path.name, path)
+            (COMPILE_CACHE / key / fmt / path.name, path)
             for fmt, paths in products.items()
             for path in paths
         ]
-        if not is_fresh(
-            [source for source, _ in pairs], inputs, self._compile_code_mtime
-        ):
+        if not is_fresh([cached for cached, _ in pairs], inputs, self._code_mtime):
             return False
-        for source, target in pairs:
+        for cached, target in pairs:
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, target)
+            shutil.copy2(cached, target)
         return True
 
-    def save_compile(self, key: str, products: Mapping[str, list[Path]]) -> None:
-        if not self.save_compiles:
+    def save(self, key: str, products: Mapping[str, list[Path]]) -> None:
+        if not self.saving:
             return
         staging = COMPILE_CACHE / f".{key}.tmp"
         shutil.rmtree(staging, ignore_errors=True)

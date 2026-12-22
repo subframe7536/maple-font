@@ -4,14 +4,14 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from scripts.cjk.config import CJKBuildConfig, CJKSourceConfig, validate_transform
-from scripts.cjk.masters import build_master_locations, parse_axis_assignments
-from scripts.cjk.paths import (
+from scripts.cjk.config.paths import (
     naming_config_from_locale,
     output_config_from_locale,
     resolve_cli_path,
     temp_dir_from_locale,
     validate_locale_name,
 )
+from scripts.cjk.masters import build_master_locations, parse_axis_assignments
 from scripts.cjk.source import resolve_source_font
 from scripts.utils.downloads import GITHUB_HOST
 

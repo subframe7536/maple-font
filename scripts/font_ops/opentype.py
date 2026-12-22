@@ -2,14 +2,16 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from fontTools.fontBuilder import buildCmapSubTable
+
+from scripts.font_ops.subset import SubsetConfig, subset_to_glyphs
+
 if TYPE_CHECKING:
     from scripts.font_ops.fonttools import TTFont
 
 
 def remove_target_glyph(font: TTFont, glyph_name_suffix: str) -> None:
     """Subset out glyphs with the given suffix without stripping retained hints."""
-    from scripts.font_ops.subset import SubsetConfig, subset_to_glyphs
-
     glyph_order = font.getGlyphOrder()
     keep_glyphs = [
         glyph_name
@@ -53,8 +55,6 @@ def alias_codepoints(
     if any(cp > 0xFFFF for cp in dst_glyphs) and not any(
         t.isUnicode() and not t.isSymbol() and t.format in (10, 12, 13) for t in tables
     ):
-        from fontTools.fontBuilder import buildCmapSubTable
-
         tables.append(buildCmapSubTable(dict(best_cmap), 12, 3, 10))
 
     for table in tables:

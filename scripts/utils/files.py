@@ -16,7 +16,7 @@ from scripts.utils.hashing import hash_file
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Iterator
+    from collections.abc import Callable, Generator, Iterable
 
 SOURCE_DATE_EPOCH = "SOURCE_DATE_EPOCH"
 ZIP_MIN_EPOCH = 315_532_800
@@ -73,7 +73,7 @@ def is_fresh(files: Iterable[Path], inputs: Iterable[Path], since: int = 0) -> b
 
 
 @contextmanager
-def atomic_output(path: Path) -> Iterator[Path]:
+def atomic_output(path: Path) -> Generator[Path]:
     """Publish a completed sibling file without replacing the old one on failure."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f".{path.name}.{getpid()}.{get_ident()}.tmp")

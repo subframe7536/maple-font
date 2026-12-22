@@ -6,6 +6,7 @@ is shared by the ``variable``, ``ttf`` and ``otf`` outputs.
 
 from __future__ import annotations
 
+import ctypes
 import os
 import re
 import shutil
@@ -13,9 +14,11 @@ import subprocess
 import sys
 import tempfile
 from contextlib import contextmanager
+from ctypes import wintypes
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from uuid import uuid4
 
 import yaml
 from fontTools.designspaceLib import DesignSpaceDocument
@@ -30,22 +33,13 @@ from scripts.font_ops.designspace import (
     prepare_designspace_source,
     read_canonical_designspace_vertical_metric,
 )
-from scripts.font_ops.fonttools import TTFont, load_font, save_font_atomic
-from scripts.font_ops.metadata import set_meta_table, set_monospace_metadata
-from scripts.font_ops.metrics import verify_glyph_width
-from scripts.font_ops.names import sync_head_font_revision
-from scripts.font_ops.opentype import alias_codepoints
+from scripts.font_ops.fonttools import load_font
 from scripts.pipeline.outputs import (
     OUT,
     SRC,
     TEMP,
-    base_inputs,
-    base_key,
     feature_file,
-    static_files,
-    target_styles,
 )
-from scripts.utils.hashing import hash_json
 from scripts.utils.logging import (
     TaskName,
     log_task,
@@ -56,11 +50,10 @@ from scripts.utils.logging import (
 from scripts.utils.process import create_process_executor
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Generator, Sequence
     from concurrent.futures import Executor
 
     from scripts.config.base import ResolvedConfig
-    from scripts.pipeline.cache import Cache
 
 BaseFormat = str  # "variable", "ttf" or "otf"
 
@@ -240,14 +233,10 @@ def prepare_fontmake_sources(
 
 
 @contextmanager
-def builder_jobserver(root: Path, workers: int) -> Iterator[str]:
+def builder_jobserver(root: Path, workers: int) -> Generator[str]:
     # The jobserver protocol gives the child one implicit slot.
     slots = max(0, workers - 1)
     if os.name == "nt":
-        import ctypes
-        from ctypes import wintypes
-        from uuid import uuid4
-
         kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         create = kernel.CreateSemaphoreW
         create.argtypes = (
@@ -310,7 +299,7 @@ def _variable_metadata(
     instances = sorted(
         (
             (
-                float(instance.getFullUserLocation(document)[axis_name]),
+                instance.getFullUserLocation(document)[axis_name],
                 instance.styleName,
             )
             for instance in document.instances
@@ -510,74 +499,3 @@ def compile_fontmake_formats(
                     shutil.copyfile(
                         root / "out" / fmt / f"{key}.{fmt}", directory / f"{name}.{fmt}"
                     )
-
-
-_POSTPROCESS_ONLY = frozenset(
-    {"font_version", "codepoint_alias", "legacy_thin", "version_str", "beta"}
-)
-
-
-def _products(
-    cfg: ResolvedConfig, formats: Sequence[BaseFormat]
-) -> dict[str, list[Path]]:
-    """Raw gftools output files, one list per format."""
-    raw = TEMP / "fontmake"
-    prefix = cfg.family_name_compact
-    return {
-        fmt: (
-            [raw / fmt / "regular.ttf", raw / fmt / "italic.ttf"]
-            if fmt == "variable"
-            else static_files(raw / fmt, prefix, cfg, f".{fmt}")
-        )
-        for fmt in formats
-    }
-
-
-def compile_base(
-    cfg: ResolvedConfig,
-    formats: Sequence[BaseFormat],
-    executor: Executor,
-    cache: Cache,
-) -> dict[str, list[Path]]:
-    """Return the raw compiler output for each format, compiling only when needed."""
-    products = _products(cfg, formats)
-    key = hash_json(
-        {
-            "config": {
-                name: value
-                for name, value in base_key(cfg).items()
-                if name not in _POSTPROCESS_ONLY
-            },
-            "formats": sorted(formats),
-            "styles": target_styles(cfg),
-        }
-    )
-    if cache.restore_compile(key, products, base_inputs()):
-        logger.info("Reuse compiled gftools outputs: %s", ", ".join(formats))
-        return products
-
-    prepared = prepare_fontmake_sources(cfg, executor)
-    compile_fontmake_formats(
-        prepared,
-        formats,
-        target_styles=target_styles(cfg),
-        worker_budget=cfg.pool_size,
-    )
-    for fmt, paths in products.items():
-        missing = [path for path in paths if not path.is_file()]
-        if missing:
-            raise FileNotFoundError(
-                f"gftools {fmt} did not produce: {', '.join(map(str, missing))}"
-            )
-    cache.save_compile(key, products)
-    return products
-
-
-def finish_font(font: TTFont, cfg: ResolvedConfig, output: Path) -> Path:
-    """Apply Maple-specific metadata; gftools owns STAT, fvar coordinates and dropout."""
-    alias_codepoints(font, cfg.codepoint_alias)
-    set_monospace_metadata(font)
-    verify_glyph_width(font, cfg.get_valid_glyph_width_list(), output.name)
-    sync_head_font_revision(font, cfg.font_version)
-    set_meta_table(font, "Latn", "Latn, Cyrl, Grek")
-    return save_font_atomic(font, output)

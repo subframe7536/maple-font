@@ -8,10 +8,11 @@ from typing import TYPE_CHECKING, ClassVar, cast
 from fontTools.ttLib.scaleUpem import scale_upem
 
 from scripts.cjk.config import CJKBuildConfig, CJKMasterLocations, CJKWeightInstance
+from scripts.cjk.config.parsing import ordered_master_locations
 from scripts.cjk.italic import skew_glyphs, update_italic_metadata
-from scripts.cjk.masters import ordered_master_locations
+from scripts.cjk.master_transform import apply_source_master_transform, normalize_widths
 from scripts.cjk.outlines import convert_cff_static_to_glyf
-from scripts.cjk.postprocess import finalize_static_font_instance
+from scripts.cjk.postprocess import finalize_static_font_instance, recalculate_font
 from scripts.font_ops.fonttools import (
     HeadTable,
     TTFont,
@@ -107,12 +108,6 @@ def instantiate_variable_font_job(job: MasterBuildJob) -> None:
     input_path, output_path, axes = job.input_path, job.output_path, job.axes
     static, optimize = job.static, job.optimize
     target_upem, transform_config = job.target_upem, job.transform_config
-    from scripts.cjk.source import (
-        apply_source_master_transform,
-        normalize_widths,
-        recalculate_font,
-    )
-
     set_log_task(transform_config.locale_name.lower() if transform_config else "cjk")
     font = load_font(input_path, decompile=True)
     try:

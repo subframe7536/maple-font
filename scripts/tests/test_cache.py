@@ -4,7 +4,7 @@ import time
 import unittest
 from pathlib import Path
 
-from scripts.pipeline.cache import Cache
+from scripts.pipeline.cache import Cache, CompileCache
 from scripts.tests.helpers import resolve
 from scripts.utils.files import is_fresh, newest_mtime
 
@@ -78,15 +78,15 @@ class CacheTest(unittest.TestCase):
         self.assertFalse(cache.valid("ttf", "k", [font], []))
 
     def test_compile_output_round_trips(self) -> None:
-        cache = Cache(self.cfg)
+        cache = CompileCache(self.cfg)
         raw = touch(Path("fonts/temp/fontmake/ttf/a.ttf"), self.future, b"font")
         products = {"ttf": [raw]}
-        self.assertFalse(cache.restore_compile("key", products, []))
-        cache.save_compile("key", products)
+        self.assertFalse(cache.restore("key", products, []))
+        cache.save("key", products)
         raw.unlink()
-        self.assertTrue(cache.restore_compile("key", products, []))
+        self.assertTrue(cache.restore("key", products, []))
         self.assertEqual(raw.read_bytes(), b"font")
-        self.assertFalse(cache.restore_compile("other-key", products, []))
+        self.assertFalse(cache.restore("other-key", products, []))
 
 
 if __name__ == "__main__":

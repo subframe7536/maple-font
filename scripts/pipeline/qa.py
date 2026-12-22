@@ -5,8 +5,8 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from scripts.pipeline import variable
 from scripts.pipeline.outputs import OUT
+from scripts.pipeline.variable import Variable
 from scripts.utils.errors import BuildDependencyError
 from scripts.utils.logging import TaskName, log_task, log_task_complete, logger
 
@@ -22,12 +22,14 @@ def run_googlefonts_qa(
 ) -> Path:
     """Run FontBakery Google Fonts checks on built variable fonts and write report."""
     started_at = log_task(TaskName.BUILD, "Run FontBakery Google Fonts QA")
-    variable_paths = variable.files(cfg, OUT / variable.dirname(cfg))
+    variable = Variable(cfg)
+    variable_paths = variable.files(OUT / variable.dirname())
     missing = [path for path in variable_paths if not path.is_file()]
     if missing:
         formatted = ", ".join(str(path) for path in missing)
         raise FileNotFoundError(f"Missing variable font outputs for --qa: {formatted}")
 
+    # FontBakery is a development dependency, so it is only imported when --qa runs.
     try:
         from fontbakery.cli import main as fontbakery_main
     except ImportError as error:

@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from scripts.pipeline.build import main as build_main
 from scripts.task.matrix import (
     BASE_ARCHIVE_TARGETS,
     BASE_CORE_ARCHIVE_TARGETS,
@@ -129,8 +130,6 @@ def archive_release_step(task: ReleaseTask, step: ReleaseBuildStep) -> None:
 
 
 def build_release_task(task_id: str, build_args: str = "") -> None:
-    from scripts.pipeline.build import main as build_main
-
     task = resolve_release_task(task_id)
     for build_step in release_build_steps(task, tuple(shlex.split(build_args))):
         build_main(list(build_step.args))

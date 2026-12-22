@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from scripts.cjk.resolver import CJKBaseResolver
-from scripts.pipeline import cjk
+from scripts.pipeline.cjk import cjk_outputs
 from scripts.tests.helpers import resolve
 
 
@@ -11,7 +11,7 @@ class StaticBaseOrderTest(unittest.TestCase):
 
     def setUp(self) -> None:
         self.cfg = resolve("--cjk", "jp", "--format", "ttf")
-        (self.output,) = cjk.outputs(self.cfg)
+        (self.output,) = cjk_outputs(self.cfg)
         self.entry = self.output.entry
         self.resolver = CJKBaseResolver(self.cfg)
         self.calls: list[str] = []

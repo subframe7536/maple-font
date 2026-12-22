@@ -1463,6 +1463,7 @@ dev = [
     { name = "pyrefly" },
     { name = "questionary" },
     { name = "ruff" },
+    { name = "types-pyyaml" },
 ]
 
 [package.metadata]
@@ -1484,6 +1485,7 @@ dev = [
     { name = "pyrefly", specifier = "~=1.1" },
     { name = "questionary", specifier = "~=2.1" },
     { name = "ruff", specifier = "~=0.15" },
+    { name = "types-pyyaml", specifier = ">=6.0.12.20261220" },
 ]
 
 [[package]]
@@ -3061,6 +3063,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/47/7f/7362560b6bf03c0b59098b7c1c4f78b0814247cb34e17084bb2b8798f440/ttfautohint_py-0.6.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:7773f7bedcc71b53db1b0cd13749f6ccde888874254488d7a4b511a4c3674db9", size = 13847734, upload-time = "2025-08-01T15:02:52.533Z" },
     { url = "https://files.pythonhosted.org/packages/e3/6c/3a94c7460b1b98b70123964e8711f09ba1ef5811f52b9bc2c666edf0c09e/ttfautohint_py-0.6.0-py3-none-win32.whl", hash = "sha256:f2759b1ff4f5ed1d4f3f4a2a9a466953ec0fe8f367bfe0cc6e859920a3e4f91f", size = 18041388, upload-time = "2025-08-01T15:02:55.025Z" },
     { url = "https://files.pythonhosted.org/packages/cf/f1/3c5d78168b16b1acb1da8bd9842232c8725ffa483f1e2eaf3e038a1b9f36/ttfautohint_py-0.6.0-py3-none-win_amd64.whl", hash = "sha256:137ed8af7569325b1fc140e1985e8647dc2eb76749b7347ad32322d8bb410a48", size = 18116860, upload-time = "2025-08-01T15:02:57.227Z" },
+]
+
+[[package]]
+name = "types-pyyaml"
+version = "6.0.12.20261220"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/a8/15/2448ba21f33c8a1b1eef7fdc2626dee3064bf46c0d285def28b110db4b8e/types_pyyaml-6.0.12.20261220.tar.gz", hash = "sha256:3b04312cb013424b07765f8ab386cd26b5e2b7f22026afe2ea74e3992726067e", size = 19436, upload-time = "2026-12-20T07:17:30.204Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/36/78/3c3a46c49bddee9391e86f327088e5a052f188d47f92b5e1b91a7f82ab3f/types_pyyaml-6.0.12.20261220-py3-none-any.whl", hash = "sha256:d64bf06d1c034cfbf3c9abebefdb3df3432511e21703a2225322b1d7f973feee", size = 21498, upload-time = "2026-12-20T07:17:29.359Z" },
 ]
 
 [[package]]

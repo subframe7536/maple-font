@@ -22,6 +22,7 @@ dev = [
     "pyrefly~=1.1",
     "questionary~=2.1",
     "ruff~=0.15",
+    "types-pyyaml>=6.0.12.20261220",
 ]
 
 [tool.ruff]
@@ -66,11 +67,7 @@ fixable = ["ALL"]
 # The wrapper owns the one raw FontTools import; the browser script is generated standalone.
 "scripts/font_ops/fonttools.py" = ["TID251"]
 "scripts/in_browser.py" = ["T20", "TID251"]
-"scripts/pipeline/build.py" = ["T20"]
-# Output modules implement a shared interface, so some arguments go unused.
-"scripts/pipeline/{variable,ttf,otf,ttf_autohint,woff2}.py" = ["ARG001"]
-"scripts/pipeline/nerd_font/*.py" = ["ARG001"]
-"scripts/pipeline/cjk/__init__.py" = ["ARG002"]
+"scripts/pipeline/command.py" = ["T20"]
 "scripts/task/publish.py" = ["T20"]
 "scripts/task/release.py" = ["T20"]
 "scripts/feature/ast.py" = ["RUF001"]

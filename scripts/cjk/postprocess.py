@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from scripts.cjk.italic import update_italic_metadata
+from scripts.cjk.master_transform import apply_horizontal_metrics, normalize_widths
 from scripts.cjk.outlines import convert_cff_static_to_glyf
 from scripts.font_ops.fonttools import load_font
 from scripts.font_ops.metadata import sync_ribbi_style_metadata
@@ -166,8 +167,6 @@ def finalize_variable_font(
     is_italic: bool = False,
 ) -> None:
     """Apply final metrics, naming, axis, and table cleanup."""
-    from scripts.cjk.source import apply_horizontal_metrics, normalize_widths
-
     apply_horizontal_metrics(font, config)
     if is_italic:
         update_italic_metadata(font, config.transform.italic_angle)

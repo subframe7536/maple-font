@@ -2,6 +2,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from scripts.config.cli import parse_args
+from scripts.config.resolver import BuildConfigResolver
+from scripts.utils.version import version_tag
+
 if TYPE_CHECKING:
     from pathlib import Path
 
@@ -19,10 +23,6 @@ def needs_font_patcher_for_args(
     project_root: str | Path = ".",
 ) -> bool:
     """Resolve build CLI arguments and report whether FontForge/FontPatcher is needed."""
-    from scripts.config.cli import parse_args
-    from scripts.config.resolver import BuildConfigResolver
-    from scripts.utils.version import version_tag
-
     resolved_version = version_tag()
     parsed = parse_args(args, version=resolved_version)
     config = BuildConfigResolver(

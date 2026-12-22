@@ -29,9 +29,9 @@ For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For exa
 | CLI and selection      | `config/cli.py`, `config/overrides.py`, `config/cjk.py` | Parse flags, apply overrides, check conflicts and resolve built-in or custom CJK entries. |
 | CJK configuration      | `cjk/config/`, `cjk/cli.py`, `cjk/masters.py`, `cjk/paths.py` | Parse a CJK base definition, validate source masters and derive locale-specific paths. |
 | CJK base resolution    | `cjk/resolver.py`, `cjk/assets.py`, `cjk/cache.py`                 | Resolve reusable bases with validated archive installation and static/variable/source fallback.                                              |
-| Build flow             | [`pipeline/build.py`](pipeline/build.py), `pipeline/outputs.py` | Choose outputs, skip up-to-date ones, run builders, record results, archive and run QA. |
-| Cache                  | `pipeline/cache.py`, `utils/files.py`                              | Make-style freshness: config key plus modification times. |
-| Output types           | `pipeline/{variable,ttf,otf,ttf_autohint,woff2}.py`, `pipeline/compile.py` | One module per output. `compile.py` runs the official gftools builder once for Variable, TTF and OTF. |
+| Build flow             | [`pipeline/build.py`](pipeline/build.py), `pipeline/selection.py`, `pipeline/command.py` | `main()` lists the steps; `Outputs` chooses what to build; `Command` handles arguments, logging and failures. |
+| Cache                  | `pipeline/cache.py`, `utils/files.py`                              | `Cache` and `CompileCache`: make-style freshness from config keys and modification times. |
+| Output types           | `pipeline/outputs.py`, `pipeline/{variable,ttf,otf,ttf_autohint,woff2}.py`, `pipeline/base_font.py`, `pipeline/compile.py` | One `Output` subclass per type. `BaseFont` runs the official gftools builder (`compile.py`) once for Variable, TTF and OTF. |
 | Google Fonts QA        | `pipeline/qa.py`                                                   | Run FontBakery Google Fonts checks on validated Variable artifacts and emit `fonts/report.md`.                                               |
 | Nerd Font              | `pipeline/nerd_font/`, `font_ops/nerd_font.py`                     | `static.py` and `variable.py` are the two outputs; `source.py` gets glyphs from a prebuilt base or FontPatcher. |
 | CJK integration        | `pipeline/cjk/`, `cjk/`                                            | `pipeline/cjk/` merges bases into Maple or NF fonts; `cjk/` builds and resolves the bases. |

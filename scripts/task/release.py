@@ -204,6 +204,7 @@ def create_release_plans() -> dict[ReleaseBump, ReleasePlan]:
 def select_release_bump(
     plans: dict[ReleaseBump, ReleasePlan],
 ) -> ReleaseBump | None:
+    # questionary is a development dependency used only for this prompt.
     import questionary
 
     choices = [

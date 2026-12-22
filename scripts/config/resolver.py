@@ -18,7 +18,11 @@ from scripts.config.normalize import (
 )
 from scripts.config.overrides import apply_cli_overrides
 from scripts.utils.logging import logger
-from scripts.utils.version import font_version_for_core, parse_font_version
+from scripts.utils.version import (
+    font_version_for_core,
+    parse_font_version,
+    version_tag,
+)
 
 
 class BuildConfigResolver:
@@ -254,8 +258,6 @@ class BuildConfigResolver:
 
 def resolve_default_build_config() -> ResolvedConfig:
     """Resolve the project build configuration for standalone CJK builds."""
-    from scripts.utils.version import version_tag
-
     return BuildConfigResolver(version_tag=version_tag()).resolve_project_config()
 
 

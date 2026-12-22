@@ -8,14 +8,17 @@ from typing import TYPE_CHECKING, Any, cast
 from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
 from fontTools.ttLib.tables.TupleVariation import TupleVariation
 from fontTools.varLib.instancer import otRound
+from fontTools.varLib.iup import iup_delta
 
 from scripts.font_ops.fonttools import TTFont, load_font
 from scripts.font_ops.merge import (
+    allocate_disambiguated_name,
     check_component_references,
     compatible_hint_programs,
     merge_cmap_entries,
     resolve_glyph_additions,
 )
+from scripts.font_ops.transform.cjk import decompose_glyf_composite
 from scripts.font_ops.transform.glyph import clear_glyph_program
 
 if TYPE_CHECKING:
@@ -189,8 +192,6 @@ def merge_masters_into_vf(
         base, regular_master, source_glyphs, decompose=True
     )
     if conflicting:
-        from scripts.font_ops.transform.cjk import decompose_glyf_composite
-
         for master in (min_master, max_master):
             master_glyf = master["glyf"]
             for name in conflicting:
@@ -204,8 +205,6 @@ def merge_masters_into_vf(
     used = (
         set(base_glyph_order) | set(regular_master.getGlyphOrder()) | set(glyphs_to_add)
     )
-    from scripts.font_ops.merge import allocate_disambiguated_name
-
     shared = set(base_glyph_order)
     for name in source_glyphs:
         glyph = reg_glyf[name]
@@ -333,8 +332,6 @@ def _interpolated_coordinates(
 
         deltas = list(variation.coordinates)
         if any(delta is None for delta in deltas) and end_points is not None:
-            from fontTools.varLib.iup import iup_delta
-
             # IUP expects the original outline plus four phantom points.
             deltas = cast(
                 "list[tuple[float, float] | None]",
@@ -466,8 +463,6 @@ def _merge_glyph_tables(
     # Copy shared components privately so composites retain both their own
     # variation tuples and all nested component variations.
     used = set(base_glyph_order) | set(extra.getGlyphOrder()) | set(glyphs_to_add)
-    from scripts.font_ops.merge import allocate_disambiguated_name
-
     shared = set(base_glyph_order)
     for name in source_glyphs:
         glyph = extra_glyf[name]

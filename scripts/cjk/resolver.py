@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, Literal
 
 from scripts.cjk.assets import CJKBaseArchiveStore, static_base_dir
@@ -111,6 +112,44 @@ class CJKBaseResolver:
             if not is_fresh(_static_paths(config, [style]), variable)
         ]
 
+    def _instantiate(
+        self,
+        entry: ResolvedCJKBuildEntry,
+        styles: list[str],
+        kind: CJKStaticBaseSource,
+    ) -> CJKStaticBaseResolution:
+        """Make the static base complete by instantiating the styles it lacks."""
+        config = entry.build_config
+        missing = self._missing_static_styles(entry, styles)
+        if missing:
+            instantiate_cjk_static_from_variable(
+                config,
+                self.font_config,
+                executor=self.executor,
+                required_styles=missing,
+            )
+        return CJKStaticBaseResolution(
+            static_base_dir(config), config.naming.static_file_prefix, kind
+        )
+
+    def _variable_sources(
+        self, entry: ResolvedCJKBuildEntry
+    ) -> tuple[tuple[CJKStaticBaseSource, str, Callable[[], bool]], ...]:
+        """Where a variable base may come from, in order, each with a check."""
+        return (
+            ("local-variable", "local variable", partial(self._local, entry)),
+            (
+                "local-variable",
+                "variable archive",
+                partial(self._variable_archive, entry, remote=False),
+            ),
+            (
+                "remote-variable",
+                "variable archive",
+                partial(self._variable_archive, entry, remote=True),
+            ),
+        )
+
     def resolve_static_base(
         self, entry: ResolvedCJKBuildEntry, required_styles: list[str]
     ) -> CJKStaticBaseResolution:
@@ -122,17 +161,6 @@ class CJKBaseResolver:
         if self._local(entry, styles):
             return CJKStaticBaseResolution(directory, prefix, "local-static")
 
-        def instantiate(kind: CJKStaticBaseSource) -> CJKStaticBaseResolution:
-            missing = self._missing_static_styles(entry, styles)
-            if missing:
-                instantiate_cjk_static_from_variable(
-                    config,
-                    self.font_config,
-                    executor=self.executor,
-                    required_styles=missing,
-                )
-            return CJKStaticBaseResolution(directory, prefix, kind)
-
         if not entry.common_options.clean_cache:
             # Order: local static, remote static, local variable, remote variable.
             for remote in (False, True):
@@ -142,32 +170,17 @@ class CJKBaseResolver:
                     return CJKStaticBaseResolution(
                         directory, prefix, "remote-static" if remote else "local-static"
                     )
-            variable_steps: tuple[
-                tuple[CJKStaticBaseSource, str, Callable[[], bool]], ...
-            ] = (
-                ("local-variable", "local variable", lambda: self._local(entry)),
-                (
-                    "local-variable",
-                    "variable archive",
-                    lambda: self._variable_archive(entry, remote=False),
-                ),
-                (
-                    "remote-variable",
-                    "variable archive",
-                    lambda: self._variable_archive(entry, remote=True),
-                ),
-            )
-            for kind, label, available in variable_steps:
+            for kind, label, available in self._variable_sources(entry):
                 if not available():
                     continue
                 try:
-                    return instantiate(kind)
+                    return self._instantiate(entry, styles, kind)
                 except Exception as error:
                     failures.append(f"{label}: {error}")
                     logger.warning("Cannot instantiate CJK base (%s): %s", label, error)
         try:
             self._build_variable(entry)
-            return instantiate("source-rebuild")
+            return self._instantiate(entry, styles, "source-rebuild")
         except Exception as error:
             failures.append(f"source rebuild: {error}")
             raise CJKBaseUnavailable(

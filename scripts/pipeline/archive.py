@@ -13,9 +13,10 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from scripts.config.base import ResolvedConfig
+    from scripts.pipeline.outputs import Layout, Output
 
 
-def archive_outputs(cfg: ResolvedConfig, outputs: dict[str, list[Path]]) -> None:
+def archive_outputs(cfg: ResolvedConfig, wanted: list[Output], layout: Layout) -> None:
     """Zip each output directory that this build produced or validated."""
     started_at = log_task(TaskName.ARCHIVE, "Archive build outputs")
     archive_dir = join_path(OUT, "archive")
@@ -30,8 +31,8 @@ def archive_outputs(cfg: ResolvedConfig, outputs: dict[str, list[Path]]) -> None
     }
 
     groups: dict[Path, list[Path]] = {}
-    for files in outputs.values():
-        for path in files:
+    for output in wanted:
+        for path in output.files(layout[output.name]):
             groups.setdefault(path.parent, []).append(path)
 
     for directory, files in sorted(groups.items()):

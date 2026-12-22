@@ -9,6 +9,8 @@ from fontTools.ttLib.tables import ttProgram
 from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphCoordinates
 from ufo2ft.filters import BaseFilter
 
+from scripts.font_ops.hinting import has_ttfautohint_composite_bookkeeping
+
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterable, Mapping
 
@@ -105,8 +107,6 @@ def clear_glyph_program(glyph: Glyph) -> None:
 
 
 def _reject_non_identity_transform_on_composite_hinted_font(font: TTFont) -> None:
-    from scripts.font_ops.hinting import has_ttfautohint_composite_bookkeeping
-
     if has_ttfautohint_composite_bookkeeping(font):
         raise ValueError(
             "Cannot apply non-identity geometry transforms to a font with "

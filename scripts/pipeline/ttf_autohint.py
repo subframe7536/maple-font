@@ -10,14 +10,14 @@ from ttfautohint import ttfautohint
 
 from scripts.font_ops.fonttools import load_font
 from scripts.font_ops.hinting import get_ttfautohint_options
-from scripts.pipeline import ttf
 from scripts.pipeline.outputs import (
+    Output,
     base_inputs,
     require_files,
     require_unique,
-    static_files,
     target_styles,
 )
+from scripts.pipeline.ttf import Ttf
 from scripts.utils.files import atomic_output
 from scripts.utils.logging import (
     TaskName,
@@ -35,105 +35,89 @@ if TYPE_CHECKING:
     from scripts.config.base import ResolvedConfig
     from scripts.pipeline.outputs import Layout
 
-name = "ttf-autohint"
-extension = ".ttf"
-
-
-def dirname(cfg: ResolvedConfig) -> str:
-    return "TTF-AutoHint"
-
-
-def deps(cfg: ResolvedConfig) -> tuple[str, ...]:
-    return ("ttf",)
-
-
-def files(cfg: ResolvedConfig, directory: Path) -> list[Path]:
-    return static_files(directory, cfg.family_name_compact, cfg, extension)
-
-
-def key(cfg: ResolvedConfig) -> dict[str, Any]:
-    return {"ttfautohint_param": cfg.ttfautohint_param, "styles": target_styles(cfg)}
-
-
-def inputs(cfg: ResolvedConfig) -> list[Path]:
-    return base_inputs()
-
 
 @dataclass(frozen=True)
-class MonoAutohintJob:
+class HintJob:
     font_path: Path
     reference_path: Path
     output_path: Path
-    font_config: ResolvedConfig
+    cfg: ResolvedConfig
 
 
-def build_mono_autohint(
-    font_path: Path,
-    reference_path: Path,
-    output_path: Path,
-    font_config: ResolvedConfig,
-) -> Path:
-    logger.debug("Auto-hint font: %s", output_path.name)
+def hint_font(job: HintJob) -> Path:
+    """Hint one font against the Regular reference. Module-level for process pools."""
+    set_log_task("ttf-autohint")
+    logger.debug("Auto-hint font: %s", job.output_path.name)
 
-    font = load_font(font_path)
+    font = load_font(job.font_path)
     try:
         head = font.table("head")
         required_flags = (1 << 2) | (1 << 3)
         if (head.flags & required_flags) == required_flags:
-            in_source: dict[str, object] = {"in_file": str(font_path)}
+            source: dict[str, object] = {"in_file": str(job.font_path)}
         else:
             head.flags |= required_flags
             buffer = BytesIO()
             font.save(buffer)
-            in_source = {"in_buffer": buffer.getvalue()}
+            source = {"in_buffer": buffer.getvalue()}
     finally:
         font.close()
 
     options = {
-        **in_source,
-        "reference_file": str(reference_path),
+        **source,
+        "reference_file": str(job.reference_path),
         "windows_compatibility": True,
         # Base mono TTF default only (separate from final CJK autohint_static_font_job):
         # avoids referencing Windows blue zones absent from the fallback style's CVT.
         "fallback_scaling": True,
     }
-    options.update(get_ttfautohint_options(font_config.ttfautohint_param))
-    with atomic_output(output_path) as tmp_path:
-        ttfautohint(**options, out_file=str(tmp_path))
-    logger.info("Saved hinted font to %s", output_path)
-    return output_path
+    options.update(get_ttfautohint_options(job.cfg.ttfautohint_param))
+    with atomic_output(job.output_path) as temporary:
+        ttfautohint(**options, out_file=str(temporary))
+    logger.info("Saved hinted font to %s", job.output_path)
+    return job.output_path
 
 
-def build_mono_autohint_job(job: MonoAutohintJob) -> Path:
-    set_log_task("ttf-autohint")
-    return build_mono_autohint(
-        job.font_path,
-        job.reference_path,
-        job.output_path,
-        job.font_config,
-    )
+class TtfAutohint(Output):
+    name = "ttf-autohint"
 
+    def dirname(self) -> str:
+        return "TTF-AutoHint"
 
-def build(cfg: ResolvedConfig, layout: Layout, executor: Executor) -> None:
-    started_at = log_task(TaskName.TTF_AUTOHINT, "Hint static TTF")
-    font_paths = ttf.files(cfg, layout["ttf"])
-    require_files(font_paths, "TTF auto-hint input")
-    regular_name = f"{cfg.family_name_compact}-Regular.ttf"
-    reference_path = next(
-        (path for path in font_paths if path.name == regular_name),
-        font_paths[0].parent / regular_name,
-    )
-    require_files([reference_path], "TTF auto-hint reference")
-    jobs = [
-        MonoAutohintJob(
-            font_path=font_path,
-            reference_path=reference_path,
-            output_path=layout[name] / font_path.name,
-            font_config=cfg,
+    def deps(self) -> tuple[str, ...]:
+        return ("ttf",)
+
+    def files(self, directory: Path) -> list[Path]:
+        return self.static_files(directory, self.cfg.family_name_compact)
+
+    def key(self) -> dict[str, Any]:
+        return {
+            "ttfautohint_param": self.cfg.ttfautohint_param,
+            "styles": target_styles(self.cfg),
+        }
+
+    def inputs(self) -> list[Path]:
+        return base_inputs()
+
+    def build(self, layout: Layout, executor: Executor) -> None:
+        cfg = self.cfg
+        started_at = log_task(TaskName.TTF_AUTOHINT, "Hint static TTF")
+        fonts = Ttf(cfg).files(layout["ttf"])
+        require_files(fonts, "TTF auto-hint input")
+        reference = next(
+            (
+                font
+                for font in fonts
+                if font.name == f"{cfg.family_name_compact}-Regular.ttf"
+            ),
+            fonts[0].parent / f"{cfg.family_name_compact}-Regular.ttf",
         )
-        for font_path in font_paths
-    ]
-    require_unique([job.output_path for job in jobs], "TTF auto-hint")
-    layout[name].mkdir(parents=True, exist_ok=True)
-    outputs = run_process_jobs(cfg.pool_size, build_mono_autohint_job, jobs, executor)
-    log_task_complete(started_at, f"{len(outputs)} fonts")
+        require_files([reference], "TTF auto-hint reference")
+        jobs = [
+            HintJob(font, reference, layout[self.name] / font.name, cfg)
+            for font in fonts
+        ]
+        require_unique([job.output_path for job in jobs], "TTF auto-hint")
+        layout[self.name].mkdir(parents=True, exist_ok=True)
+        hinted = run_process_jobs(cfg.pool_size, hint_font, jobs, executor)
+        log_task_complete(started_at, f"{len(hinted)} fonts")

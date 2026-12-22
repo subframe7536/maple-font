@@ -21,6 +21,7 @@ from scripts.pipeline.nerd_font.source import (
     load_nerd_font_variable_source,
 )
 from scripts.pipeline.outputs import (
+    Output,
     require_files,
     require_unique,
     static_base,
@@ -42,32 +43,6 @@ if TYPE_CHECKING:
 
     from scripts.config.base import ResolvedConfig
     from scripts.pipeline.outputs import Layout
-
-name = "nf-variable"
-
-
-def dirname(cfg: ResolvedConfig) -> str:
-    return f"Variable-{cfg.get_nf_variant().directory_name}"
-
-
-def deps(cfg: ResolvedConfig) -> tuple[str, ...]:
-    # FontPatcher patches a static Regular and Italic, then merges them in.
-    if cfg.nerd_font.uses_font_patcher():
-        return ("variable", static_base(cfg))
-    return ("variable",)
-
-
-def files(cfg: ResolvedConfig, directory: Path) -> list[Path]:
-    prefix = f"{cfg.family_name_compact}-{cfg.get_nf_variant().symbol}"
-    return variable_files(directory, prefix)
-
-
-def key(cfg: ResolvedConfig) -> dict[str, Any]:
-    return {"nerd_font": cfg.nerd_font.to_dict(include_enable=False)}
-
-
-def inputs(cfg: ResolvedConfig) -> list[Path]:
-    return asset_inputs(cfg)
 
 
 @dataclass(frozen=True)
@@ -127,43 +102,72 @@ def build_nf_variable_job(job: NerdFontVariableBuildJob) -> Path:
     return job.output_path
 
 
-def build(cfg: ResolvedConfig, layout: Layout, executor: Executor) -> None:
-    started_at = log_task(TaskName.NERD_FONT, "Build variable Nerd Font outputs")
-    variable_paths = variable_files(layout["variable"], cfg.family_name_compact)
-    require_files(variable_paths, "variable Nerd Font input")
+class NerdFontVariable(Output):
+    """Variable Maple with Nerd Font glyphs merged into the variable fonts."""
 
-    # Regular and Italic FontPatcher sources, in the same order as the variable fonts.
-    static_sources: list[Path | None] = [None] * len(variable_paths)
-    if cfg.nerd_font.uses_font_patcher():
-        static_dir = layout[static_base(cfg)]
-        statics = static_files(static_dir, cfg.family_name_compact, cfg)
-        static_sources = [
-            next(path for path in statics if path.stem.endswith(f"-{style}"))
-            for style in ("Regular", "Italic")
-        ]
-        require_files([path for path in static_sources if path], "FontPatcher source")
+    name = "nf-variable"
 
-    symbol = cfg.get_nf_variant().symbol
-    jobs = []
-    for variable_path, static_source in zip(
-        variable_paths, static_sources, strict=True
-    ):
-        is_italic = variable_path.name.endswith("-Italic[wght].ttf")
-        suffix = "-Italic" if is_italic else ""
-        jobs.append(
-            NerdFontVariableBuildJob(
-                variable_path=variable_path,
-                static_source_path=static_source,
-                output_path=layout[name]
-                / f"{cfg.family_name_compact}-{symbol}{suffix}[wght].ttf",
-                is_italic=is_italic,
-                font_config=cfg,
-                layout=layout,
-            )
+    def dirname(self) -> str:
+        return f"Variable-{self.cfg.get_nf_variant().directory_name}"
+
+    def deps(self) -> tuple[str, ...]:
+        # FontPatcher patches a static Regular and Italic, then merges them in.
+        if self.cfg.nerd_font.uses_font_patcher():
+            return ("variable", static_base(self.cfg))
+        return ("variable",)
+
+    def files(self, directory: Path) -> list[Path]:
+        cfg = self.cfg
+        return variable_files(
+            directory, f"{cfg.family_name_compact}-{cfg.get_nf_variant().symbol}"
         )
-    require_unique([job.output_path for job in jobs], "variable Nerd Font")
 
-    ensure_font_patcher_available(cfg)
-    layout[name].mkdir(parents=True, exist_ok=True)
-    outputs = run_process_jobs(cfg.pool_size, build_nf_variable_job, jobs, executor)
-    log_task_complete(started_at, f"{len(outputs)} fonts")
+    def key(self) -> dict[str, Any]:
+        return {"nerd_font": self.cfg.nerd_font.to_dict(include_enable=False)}
+
+    def inputs(self) -> list[Path]:
+        return asset_inputs(self.cfg)
+
+    def build(self, layout: Layout, executor: Executor) -> None:
+        cfg = self.cfg
+        started_at = log_task(TaskName.NERD_FONT, "Build variable Nerd Font outputs")
+        variable_paths = variable_files(layout["variable"], cfg.family_name_compact)
+        require_files(variable_paths, "variable Nerd Font input")
+
+        # Regular and Italic FontPatcher sources, in the same order as the variable fonts.
+        static_sources: list[Path | None] = [None] * len(variable_paths)
+        if cfg.nerd_font.uses_font_patcher():
+            static_dir = layout[static_base(cfg)]
+            statics = static_files(static_dir, cfg.family_name_compact, cfg)
+            static_sources = [
+                next(path for path in statics if path.stem.endswith(f"-{style}"))
+                for style in ("Regular", "Italic")
+            ]
+            require_files(
+                [path for path in static_sources if path], "FontPatcher source"
+            )
+
+        symbol = cfg.get_nf_variant().symbol
+        jobs = []
+        for variable_path, static_source in zip(
+            variable_paths, static_sources, strict=True
+        ):
+            is_italic = variable_path.name.endswith("-Italic[wght].ttf")
+            suffix = "-Italic" if is_italic else ""
+            jobs.append(
+                NerdFontVariableBuildJob(
+                    variable_path=variable_path,
+                    static_source_path=static_source,
+                    output_path=layout[self.name]
+                    / f"{cfg.family_name_compact}-{symbol}{suffix}[wght].ttf",
+                    is_italic=is_italic,
+                    font_config=cfg,
+                    layout=layout,
+                )
+            )
+        require_unique([job.output_path for job in jobs], "variable Nerd Font")
+
+        ensure_font_patcher_available(cfg)
+        layout[self.name].mkdir(parents=True, exist_ok=True)
+        outputs = run_process_jobs(cfg.pool_size, build_nf_variable_job, jobs, executor)
+        log_task_complete(started_at, f"{len(outputs)} fonts")

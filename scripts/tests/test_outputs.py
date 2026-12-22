@@ -1,81 +1,89 @@
 import unittest
 from pathlib import Path
 
-from scripts.pipeline import cjk
-from scripts.pipeline.build import FONT_OUTPUTS, wanted_outputs
+from scripts.pipeline.cache import Cache
+from scripts.pipeline.selection import Outputs
 from scripts.tests.helpers import resolve
 
 
-def closure(cfg, names):
+def outputs_for(*args: str) -> Outputs:
+    cfg = resolve(*args)
+    return Outputs(cfg, Cache(resolve("--no-cache")))
+
+
+def wanted_names(outputs: Outputs) -> list[str]:
+    return [output.name for output in outputs.wanted()]
+
+
+def closure(outputs: Outputs, names: list[str]) -> set[str]:
     """Every output reachable from ``names`` through deps."""
-    outputs = {**FONT_OUTPUTS, **{o.name: o for o in cjk.outputs(cfg)}}
-    seen: list[str] = []
+    seen: set[str] = set()
     pending = list(names)
     while pending:
         name = pending.pop()
         if name not in seen:
-            seen.append(name)
-            pending.extend(outputs[name].deps(cfg))
+            seen.add(name)
+            pending.extend(outputs.get(name).deps())
     return seen
 
 
 class WantedOutputsTest(unittest.TestCase):
     def test_defaults(self) -> None:
-        self.assertEqual(wanted_outputs(resolve()), ["variable", "ttf", "otf"])
+        self.assertEqual(wanted_names(outputs_for()), ["variable", "ttf", "otf"])
 
     def test_debug_drops_otf_and_woff2(self) -> None:
-        cfg = resolve("--debug", "--format", "ttf,otf,woff2")
-        self.assertEqual(wanted_outputs(cfg), ["ttf"])
+        outputs = outputs_for("--debug", "--format", "ttf,otf,woff2")
+        self.assertEqual(wanted_names(outputs), ["ttf"])
 
     def test_nerd_font_choice_follows_variable_flag(self) -> None:
-        self.assertEqual(wanted_outputs(resolve("--nf", "--format", "ttf"))[-1], "nf")
-        cfg = resolve("--nf", "--nf-variable", "--cjk", "jp", "--cjk-variable")
-        self.assertIn("nf-variable", wanted_outputs(cfg))
+        self.assertEqual(wanted_names(outputs_for("--nf", "--format", "ttf"))[-1], "nf")
+        outputs = outputs_for("--nf", "--nf-variable", "--cjk", "jp", "--cjk-variable")
+        self.assertIn("nf-variable", wanted_names(outputs))
 
     def test_googlefonts_builds_only_base_formats(self) -> None:
-        cfg = resolve("--googlefonts")
-        self.assertEqual(wanted_outputs(cfg), ["variable", "ttf", "otf"])
+        self.assertEqual(
+            wanted_names(outputs_for("--googlefonts")), ["variable", "ttf", "otf"]
+        )
 
     def test_cjk_outputs_are_named_per_locale_and_profile(self) -> None:
-        cfg = resolve("--nf", "--cjk", "jp", "--cjk-both", "--format", "ttf")
-        names = [o.name for o in cjk.outputs(cfg)]
-        self.assertEqual(names, ["nf-jp-static", "jp-static"])
+        outputs = outputs_for("--nf", "--cjk", "jp", "--cjk-both", "--format", "ttf")
+        self.assertEqual(
+            wanted_names(outputs), ["ttf", "nf", "nf-jp-static", "jp-static"]
+        )
 
 
 class DependencyTest(unittest.TestCase):
     def test_derived_outputs_read_the_plain_ttf(self) -> None:
-        cfg = resolve("--format", "woff2,ttf-autohint", "--no-nf")
-        self.assertEqual(FONT_OUTPUTS["woff2"].deps(cfg), ("ttf",))
-        self.assertEqual(FONT_OUTPUTS["ttf-autohint"].deps(cfg), ("ttf",))
+        outputs = outputs_for("--format", "woff2,ttf-autohint", "--no-nf")
+        self.assertEqual(outputs.get("woff2").deps(), ("ttf",))
+        self.assertEqual(outputs.get("ttf-autohint").deps(), ("ttf",))
 
     def test_nerd_font_uses_hinted_ttf_only_when_hinting_is_on(self) -> None:
         self.assertEqual(
-            FONT_OUTPUTS["nf"].deps(resolve("--nf", "--hinted")), ("ttf-autohint",)
+            outputs_for("--nf", "--hinted").get("nf").deps(), ("ttf-autohint",)
         )
-        self.assertEqual(
-            FONT_OUTPUTS["nf"].deps(resolve("--nf", "--no-hinted")), ("ttf",)
-        )
+        self.assertEqual(outputs_for("--nf", "--no-hinted").get("nf").deps(), ("ttf",))
 
     def test_cjk_static_depends_on_nerd_font_or_the_static_base(self) -> None:
-        cfg = resolve("--nf", "--cjk", "jp", "--cjk-both", "--no-hinted")
-        nf_out, plain = cjk.outputs(cfg)
-        self.assertEqual(nf_out.deps(cfg), ("nf",))
-        self.assertEqual(plain.deps(cfg), ("ttf",))
-        self.assertEqual(set(closure(cfg, [plain.name])), {"jp-static", "ttf"})
+        outputs = outputs_for("--nf", "--cjk", "jp", "--cjk-both", "--no-hinted")
+        self.assertEqual(outputs.get("nf-jp-static").deps(), ("nf",))
+        self.assertEqual(outputs.get("jp-static").deps(), ("ttf",))
+        self.assertEqual(closure(outputs, ["jp-static"]), {"jp-static", "ttf"})
 
     def test_cjk_variable_depends_on_variable_nerd_font_when_enabled(self) -> None:
-        cfg = resolve("--nf", "--nf-variable", "--cjk", "jp", "--cjk-variable")
-        (out,) = cjk.outputs(cfg)
-        self.assertEqual(out.deps(cfg), ("nf-variable",))
-        self.assertIn("variable", closure(cfg, [out.name]))
+        outputs = outputs_for(
+            "--nf", "--nf-variable", "--cjk", "jp", "--cjk-variable", "--no-hinted"
+        )
+        self.assertEqual(outputs.get("nf-jp-variable").deps(), ("nf-variable",))
+        self.assertIn("variable", closure(outputs, ["nf-jp-variable"]))
 
 
 class FilesTest(unittest.TestCase):
     def test_file_names(self) -> None:
-        cfg = resolve("--format", "ttf,variable,woff2", "--least-styles", "--no-nf")
+        outputs = outputs_for("--format", "ttf,variable", "--least-styles", "--no-nf")
         root = Path("x")
         self.assertEqual(
-            [p.name for p in FONT_OUTPUTS["ttf"].files(cfg, root)],
+            [p.name for p in outputs.get("ttf").files(root)],
             [
                 "MapleMono-Regular.ttf",
                 "MapleMono-Bold.ttf",
@@ -84,37 +92,53 @@ class FilesTest(unittest.TestCase):
             ],
         )
         self.assertEqual(
-            [p.name for p in FONT_OUTPUTS["variable"].files(cfg, root)],
+            [p.name for p in outputs.get("variable").files(root)],
             ["MapleMono[wght].ttf", "MapleMono-Italic[wght].ttf"],
         )
         self.assertTrue(
-            all(p.suffix == ".woff2" for p in FONT_OUTPUTS["woff2"].files(cfg, root))
+            all(p.suffix == ".woff2" for p in outputs.get("woff2").files(root))
         )
 
     def test_nerd_font_and_cjk_names_carry_their_labels(self) -> None:
-        cfg = resolve("--nf", "--cjk", "jp", "--format", "ttf", "--debug")
+        outputs = outputs_for("--nf", "--cjk", "jp", "--format", "ttf", "--debug")
         self.assertEqual(
-            FONT_OUTPUTS["nf"].files(cfg, Path("x"))[0].name,
+            outputs.get("nf").files(Path("x"))[0].name,
             "MapleMonoDebug-NF-Regular.ttf",
         )
-        (out,) = cjk.outputs(cfg)
-        self.assertEqual(out.name, "nf-jp-static")
-        self.assertEqual(out.dirname(cfg), "NF-JP")
+        cjk = outputs.get("nf-jp-static")
+        self.assertEqual(cjk.dirname(), "NF-JP")
         self.assertEqual(
-            out.files(cfg, Path("x"))[0].name, "MapleMonoDebug-NF-JP-Regular.ttf"
+            cjk.files(Path("x"))[0].name, "MapleMonoDebug-NF-JP-Regular.ttf"
         )
 
     def test_keys_change_with_the_config_that_matters(self) -> None:
-        plain = resolve("--format", "ttf")
-        taller = resolve("--format", "ttf", "--line-height", "1.2")
-        self.assertNotEqual(
-            FONT_OUTPUTS["ttf"].key(plain), FONT_OUTPUTS["ttf"].key(taller)
-        )
+        plain = outputs_for("--format", "ttf")
+        taller = outputs_for("--format", "ttf", "--line-height", "1.2")
+        archived = outputs_for("--format", "ttf", "--archive")
+        self.assertNotEqual(plain.key(plain.get("ttf")), taller.key(taller.get("ttf")))
         # Archiving does not change any font.
-        self.assertEqual(
-            FONT_OUTPUTS["ttf"].key(plain),
-            FONT_OUTPUTS["ttf"].key(resolve("--format", "ttf", "--archive")),
+        self.assertEqual(plain.key(plain.get("ttf")), archived.key(archived.get("ttf")))
+
+    def test_a_key_includes_what_the_output_is_made_from(self) -> None:
+        plain = outputs_for("--format", "woff2", "--no-nf")
+        taller = outputs_for("--format", "woff2", "--no-nf", "--line-height", "1.2")
+        self.assertNotEqual(
+            plain.key(plain.get("woff2")), taller.key(taller.get("woff2"))
         )
+
+
+class StaleOrderTest(unittest.TestCase):
+    def test_compiled_fonts_come_first_and_are_built_together(self) -> None:
+        outputs = outputs_for("--format", "ttf-autohint,otf", "--no-nf")
+        self.assertEqual(
+            [o.name for o in outputs.stale()], ["ttf", "otf", "ttf-autohint"]
+        )
+
+    def test_unrequested_upstream_outputs_are_private(self) -> None:
+        outputs = outputs_for("--format", "woff2", "--no-nf")
+        layout = outputs.layout(outputs.stale())
+        self.assertEqual(layout["woff2"], Path("fonts/Woff2"))
+        self.assertEqual(layout["ttf"], Path("fonts/temp/internal/TTF"))
 
 
 if __name__ == "__main__":

@@ -14,6 +14,18 @@ from scripts.cjk.config.models import (
     CJKTransformConfig,
     CJKUnicodeConfig,
 )
+from scripts.cjk.config.parsing import (
+    parse_master_locations,
+    parse_range,
+    validate_ranges,
+)
+from scripts.cjk.config.paths import (
+    naming_config_from_locale,
+    output_config_from_locale,
+    resolve_config_path,
+    temp_dir_from_locale,
+    validate_locale_name,
+)
 from scripts.cjk.config.validation import finite_number, integer, require_object
 from scripts.utils.downloads import validate_archive_path
 
@@ -70,9 +82,6 @@ def validate_transform(
 def _source_config_from_data(
     source_data: dict[str, Any], config_base_dir: Path
 ) -> CJKSourceConfig:
-    from scripts.cjk.masters import parse_master_locations
-    from scripts.cjk.paths import resolve_config_path
-
     source_path = source_data.get("path")
     if not isinstance(source_path, str) or not source_path:
         raise ValueError("source.path is required")
@@ -143,8 +152,6 @@ def _download_config_from_data(
 
 
 def _unicode_config_from_data(unicode_data: dict[str, Any]) -> CJKUnicodeConfig:
-    from scripts.cjk.masters import parse_range, validate_ranges
-
     allowed_unicode_keys = {
         "ranges",
         "filter_encoding",
@@ -218,8 +225,6 @@ def _narrowed_glyph_width_config_from_data(
     *,
     max_width: int,
 ) -> tuple[CJKNarrowedGlyphWidthRule, ...]:
-    from scripts.cjk.masters import parse_range, validate_ranges
-
     if not isinstance(raw_rules, list):
         raise ValueError("narrowed_glyph_width_config must be a list")
 
@@ -247,13 +252,6 @@ def config_from_data(
     data: dict[str, Any], base_dir: str | Path = "."
 ) -> CJKBuildConfig:
     """Load a CJK build config from a parsed JSON object."""
-    from scripts.cjk.paths import (
-        naming_config_from_locale,
-        output_config_from_locale,
-        temp_dir_from_locale,
-        validate_locale_name,
-    )
-
     data = require_object(data, "CJK config")
     config_base_dir = Path(base_dir)
     allowed_keys = {

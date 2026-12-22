@@ -2,13 +2,11 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import dataclass
-from io import StringIO
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, cast
 
-from fontTools.feaLib import ast as fea_ast
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
-from fontTools.feaLib.parser import Parser
+from fontTools.ttLib.tables import otTables as ot
 
 from scripts.cjk.resolver import CJKBaseResolver
 from scripts.feature.apply import apply_binary_features
@@ -25,6 +23,8 @@ from scripts.font_ops.variable import (
     merge_vf,
     recalculate_font_metrics,
 )
+from scripts.pipeline.cjk.feature_filter import CNFeatureFilter
+from scripts.pipeline.cjk.output import CJKOutput
 from scripts.pipeline.cjk.postprocess import (
     apply_cjk_meta_table,
     build_cjk_family_name,
@@ -43,7 +43,6 @@ if TYPE_CHECKING:
     from concurrent.futures import Executor
 
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
-    from scripts.pipeline.cjk import CJKOutput
     from scripts.pipeline.outputs import Layout
 
 
@@ -78,8 +77,6 @@ def _merge_gsub_table(target_font: TTFont, source_font: TTFont) -> None:
     if "GSUB" not in target_font:
         target_font["GSUB"] = deepcopy(source_font["GSUB"])
         return
-
-    from fontTools.ttLib.tables import otTables as ot
 
     ot_tables = cast("_GSUBOTTables", ot)
     dst_gsub = target_font["GSUB"].table
@@ -177,116 +174,6 @@ def _merge_gsub_table(target_font: TTFont, source_font: TTFont) -> None:
                     sub.FeatureIndex = indices[sub.FeatureIndex]
 
 
-def _filter_cn_fea_for_glyphs(
-    fea_source: str,
-    glyph_set: set[str],
-    *,
-    disabled_tags: set[str] | None = None,
-) -> str:
-    """Keep only CN-only substitution statements whose glyphs exist in the font."""
-    parsed = Parser(StringIO(fea_source)).parse()
-    disabled = disabled_tags or set()
-
-    def filter_statements(statements: list[Any]) -> list[Any]:
-        kept: list[Any] = []
-        for stmt in statements:
-            if isinstance(stmt, fea_ast.SingleSubstStatement):
-                if all(
-                    g in glyph_set
-                    for expr in (*stmt.glyphs, *stmt.replacements)
-                    for g in expr.glyphSet()
-                ):
-                    kept.append(stmt)
-            elif isinstance(stmt, fea_ast.LigatureSubstStatement):
-                if stmt.replacement in glyph_set and all(
-                    g in glyph_set for group in stmt.glyphs for g in group.glyphSet()
-                ):
-                    kept.append(stmt)
-            elif isinstance(stmt, fea_ast.GlyphClassDefinition):
-                stmt.glyphs.glyphs = [
-                    g
-                    for g in stmt.glyphs.glyphs
-                    if not isinstance(g, str) or g in glyph_set
-                ]
-                if stmt.glyphs.glyphs:
-                    kept.append(stmt)
-            elif isinstance(stmt, fea_ast.FeatureBlock) and stmt.name in disabled:
-                # Drop the disabled feature block while preserving any nested
-                # lookup/class definitions that other features may reference.
-                hoisted = [
-                    child
-                    for child in stmt.statements
-                    if isinstance(
-                        child, (fea_ast.GlyphClassDefinition, fea_ast.LookupBlock)
-                    )
-                ]
-                kept.extend(filter_statements(hoisted))
-            elif isinstance(stmt, (fea_ast.LookupBlock, fea_ast.FeatureBlock)):
-                stmt.statements = filter_statements(stmt.statements)
-                has_rules = any(
-                    not isinstance(
-                        s,
-                        (
-                            fea_ast.Comment,
-                            fea_ast.LanguageStatement,
-                            fea_ast.NestedBlock,
-                        ),
-                    )
-                    for s in stmt.statements
-                )
-                if has_rules:
-                    kept.append(stmt)
-            else:
-                kept.append(stmt)
-        return kept
-
-    parsed.statements = filter_statements(parsed.statements)
-    # Remove lookup references pointing to filtered-out lookups.
-    defined_lookups: set[str] = set()
-
-    def collect_lookups(statements: list[Any]) -> None:
-        for s in statements:
-            if isinstance(s, fea_ast.LookupBlock):
-                defined_lookups.add(s.name)
-                collect_lookups(s.statements)
-            elif isinstance(s, fea_ast.FeatureBlock):
-                collect_lookups(s.statements)
-
-    collect_lookups(parsed.statements)
-
-    def prune_refs(statements: list[Any]) -> list[Any]:
-        kept: list[Any] = []
-        for stmt in statements:
-            if isinstance(stmt, fea_ast.LookupReferenceStatement):
-                if stmt.lookup.name in defined_lookups:
-                    kept.append(stmt)
-            elif isinstance(stmt, (fea_ast.LookupBlock, fea_ast.FeatureBlock)):
-                stmt.statements = prune_refs(stmt.statements)
-                kept.append(stmt)
-            else:
-                kept.append(stmt)
-        return kept
-
-    parsed.statements = [
-        stmt
-        for stmt in prune_refs(parsed.statements)
-        if not isinstance(stmt, fea_ast.FeatureBlock)
-        or any(
-            isinstance(
-                rule,
-                (
-                    fea_ast.SingleSubstStatement,
-                    fea_ast.LigatureSubstStatement,
-                    fea_ast.LookupBlock,
-                    fea_ast.LookupReferenceStatement,
-                ),
-            )
-            for rule in stmt.statements
-        )
-    ]
-    return parsed.asFea()
-
-
 def _freeze_variable_cjk_features(
     merged_font: TTFont,
     cn_gsub_font: TTFont,
@@ -373,10 +260,8 @@ def _apply_cjk_variable_features(
     if preset_freeze is not None and preset_freeze in cjk_tags:
         freeze_tags.add(preset_freeze)
         disabled_tags.discard(preset_freeze)
-    fea_source = _filter_cn_fea_for_glyphs(
-        generate_fea_string_cn_only(),
-        glyph_set,
-        disabled_tags=disabled_tags,
+    fea_source = CNFeatureFilter(glyph_set, disabled_tags)(
+        generate_fea_string_cn_only()
     )
     if fea_source.strip():
         cn_feat_font = TTFont(recalcTimestamp=False)
@@ -605,12 +490,37 @@ def _update_cjk_variable_names(
     return postscript_prefix
 
 
-def build(
-    cfg: ResolvedConfig, layout: Layout, executor: Executor, outs: list[CJKOutput]
-) -> int:
-    """Merge one locale's variable CJK base into each profile in ``outs``."""
-    bases = CJKBaseResolver(cfg, executor).resolve_variable_base(outs[0].entry)
-    jobs = [job for out in outs for job in _profile_jobs(cfg, layout, out, bases)]
-    return len(
-        run_process_jobs(cfg.pool_size, _merge_cjk_variable_font_job, jobs, executor)
-    )
+class CJKVariable(CJKOutput):
+    mode = "variable"
+
+    def dirname(self) -> str:
+        return f"Variable-{self.locale}"
+
+    def deps(self) -> tuple[str, ...]:
+        cfg = self.cfg
+        if self.nf and cfg.nerd_font.variable:
+            return ("nf-variable",)
+        if self.nf and cfg.nerd_font.uses_font_patcher():
+            return ("variable", "nf")
+        return ("variable",)
+
+    def files(self, directory: Path) -> list[Path]:
+        return variable_files(directory, self.prefix())
+
+    @classmethod
+    def merge_locale(
+        cls,
+        cfg: ResolvedConfig,
+        layout: Layout,
+        executor: Executor,
+        outputs: list[CJKOutput],
+    ) -> int:
+        bases = CJKBaseResolver(cfg, executor).resolve_variable_base(outputs[0].entry)
+        jobs = [
+            job for out in outputs for job in _profile_jobs(cfg, layout, out, bases)
+        ]
+        return len(
+            run_process_jobs(
+                cfg.pool_size, _merge_cjk_variable_font_job, jobs, executor
+            )
+        )

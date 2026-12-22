@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from scripts.cjk.config import CJKNamingConfig, CJKOutputConfig
+from scripts.cjk.config.models import CJKNamingConfig, CJKOutputConfig
 
 LOCALE_NAME_PATTERN = re.compile(r"^[A-Za-z0-9]+$")
 

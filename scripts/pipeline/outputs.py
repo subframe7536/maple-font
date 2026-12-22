@@ -8,14 +8,17 @@ should rebuild it. ``build.py`` does the rest.
 from __future__ import annotations
 
 import plistlib
+from abc import ABC, abstractmethod
 from functools import cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any
 
 from scripts.config.normalize import normalize_feature_freeze
 from scripts.font_ops.designspace import read_default_source_vertical_metric
 
 if TYPE_CHECKING:
+    from concurrent.futures import Executor
+
     from scripts.config.base import ResolvedConfig
 
 SRC = Path("sources")
@@ -47,31 +50,63 @@ DEFAULT_STYLES: tuple[str, ...] = (
 Layout = dict[str, Path]
 
 
-class Output(Protocol):
-    """What ``build.py`` needs to know about one kind of output."""
+class Output(ABC):
+    """One kind of output: a directory of font files that the build can produce.
+
+    An output says where it lives, what it is made from, which files it owns and
+    what should rebuild it. ``build.py`` decides when to build it.
+    """
+
+    name: str
+    # Files in the directory that match this and are not owned are removed.
+    prune_pattern = "*"
+    # Outputs that must exist before anything else is built.
+    builds_first = False
+
+    def __init__(self, cfg: ResolvedConfig) -> None:
+        self.cfg = cfg
+
+    @abstractmethod
+    def dirname(self) -> str:
+        """Directory name below ``fonts/``."""
+
+    @abstractmethod
+    def files(self, directory: Path) -> list[Path]:
+        """Every file this output owns inside ``directory``."""
+
+    @abstractmethod
+    def key(self) -> dict[str, Any]:
+        """Config that changes this output. What it is made from is added by the caller."""
+
+    @abstractmethod
+    def build(self, layout: Layout, executor: Executor) -> None:
+        """Write the files, reading what this output is made from through ``layout``."""
+
+    def deps(self) -> tuple[str, ...]:
+        """Names of the outputs this one is made from."""
+        return ()
+
+    def inputs(self) -> list[Path]:
+        """Files and directories whose modification time can make this output stale."""
+        return []
 
     @property
-    def name(self) -> str: ...
+    def group(self) -> type[Output]:
+        """Outputs of the same group are built by one call to ``build_all``."""
+        return type(self)
 
-    def dirname(self, cfg: ResolvedConfig) -> str:
-        """Directory name below ``fonts/``."""
-        ...
+    @classmethod
+    def build_all(
+        cls, outputs: list[Output], layout: Layout, executor: Executor
+    ) -> None:
+        """Build several outputs of this group. Override when they share work."""
+        for output in outputs:
+            output.build(layout, executor)
 
-    def deps(self, cfg: ResolvedConfig) -> tuple[str, ...]:
-        """Names of the outputs this one is made from."""
-        ...
-
-    def files(self, cfg: ResolvedConfig, directory: Path) -> list[Path]:
-        """Every file this output owns inside ``directory``."""
-        ...
-
-    def key(self, cfg: ResolvedConfig) -> dict[str, Any]:
-        """Config that changes this output. Dependencies are added by the caller."""
-        ...
-
-    def inputs(self, cfg: ResolvedConfig) -> list[Path]:
-        """Files and directories whose modification time can make this output stale."""
-        ...
+    def static_files(
+        self, directory: Path, prefix: str, extension: str = ".ttf"
+    ) -> list[Path]:
+        return static_files(directory, prefix, self.cfg, extension)
 
 
 def target_styles(cfg: ResolvedConfig) -> list[str] | None:

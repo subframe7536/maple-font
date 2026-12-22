@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, cast
 from fontTools.fontBuilder import buildCmapSubTable
 
 from scripts.font_ops.fonttools import TTFont, load_font, remove_overlaps
+from scripts.font_ops.transform.cjk import decompose_glyf_composite
 from scripts.font_ops.transform.glyph import clear_glyph_program
 from scripts.utils.logging import logger
 
@@ -101,8 +102,6 @@ def check_component_references(
             conflicting.append(name)
 
     if decompose and conflicting:
-        from scripts.font_ops.transform.cjk import decompose_glyf_composite
-
         extra_glyf = extra["glyf"]
         for name in conflicting:
             decomposed = decompose_glyf_composite(extra_glyf, name)
