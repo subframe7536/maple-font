@@ -191,8 +191,9 @@ def prepare_fontmake_sources(
         (source_dir / "MapleMono-Italic.designspace", "italic"),
     )
 
-    shutil.rmtree(temp_path, ignore_errors=True)
-    temp_path.mkdir(parents=True)
+    prepared_dir = temp_path / "prepared"
+    shutil.rmtree(prepared_dir, ignore_errors=True)
+    temp_path.mkdir(parents=True, exist_ok=True)
     target_width = (
         font_config.get_target_width() if font_config.get_width_name() else None
     )
@@ -222,7 +223,7 @@ def prepare_fontmake_sources(
         else:
             prepared_sources = tuple(executor.map(build_fontmake_source_job, jobs))
     except Exception:
-        shutil.rmtree(temp_path, ignore_errors=True)
+        shutil.rmtree(prepared_dir, ignore_errors=True)
         raise
 
     context = FontmakeBuildContext(
@@ -461,12 +462,14 @@ def compile_fontmake_formats(
         )
         env = os.environ.copy()
         env.update(dict.fromkeys(("TMPDIR", "TEMP", "TMP"), tmp))
-        env["PYTHONPATH"] = os.pathsep.join(
-            [str(Path(__file__).resolve().parents[2]), env.get("PYTHONPATH", "")]
-        )
-        env["PATH"] = os.pathsep.join(
-            [str(Path(sys.executable).parent), env.get("PATH", "")]
-        )
+        pythonpath = [str(Path(__file__).resolve().parents[2])]
+        if existing_pythonpath := env.get("PYTHONPATH"):
+            pythonpath.append(existing_pythonpath)
+        env["PYTHONPATH"] = os.pathsep.join(pythonpath)
+        path_entries = [str(Path(sys.executable).parent)]
+        if existing_path := env.get("PATH"):
+            path_entries.append(existing_path)
+        env["PATH"] = os.pathsep.join(path_entries)
         env["PYTHONUTF8"] = "1"
         # More slots than available outputs cannot increase parallelism.
         output_count = len(documents) * variable + len(static_names) * sum(
@@ -525,6 +528,20 @@ def raw_products(cfg: ResolvedConfig, names: Sequence[str]) -> dict[str, list[Pa
     }
 
 
+def _compile_key(cfg: ResolvedConfig, fmt: str) -> str:
+    payload: dict[str, Any] = {
+        "config": {
+            name: value
+            for name, value in base_key(cfg).items()
+            if name not in _POSTPROCESS_ONLY
+        },
+        "format": fmt,
+    }
+    if fmt != "variable":
+        payload["styles"] = target_styles(cfg)
+    return hash_json(payload)
+
+
 def compile_fonts(
     cfg: ResolvedConfig, stale: Sequence[Output], executor: Executor
 ) -> None:
@@ -540,35 +557,32 @@ def compile_fonts(
         TaskName.GFTOOLS, "Build %s", ", ".join(font.dirname() for font in fonts)
     )
     products = raw_products(cfg, names)
-    key = hash_json(
-        {
-            "config": {
-                name: value
-                for name, value in base_key(cfg).items()
-                if name not in _POSTPROCESS_ONLY
-            },
-            "formats": sorted(names),
-            "styles": target_styles(cfg),
-        }
-    )
     cache = CompileCache(cfg)
-    if cache.restore(key, products, base_inputs()):
-        logger.info("Reuse compiled gftools outputs: %s", ", ".join(names))
-    else:
+    keys = {name: _compile_key(cfg, name) for name in names}
+    reused: list[str] = []
+    missing_formats: list[str] = []
+    for name in names:
+        if cache.restore(keys[name], {name: products[name]}, base_inputs()):
+            reused.append(name)
+        else:
+            missing_formats.append(name)
+    if reused:
+        logger.info("Reuse compiled gftools outputs: %s", ", ".join(reused))
+    if missing_formats:
         prepared = prepare_fontmake_sources(cfg, executor)
         compile_fontmake_formats(
             prepared,
-            names,
+            missing_formats,
             target_styles=target_styles(cfg),
             worker_budget=cfg.pool_size,
         )
-        for fmt, paths in products.items():
-            missing = [path for path in paths if not path.is_file()]
+        for fmt in missing_formats:
+            missing = [path for path in products[fmt] if not path.is_file()]
             if missing:
                 raise FileNotFoundError(
                     f"gftools {fmt} did not produce: {', '.join(map(str, missing))}"
                 )
-        cache.save(key, products)
+            cache.save(keys[fmt], {fmt: products[fmt]})
     log_task_complete(
         started_at, ", ".join(f"{f.dirname()}: {len(products[f.name])}" for f in fonts)
     )

@@ -31,7 +31,10 @@ from scripts.pipeline.cjk.postprocess import (
     build_cjk_postscript_prefix,
     resolve_cjk_meta_params,
 )
-from scripts.pipeline.nerd_font.source import load_nerd_font_variable_source
+from scripts.pipeline.nerd_font.source import (
+    asset_inputs,
+    load_nerd_font_variable_source,
+)
 from scripts.pipeline.outputs import OUT, feature_file, glyph_aliases, variable_files
 from scripts.utils.logging import (
     logger,
@@ -506,6 +509,12 @@ class CJKVariable(CJKOutput):
 
     def files(self, directory: Path) -> list[Path]:
         return variable_files(directory, self.prefix())
+
+    def inputs(self) -> list[Path]:
+        paths = super().inputs()
+        if self.nf and not self.cfg.nerd_font.variable:
+            paths = [*paths, *asset_inputs(self.cfg)]
+        return paths
 
     @classmethod
     def merge_locale(

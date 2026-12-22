@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from os import getpid
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -95,12 +96,22 @@ class CompileCache:
     def save(self, key: str, products: Mapping[str, list[Path]]) -> None:
         if not self.saving:
             return
-        staging = COMPILE_CACHE / f".{key}.tmp"
+        staging = COMPILE_CACHE / f".{key}.{getpid()}.tmp"
         shutil.rmtree(staging, ignore_errors=True)
         for fmt, paths in products.items():
             (staging / fmt).mkdir(parents=True, exist_ok=True)
             for path in paths:
                 shutil.copy2(path, staging / fmt / path.name)
         target = COMPILE_CACHE / key
-        shutil.rmtree(target, ignore_errors=True)
-        staging.replace(target)
+        backup = COMPILE_CACHE / f".{key}.{getpid()}.old"
+        shutil.rmtree(backup, ignore_errors=True)
+        if target.exists():
+            target.replace(backup)
+        try:
+            staging.replace(target)
+        except BaseException:
+            if backup.exists() and not target.exists():
+                backup.replace(target)
+            raise
+        finally:
+            shutil.rmtree(backup, ignore_errors=True)

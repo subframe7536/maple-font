@@ -63,7 +63,11 @@ class Outputs:
             ]
         }
         self._keys: dict[str, str] = {}
+        self._inputs: dict[str, list[Path]] = {}
         self._up_to_date: dict[str, bool] = {}
+        self._wanted_names: frozenset[str] = frozenset(
+            output.name for output in self.wanted()
+        )
 
     def get(self, name: str) -> Output:
         return self._by_name[name]
@@ -100,22 +104,28 @@ class Outputs:
     def public_files(self, output: Output) -> list[Path]:
         return output.files(OUT / output.dirname())
 
+    def _all_inputs(self, output: Output) -> list[Path]:
+        """Files whose modification time can invalidate ``output``, including upstream inputs."""
+        if output.name not in self._inputs:
+            paths = list(output.inputs())
+            for dep in output.deps():
+                paths.extend(self._all_inputs(self.get(dep)))
+            self._inputs[output.name] = list(dict.fromkeys(paths))
+        return self._inputs[output.name]
+
     def is_up_to_date(self, output: Output) -> bool:
         """True when the finished files in ``fonts/`` can be used as they are."""
         if output.name not in self._up_to_date:
             deps = [self.get(dep) for dep in output.deps()]
-            inputs = [
-                *output.inputs(),
-                *(f for dep in deps for f in self.public_files(dep)),
-            ]
-            current = self.cache.valid(
+            inputs = list(self._all_inputs(output))
+            for dep in deps:
+                if self.is_up_to_date(dep):
+                    inputs.extend(self.public_files(dep))
+                elif dep.name in self._wanted_names:
+                    self._up_to_date[output.name] = False
+                    return False
+            self._up_to_date[output.name] = self.cache.valid(
                 output.name, self.key(output), self.public_files(output), inputs
-            )
-            # A finished upstream output that is itself stale makes this one stale.
-            self._up_to_date[output.name] = current and all(
-                self.is_up_to_date(dep)
-                for dep in deps
-                if all(f.is_file() for f in self.public_files(dep))
             )
         return self._up_to_date[output.name]
 
