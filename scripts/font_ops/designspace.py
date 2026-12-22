@@ -27,7 +27,6 @@ class PreparedDesignspaceSource:
     source_path: Path
     style: SourceStyle
     designspace: DesignSpaceDocument
-    vertical_metric: tuple[int, int]
 
 
 def _resolve_default_source_vertical_metric(
@@ -184,39 +183,39 @@ def _set_designspace_family(designspace: DesignSpaceDocument, family_name: str) 
             instance.filename = f"instance_ufos/{base}.ufo"
 
 
-def read_canonical_designspace_vertical_metric(
+def matches_canonical_designspace(
     source_path: str | Path,
     expected_fea_text: str,
     weight_mapping: dict[str, int] | None = None,
     family_name: str | None = None,
-) -> tuple[int, int] | None:
-    """Return vertical metrics if committed Designspace/UFOs match unchanged inputs."""
+) -> bool:
+    """Check whether the committed Designspace and UFOs can be used directly."""
     path = Path(source_path)
     if not path.is_file():
-        return None
+        return False
     designspace = DesignSpaceDocument.fromfile(path)
     if family_name is not None and any(
         entry.familyName != family_name
         for entry in (*designspace.sources, *designspace.instances)
     ):
-        return None
+        return False
     if not designspace.sources:
-        return None
+        return False
     for source in designspace.sources:
         ufo_path = Path(source.path) if source.path is not None else None
         if ufo_path is None or not ufo_path.is_dir():
-            return None
+            return False
         fea_file = ufo_path / "features.fea"
         if not fea_file.is_file():
-            return None
+            return False
         if fea_file.read_text(encoding="utf-8") != expected_fea_text:
-            return None
+            return False
     weight_axis = next(
         (axis for axis in designspace.axes if axis.tag == "wght"),
         None,
     )
     if not isinstance(weight_axis, AxisDescriptor) or weight_axis.name is None:
-        return None
+        return False
     if weight_mapping:
         before = (
             list(weight_axis.map),
@@ -232,18 +231,8 @@ def read_canonical_designspace_vertical_metric(
             weight_axis.default,
         )
         if before != after:
-            return None
-    default_source = designspace.findDefault()
-    if default_source is None or default_source.path is None:
-        return None
-    default_font = UFOFont.open(Path(default_source.path), validate=False)
-    try:
-        default_source.font = default_font
-        return _resolve_default_source_vertical_metric(default_source)
-    finally:
-        with suppress(Exception):
-            default_font.close()
-        default_source.font = None
+            return False
+    return designspace.findDefault() is not None
 
 
 def read_default_source_vertical_metric(
@@ -318,9 +307,10 @@ def prepare_designspace_source(
                 f"{path}"
             )
 
-        vertical_metric = _resolve_default_source_vertical_metric(default_source)
         target_vertical_metric = (
-            calculate_line_height_metrics(line_height, vertical_metric)
+            calculate_line_height_metrics(
+                line_height, _resolve_default_source_vertical_metric(default_source)
+            )
             if line_height != 1
             else None
         )
@@ -336,7 +326,6 @@ def prepare_designspace_source(
             source_path=path,
             style=style,
             designspace=designspace,
-            vertical_metric=vertical_metric,
         )
     except BaseException:
         for font in opened_fonts:
@@ -406,8 +395,8 @@ __all__ = [
     "PreparedDesignspaceSource",
     "SourceStyle",
     "_apply_designspace_weight_mapping",
+    "matches_canonical_designspace",
     "materialize_prepared_source",
     "prepare_designspace_source",
-    "read_canonical_designspace_vertical_metric",
     "read_default_source_vertical_metric",
 ]

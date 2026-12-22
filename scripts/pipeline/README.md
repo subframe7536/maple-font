@@ -14,6 +14,7 @@ def run_build(cfg):
     stale = outputs.stale()               # what is missing or out of date, plus what it needs
     layout = outputs.layout(stale)        # where each of them lives in this run
 
+    invalidate_overwritten_outputs(cache, stale, wanted)
     try:
         build_outputs(cfg, stale, layout)
     finally:
@@ -50,23 +51,26 @@ An output type is a subclass of `Output` ([`outputs.py`](outputs.py)). It says w
 
 Outputs of the same `group` are built by one call to `build_all`; only the CJK outputs use it, to share one CJK base per locale.
 
-All output types live in [`format/`](format/), one module each.
+[`format/`](format/) groups outputs by the inputs and processing they share.
 
 | Output                                   | Class and module                                                       | Made from                                         |
 | ---------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------- |
-| `variable`                               | `Variable` in [`format/variable.py`](format/variable.py)               | committed sources                                 |
-| `ttf`                                    | `Ttf` in [`format/ttf.py`](format/ttf.py)                              | committed sources                                 |
-| `otf`                                    | `Otf` in [`format/otf.py`](format/otf.py)                              | committed sources                                 |
-| `ttf-autohint`                           | `TtfAutohint` in [`format/ttf_autohint.py`](format/ttf_autohint.py)    | `ttf`                                             |
-| `woff2`                                  | `Woff2` in [`format/woff2.py`](format/woff2.py)                        | `ttf`                                             |
+| `variable`                               | `Variable` in [`format/compiled.py`](format/compiled.py)               | committed sources                                 |
+| `ttf`                                    | `Ttf` in [`format/compiled.py`](format/compiled.py)                              | committed sources                                 |
+| `otf`                                    | `Otf` in [`format/compiled.py`](format/compiled.py)                              | committed sources                                 |
+| `ttf-autohint`                           | `TtfAutohint` in [`format/derived.py`](format/derived.py)    | `ttf`                                             |
+| `woff2`                                  | `Woff2` in [`format/derived.py`](format/derived.py)                        | `ttf`                                             |
 | `nf`                                     | `NerdFont` in [`format/nerd_font/static.py`](format/nerd_font/static.py) | `ttf-autohint` or `ttf` (hinting on or off)      |
 | `nf-variable`                            | `NerdFontVariable` in [`format/nerd_font/variable.py`](format/nerd_font/variable.py) | `variable` (and the static base with FontPatcher) |
-| `<locale>-static`, `nf-<locale>-static`  | `CJKStatic` in [`format/cjk_static.py`](format/cjk_static.py)          | the Nerd Font or plain static Maple, plus a CJK base |
-| `<locale>-variable`, `nf-<locale>-variable` | `CJKVariable` in [`format/cjk_variable.py`](format/cjk_variable.py) | variable Maple (plain or Nerd Font), plus a CJK base |
+| `<locale>-static`, `nf-<locale>-static`  | `CJKStatic` in [`format/cjk/static.py`](format/cjk/static.py)          | the Nerd Font or plain static Maple, plus a CJK base |
+| `<locale>-variable`, `nf-<locale>-variable` | `CJKVariable` in [`format/cjk/variable.py`](format/cjk/variable.py) | variable Maple (plain or Nerd Font), plus a CJK base |
 
-Code that is not an output stays outside `format/`:
+## Build stages
 
-- Variable, TTF and OTF are compiled by one gftools run before any output is built. `compile_fonts` ([`compile.py`](compile.py)) does it for every stale output with `compiled = True`; each of those outputs then names and tidies its own raw fonts with the helpers in [`postprocess.py`](postprocess.py).
+- [`command.py`](command.py) handles the CLI and reports build settings and results. [`main.py`](main.py) owns the build sequence and temporary directories.
+- [`compile.py`](compile.py) restores cached formats and prepares the two Designspaces for any remaining formats. [`builder.py`](builder.py) stages them, runs gftools once and collects the raw files. It preserves the builder's named instances and adjusts `fvar` weights only when they differ from Designspace user coordinates.
+- `task.py designspace` sets style links, italic angles and caret slopes in the sources. [`format/compiled.py`](format/compiled.py) applies the configured family and instance names, weight classes, version, language metadata and CFF fixes. `--googlefonts` copies the collected fonts directly. [`format/derived.py`](format/derived.py) consumes unhinted TTFs.
+- [`finish.py`](finish.py) runs optional archiving and FontBakery checks.
 - [`format/nerd_font/source.py`](format/nerd_font/source.py) gets the Nerd Font glyphs from a prebuilt base or FontPatcher.
 - `CJKStatic` and `CJKVariable` are `CJKOutput`s ([`format/cjk/output.py`](format/cjk/output.py)). `CJKOutput.build_all` merges the outputs of one locale together so they share one CJK base. [`format/cjk/postprocess.py`](format/cjk/postprocess.py) and [`format/cjk/feature_filter.py`](format/cjk/feature_filter.py) support the merge.
 - [`selection.py`](selection.py) (`Outputs`) holds one object per output type, answers `wanted()`, `stale()` and `layout()`, and computes keys.
@@ -82,7 +86,7 @@ Code that is not an output stays outside `format/`:
 Only modification times are compared; file contents are never hashed. This assumes one person rebuilding on one machine. After copying fonts in from elsewhere with different timestamps, use `--no-cache`.
 
 - Outputs that nobody asked for but others need (for example `ttf` under `--format woff2`) are built under `fonts/temp/internal/` and deleted afterwards, unless a valid copy already sits in `fonts/`.
-- `CompileCache` keeps raw gftools output in `fonts/.cache/gftools/<key>/`, so changing only post-processing code does not recompile. Only changes to compile-time code (`feature/`, `font_ops/designspace.py`, `font_ops/transform/`, `pipeline/compile.py`) or the sources do.
+- `CompileCache` keeps raw gftools output in `fonts/.cache/gftools/<key>/`, so changing only post-processing code does not recompile. `_COMPILE_CODE` in `cache.py` tracks the compile-time modules, including `compile.py` and `builder.py`.
 - `--no-cache` deletes `fonts/` first. `--cleanup` removes `fonts/.cache` after the build.
 
 ## Layout of one run

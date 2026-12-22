@@ -11,7 +11,7 @@ from scripts.feature.apply import (
     apply_binary_features,
     apply_ttfont_substitutions,
 )
-from scripts.feature.compiler import CJK_FEATURES
+from scripts.feature.catalog import CJK_FEATURES
 from scripts.font_ops.metadata import set_meta_table, sync_ribbi_style_metadata
 from scripts.font_ops.metrics import adjust_line_height, verify_glyph_width
 from scripts.font_ops.names import (

@@ -117,7 +117,7 @@ cls_letters_list = [
 cls_var = ast.Clazz("Var", ["_", "__", *cls_letters_list, cls_digit])
 cls_hex_letter = ast.Clazz("HexLetter", [cls_a, cls_b, cls_c, cls_d, cls_e, cls_f])
 
-class_list_regular = [
+class_list = [
     *get_base_class_list(False),
     *cls_letters_list,
     cls_var,
@@ -128,7 +128,7 @@ italic_prefix = "[Italic Only]"
 _DEFAULT_INFINITE_OPTIONS = InfiniteOptions()
 
 
-def cv_list_regular(
+def cv_list(
     full: bool = False, infinite_options: InfiniteOptions = _DEFAULT_INFINITE_OPTIONS
 ):
     return ast.filter_empty(
@@ -177,7 +177,7 @@ def cv_list_regular(
     )
 
 
-def ss_list_regular(full: bool = False):
+def ss_list(full: bool = False):
     return ast.filter_empty(
         [
             ss01.ss01_feat,

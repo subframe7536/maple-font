@@ -4,6 +4,7 @@ import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from fontTools.misc.roundTools import otRound
 from fontTools.misc.transform import Transform
 from fontTools.ttLib.tables import ttProgram
 from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphCoordinates
@@ -472,6 +473,16 @@ def scale_ufo_width(
         raise ValueError("Original reference width must be positive")
 
     scale_x = target_width / original_ref_width
+
+    # The caret follows the same horizontal transform as the master outlines.
+    info = font.info
+    if info.italicAngle:
+        slant = math.tan(math.radians(-info.italicAngle)) * scale_x
+        info.italicAngle = -math.degrees(math.atan(slant))
+        if info.openTypeHheaCaretSlopeRise:
+            info.openTypeHheaCaretSlopeRun = otRound(
+                slant * info.openTypeHheaCaretSlopeRise
+            )
 
     for glyph in font:
         if glyph.width not in {0, original_ref_width}:

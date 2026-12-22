@@ -64,7 +64,7 @@
         <dimension name="Weight" xvalue="570"/>
       </location>
     </instance>
-    <instance name="Maple Mono Bold" familyname="Maple Mono" stylename="Bold" filename="instance_ufos/MapleMono-Bold.ufo" stylemapfamilyname="Maple Mono Bold" stylemapstylename="regular">
+    <instance name="Maple Mono Bold" familyname="Maple Mono" stylename="Bold" filename="instance_ufos/MapleMono-Bold.ufo" stylemapfamilyname="Maple Mono" stylemapstylename="bold">
       <location>
         <dimension name="Weight" xvalue="680"/>
       </location>

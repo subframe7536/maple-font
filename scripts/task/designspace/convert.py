@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
@@ -9,11 +10,14 @@ from fontTools.designspaceLib import (
     DesignSpaceDocument,
     SourceDescriptor,
 )
+from fontTools.misc.roundTools import otRound
 from fontTools.pens.qu2cuPen import Qu2CuPen
 from fontTools.pens.recordingPen import RecordingPen
+from fontTools.pens.statisticsPen import StatisticsPen
 from glyphsLib import load, to_designspace
 from ufo2ft.constants import FEATURE_WRITERS_KEY, FILTERS_KEY
 
+from scripts.font_ops.names import parse_style_name
 from scripts.task.designspace.stabilize import (
     _backfill_missing_glyphs_from_default,
     _canonicalize_platform_sensitive_glyphs,
@@ -212,6 +216,43 @@ def _configure_weight_axis_and_defaults(
     return axis_name, default_source
 
 
+def _fix_italic_metadata(font: UFOFont) -> None:
+    """Measure the master once, before TTF and CFF round outlines differently."""
+    glyph_name = next((name for name in ("H", "uni0048") if name in font), None)
+    if glyph_name is None:
+        raise ValueError("The master does not contain the glyph 'H' or 'uni0048'.")
+    pen = StatisticsPen(font)
+    font[glyph_name].draw(pen)
+    angle = -math.degrees(math.atan(pen.slant))
+    info = font.info
+    if not info.unitsPerEm:
+        raise ValueError("The master needs unitsPerEm to calculate the caret slope.")
+    # Ignore tiny deviations from the design angle in exported coordinates.
+    info.italicAngle = round(angle, 3) if abs(angle) >= 2 else 0
+    info.openTypeHheaCaretSlopeRise = (
+        otRound(info.unitsPerEm) if info.italicAngle else 1
+    )
+    info.openTypeHheaCaretSlopeRun = otRound(
+        math.tan(math.radians(-info.italicAngle)) * info.openTypeHheaCaretSlopeRise
+    )
+
+
+def _set_instance_style_maps(designspace: DesignSpaceDocument) -> None:
+    # Fontmake uses instance style maps for OS/2.fsSelection and head.macStyle.
+    # Only Regular, Italic, Bold and Bold Italic share the base RIBBI family.
+    for instance in designspace.instances:
+        if not instance.familyName or not instance.styleName:
+            raise ValueError(f"Missing family or style on instance {instance.name}")
+        suffix, subfamily, preferred, _, _ = parse_style_name(
+            instance.styleName.replace(" ", "")
+        )
+        # Keep spaced instance names (e.g. Bold Italic) in sync with fvar.
+        instance.styleName = preferred
+        instance.name = f"{instance.familyName} {preferred}"
+        instance.styleMapFamilyName = instance.familyName + suffix
+        instance.styleMapStyleName = subfamily.lower()
+
+
 def _normalize_source_master_infos(
     sources: list[SourceDescriptor], default_source: SourceDescriptor, path: Path
 ) -> None:
@@ -223,6 +264,7 @@ def _normalize_source_master_infos(
         source.copyInfo = is_default
         if source.font is None:
             raise ValueError(f"Glyphs source master has no UFO font: {path}")
+        _fix_italic_metadata(source.font)
         info = source.font.info
         info.postscriptIsFixedPitch = True
         info.openTypeOS2Type = []
@@ -266,6 +308,7 @@ def prepare_static_source(converted: ConvertedGlyphsSource) -> PreparedGlyphsSou
 
     _canonicalize_platform_sensitive_glyphs(sources, default_source, axis_name)
     _normalize_source_master_infos(sources, default_source, path)
+    _set_instance_style_maps(designspace)
 
     errors = list(converted.errors)
     errors.extend(

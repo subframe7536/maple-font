@@ -5,16 +5,14 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from scripts.feature.compiler import (
-    generate_fea_string,
-    generate_fea_string_cn_only,
+from scripts.feature.catalog import get_freeze_moving_rules, get_total_feat_dict
+from scripts.feature.compiler import generate_fea_string, generate_fea_string_cn_only
+from scripts.feature.docs import (
     get_all_calt_text,
     get_cv_cn_desc,
     get_cv_desc,
     get_cv_italic_desc,
-    get_freeze_moving_rules,
     get_ss_desc,
-    get_total_feat_dict,
 )
 from scripts.utils.files import write_json
 from scripts.utils.logging import TaskName, log_task, logger
@@ -120,7 +118,6 @@ def build_fea(output: str) -> None:
     script_path = Path("scripts") / "in_browser.py"
     in_browser_script = script_path.read_text(encoding="utf-8")
     rules = get_freeze_moving_rules()
-    rules.sort()
     rule_arr_text = "[" + ", ".join([f'"{item}"' for item in rules]) + "]"
     patched = re.sub(
         r"MOVING_RULES = .*",

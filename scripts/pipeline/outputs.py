@@ -1,6 +1,6 @@
 """Paths, style lists and the interface every output type implements.
 
-An output type is one module (or package) under ``scripts/pipeline/``. It names
+An output type is an Output subclass under ``scripts/pipeline/format/``. It names
 itself, says which outputs it reads, where its files go and what config changes
 should rebuild it. ``build.py`` does the rest.
 """

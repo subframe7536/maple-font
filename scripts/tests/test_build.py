@@ -6,6 +6,7 @@ import sys
 import unittest
 from pathlib import Path
 
+from scripts.font_ops.fonttools import load_font
 from scripts.tests.helpers import ROOT, scratch
 
 
@@ -41,6 +42,22 @@ class BuildTest(unittest.TestCase):
             first = run_build(work, *args)
             self.assertIn("Compile ttf with gftools", first)
             self.assertTrue(all(font.stat().st_size > 0 for font in fonts))
+            for path, italic in zip(fonts, (False, True), strict=True):
+                with load_font(path) as font:
+                    self.assertEqual(
+                        font.table("head").macStyle & 3, 2 if italic else 0
+                    )
+                    self.assertEqual(
+                        font.table("OS/2").fsSelection & 0x61, 1 if italic else 64
+                    )
+                    self.assertEqual(
+                        font.table("post").italicAngle, -10 if italic else 0
+                    )
+                    hhea = font.table("hhea")
+                    self.assertEqual(
+                        (hhea.caretSlopeRise, hhea.caretSlopeRun),
+                        (1000, 176) if italic else (1, 0),
+                    )
             self.assertFalse((work / "fonts/temp").exists())
 
             second = run_build(work, *args)

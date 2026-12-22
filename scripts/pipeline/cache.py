@@ -33,6 +33,7 @@ _COMPILE_CODE = (
     "font_ops/fonttools.py",
     "font_ops/transform",
     "pipeline/compile.py",
+    "pipeline/builder.py",
     "config/normalize.py",
 )
 

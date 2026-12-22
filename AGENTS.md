@@ -21,7 +21,7 @@ Maple Mono is an open-source monospace font project. Keep changes small, determi
 - `task.py`: Public task-runner CLI.
 - `scripts/`: Python implementation package. Use `scripts.*` imports for cross-module imports.
   - `scripts/config/`: Build configuration and CLI parsing.
-  - `scripts/pipeline/`: The build. `build.py` `main()` lists the steps, `selection.py` chooses what to build, and every output type is an `Output` subclass (`outputs.py`) in `format/`, one module each: `variable.py`, `ttf.py`, `otf.py`, `ttf_autohint.py`, `woff2.py`, `nerd_font.py`, `nerd_font_variable.py`, `cjk_static.py`, `cjk_variable.py`. `compile.py` runs gftools once for Variable, TTF and OTF, `postprocess.py` finishes the compiled fonts, `cache.py` is the make-style cache, and `command.py`, `report.py`, `qa.py` and `archive.py` handle the rest. `nerd_font/` and `cjk/` hold what those outputs share.
+  - `scripts/pipeline/`: `main.py` orchestrates the build, `selection.py` selects outputs, and `cache.py` tracks freshness. `compile.py` prepares sources and `builder.py` runs gftools. `format/` groups `Output` subclasses by shared inputs: `compiled.py` (Variable, TTF, OTF), `derived.py` (AutoHint, WOFF2), `nerd_font/` and `cjk/`. `command.py` handles CLI and reporting; `finish.py` handles archives and QA.
   - `scripts/config/resolver.py`: Build configuration resolution.
   - `scripts/cjk/cache.py`: Published digests of the CJK bases.
   - `scripts/utils/`: Filesystem, process, archive, download, errors, and version helpers.

@@ -24,6 +24,10 @@ Do not run a release, publish, or push command until the generated diff has been
    uv run task.py designspace
    ```
 
+   The generator measures `H` in each master to set the UFO italic angle and caret
+   slope. It also sets the Designspace style maps that link Regular, Italic, Bold
+   and Bold Italic. Other weights form separate upright and italic pairs.
+
    `tag_*` ligature glyphs and `.bg` variants are normalized to integer coordinates
    during conversion. Their 400-weight master is derived from the Thin and ExtraBold
    endpoints, so edit those endpoint masters rather than the middle layer. Review the

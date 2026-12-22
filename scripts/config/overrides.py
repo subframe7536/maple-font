@@ -13,7 +13,7 @@ from scripts.config.base import (
 )
 from scripts.config.cjk import build_cjk_entries
 from scripts.config.normalize import normalize_cjk_locale_list
-from scripts.feature.compiler import normal_enabled_features
+from scripts.feature.catalog import NORMAL_ENABLED_FEATURES
 from scripts.utils.logging import logger
 
 
@@ -73,7 +73,7 @@ def apply_behavior_cli(config: ResolvedConfig, args: argparse.Namespace) -> None
 def apply_feature_cli(config: ResolvedConfig, args: argparse.Namespace) -> None:
     if args.normal:
         config.feature.normal = True
-        for feature in normal_enabled_features:
+        for feature in NORMAL_ENABLED_FEATURES:
             config.feature_freeze[feature] = "enable"
     if args.standard_zero:
         config.feature.standard_zero = True

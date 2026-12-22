@@ -12,18 +12,21 @@ from fontTools.designspaceLib import (
     InstanceDescriptor,
     SourceDescriptor,
 )
+from fontTools.fontBuilder import FontBuilder
 
+from scripts.font_ops.fonttools import TTFont, load_font, newTable
+from scripts.pipeline.builder import (
+    _collect_variable,
+    _stage_designspace,
+    _variable_metadata,
+)
 from scripts.pipeline.cache import CompileCache
 from scripts.pipeline.compile import (
     _compile_key,
-    _stage_designspace,
-    _variable_metadata,
     compile_fonts,
     raw_products,
 )
-from scripts.pipeline.format.otf import Otf
-from scripts.pipeline.format.ttf import Ttf
-from scripts.pipeline.format.variable import Variable
+from scripts.pipeline.format.compiled import Otf, Ttf, Variable
 from scripts.pipeline.outputs import base_key
 from scripts.tests.helpers import resolve, scratch
 from scripts.utils.process import SynchronousExecutor
@@ -67,6 +70,80 @@ def _sample_designspace(
 
 
 class CompileMetadataTest(unittest.TestCase):
+    def test_custom_family_and_weights_override_builder_metadata(self) -> None:
+        cfg = resolve("--format", "variable,ttf")
+        cfg.identity.family_name = "My Mono"
+        cfg.identity.family_name_compact = "MyMono"
+        cfg.weight_mapping.update(regular=350, bold=650)
+        font = TTFont()
+        font["OS/2"] = newTable("OS/2")
+        builder = FontBuilder(font=font)
+        builder.setupNameTable({"familyName": "Original"})
+        builder.setupFvar(
+            [("wght", 100, 350, 800, "Weight")],
+            [
+                {
+                    "location": {"wght": 650},
+                    "stylename": "Bold Italic",
+                    "postscriptfontname": "Original-BoldItalic",
+                }
+            ],
+        )
+        Variable(cfg).update_metadata(font, Path("italic.ttf"))
+        names = font["name"]
+        self.assertEqual(names.getDebugName(1), "My Mono")
+        self.assertEqual(names.getDebugName(6), "MyMono-Italic")
+        self.assertEqual(names.getDebugName(25), "MyMonoItalic")
+        instance = font["fvar"].instances[0]
+        self.assertEqual(
+            names.getDebugName(instance.postscriptNameID), "MyMono-BoldItalic"
+        )
+        self.assertEqual(instance.coordinates["wght"], 650)
+        self.assertEqual(font.table("OS/2").usWeightClass, 350)
+
+        cfg.feature.legacy_thin_weight_class = True
+        for style, weight in (
+            ("Italic", 350),
+            ("BoldItalic", 650),
+            ("Thin", 250),
+            ("ExtraLightItalic", 275),
+        ):
+            Ttf(cfg).update_metadata(font, Path(f"Original-{style}.ttf"))
+            self.assertEqual(names.getDebugName(6), f"MyMono-{style}")
+            self.assertEqual(font.table("OS/2").usWeightClass, weight)
+
+    def test_collect_variable_preserves_instance_names_when_remapping(self) -> None:
+        with scratch() as tmp:
+            source = Path(tmp) / "builder.ttf"
+            output = Path(tmp) / "regular.ttf"
+            builder = FontBuilder(1000, isTTF=True)
+            builder.setupGlyphOrder([".notdef"])
+            builder.setupNameTable({"familyName": "Example"})
+            builder.setupFvar(
+                [("wght", 100, 350, 800, "Weight")],
+                [
+                    {
+                        "location": {"wght": 400},
+                        "stylename": "Regular",
+                        "postscriptfontname": "Example-Regular",
+                    }
+                ],
+            )
+            builder.save(source)
+            _collect_variable(source, output, {"Regular": 400})
+            self.assertEqual(output.read_bytes(), source.read_bytes())
+
+            _collect_variable(source, output, {"Regular": 350})
+            with load_font(output) as font:
+                instance = font["fvar"].instances[0]
+                self.assertEqual(instance.coordinates, {"wght": 350})
+                self.assertEqual(
+                    font["name"].getDebugName(instance.postscriptNameID),
+                    "Example-Regular",
+                )
+            with self.assertRaisesRegex(ValueError, "Unexpected gftools instances"):
+                _collect_variable(source, output, {"Bold": 650})
+
     def test_variable_metadata_uses_mapped_user_coordinates(self) -> None:
         with scratch() as tmp:
             doc = _sample_designspace(Path(tmp))
@@ -77,7 +154,7 @@ class CompileMetadataTest(unittest.TestCase):
             self.assertEqual(regular["linkedValue"], 650)
             self.assertEqual(regular["flags"], 2)
             self.assertEqual(
-                {item["name"]: item["coordinates"]["wght"] for item in fvar},
+                fvar,
                 {"Thin": 100, "Regular": 350, "Bold": 650, "ExtraBold": 800},
             )
             self.assertEqual(
@@ -178,15 +255,11 @@ class CompileCacheStrategyTest(unittest.TestCase):
             out_dir = root / "out"
             out_dir.mkdir()
 
-            with (
-                patch("scripts.pipeline.format.variable.load_font") as vf_load,
-                patch("scripts.pipeline.format.ttf.load_font") as static_load,
-            ):
+            with patch("scripts.pipeline.format.compiled.load_font") as load:
                 vf_out = Variable(gf).postprocess(raw_vf, out_dir)
                 ttf_out = Ttf(gf).postprocess(raw_ttf, out_dir)
                 otf_out = Otf(gf).postprocess(raw_otf, out_dir)
-            vf_load.assert_not_called()
-            static_load.assert_not_called()
+            load.assert_not_called()
             self.assertEqual(vf_out.read_bytes(), b"raw-vf")
             self.assertEqual(ttf_out.read_bytes(), b"raw-ttf")
             self.assertEqual(otf_out.read_bytes(), b"raw-otf")

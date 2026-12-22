@@ -4,13 +4,15 @@ The `scripts/feature/` package defines Maple Mono's OpenType feature rules as Py
 
 ## Module layout
 
-- `ast.py` provides the small AST used to emit classes, substitutions, lookups, and features.
+- `ast/` provides the small AST used to emit classes, substitutions, lookups, and features.
 - `regular.py` and `italic.py` expose the Latin feature definitions for each style.
 - `base/` contains shared features such as `ccmp`, `locl`, case, and numbers.
 - `calt/` contains contextual ligatures and tags.
 - `cv/` and `ss/` contain character variants and stylistic sets.
-- `compiler.py` assembles the selected feature source and exposes the public generation helpers.
-- `apply.py` chooses generated-source or file-based application during a build.
+- `compiler.py` assembles the selected feature source.
+- `catalog.py` collects feature presets, descriptions, and lookup tags for freezing.
+- `docs.py` renders Markdown and HTML for `documentation/opentype-features.md`.
+- `apply/` chooses generated-source or file-based application during a build.
 
 ## Feature application paths
 

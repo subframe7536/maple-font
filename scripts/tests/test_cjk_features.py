@@ -11,7 +11,7 @@ from fontTools.ttLib.tables._g_v_a_r import TupleVariation, table__g_v_a_r
 
 from scripts.font_ops.fonttools import TTFont, load_font
 from scripts.pipeline.format.cjk.feature_filter import CNFeatureFilter
-from scripts.pipeline.format.cjk_variable import (
+from scripts.pipeline.format.cjk.variable import (
     _freeze_variable_cjk_features,
     _merge_gsub_table,
 )

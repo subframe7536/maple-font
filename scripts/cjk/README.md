@@ -83,7 +83,7 @@ flowchart LR
 | `resolver.py`                             | Main-build fallback order: local static, remote static, local variable, remote variable, then source rebuild.            |
 | `outlines.py`                             | Glyph command replay, compatibility checks, and CFF/CFF2-to-glyf conversion.                                        |
 | `cache.py`                                | Static-directory and variable-file digest creation, archive validation, and cache checks for standalone CJK assets. |
-| `pipeline/format/cjk_static.py`, `pipeline/format/cjk_variable.py`, `pipeline/format/cjk/` | Merge CJK bases with Maple and Nerd Font outputs, and apply main-build naming, metrics, metadata, feature and width processing (`pipeline/format/cjk/postprocess.py`). |
+| `pipeline/format/cjk/` | `static.py` and `variable.py` merge CJK bases with Maple and Nerd Font outputs. `postprocess.py` handles naming, metrics, metadata, feature and width processing. |
 | `task/cjk.py`                             | Register `task.py cjk` and dispatch preset, JSON, or direct-CLI builds.                                             |
 
 ## Generated layout

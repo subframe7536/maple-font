@@ -3,12 +3,22 @@ import unittest
 from pathlib import Path
 from typing import ClassVar
 
+from scripts.feature import regular
+from scripts.feature.calt import get_calt
 from scripts.feature.compiler import generate_fea_string
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 class FeatureSourcesTest(unittest.TestCase):
+    def test_disabled_calt_has_only_placeholder_and_no_lookups(self) -> None:
+        calt = get_calt(regular.cls_var, regular.cls_hex_letter, enabled=False)
+        self.assertFalse(calt.has_lookup)
+        self.assertEqual(
+            [line.text for line in calt.content],
+            ["# Placeholder", "sub EMquad by space;"],
+        )
+
     def test_committed_ufo_features_match_the_generator(self) -> None:
         """If this fails, run `uv run task.py fea` and inspect the diff."""
         for style, italic in (("Regular", False), ("Italic", True)):

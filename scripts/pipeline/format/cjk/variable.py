@@ -10,7 +10,8 @@ from fontTools.ttLib.tables import otTables as ot
 
 from scripts.cjk.resolver import CJKBaseResolver
 from scripts.feature.apply import apply_binary_features
-from scripts.feature.compiler import CJK_FEATURES, generate_fea_string_cn_only
+from scripts.feature.catalog import CJK_FEATURES
+from scripts.feature.compiler import generate_fea_string_cn_only
 from scripts.font_ops.fonttools import TTFont, load_font, save_font_atomic
 from scripts.font_ops.names import (
     normalize_googlefonts_variable_names,

@@ -8,13 +8,11 @@ from itertools import groupby
 from operator import attrgetter
 from typing import TYPE_CHECKING
 
-from scripts.pipeline.archive import archive_outputs
 from scripts.pipeline.cache import Cache
-from scripts.pipeline.command import run_command
+from scripts.pipeline.command import announce_build, announce_finish, run_command
 from scripts.pipeline.compile import compile_fonts
+from scripts.pipeline.finish import archive_outputs, run_googlefonts_qa
 from scripts.pipeline.outputs import OUT, TEMP, prune, require_files
-from scripts.pipeline.qa import run_googlefonts_qa
-from scripts.pipeline.report import announce_build, announce_finish
 from scripts.pipeline.selection import Outputs
 from scripts.utils.files import write_json
 from scripts.utils.process import SynchronousExecutor, create_process_executor
