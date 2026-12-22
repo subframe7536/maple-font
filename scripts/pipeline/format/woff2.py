@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from scripts.font_ops.conversion import convert_to_web
+from scripts.pipeline.format.ttf import Ttf
 from scripts.pipeline.outputs import Output, base_inputs, require_files, target_styles
-from scripts.pipeline.ttf import Ttf
 from scripts.utils.logging import TaskName, log_task, log_task_complete
 
 if TYPE_CHECKING:

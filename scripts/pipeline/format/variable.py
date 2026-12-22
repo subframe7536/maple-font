@@ -9,7 +9,7 @@ from scripts.font_ops.names import (
     normalize_googlefonts_variable_names,
     update_font_names,
 )
-from scripts.pipeline.base_font import BaseFont
+from scripts.pipeline.format.base_format import BaseFormat
 from scripts.pipeline.outputs import base_key, variable_files
 from scripts.utils.logging import logger, set_log_task
 
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-class Variable(BaseFont):
+class Variable(BaseFormat):
     name = "variable"
 
     def dirname(self) -> str:

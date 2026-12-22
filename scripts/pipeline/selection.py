@@ -6,14 +6,14 @@ from operator import attrgetter
 from typing import TYPE_CHECKING
 
 from scripts.pipeline.cjk import cjk_outputs
+from scripts.pipeline.format.otf import Otf
+from scripts.pipeline.format.ttf import Ttf
+from scripts.pipeline.format.ttf_autohint import TtfAutohint
+from scripts.pipeline.format.variable import Variable
+from scripts.pipeline.format.woff2 import Woff2
 from scripts.pipeline.nerd_font.static import NerdFont
 from scripts.pipeline.nerd_font.variable import NerdFontVariable
-from scripts.pipeline.otf import Otf
 from scripts.pipeline.outputs import INTERNAL, OUT, Layout, Output
-from scripts.pipeline.ttf import Ttf
-from scripts.pipeline.ttf_autohint import TtfAutohint
-from scripts.pipeline.variable import Variable
-from scripts.pipeline.woff2 import Woff2
 from scripts.utils.hashing import hash_json
 from scripts.utils.logging import logger
 

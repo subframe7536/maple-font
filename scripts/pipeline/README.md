@@ -53,15 +53,15 @@ Outputs of the same `group` are built by one call to `build_all`, for outputs th
 
 | Output                                   | Class                                                         | Made from                                         |
 | ---------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------- |
-| `variable`                               | `Variable` in [`variable.py`](variable.py)                    | committed sources                                 |
-| `ttf`, `otf`                             | `Ttf`, `Otf` in [`ttf.py`](ttf.py), [`otf.py`](otf.py)        | committed sources                                 |
-| `ttf-autohint`                           | `TtfAutohint` in [`ttf_autohint.py`](ttf_autohint.py)         | `ttf`                                             |
-| `woff2`                                  | `Woff2` in [`woff2.py`](woff2.py)                             | `ttf`                                             |
+| `variable`                               | `Variable` in [`format/variable.py`](format/variable.py)                    | committed sources                                 |
+| `ttf`, `otf`                             | `Ttf`, `Otf` in [`format/ttf.py`](format/ttf.py), [`format/otf.py`](format/otf.py)        | committed sources                                 |
+| `ttf-autohint`                           | `TtfAutohint` in [`format/ttf_autohint.py`](format/ttf_autohint.py)         | `ttf`                                             |
+| `woff2`                                  | `Woff2` in [`format/woff2.py`](format/woff2.py)                             | `ttf`                                             |
 | `nf`                                     | `NerdFont` in [`nerd_font/static.py`](nerd_font/static.py)    | `ttf-autohint` or `ttf` (hinting on or off)       |
 | `nf-variable`                            | `NerdFontVariable` in [`nerd_font/variable.py`](nerd_font/variable.py) | `variable` (and the static base with FontPatcher) |
 | `<locale>-<mode>`, `nf-<locale>-<mode>`  | `CJKStatic`, `CJKVariable` in [`cjk/`](cjk/)                  | the Nerd Font or plain Maple output, plus a CJK base |
 
-- `Variable`, `Ttf` and `Otf` are `BaseFont`s ([`base_font.py`](base_font.py)). `BaseFont.build_all` runs one gftools run ([`compile.py`](compile.py)) for all of them and then names and tidies each font.
+- `Variable`, `Ttf` and `Otf` are `BaseFormat`s (the `format/` package holds every Variable, TTF, OTF, AutoHint and WOFF2 output) ([`format/base_format.py`](format/base_format.py)). `BaseFormat.build_all` runs one gftools run ([`compile.py`](compile.py)) for all of them and then names and tidies each font.
 - `CJKStatic` and `CJKVariable` are `CJKOutput`s ([`cjk/output.py`](cjk/output.py)). `CJKOutput.build_all` merges the outputs of one locale together so they share one CJK base.
 - [`selection.py`](selection.py) (`Outputs`) holds one object per output type, answers `wanted()`, `stale()` and `layout()`, and computes keys.
 

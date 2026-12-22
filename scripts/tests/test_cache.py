@@ -1,11 +1,10 @@
 import os
-import tempfile
 import time
 import unittest
 from pathlib import Path
 
 from scripts.pipeline.cache import Cache, CompileCache
-from scripts.tests.helpers import resolve
+from scripts.tests.helpers import resolve, scratch
 from scripts.utils.files import is_fresh, newest_mtime
 
 
@@ -18,7 +17,7 @@ def touch(path: Path, ns: int, content: bytes = b"x") -> Path:
 
 class FreshnessTest(unittest.TestCase):
     def test_output_must_be_newer_than_every_input(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
+        with scratch() as tmp:
             root = Path(tmp)
             old, new = 1_000_000_000, 2_000_000_000
             source = touch(root / "src" / "a.txt", old)
@@ -30,7 +29,7 @@ class FreshnessTest(unittest.TestCase):
             self.assertEqual(newest_mtime([source]), new + 1)
 
     def test_missing_or_empty_outputs_are_never_fresh(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
+        with scratch() as tmp:
             root = Path(tmp)
             empty = touch(root / "empty.ttf", 2_000_000_000, b"")
             self.assertFalse(is_fresh([root / "missing.ttf"], []))
@@ -38,14 +37,14 @@ class FreshnessTest(unittest.TestCase):
             self.assertFalse(is_fresh([], []))
 
     def test_missing_inputs_are_ignored(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
+        with scratch() as tmp:
             output = touch(Path(tmp) / "out.ttf", 2_000_000_000)
             self.assertTrue(is_fresh([output], [Path(tmp) / "nope"]))
 
 
 class CacheTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = scratch()
         self.addCleanup(self.tmp.cleanup)
         self.previous = Path.cwd()
         os.chdir(self.tmp.name)

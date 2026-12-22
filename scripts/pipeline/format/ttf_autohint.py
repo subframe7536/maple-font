@@ -10,6 +10,7 @@ from ttfautohint import ttfautohint
 
 from scripts.font_ops.fonttools import load_font
 from scripts.font_ops.hinting import get_ttfautohint_options
+from scripts.pipeline.format.ttf import Ttf
 from scripts.pipeline.outputs import (
     Output,
     base_inputs,
@@ -17,7 +18,6 @@ from scripts.pipeline.outputs import (
     require_unique,
     target_styles,
 )
-from scripts.pipeline.ttf import Ttf
 from scripts.utils.files import atomic_output
 from scripts.utils.logging import (
     TaskName,

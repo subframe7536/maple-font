@@ -31,7 +31,7 @@ For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For exa
 | CJK base resolution    | `cjk/resolver.py`, `cjk/assets.py`, `cjk/cache.py`                 | Resolve reusable bases with validated archive installation and static/variable/source fallback.                                              |
 | Build flow             | [`pipeline/build.py`](pipeline/build.py), `pipeline/selection.py`, `pipeline/command.py` | `main()` lists the steps; `Outputs` chooses what to build; `Command` handles arguments, logging and failures. |
 | Cache                  | `pipeline/cache.py`, `utils/files.py`                              | `Cache` and `CompileCache`: make-style freshness from config keys and modification times. |
-| Output types           | `pipeline/outputs.py`, `pipeline/{variable,ttf,otf,ttf_autohint,woff2}.py`, `pipeline/base_font.py`, `pipeline/compile.py` | One `Output` subclass per type. `BaseFont` runs the official gftools builder (`compile.py`) once for Variable, TTF and OTF. |
+| Output types           | `pipeline/outputs.py`, `pipeline/format/{variable,ttf,otf,ttf_autohint,woff2,base_format}.py`, `pipeline/compile.py` | One `Output` subclass per type. `BaseFormat` runs the official gftools builder (`compile.py`) once for Variable, TTF and OTF. |
 | Google Fonts QA        | `pipeline/qa.py`                                                   | Run FontBakery Google Fonts checks on validated Variable artifacts and emit `fonts/report.md`.                                               |
 | Nerd Font              | `pipeline/nerd_font/`, `font_ops/nerd_font.py`                     | `static.py` and `variable.py` are the two outputs; `source.py` gets glyphs from a prebuilt base or FontPatcher. |
 | CJK integration        | `pipeline/cjk/`, `cjk/`                                            | `pipeline/cjk/` merges bases into Maple or NF fonts; `cjk/` builds and resolves the bases. |
@@ -51,10 +51,10 @@ For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For exa
 
 | Output                        | Built by                                | Read by                                                      |
 | ----------------------------- | --------------------------------------- | ------------------------------------------------------------ |
-| `fonts/Variable/`             | `pipeline/variable.py`                  | `--qa`, variable Nerd Font and CJK variable merges.          |
-| `fonts/TTF/`, `fonts/OTF/`    | `pipeline/ttf.py`, `pipeline/otf.py`    | AutoHint, WOFF2, Nerd Font, CJK static merges, and archives. |
-| `fonts/TTF-AutoHint/`         | `pipeline/ttf_autohint.py`              | Nerd Font and hinted CJK static merges.                      |
-| `fonts/Woff2/`                | `pipeline/woff2.py`                     | Web distribution and archives.                               |
+| `fonts/Variable/`             | `pipeline/format/variable.py`                  | `--qa`, variable Nerd Font and CJK variable merges.          |
+| `fonts/TTF/`, `fonts/OTF/`    | `pipeline/format/ttf.py`, `pipeline/format/otf.py`    | AutoHint, WOFF2, Nerd Font, CJK static merges, and archives. |
+| `fonts/TTF-AutoHint/`         | `pipeline/format/ttf_autohint.py`              | Nerd Font and hinted CJK static merges.                      |
+| `fonts/Woff2/`                | `pipeline/format/woff2.py`                     | Web distribution and archives.                               |
 | `fonts/NF/`, `fonts/NFMono/`, `fonts/NFPropo/` | `pipeline/nerd_font/static.py` | NF-CJK static merges. Release jobs publish the default and unhinted packages. |
 | `fonts/Variable-NF/`, `fonts/Variable-NFMono/`, `fonts/Variable-NFPropo/` | `pipeline/nerd_font/variable.py` | NF-CJK variable merges. Only the default one is published. |
 | `fonts/<LOCALE>/`, `fonts/NF-<LOCALE>/` | `pipeline/cjk/static.py`      | Release archives and downstream consumers.                   |

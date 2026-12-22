@@ -3,11 +3,10 @@
 import os
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+from scripts.tests.helpers import ROOT, scratch
 
 
 def run_build(cwd: Path, *args: str) -> str:
@@ -28,7 +27,7 @@ def run_build(cwd: Path, *args: str) -> str:
 
 class BuildTest(unittest.TestCase):
     def test_debug_ttf_build_and_cache(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
+        with scratch() as tmp:
             work = Path(tmp)
             # Read the committed sources, write only into the scratch directory.
             (work / "sources").symlink_to(ROOT / "sources")

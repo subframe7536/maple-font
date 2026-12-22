@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 from scripts.font_ops.fonttools import load_font
 from scripts.font_ops.metadata import fix_italic_metadata, strip_name_whitespace
 from scripts.font_ops.names import parse_style_name, update_font_names
-from scripts.pipeline.base_font import BaseFont
+from scripts.pipeline.format.base_format import BaseFormat
 from scripts.pipeline.outputs import base_key, target_styles
 from scripts.utils.logging import logger, set_log_task
 
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-class Ttf(BaseFont):
+class Ttf(BaseFormat):
     name = "ttf"
     extension = ".ttf"
 

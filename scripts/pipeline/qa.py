@@ -5,8 +5,8 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from scripts.pipeline.format.variable import Variable
 from scripts.pipeline.outputs import OUT
-from scripts.pipeline.variable import Variable
 from scripts.utils.errors import BuildDependencyError
 from scripts.utils.logging import TaskName, log_task, log_task_complete, logger
 

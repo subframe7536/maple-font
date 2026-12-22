@@ -40,14 +40,14 @@ _POSTPROCESS_ONLY = frozenset(
 )
 
 
-class BaseFont(Output):
+class BaseFormat(Output):
     """An output that gftools compiles and Maple then names and tidies."""
 
     builds_first = True
 
     @property
     def group(self) -> type[Output]:
-        return BaseFont
+        return BaseFormat
 
     def inputs(self) -> list[Path]:
         return base_inputs()
@@ -67,14 +67,14 @@ class BaseFont(Output):
         return save_font_atomic(font, output)
 
     def build(self, layout: Layout, executor: Executor) -> None:
-        BaseFont.build_all([self], layout, executor)
+        BaseFormat.build_all([self], layout, executor)
 
     @classmethod
     def build_all(
         cls, outputs: list[Output], layout: Layout, executor: Executor
     ) -> None:
         """Compile all requested formats once, then post-process every font."""
-        fonts = cast("list[BaseFont]", outputs)
+        fonts = cast("list[BaseFormat]", outputs)
         cfg = fonts[0].cfg
         names = [font.name for font in fonts]
         started_at = log_task(

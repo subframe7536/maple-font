@@ -1,4 +1,3 @@
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -7,6 +6,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 from scripts.font_ops.fonttools import load_font
 from scripts.font_ops.merge import merge_ttfonts
+from scripts.tests.helpers import scratch
 
 
 def make_font(path: Path, glyphs: dict[str, int]) -> None:
@@ -33,7 +33,7 @@ def make_font(path: Path, glyphs: dict[str, int]) -> None:
 
 class MergeTtfontsTest(unittest.TestCase):
     def test_adds_only_glyphs_the_base_lacks(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
+        with scratch() as tmp:
             base, extra = Path(tmp) / "base.ttf", Path(tmp) / "extra.ttf"
             make_font(base, {"A": 0x41})
             make_font(extra, {"A": 0x41, "uni4E00": 0x4E00})
@@ -49,7 +49,7 @@ class MergeTtfontsTest(unittest.TestCase):
                 merged.close()
 
     def test_rejects_mismatched_units_per_em(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
+        with scratch() as tmp:
             base, extra = Path(tmp) / "base.ttf", Path(tmp) / "extra.ttf"
             make_font(base, {"A": 0x41})
             make_font(extra, {"B": 0x42})

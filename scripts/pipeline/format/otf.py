@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from scripts.pipeline.ttf import Ttf
+from scripts.pipeline.format.ttf import Ttf
 
 
 class Otf(Ttf):
