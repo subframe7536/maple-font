@@ -9,16 +9,20 @@ from scripts.font_ops.names import (
     normalize_googlefonts_variable_names,
     update_font_names,
 )
-from scripts.pipeline.format.base_format import BaseFormat
-from scripts.pipeline.outputs import base_key, variable_files
+from scripts.pipeline.outputs import Output, base_key, variable_files
+from scripts.pipeline.postprocess import finish_font, postprocess_compiled
 from scripts.utils.logging import logger, set_log_task
 
 if TYPE_CHECKING:
+    from concurrent.futures import Executor
     from pathlib import Path
 
+    from scripts.pipeline.outputs import Layout
 
-class Variable(BaseFormat):
+
+class Variable(Output):
     name = "variable"
+    compiled = True
 
     def dirname(self) -> str:
         return "Variable"
@@ -28,6 +32,11 @@ class Variable(BaseFormat):
 
     def key(self) -> dict[str, Any]:
         return {"base": base_key(self.cfg)}
+
+    def build(self, layout: Layout, executor: Executor) -> None:
+        postprocess_compiled(
+            self.cfg, self.name, self.postprocess, layout[self.name], executor
+        )
 
     def postprocess(self, raw_path: Path, directory: Path) -> Path:
         cfg = self.cfg
@@ -50,7 +59,7 @@ class Variable(BaseFormat):
             )
             normalize_googlefonts_variable_names(font, italic=is_italic)
             output = directory / f"{file_name}[wght].ttf"
-            self.finish(font, output)
+            finish_font(cfg, font, output)
             logger.info("Saved variable font to %s", output)
             return output
         finally:

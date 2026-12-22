@@ -38,7 +38,7 @@ Read this together with [`scripts/README.md`](../README.md) for package ownershi
 
 ## One class per output type
 
-An output type is a subclass of `Output` ([`outputs.py`](outputs.py)). It says where it lives, what it is made from, which files it owns, what rebuilds it and how to build it, so `build.py` never special-cases a type.
+An output type is a subclass of `Output` ([`outputs.py`](outputs.py)). It says where it lives, what it is made from, which files it owns, what rebuilds it and how to build it, so `build.py` never special-cases a type, apart from the gftools compile step for `compiled` outputs.
 
 | Method                  | Question                                   | Example (`Woff2`)                          |
 | ----------------------- | ------------------------------------------ | ------------------------------------------ |
@@ -49,20 +49,27 @@ An output type is a subclass of `Output` ([`outputs.py`](outputs.py)). It says w
 | `key()`, `inputs()`     | What rebuilds it?                          | styles changed / sources or code are newer |
 | `build(layout, executor)` | How is it built?                         | convert the TTFs                           |
 
-Outputs of the same `group` are built by one call to `build_all`, for outputs that share work.
+Outputs of the same `group` are built by one call to `build_all`; only the CJK outputs use it, to share one CJK base per locale.
 
-| Output                                   | Class                                                         | Made from                                         |
-| ---------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------- |
-| `variable`                               | `Variable` in [`format/variable.py`](format/variable.py)                    | committed sources                                 |
-| `ttf`, `otf`                             | `Ttf`, `Otf` in [`format/ttf.py`](format/ttf.py), [`format/otf.py`](format/otf.py)        | committed sources                                 |
-| `ttf-autohint`                           | `TtfAutohint` in [`format/ttf_autohint.py`](format/ttf_autohint.py)         | `ttf`                                             |
-| `woff2`                                  | `Woff2` in [`format/woff2.py`](format/woff2.py)                             | `ttf`                                             |
-| `nf`                                     | `NerdFont` in [`nerd_font/static.py`](nerd_font/static.py)    | `ttf-autohint` or `ttf` (hinting on or off)       |
-| `nf-variable`                            | `NerdFontVariable` in [`nerd_font/variable.py`](nerd_font/variable.py) | `variable` (and the static base with FontPatcher) |
-| `<locale>-<mode>`, `nf-<locale>-<mode>`  | `CJKStatic`, `CJKVariable` in [`cjk/`](cjk/)                  | the Nerd Font or plain Maple output, plus a CJK base |
+All output types live in [`format/`](format/), one module each.
 
-- `Variable`, `Ttf` and `Otf` are `BaseFormat`s (the `format/` package holds every Variable, TTF, OTF, AutoHint and WOFF2 output) ([`format/base_format.py`](format/base_format.py)). `BaseFormat.build_all` runs one gftools run ([`compile.py`](compile.py)) for all of them and then names and tidies each font.
-- `CJKStatic` and `CJKVariable` are `CJKOutput`s ([`cjk/output.py`](cjk/output.py)). `CJKOutput.build_all` merges the outputs of one locale together so they share one CJK base.
+| Output                                   | Class and module                                                       | Made from                                         |
+| ---------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------- |
+| `variable`                               | `Variable` in [`format/variable.py`](format/variable.py)               | committed sources                                 |
+| `ttf`                                    | `Ttf` in [`format/ttf.py`](format/ttf.py)                              | committed sources                                 |
+| `otf`                                    | `Otf` in [`format/otf.py`](format/otf.py)                              | committed sources                                 |
+| `ttf-autohint`                           | `TtfAutohint` in [`format/ttf_autohint.py`](format/ttf_autohint.py)    | `ttf`                                             |
+| `woff2`                                  | `Woff2` in [`format/woff2.py`](format/woff2.py)                        | `ttf`                                             |
+| `nf`                                     | `NerdFont` in [`format/nerd_font.py`](format/nerd_font.py)             | `ttf-autohint` or `ttf` (hinting on or off)       |
+| `nf-variable`                            | `NerdFontVariable` in [`format/nerd_font_variable.py`](format/nerd_font_variable.py) | `variable` (and the static base with FontPatcher) |
+| `<locale>-static`, `nf-<locale>-static`  | `CJKStatic` in [`format/cjk_static.py`](format/cjk_static.py)          | the Nerd Font or plain static Maple, plus a CJK base |
+| `<locale>-variable`, `nf-<locale>-variable` | `CJKVariable` in [`format/cjk_variable.py`](format/cjk_variable.py) | variable Maple (plain or Nerd Font), plus a CJK base |
+
+Code that is not an output stays outside `format/`:
+
+- Variable, TTF and OTF are compiled by one gftools run before any output is built. `compile_fonts` ([`compile.py`](compile.py)) does it for every stale output with `compiled = True`; each of those outputs then names and tidies its own raw fonts with the helpers in [`postprocess.py`](postprocess.py).
+- [`nerd_font/source.py`](nerd_font/source.py) gets the Nerd Font glyphs from a prebuilt base or FontPatcher.
+- `CJKStatic` and `CJKVariable` are `CJKOutput`s ([`cjk/output.py`](cjk/output.py)). `CJKOutput.build_all` merges the outputs of one locale together so they share one CJK base. [`cjk/postprocess.py`](cjk/postprocess.py) and [`cjk/feature_filter.py`](cjk/feature_filter.py) support the merge.
 - [`selection.py`](selection.py) (`Outputs`) holds one object per output type, answers `wanted()`, `stale()` and `layout()`, and computes keys.
 
 ## Up to date

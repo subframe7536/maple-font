@@ -21,7 +21,7 @@ Maple Mono is an open-source monospace font project. Keep changes small, determi
 - `task.py`: Public task-runner CLI.
 - `scripts/`: Python implementation package. Use `scripts.*` imports for cross-module imports.
   - `scripts/config/`: Build configuration and CLI parsing.
-  - `scripts/pipeline/`: The build. `build.py` `main()` lists the steps, `selection.py` chooses what to build, and each output type is an `Output` subclass (`outputs.py`) in its own module: `format/` (`variable.py`, `ttf.py`, `otf.py`, `ttf_autohint.py`, `woff2.py`), `nerd_font/`, `cjk/`. `format/base_format.py` and `compile.py` run gftools once for Variable, TTF and OTF, `cache.py` is the make-style cache, and `command.py`, `report.py`, `qa.py` and `archive.py` handle the rest.
+  - `scripts/pipeline/`: The build. `build.py` `main()` lists the steps, `selection.py` chooses what to build, and every output type is an `Output` subclass (`outputs.py`) in `format/`, one module each: `variable.py`, `ttf.py`, `otf.py`, `ttf_autohint.py`, `woff2.py`, `nerd_font.py`, `nerd_font_variable.py`, `cjk_static.py`, `cjk_variable.py`. `compile.py` runs gftools once for Variable, TTF and OTF, `postprocess.py` finishes the compiled fonts, `cache.py` is the make-style cache, and `command.py`, `report.py`, `qa.py` and `archive.py` handle the rest. `nerd_font/` and `cjk/` hold what those outputs share.
   - `scripts/config/resolver.py`: Build configuration resolution.
   - `scripts/cjk/cache.py`: Published digests of the CJK bases.
   - `scripts/utils/`: Filesystem, process, archive, download, errors, and version helpers.

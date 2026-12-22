@@ -34,12 +34,18 @@ from scripts.font_ops.designspace import (
     read_canonical_designspace_vertical_metric,
 )
 from scripts.font_ops.fonttools import load_font
+from scripts.pipeline.cache import CompileCache
 from scripts.pipeline.outputs import (
     OUT,
     SRC,
     TEMP,
+    base_inputs,
+    base_key,
     feature_file,
+    static_files,
+    target_styles,
 )
+from scripts.utils.hashing import hash_json
 from scripts.utils.logging import (
     TaskName,
     log_task,
@@ -54,8 +60,7 @@ if TYPE_CHECKING:
     from concurrent.futures import Executor
 
     from scripts.config.base import ResolvedConfig
-
-BaseFormat = str  # "variable", "ttf" or "otf"
+    from scripts.pipeline.outputs import Output
 
 
 @dataclass(frozen=True)
@@ -390,7 +395,7 @@ def _stage_designspace(
 
 def compile_fontmake_formats(
     context: FontmakeBuildContext,
-    build_formats: Sequence[BaseFormat],
+    build_formats: Sequence[str],
     *,
     target_styles: Sequence[str] | None = None,
     production_names: bool = True,
@@ -499,3 +504,71 @@ def compile_fontmake_formats(
                     shutil.copyfile(
                         root / "out" / fmt / f"{key}.{fmt}", directory / f"{name}.{fmt}"
                     )
+
+
+# Config that only changes how compiled fonts are post-processed.
+_POSTPROCESS_ONLY = frozenset(
+    {"font_version", "codepoint_alias", "legacy_thin", "version_str", "beta"}
+)
+
+
+def raw_products(cfg: ResolvedConfig, names: Sequence[str]) -> dict[str, list[Path]]:
+    """Where gftools output for each format is collected before post-processing."""
+    raw = TEMP / "fontmake"
+    return {
+        name: (
+            [raw / name / "regular.ttf", raw / name / "italic.ttf"]
+            if name == "variable"
+            else static_files(raw / name, cfg.family_name_compact, cfg, f".{name}")
+        )
+        for name in names
+    }
+
+
+def compile_fonts(
+    cfg: ResolvedConfig, stale: Sequence[Output], executor: Executor
+) -> None:
+    """Compile every stale variable, TTF and OTF output with one gftools run.
+
+    The raw fonts land in ``raw_products``; each output then names and tidies its own.
+    """
+    fonts = [output for output in stale if output.compiled]
+    if not fonts:
+        return
+    names = [font.name for font in fonts]
+    started_at = log_task(
+        TaskName.GFTOOLS, "Build %s", ", ".join(font.dirname() for font in fonts)
+    )
+    products = raw_products(cfg, names)
+    key = hash_json(
+        {
+            "config": {
+                name: value
+                for name, value in base_key(cfg).items()
+                if name not in _POSTPROCESS_ONLY
+            },
+            "formats": sorted(names),
+            "styles": target_styles(cfg),
+        }
+    )
+    cache = CompileCache(cfg)
+    if cache.restore(key, products, base_inputs()):
+        logger.info("Reuse compiled gftools outputs: %s", ", ".join(names))
+    else:
+        prepared = prepare_fontmake_sources(cfg, executor)
+        compile_fontmake_formats(
+            prepared,
+            names,
+            target_styles=target_styles(cfg),
+            worker_budget=cfg.pool_size,
+        )
+        for fmt, paths in products.items():
+            missing = [path for path in paths if not path.is_file()]
+            if missing:
+                raise FileNotFoundError(
+                    f"gftools {fmt} did not produce: {', '.join(map(str, missing))}"
+                )
+        cache.save(key, products)
+    log_task_complete(
+        started_at, ", ".join(f"{f.dirname()}: {len(products[f.name])}" for f in fonts)
+    )

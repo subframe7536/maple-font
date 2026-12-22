@@ -7,16 +7,20 @@ from typing import TYPE_CHECKING, Any
 from scripts.font_ops.fonttools import load_font
 from scripts.font_ops.metadata import fix_italic_metadata, strip_name_whitespace
 from scripts.font_ops.names import parse_style_name, update_font_names
-from scripts.pipeline.format.base_format import BaseFormat
-from scripts.pipeline.outputs import base_key, target_styles
+from scripts.pipeline.outputs import Output, base_key, target_styles
+from scripts.pipeline.postprocess import finish_font, postprocess_compiled
 from scripts.utils.logging import logger, set_log_task
 
 if TYPE_CHECKING:
+    from concurrent.futures import Executor
     from pathlib import Path
 
+    from scripts.pipeline.outputs import Layout
 
-class Ttf(BaseFormat):
+
+class Ttf(Output):
     name = "ttf"
+    compiled = True
     extension = ".ttf"
 
     def dirname(self) -> str:
@@ -29,6 +33,11 @@ class Ttf(BaseFormat):
 
     def key(self) -> dict[str, Any]:
         return {"base": base_key(self.cfg), "styles": target_styles(self.cfg)}
+
+    def build(self, layout: Layout, executor: Executor) -> None:
+        postprocess_compiled(
+            self.cfg, self.name, self.postprocess, layout[self.name], executor
+        )
 
     def postprocess(self, raw_path: Path, directory: Path) -> Path:
         cfg = self.cfg
@@ -69,7 +78,7 @@ class Ttf(BaseFormat):
                         del font[tt_only_table]
 
             output = directory / f"{postscript_name}{raw_path.suffix.lower()}"
-            self.finish(font, output)
+            finish_font(cfg, font, output)
             logger.info("Saved static font to %s", output)
             return output
         finally:

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from scripts.font_ops.conversion import convert_to_web
 from scripts.pipeline.format.ttf import Ttf
-from scripts.pipeline.outputs import Output, base_inputs, require_files, target_styles
+from scripts.pipeline.outputs import Output, require_files, target_styles
 from scripts.utils.logging import TaskName, log_task, log_task_complete
 
 if TYPE_CHECKING:
@@ -30,9 +30,6 @@ class Woff2(Output):
 
     def key(self) -> dict[str, Any]:
         return {"styles": target_styles(self.cfg)}
-
-    def inputs(self) -> list[Path]:
-        return base_inputs()
 
     def build(self, layout: Layout, executor: Executor) -> None:
         started_at = log_task(TaskName.WOFF2, "Convert static TTF to WOFF2")

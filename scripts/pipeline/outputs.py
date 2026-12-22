@@ -60,8 +60,8 @@ class Output(ABC):
     name: str
     # Files in the directory that match this and are not owned are removed.
     prune_pattern = "*"
-    # Outputs that must exist before anything else is built.
-    builds_first = False
+    # True for fonts that gftools compiles from the committed sources.
+    compiled = False
 
     def __init__(self, cfg: ResolvedConfig) -> None:
         self.cfg = cfg
@@ -88,7 +88,7 @@ class Output(ABC):
 
     def inputs(self) -> list[Path]:
         """Files and directories whose modification time can make this output stale."""
-        return []
+        return base_inputs()
 
     @property
     def group(self) -> type[Output]:

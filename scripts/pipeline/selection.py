@@ -2,17 +2,17 @@
 
 from __future__ import annotations
 
-from operator import attrgetter
 from typing import TYPE_CHECKING
 
-from scripts.pipeline.cjk import cjk_outputs
+from scripts.pipeline.format.cjk_static import CJKStatic
+from scripts.pipeline.format.cjk_variable import CJKVariable
+from scripts.pipeline.format.nerd_font import NerdFont
+from scripts.pipeline.format.nerd_font_variable import NerdFontVariable
 from scripts.pipeline.format.otf import Otf
 from scripts.pipeline.format.ttf import Ttf
 from scripts.pipeline.format.ttf_autohint import TtfAutohint
 from scripts.pipeline.format.variable import Variable
 from scripts.pipeline.format.woff2 import Woff2
-from scripts.pipeline.nerd_font.static import NerdFont
-from scripts.pipeline.nerd_font.variable import NerdFontVariable
 from scripts.pipeline.outputs import INTERNAL, OUT, Layout, Output
 from scripts.utils.hashing import hash_json
 from scripts.utils.logging import logger
@@ -22,6 +22,24 @@ if TYPE_CHECKING:
 
     from scripts.config.base import ResolvedConfig
     from scripts.pipeline.cache import Cache
+    from scripts.pipeline.cjk.output import CJKOutput
+
+
+def cjk_outputs(cfg: ResolvedConfig) -> list[CJKOutput]:
+    """Every CJK output the config asks for; Nerd Font profiles come first."""
+    kind = CJKVariable if cfg.cjk_output_format == "variable" else CJKStatic
+    nf_available = cfg.nerd_font.enable and (
+        kind is CJKVariable or not cfg.nerd_font.variable
+    )
+    outputs: list[CJKOutput] = []
+    for entry in cfg.get_selected_cjk_entries():
+        nf = nf_available and entry.common_options.with_nerd_font
+        if nf:
+            label = cfg.get_nf_variant().cjk_directory_name(entry.locale_name)
+            outputs.append(kind(cfg, entry, label, nf=True))
+        if not nf or cfg.use_cjk_both:
+            outputs.append(kind(cfg, entry, entry.locale_name, nf=False))
+    return outputs
 
 
 class Outputs:
@@ -108,8 +126,7 @@ class Outputs:
             self._add_if_stale(output, stale)
             if output not in stale:
                 logger.info("Reuse cached %s outputs", output.name)
-        # Outputs that gftools compiles together must not be split up by the others.
-        return sorted(stale, key=attrgetter("builds_first"), reverse=True)
+        return stale
 
     def _add_if_stale(self, output: Output, stale: list[Output]) -> None:
         if output in stale or self.is_up_to_date(output):

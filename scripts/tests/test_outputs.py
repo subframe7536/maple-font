@@ -128,10 +128,16 @@ class FilesTest(unittest.TestCase):
 
 
 class StaleOrderTest(unittest.TestCase):
-    def test_compiled_fonts_come_first_and_are_built_together(self) -> None:
+    def test_upstream_outputs_come_before_what_needs_them(self) -> None:
         outputs = outputs_for("--format", "ttf-autohint,otf", "--no-nf")
         self.assertEqual(
-            [o.name for o in outputs.stale()], ["ttf", "otf", "ttf-autohint"]
+            [o.name for o in outputs.stale()], ["ttf", "ttf-autohint", "otf"]
+        )
+
+    def test_gftools_compiles_exactly_the_compiled_formats(self) -> None:
+        outputs = outputs_for("--format", "variable,woff2,ttf-autohint", "--no-nf")
+        self.assertEqual(
+            [o.name for o in outputs.stale() if o.compiled], ["variable", "ttf"]
         )
 
     def test_unrequested_upstream_outputs_are_private(self) -> None:

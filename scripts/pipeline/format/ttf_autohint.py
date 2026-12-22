@@ -13,7 +13,6 @@ from scripts.font_ops.hinting import get_ttfautohint_options
 from scripts.pipeline.format.ttf import Ttf
 from scripts.pipeline.outputs import (
     Output,
-    base_inputs,
     require_files,
     require_unique,
     target_styles,
@@ -95,9 +94,6 @@ class TtfAutohint(Output):
             "ttfautohint_param": self.cfg.ttfautohint_param,
             "styles": target_styles(self.cfg),
         }
-
-    def inputs(self) -> list[Path]:
-        return base_inputs()
 
     def build(self, layout: Layout, executor: Executor) -> None:
         cfg = self.cfg

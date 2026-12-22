@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from scripts.pipeline.archive import archive_outputs
 from scripts.pipeline.cache import Cache
 from scripts.pipeline.command import Command
+from scripts.pipeline.compile import compile_fonts
 from scripts.pipeline.outputs import OUT, TEMP, prune, require_files
 from scripts.pipeline.qa import run_googlefonts_qa
 from scripts.pipeline.report import announce_build, announce_finish
@@ -62,8 +63,9 @@ def delete_previous_outputs() -> None:
 def build_stale_outputs(
     cfg: ResolvedConfig, stale: list[Output], layout: Layout
 ) -> None:
-    """Build outputs in order, each group at once, then check that nothing is missing."""
+    """Compile what gftools makes, build outputs in order, then check that nothing is missing."""
     with make_executor(cfg, has_work=bool(stale)) as executor:
+        compile_fonts(cfg, stale, executor)
         for group, outputs in groupby(stale, key=attrgetter("group")):
             group.build_all(list(outputs), layout, executor)
     for output in stale:

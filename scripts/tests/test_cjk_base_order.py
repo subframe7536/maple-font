@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from scripts.cjk.resolver import CJKBaseResolver
-from scripts.pipeline.cjk import cjk_outputs
+from scripts.pipeline.selection import cjk_outputs
 from scripts.tests.helpers import resolve
 
 
