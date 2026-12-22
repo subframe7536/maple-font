@@ -77,7 +77,10 @@ jobs:
           enable-cache: true
           python-version: "3.12"
       - run: uv sync --locked
-      - run: uv run build.py --googlefonts --qa
+      - name: Build Google Fonts outputs
+        run: uv run build.py --googlefonts
+      - name: Run Google Fonts QA
+        run: uv run build.py --googlefonts --qa
       - name: Publish Google Fonts QA report
         if: always()
         run: test ! -f fonts/report.md || cat fonts/report.md >> "$GITHUB_STEP_SUMMARY"

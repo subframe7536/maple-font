@@ -164,9 +164,7 @@ class CompileCacheStrategyTest(unittest.TestCase):
     def test_googlefonts_skips_postprocess_and_separates_output_key(self) -> None:
         normal = resolve("--format", "variable,ttf,otf", "--no-nf")
         gf = resolve("--googlefonts")
-        self.assertEqual(
-            _compile_key(normal, "variable"), _compile_key(gf, "variable")
-        )
+        self.assertEqual(_compile_key(normal, "variable"), _compile_key(gf, "variable"))
         self.assertNotEqual(base_key(normal), base_key(gf))
 
         with scratch() as tmp:
