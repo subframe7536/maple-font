@@ -70,6 +70,7 @@ class StageCacheTracker:
         self._resolved_bases: set[str] = set()
         self._build_identity: dict[str, Any] | None = None
         self._upstream_stamps: dict[str, dict[str, str]] = {}
+        self._private_stages: set[str] = set()
         self._build_digest: str | None = None
         self._lock = threading.Lock()
 
@@ -183,16 +184,7 @@ class StageCacheTracker:
             root, self._cache_record, stage, identity, paths
         )
         if stage_record is None:
-            # A hidden dependency is restored by BuildSession into its private
-            # workspace. Never republish it into a user-visible output directory.
-            if stage not in self.plan.requested_stages() or not self.restore_internal(
-                stage, paths
-            ):
-                return False
-            stage_record = {
-                "key": identity,
-                "snapshot": output_snapshot(root, stage, paths),
-            }
+            return False
         self._validated_stage_records[stage] = stage_record
         self._note_stamps(stage, paths)
         return True
@@ -200,26 +192,15 @@ class StageCacheTracker:
     def _note_stamps(self, stage: str, paths: list[Path]) -> None:
         self._upstream_stamps[stage] = {p.name: file_signature(p) for p in paths}
 
-    def save_internal(self, stage: str, paths: list[Path]) -> None:
-        if self.should_use_cache and not self.font_config.cleanup:
-            identity = self.stage_cache_identity(stage, for_write=True)
-            self._store(identity).save({path.name: path for path in paths})
-        self._note_stamps(stage, paths)
-
-    def restore_internal(self, stage: str, paths: list[Path]) -> bool:
-        if not self.should_use_cache:
-            return False
-        store = self._store(self.stage_cache_identity(stage))
-        if not store.restore({p.name: p for p in paths}):
-            return False
-        self._note_stamps(stage, paths)
-        return True
-
     def _dependency_stamps(
         self, stage: str, identity: dict[str, Any]
     ) -> dict[str, str]:
         from scripts.pipeline.artifacts import expected_stage_paths
 
+        if stage in self._private_stages:
+            # Private outputs vanish with the build; only their identity
+            # (configuration and inputs) feeds downstream stages.
+            return {}
         if stage in self._upstream_stamps:
             return self._upstream_stamps[stage]
         paths = expected_stage_paths(
@@ -234,9 +215,7 @@ class StageCacheTracker:
                 else "missing"
                 for path in paths
             }
-        # A different configuration can own the public paths, or this base
-        # may never have been requested for publication in the first place.
-        return self._store(identity).stamps([path.name for path in paths]) or {}
+        return {}
 
     def completed_paths(self, stage: str) -> list[Path]:
         if stage in self._rebuilt_stage_paths:
@@ -261,6 +240,10 @@ class StageCacheTracker:
             Path(self.runtime_context.output_root),
             self._cache_record,
         )
+
+    def mark_private(self, stage: str) -> None:
+        """Treat an unrequested upstream stage as a throwaway workspace output."""
+        self._private_stages.add(stage)
 
     def mark_stage_rebuilt(self, stage: str, paths: list[Path]) -> None:
         if not paths or any(
@@ -501,8 +484,6 @@ class StageCacheTracker:
                         f"Stage {stage} outputs changed before cache recording"
                     )
                 key = self.stage_cache_identity(stage, for_write=True)
-                if self.should_use_cache and not self.font_config.cleanup:
-                    self._store(key).save({p.name: p for p in rebuilt_paths})
                 stages[stage] = {
                     "key": key,
                     "snapshot": output_snapshot(

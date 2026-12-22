@@ -31,8 +31,10 @@ from scripts.font_ops.fonttools import instantiate_variable_font, load_font
 from scripts.font_ops.names import INSTANCE_WEIGHT_MAPPING
 from scripts.font_ops.opentype import alias_codepoints
 from scripts.font_ops.transform import SmartWidthThickenFilter
-from scripts.pipeline.compile import compile_fontmake_formats
-from scripts.pipeline.compiler.googlefonts import _provider_extra_fontmake_args
+from scripts.pipeline.compiler import (
+    _provider_extra_fontmake_args,
+    compile_fontmake_formats,
+)
 from scripts.pipeline.sources import FontmakeBuildContext, PreparedFontmakeSource
 from scripts.task.designspace import (
     convert_glyphs_source,

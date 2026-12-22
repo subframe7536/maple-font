@@ -89,38 +89,11 @@ class BuildSession:
         )
 
     def finish_stages(self, execution: ExecutionPlan) -> None:
-        """Save private upstream outputs before their workspace is removed."""
+        """Copy state discovered by the stages back to the shared runtime context."""
         context = execution.context
-        if self.font_config.cache and not self.font_config.cleanup:
-            built: list[str] = list(execution.base_formats)
-            if execution.build_autohint:
-                built.append("ttf-autohint")
-            for stage in built:
-                if stage not in self.requested_stages:
-                    self.cache.save_internal(stage, self.base_paths(stage, context))
         self.runtime_context.resolved_vertical_metric = context.resolved_vertical_metric
         self.runtime_context.is_nf_built = context.is_nf_built
         self.runtime_context.is_cjk_built = context.is_cjk_built
-
-    def _restore_upstream(self, stage: str, context: BuildRuntimeContext) -> bool:
-        """Use the private store only after public output validation misses."""
-        if stage not in {"variable", "ttf", "ttf-autohint"}:
-            return False
-        public = stage in self.requested_stages
-        if not public:
-            root = Path(context.output_dir) / "temp" / "internal"
-            if stage == "variable":
-                context.output_variable = str(root / "Variable")
-            elif stage == "ttf":
-                context.output_ttf = str(root / "TTF")
-            else:
-                context.output_ttf_hinted = str(root / "TTF-AutoHint")
-        paths = self.base_paths(stage, context)
-        if not self.cache.restore_internal(stage, paths):
-            return False
-        if public:
-            self.cache.mark_stage_rebuilt(stage, paths)
-        return True
 
     def schedule(self) -> ExecutionPlan:
         """Walk requested outputs upstream, stopping at each validated hit."""
@@ -131,7 +104,7 @@ class BuildSession:
         def visit(stage: str) -> None:
             if stage in reused or stage in pending:
                 return
-            if self.validate_stage(stage) or self._restore_upstream(stage, context):
+            if self.validate_stage(stage):
                 reused.add(stage)
                 return
             pending.add(stage)
@@ -142,6 +115,16 @@ class BuildSession:
 
         for target in self.requested_stages:
             visit(target)
+        # Unrequested upstream formats are built in a private workspace.
+        private = Path(context.output_dir) / "temp" / "internal"
+        for stage, attr, name in (
+            ("variable", "output_variable", "Variable"),
+            ("ttf", "output_ttf", "TTF"),
+            ("ttf-autohint", "output_ttf_hinted", "TTF-AutoHint"),
+        ):
+            if stage in pending and stage not in self.requested_stages:
+                setattr(context, attr, str(private / name))
+                self.cache.mark_private(stage)
         base_formats = tuple(
             fmt for fmt in self.plan.required_base_formats if fmt in pending
         )

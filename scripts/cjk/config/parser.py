@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import math
 import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -15,6 +14,7 @@ from scripts.cjk.config.models import (
     CJKTransformConfig,
     CJKUnicodeConfig,
 )
+from scripts.cjk.config.validation import finite_number, integer, require_object
 from scripts.utils.downloads import validate_archive_path
 
 if TYPE_CHECKING:
@@ -39,30 +39,6 @@ def validate_script_lang_tags(value: Any, field: str = "language") -> str:
     return normalized
 
 
-def _require_object(value: Any, field: str) -> dict[str, Any]:
-    if not isinstance(value, dict):
-        raise ValueError(f"{field} must be an object")
-    return value
-
-
-def _finite_number(value: Any, field: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{field} must be a finite number")
-    number = float(value)
-    if not math.isfinite(number):
-        raise ValueError(f"{field} must be a finite number")
-    return number
-
-
-def _integer(value: Any, field: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{field} must be an integer")
-    number = float(value)
-    if not math.isfinite(number) or not number.is_integer():
-        raise ValueError(f"{field} must be an integer")
-    return int(number)
-
-
 def _validate_transform(
     target_advance_width: Any,
     x_scale: Any,
@@ -71,12 +47,12 @@ def _validate_transform(
     y_shift: Any,
     italic_angle: Any,
 ) -> CJKTransformConfig:
-    target_width = _integer(target_advance_width, "transform.target_advance_width")
-    scale_x = _finite_number(x_scale, "transform.x_scale")
-    scale_y = _finite_number(y_scale, "transform.y_scale")
-    shift_x = _integer(x_shift, "transform.x_shift")
-    shift_y = _integer(y_shift, "transform.y_shift")
-    angle = _finite_number(italic_angle, "transform.italic_angle")
+    target_width = integer(target_advance_width, "transform.target_advance_width")
+    scale_x = finite_number(x_scale, "transform.x_scale")
+    scale_y = finite_number(y_scale, "transform.y_scale")
+    shift_x = integer(x_shift, "transform.x_shift")
+    shift_y = integer(y_shift, "transform.y_shift")
+    angle = finite_number(italic_angle, "transform.italic_angle")
     if target_width <= 0:
         raise ValueError("target advance width must be greater than zero")
     if scale_x <= 0 or scale_y <= 0:
@@ -251,13 +227,13 @@ def _narrowed_glyph_width_config_from_data(
     rules: list[CJKNarrowedGlyphWidthRule] = []
     for index, item in enumerate(raw_rules):
         field_prefix = f"narrowed_glyph_width_config[{index}]"
-        rule_data = _require_object(item, field_prefix)
+        rule_data = require_object(item, field_prefix)
         unknown_rule_keys = sorted(set(rule_data) - allowed_rule_keys)
         if unknown_rule_keys:
             raise ValueError(
                 f"Unsupported {field_prefix} field(s): {', '.join(unknown_rule_keys)}"
             )
-        width = _integer(rule_data.get("width"), f"{field_prefix}.width")
+        width = integer(rule_data.get("width"), f"{field_prefix}.width")
         ranges_data = rule_data.get("ranges")
         if not isinstance(ranges_data, list) or not ranges_data:
             raise ValueError(f"{field_prefix}.ranges must be a non-empty list")
@@ -278,7 +254,7 @@ def config_from_data(
         validate_locale_name,
     )
 
-    data = _require_object(data, "CJK config")
+    data = require_object(data, "CJK config")
     config_base_dir = Path(base_dir)
     allowed_keys = {
         "$schema",
@@ -299,7 +275,7 @@ def config_from_data(
             "from locale_name and are not customizable."
         )
 
-    source_data = _require_object(data.get("source", {}), "source")
+    source_data = require_object(data.get("source", {}), "source")
     locale_name = validate_locale_name(data.get("locale_name"))
     raw_language = data.get("language")
     language = (
@@ -315,8 +291,8 @@ def config_from_data(
         raise ValueError(
             "freeze_feature must be a feature tag such as cv99, ss01, or zero"
         )
-    unicode_data = _require_object(data.get("unicode", {}), "unicode")
-    transform_data = _require_object(data.get("transform", {}), "transform")
+    unicode_data = require_object(data.get("unicode", {}), "unicode")
+    transform_data = require_object(data.get("transform", {}), "transform")
     transform = _transform_config_from_data(transform_data)
 
     narrowed_glyph_width_config = (

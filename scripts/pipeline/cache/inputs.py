@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import hashlib
 import importlib.metadata
 from fnmatch import fnmatchcase
+from functools import cache
 from os import scandir
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -11,7 +13,7 @@ from fontTools.feaLib.lexer import Lexer
 
 from scripts.config.normalize import normalize_feature_freeze
 from scripts.pipeline.cache.manifest import file_signature
-from scripts.utils.hashing import hash_json
+from scripts.utils.hashing import hash_file, hash_json
 
 if TYPE_CHECKING:
     from scripts.config.base import ResolvedConfig
@@ -19,28 +21,19 @@ if TYPE_CHECKING:
 
 
 _SCRIPTS_DIR = Path(__file__).resolve().parents[2]
-_BASE_TRANSFORM_FILES: tuple[str, ...] = (
-    "feature/apply/__init__.py",
-    "feature/apply/fonts.py",
-    "feature/apply/source.py",
-    "feature/compiler.py",
+# Source areas that shape the compiled binaries, and those that only post-process
+# them. Directories are hashed recursively, so adding or renaming a module inside
+# them never silently leaves the cache stale.
+COMPILE_LOGIC: tuple[str, ...] = (
+    "feature",
     "font_ops/designspace.py",
     "font_ops/fonttools.py",
-    "font_ops/transform/__init__.py",
-    "font_ops/transform/cjk.py",
-    "font_ops/transform/glyph.py",
-    "font_ops/metadata.py",
-    "font_ops/metrics.py",
-    "font_ops/names.py",
-    "font_ops/opentype.py",
-    "pipeline/base.py",
-    "pipeline/compile.py",
-    "pipeline/compiler/__init__.py",
-    "pipeline/compiler/googlefonts.py",
-    "pipeline/compiler/workers.py",
-    "config/normalize.py",
+    "font_ops/transform",
+    "pipeline/compiler.py",
     "pipeline/sources.py",
+    "config/normalize.py",
 )
+POSTPROCESS_LOGIC: tuple[str, ...] = ("pipeline/base.py", "font_ops")
 _COMPILER_PACKAGES: tuple[str, ...] = (
     "fontmake",
     "fontTools",
@@ -88,8 +81,19 @@ def tree_times(root: Path, pattern: str = "*") -> str | None:
     return hash_json(stamps)
 
 
-def module_times(relative_paths: tuple[str, ...]) -> dict[str, str | None]:
-    return {name: file_time(_SCRIPTS_DIR / name) for name in relative_paths}
+@cache
+def logic_digest(*relative_paths: str) -> str:
+    """Hash the contents of build logic files or directories under ``scripts/``."""
+    hasher = hashlib.sha256()
+    for name in sorted(relative_paths):
+        root = _SCRIPTS_DIR / name
+        if not root.exists():
+            raise FileNotFoundError(f"Unknown build logic path: scripts/{name}")
+        files = sorted(root.rglob("*.py")) if root.is_dir() else [root]
+        for path in files:
+            hasher.update(path.relative_to(_SCRIPTS_DIR).as_posix().encode())
+            hasher.update(bytes.fromhex(hash_file(path)))
+    return hasher.hexdigest()
 
 
 def fea_tree_times(entry_path: Path, root: Path) -> dict[str, str | None]:
@@ -159,7 +163,7 @@ def _base_feature_identity(
         )
         return {"mode": "file", "regular": regular, "italic": italic}
 
-    return {"generator": tree_times(_SCRIPTS_DIR / "feature", "*.py")}
+    return {"mode": "generated"}
 
 
 def base_cache_identity(
@@ -195,6 +199,7 @@ def base_cache_identity(
         "beta": font_config.beta,
         "sources": _sources_identity(Path(runtime_context.src_dir)),
         "features": _base_feature_identity(font_config, runtime_context),
-        "transforms": module_times(_BASE_TRANSFORM_FILES),
+        "compile_logic": logic_digest(*COMPILE_LOGIC),
+        "postprocess_logic": logic_digest(*POSTPROCESS_LOGIC),
         "versions": package_version_map(_COMPILER_PACKAGES),
     }

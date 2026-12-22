@@ -1,6 +1,6 @@
 # Maple Build Pipeline
 
-[`orchestrator.py`](orchestrator.py) coordinates stage selection, cache transitions, cleanup, and archiving using [`plan.py`](plan.py) (`BuildPlan`), [`artifacts.py`](artifacts.py), and [`reporting.py`](reporting.py). Base and derived execution is split across [`sources.py`](sources.py) (Designspace/UFO preparation), [`compile.py`](compile.py) and `compiler/` (official gftools builder), [`base.py`](base.py) (Variable/TTF/OTF normalization and Google Fonts adaptation), [`derived.py`](derived.py) (AutoHint and WOFF2), and [`qa.py`](qa.py) (FontBakery validation).
+[`orchestrator.py`](orchestrator.py) coordinates stage selection, cache transitions, cleanup, and archiving using [`plan.py`](plan.py) (`BuildPlan`), [`artifacts.py`](artifacts.py), and [`reporting.py`](reporting.py). Base and derived execution is split across [`sources.py`](sources.py) (Designspace/UFO preparation), [`compiler.py`](compiler.py) (official gftools builder), [`base.py`](base.py) (Variable/TTF/OTF normalization and Google Fonts adaptation), [`derived.py`](derived.py) (AutoHint and WOFF2), and [`qa.py`](qa.py) (FontBakery validation).
 
 Read this document with [`scripts/README.md`](../README.md), which defines package ownership and output layout. Follow [`scripts/maintenance.md`](../maintenance.md) for source, generated-file, CJK, and release procedures.
 
@@ -70,7 +70,7 @@ Preparation, compilation, post-processing and derived stages share an executor. 
 
 ## Stage contracts
 
-### Base stages (`sources.py`, `compile.py`, `base.py`)
+### Base stages (`sources.py`, `compiler.py`, `base.py`)
 
 `prepare_fontmake_sources` loads committed regular and italic Designspace/UFO sources (taking a canonical fast path directly on `sources/*.designspace` when no metrics, width, weight-mapping, or feature-freeze transforms apply), or builds transformed inputs under `fonts/temp/fontmake/`.
 
@@ -88,7 +88,7 @@ AutoHint consumes static TTFs (from `fonts/TTF/` or `fonts/temp/internal/TTF/`) 
 
 Caching is enabled by default. The scheduler walks from requested stages to their dependencies and stops at matching artifacts. Local file fingerprints use relative names, size and nanosecond modification time. Cache keys use the normalized configuration for that stage rather than the spelling of CLI arguments or the raw JSON file. Do not preserve timestamps when deliberately replacing local content with different bytes of the same size; use `--no-cache` after restoring such a backup. Published and downloaded CJK assets still require their configured SHA-256 checks.
 
-A compiler cache entry holds a complete requested format and style set. It skips both source preparation and gftools on a hit. Derived products are reusable separately by their input fonts and stage-specific options. Cache files are written atomically; a hit requires all expected files and matching signatures. An interrupted compile cannot publish a partial set. Only requested artifacts are archived. Temporary inputs used exclusively by derivatives live in `fonts/temp/internal/` and are cleaned in a `finally` block.
+A compiler cache entry holds a complete requested format and style set. It skips both source preparation and gftools on a hit. Derived products are reusable separately by their input fonts and stage-specific options, but only while their public outputs and manifest entries remain valid; the private cache holds compiler output only. Unrequested upstream formats are rebuilt into `fonts/temp/internal/` and contribute only their identity to downstream cache keys. Cache files are written atomically; a hit requires all expected files and matching signatures. An interrupted compile cannot publish a partial set. Only requested artifacts are archived. Temporary inputs used exclusively by derivatives live in `fonts/temp/internal/` and are cleaned in a `finally` block.
 
 `--no-cache` builds from scratch instead of reusing old products. `--cleanup` removes the private cache after a successful build. The public build and cache records are written after the stages finish and before archiving or FontBakery.
 

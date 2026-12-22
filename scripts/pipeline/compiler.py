@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -14,15 +15,51 @@ from fontTools.designspaceLib import DesignSpaceDocument
 from gftools.scripts.gen_fvar_instances import gen_fvar_instances
 
 from scripts.font_ops.fonttools import load_font
-from scripts.pipeline.compiler.workers import builder_jobserver
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterator, Sequence
 
     from scripts.font_ops.designspace import SourceStyle
     from scripts.pipeline.plan import BaseCompileFormat
     from scripts.pipeline.sources import FontmakeBuildContext
+
+
+@contextmanager
+def builder_jobserver(root: Path, workers: int) -> Iterator[str]:
+    # The jobserver protocol gives the child one implicit slot.
+    slots = max(0, workers - 1)
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+        from uuid import uuid4
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        create = kernel.CreateSemaphoreW
+        create.argtypes = (
+            wintypes.LPVOID,
+            wintypes.LONG,
+            wintypes.LONG,
+            wintypes.LPCWSTR,
+        )
+        create.restype = wintypes.HANDLE
+        name = f"maple-{uuid4().hex}"
+        handle = create(None, slots, max(1, slots), name)
+        if not handle:
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            yield f"-j --jobserver-auth={name}"
+        finally:
+            kernel.CloseHandle(wintypes.HANDLE(handle))
+    else:
+        fifo = root / "jobserver"
+        os.mkfifo(fifo, 0o600)
+        fd = os.open(fifo, os.O_RDWR | os.O_NONBLOCK)
+        try:
+            os.write(fd, b"+" * slots)
+            yield f"-j --jobserver-auth=fifo:{fifo}"
+        finally:
+            os.close(fd)
 
 
 def _vf_filename(style: SourceStyle) -> str:
@@ -217,7 +254,7 @@ def compile_fontmake_formats(
         env = os.environ.copy()
         env.update(dict.fromkeys(("TMPDIR", "TEMP", "TMP"), tmp))
         env["PYTHONPATH"] = os.pathsep.join(
-            [str(Path(__file__).resolve().parents[3]), env.get("PYTHONPATH", "")]
+            [str(Path(__file__).resolve().parents[2]), env.get("PYTHONPATH", "")]
         )
         env["PATH"] = os.pathsep.join(
             [str(Path(sys.executable).parent), env.get("PATH", "")]

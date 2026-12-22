@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 
 from scripts.font_ops.fonttools import load_font
 from scripts.pipeline.base import postprocess_static_font
-from scripts.pipeline.compiler.googlefonts import (
+from scripts.pipeline.compiler import (
     _stage_designspace,
     _variable_metadata,
 )

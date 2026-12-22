@@ -114,34 +114,6 @@ class RawCacheAndCleanupTest(unittest.TestCase):
             }
             self.assertNotEqual(raw, compilation_identity(renamed))
 
-    def test_derived_only_builds_restore_after_config_switch(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            context = make_runtime_context(root)
-            config = _make_config()
-            config.behavior.formats = ["woff2"]
-            for width in ("default", "slim"):
-                config.feature.width = width
-                pipeline = MapleBuildPipeline(config, context)
-                execution = pipeline.session.schedule()
-                self.assertEqual(execution.base_formats, ("ttf",))
-                for stage in ("ttf", "woff2"):
-                    paths = pipeline.session.base_paths(stage, execution.context)
-                    for path in paths:
-                        path.parent.mkdir(parents=True, exist_ok=True)
-                        path.write_text(width)
-                    pipeline.cache.mark_stage_rebuilt(stage, paths)
-                pipeline.session.finish_stages(execution)
-                pipeline.write_build_record()
-            config.feature.width = "default"
-            third = MapleBuildPipeline(config, context)
-            self.assertEqual(third.session.schedule().reused, frozenset({"woff2"}))
-            self.assertFalse(Path(context.output_ttf).exists())
-            self.assertEqual(
-                [p.read_text() for p in third.session.base_paths("woff2")],
-                ["default"] * 4,
-            )
-
     def test_derived_identity_uses_actual_public_upstream_stamps(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             context = make_runtime_context(Path(tmp))

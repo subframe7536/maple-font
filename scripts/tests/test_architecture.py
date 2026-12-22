@@ -22,13 +22,7 @@ class ModuleBoundaryTest(unittest.TestCase):
     def test_base_font_pipeline_has_no_cjk_dependency(self) -> None:
         for module_name in (
             "base.py",
-            "compile.py",
-            "compiler/__init__.py",
-            *(
-                str(path.relative_to(SCRIPTS_DIR / "pipeline"))
-                for path in (SCRIPTS_DIR / "pipeline/compiler").rglob("*.py")
-                if path.name != "__init__.py"
-            ),
+            "compiler.py",
             "derived.py",
             "sources.py",
         ):

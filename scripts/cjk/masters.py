@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import math
 import re
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
@@ -14,6 +13,7 @@ from scripts.cjk.config import (
     CJKMasterLocations,
     CJKUnicodeConfig,
 )
+from scripts.cjk.config.validation import finite_number
 from scripts.cjk.variable import weight_axis
 from scripts.font_ops.fonttools import load_font
 
@@ -22,30 +22,6 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 AXIS_TAG_PATTERN = re.compile(r"^[ -~]{1,4}$")
-
-
-def _require_object(value: Any, field: str) -> dict[str, Any]:
-    if not isinstance(value, dict):
-        raise ValueError(f"{field} must be an object")
-    return value
-
-
-def _finite_number(value: Any, field: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{field} must be a finite number")
-    number = float(value)
-    if not math.isfinite(number):
-        raise ValueError(f"{field} must be a finite number")
-    return number
-
-
-def _integer(value: Any, field: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{field} must be an integer")
-    number = float(value)
-    if not math.isfinite(number) or not number.is_integer():
-        raise ValueError(f"{field} must be an integer")
-    return int(number)
 
 
 def ordered_master_locations(
@@ -154,7 +130,7 @@ def parse_master_locations(value: Any) -> CJKMasterLocations:
                     f"source.masters.{output_weight} axis tags must be 1-4 "
                     "printable ASCII characters"
                 )
-            axes[raw_axis] = _finite_number(
+            axes[raw_axis] = finite_number(
                 coordinate,
                 f"source.masters.{output_weight}.{raw_axis}",
             )
@@ -211,7 +187,7 @@ def parse_axis_assignment(value: str) -> tuple[str, float]:
         coordinate = float(raw_value)
     except ValueError as error:
         raise ValueError(f"axis {axis} must be a finite number") from error
-    return axis, _finite_number(coordinate, f"axis {axis}")
+    return axis, finite_number(coordinate, f"axis {axis}")
 
 
 def parse_axis_assignments(values: Iterable[str] | None) -> dict[str, float]:

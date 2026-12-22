@@ -11,7 +11,7 @@ from scripts.pipeline.artifacts import expected_static_styles
 from scripts.pipeline.cache.inputs import (
     fea_tree_times,
     file_time,
-    module_times,
+    logic_digest,
     package_version_map,
     tree_times,
 )
@@ -35,15 +35,7 @@ def compilation_identity(base: dict[str, Any]) -> dict[str, Any]:
         for k, v in base["config"].items()
         if k not in {"font_version", "codepoint_alias"}
     }
-    postprocess = {
-        "pipeline/base.py",
-        "font_ops/metadata.py",
-        "font_ops/names.py",
-        "font_ops/opentype.py",
-    }
-    inputs["transforms"] = {
-        k: v for k, v in base["transforms"].items() if k not in postprocess
-    }
+    inputs.pop("postprocess_logic")
     return inputs
 
 
@@ -78,15 +70,7 @@ def nf_asset_identity(
             if use_patcher and glyphnames_json.is_file()
             else None
         ),
-        "transforms": module_times(
-            (
-                "font_ops/nerd_font.py",
-                "font_ops/merge.py",
-                "font_ops/subset.py",
-                "cjk/variable.py",
-                "pipeline/nerd_fonts.py",
-            )
-        ),
+        "logic": logic_digest("font_ops", "cjk/variable.py", "pipeline/nerd_fonts.py"),
     }
 
 
@@ -127,17 +111,7 @@ def cjk_base_identity(
         "feature_font": {
             str(config.feature_font_path): file_time(config.feature_font_path)
         },
-        "transforms": module_times(
-            (
-                "cjk/builder/__init__.py",
-                *(("cjk/builder/static.py",) if mode == "static" else ()),
-                "cjk/variable.py",
-                "cjk/instances.py",
-                "cjk/postprocess.py",
-                "cjk/outlines.py",
-                "font_ops/names.py",
-            )
-        ),
+        "logic": logic_digest("cjk", "font_ops"),
         "versions": package_version_map(("fontTools",)),
     }
     if mode == "static" and official_variable:
@@ -161,19 +135,6 @@ def cjk_base_identity(
             inputs["source"] = (
                 tree_times(source) if source.is_dir() else file_time(source)
             )
-        inputs["source_transforms"] = module_times(
-            (
-                "cjk/builder/runner.py",
-                "cjk/italic.py",
-                "cjk/source.py",
-                "cjk/masters.py",
-                "font_ops/subset.py",
-                "font_ops/merge.py",
-                "font_ops/transform/glyph.py",
-                "font_ops/metadata.py",
-                "font_ops/fonttools.py",
-            )
-        )
     return stage_identity(inputs, f"{entry.locale_name.lower()}-{mode}-base")
 
 
@@ -220,15 +181,13 @@ def compute_stage_cache_identity(
         inputs = {
             "ttfautohint_param": font_config.ttfautohint_param,
             "target_styles": target_styles,
-            "transforms": module_times(("font_ops/hinting.py", "pipeline/derived.py")),
+            "logic": logic_digest("font_ops/hinting.py", "pipeline/derived.py"),
             "versions": package_version_map(("ttfautohint-py",)),
         }
     elif stage == "woff2":
         inputs = {
             "target_styles": target_styles,
-            "transforms": module_times(
-                ("font_ops/conversion.py", "pipeline/derived.py")
-            ),
+            "logic": logic_digest("font_ops/conversion.py", "pipeline/derived.py"),
             "versions": package_version_map(("fontTools", "brotli")),
         }
     elif stage == "nf":
@@ -303,16 +262,5 @@ def _cjk_inputs(
         if not static and target.entry.download_locale
         else None,
         "features": cjk_feature_identity(font_config, runtime_context),
-        "transforms": module_times(
-            (
-                "cjk/static.py",
-                "cjk/variable.py",
-                "pipeline/cjk/static.py",
-                "pipeline/cjk/variable.py",
-                "font_ops/merge.py",
-                "font_ops/hinting.py",
-                "cjk/postprocess.py",
-                "cjk/instances.py",
-            )
-        ),
+        "logic": logic_digest("cjk", "font_ops", "pipeline/cjk"),
     }

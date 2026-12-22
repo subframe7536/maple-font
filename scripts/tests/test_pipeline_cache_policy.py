@@ -82,37 +82,6 @@ class PipelineCachePolicyTest(unittest.TestCase):
             self.assertNotEqual(cn, pipeline.cache.stage_cache_identity("cn-variable"))
             self.assertEqual(jp, pipeline.cache.stage_cache_identity("jp-variable"))
 
-    def test_private_ttf_restored_and_archive_excludes_old_outputs(self) -> None:
-        from zipfile import ZipFile
-
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            context = make_runtime_context(root)
-            config = make_font_config()
-            config.behavior.formats = ["ttf"]
-            config.behavior.debug = True
-            pipeline = MapleBuildPipeline(config, context)
-            paths = pipeline.session.base_paths("ttf")
-            internal = [root / "internal" / path.name for path in paths]
-            for path in internal:
-                write_test_font(path)
-            pipeline.cache.save_internal("ttf", internal)
-            write_test_font(Path(context.output_ttf) / "old.ttf")
-            write_test_font(Path(context.output_otf) / "old.otf")
-            self.assertEqual(pipeline.session.schedule().base_formats, ())
-            self.assertEqual(
-                [p.read_bytes() for p in internal], [p.read_bytes() for p in paths]
-            )
-            pipeline.write_build_record()
-            pipeline.archive_outputs()
-            archives = list((Path(context.output_root) / "archive").glob("*.zip"))
-            self.assertEqual(len(archives), 1)
-            with ZipFile(archives[0]) as archive:
-                self.assertEqual(
-                    {name for name in archive.namelist() if name.endswith(".ttf")},
-                    {path.name for path in paths},
-                )
-
     def test_hinted_ttf_demand_matrix(self) -> None:
         font_config = make_font_config()
         font_config.nerd_font.enable = False

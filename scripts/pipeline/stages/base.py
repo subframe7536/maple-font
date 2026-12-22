@@ -13,7 +13,7 @@ from scripts.pipeline.base import (
     postprocess_static_font_job,
     postprocess_variable_font_job,
 )
-from scripts.pipeline.compile import compile_fontmake_formats
+from scripts.pipeline.compiler import compile_fontmake_formats
 from scripts.pipeline.sources import prepare_fontmake_sources
 from scripts.utils.logging import (
     TaskName,
