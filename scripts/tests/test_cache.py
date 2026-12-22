@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts.pipeline import build as build_pipeline
+from scripts.pipeline import main as build_pipeline
 from scripts.pipeline.cache import Cache, CompileCache
 from scripts.pipeline.selection import Outputs
 from scripts.tests.helpers import resolve, scratch
@@ -40,10 +40,10 @@ class FreshnessTest(unittest.TestCase):
             self.assertFalse(is_fresh([empty], []))
             self.assertFalse(is_fresh([], []))
 
-    def test_missing_inputs_are_ignored(self) -> None:
+    def test_missing_inputs_make_outputs_stale(self) -> None:
         with scratch() as tmp:
             output = touch(Path(tmp) / "out.ttf", 2_000_000_000)
-            self.assertTrue(is_fresh([output], [Path(tmp) / "nope"]))
+            self.assertFalse(is_fresh([output], [Path(tmp) / "nope"]))
 
 
 class CacheTest(unittest.TestCase):
@@ -54,6 +54,14 @@ class CacheTest(unittest.TestCase):
         os.chdir(self.tmp.name)
         self.addCleanup(os.chdir, self.previous)
         self.cfg = resolve("--format", "ttf")
+        sources = Path("sources")
+        (sources / "features").mkdir(parents=True)
+        (sources / "MapleMono-Regular.ufo").mkdir()
+        (sources / "MapleMono-Italic.ufo").mkdir()
+        (sources / "MapleMono.designspace").write_text("regular", encoding="utf-8")
+        (sources / "MapleMono-Italic.designspace").write_text(
+            "italic", encoding="utf-8"
+        )
         # Newer than anything in scripts/, so only the key and the inputs matter.
         self.future = time.time_ns() + 3_600 * 10**9
 
@@ -165,12 +173,12 @@ class CacheTest(unittest.TestCase):
         with (
             patch.object(
                 build_pipeline,
-                "build_stale_outputs",
+                "build_outputs",
                 side_effect=fail_after_partial_write,
             ),
             self.assertRaises(RuntimeError),
         ):
-            build_pipeline.main.run(cfg_b)
+            build_pipeline.run_build(cfg_b)
 
         self.assertEqual(
             [output.name for output in Outputs(cfg_a, Cache(cfg_a)).stale()],
@@ -185,6 +193,10 @@ class CacheTest(unittest.TestCase):
             )
         finally:
             os.chdir(self.tmp.name)
+        cjk_config = cfg.get_selected_cjk_entries()[0].build_config
+        cjk_config.output.dir.mkdir(parents=True, exist_ok=True)
+        cjk_config.feature_font_path.parent.mkdir(parents=True, exist_ok=True)
+        cjk_config.feature_font_path.touch()
         cache = Cache(cfg)
         outputs = Outputs(cfg, cache)
         for output in outputs.wanted():

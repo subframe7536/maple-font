@@ -1,10 +1,9 @@
-"""Command-line plumbing around a build function."""
+"""CLI setup shared by the build entry points."""
 
 from __future__ import annotations
 
 import json
 from contextlib import contextmanager
-from functools import update_wrapper
 from os import environ
 from typing import TYPE_CHECKING
 
@@ -34,37 +33,28 @@ def debug_logging(enabled: bool) -> Generator[None]:
         del environ[ENVIRONMENT_VARIABLE]
 
 
-class Command:
-    """Turn ``run(cfg)`` into a command-line entry point.
+def print_config(cfg: ResolvedConfig) -> None:
+    """Print the resolved build config, as bare JSON in CI."""
+    text = json.dumps(cfg.to_dict(), indent=4)
+    print(text if is_ci() else f"resolved_config: {text}")
 
-    Calling the command with ``build.py`` style arguments parses them, sets up
-    logging, resolves the config and calls ``run``. ``--dry`` prints the config
-    instead, and a missing build dependency becomes exit status 1.
-    """
 
-    def __init__(self, run: Callable[[ResolvedConfig], None]) -> None:
-        self.run = run
-        update_wrapper(self, run)
-
-    def __call__(
-        self, args: list[str] | None = None, version: str | None = None
-    ) -> None:
-        version = version or version_tag()
-        options = parse_args(args, version=version)
-        with debug_logging(options.debug):
-            try:
-                configure_logging()
-                cfg = BuildConfigResolver(version_tag=version).resolve(options)
-                if options.dry:
-                    self.print_config(cfg)
-                else:
-                    self.run(cfg)
-            except BuildDependencyError as error:
-                logger.error("Build failed: %s", error)
-                raise SystemExit(1) from error
-
-    @staticmethod
-    def print_config(cfg: ResolvedConfig) -> None:
-        text = json.dumps(cfg.to_dict(), indent=4)
-        # CI parses the output, so it gets the bare JSON.
-        print(text if is_ci() else f"resolved_config: {text}")
+def run_command(
+    run: Callable[[ResolvedConfig], None],
+    args: list[str] | None = None,
+    version: str | None = None,
+) -> None:
+    """Parse CLI options, resolve config and call the build function."""
+    version = version or version_tag()
+    options = parse_args(args, version=version)
+    with debug_logging(options.debug):
+        try:
+            configure_logging()
+            cfg = BuildConfigResolver(version_tag=version).resolve(options)
+            if options.dry:
+                print_config(cfg)
+            else:
+                run(cfg)
+        except BuildDependencyError as error:
+            logger.error("Build failed: %s", error)
+            raise SystemExit(1) from error

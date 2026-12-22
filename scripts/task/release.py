@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Literal
 
 from scripts.font_ops.conversion import convert_to_web
 from scripts.font_ops.names import INSTANCE_WEIGHT_MAPPING
-from scripts.pipeline.build import main as build_main
+from scripts.pipeline.main import main as build_main
 from scripts.utils.files import join_path
 from scripts.utils.logging import logger
 from scripts.utils.process import run as run_command

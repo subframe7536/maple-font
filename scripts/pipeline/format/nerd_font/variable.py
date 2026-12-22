@@ -15,7 +15,7 @@ from scripts.font_ops.variable import (
     merge_masters_into_vf,
     recalculate_font_metrics,
 )
-from scripts.pipeline.nerd_font.source import (
+from scripts.pipeline.format.nerd_font.source import (
     asset_inputs,
     ensure_font_patcher_available,
     load_nerd_font_variable_source,

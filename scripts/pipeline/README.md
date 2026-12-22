@@ -1,13 +1,12 @@
 # Maple Build Pipeline
 
-[`build.py`](build.py) `main()` is the whole build, written as the steps a person would list:
+[`main.py`](main.py) `main()` is the whole build, written as the steps a person would list:
 
 ```python
-@Command
-def main(cfg):
+def run_build(cfg):
     started = announce_build(cfg)
     if not cfg.cache:
-        delete_previous_outputs()
+        clear_build_outputs()
 
     cache = Cache(cfg)
     outputs = Outputs(cfg, cache)
@@ -16,14 +15,14 @@ def main(cfg):
     layout = outputs.layout(stale)        # where each of them lives in this run
 
     try:
-        build_stale_outputs(cfg, stale, layout)
+        build_outputs(cfg, stale, layout)
     finally:
-        delete_temporary_files()
+        clear_temporary_build_files()
     if cfg.cleanup:
-        delete_compile_cache()
+        clear_compile_cache()
 
-    remove_outdated_files(wanted, layout)
-    remember_build(cfg, cache, outputs, wanted)
+    prune_unowned_output_files(wanted, layout)
+    write_build_record(cfg, cache, outputs, wanted)
 
     if cfg.archive:
         archive_outputs(cfg, wanted, layout)
@@ -32,13 +31,13 @@ def main(cfg):
     announce_finish(cfg, started)
 ```
 
-`@Command` ([`command.py`](command.py)) turns this into the command line: it parses arguments, applies `--debug` to logging, resolves the config, prints it for `--dry`, and turns a missing build dependency into exit status 1.
+`main()` calls `run_command(run_build, ...)` from [`command.py`](command.py): it parses arguments, applies `--debug` to logging, resolves the config, prints it for `--dry`, and turns a missing build dependency into exit status 1.
 
 Read this together with [`scripts/README.md`](../README.md) for package ownership and [`scripts/maintenance.md`](../maintenance.md) for source, generated-file, CJK and release procedures.
 
 ## One class per output type
 
-An output type is a subclass of `Output` ([`outputs.py`](outputs.py)). It says where it lives, what it is made from, which files it owns, what rebuilds it and how to build it, so `build.py` never special-cases a type, apart from the gftools compile step for `compiled` outputs.
+An output type is a subclass of `Output` ([`outputs.py`](outputs.py)). It says where it lives, what it is made from, which files it owns, what rebuilds it and how to build it, so `main.py` never special-cases a type, apart from the gftools compile step for `compiled` outputs.
 
 | Method                  | Question                                   | Example (`Woff2`)                          |
 | ----------------------- | ------------------------------------------ | ------------------------------------------ |
@@ -60,16 +59,16 @@ All output types live in [`format/`](format/), one module each.
 | `otf`                                    | `Otf` in [`format/otf.py`](format/otf.py)                              | committed sources                                 |
 | `ttf-autohint`                           | `TtfAutohint` in [`format/ttf_autohint.py`](format/ttf_autohint.py)    | `ttf`                                             |
 | `woff2`                                  | `Woff2` in [`format/woff2.py`](format/woff2.py)                        | `ttf`                                             |
-| `nf`                                     | `NerdFont` in [`format/nerd_font.py`](format/nerd_font.py)             | `ttf-autohint` or `ttf` (hinting on or off)       |
-| `nf-variable`                            | `NerdFontVariable` in [`format/nerd_font_variable.py`](format/nerd_font_variable.py) | `variable` (and the static base with FontPatcher) |
+| `nf`                                     | `NerdFont` in [`format/nerd_font/static.py`](format/nerd_font/static.py) | `ttf-autohint` or `ttf` (hinting on or off)      |
+| `nf-variable`                            | `NerdFontVariable` in [`format/nerd_font/variable.py`](format/nerd_font/variable.py) | `variable` (and the static base with FontPatcher) |
 | `<locale>-static`, `nf-<locale>-static`  | `CJKStatic` in [`format/cjk_static.py`](format/cjk_static.py)          | the Nerd Font or plain static Maple, plus a CJK base |
 | `<locale>-variable`, `nf-<locale>-variable` | `CJKVariable` in [`format/cjk_variable.py`](format/cjk_variable.py) | variable Maple (plain or Nerd Font), plus a CJK base |
 
 Code that is not an output stays outside `format/`:
 
 - Variable, TTF and OTF are compiled by one gftools run before any output is built. `compile_fonts` ([`compile.py`](compile.py)) does it for every stale output with `compiled = True`; each of those outputs then names and tidies its own raw fonts with the helpers in [`postprocess.py`](postprocess.py).
-- [`nerd_font/source.py`](nerd_font/source.py) gets the Nerd Font glyphs from a prebuilt base or FontPatcher.
-- `CJKStatic` and `CJKVariable` are `CJKOutput`s ([`cjk/output.py`](cjk/output.py)). `CJKOutput.build_all` merges the outputs of one locale together so they share one CJK base. [`cjk/postprocess.py`](cjk/postprocess.py) and [`cjk/feature_filter.py`](cjk/feature_filter.py) support the merge.
+- [`format/nerd_font/source.py`](format/nerd_font/source.py) gets the Nerd Font glyphs from a prebuilt base or FontPatcher.
+- `CJKStatic` and `CJKVariable` are `CJKOutput`s ([`format/cjk/output.py`](format/cjk/output.py)). `CJKOutput.build_all` merges the outputs of one locale together so they share one CJK base. [`format/cjk/postprocess.py`](format/cjk/postprocess.py) and [`format/cjk/feature_filter.py`](format/cjk/feature_filter.py) support the merge.
 - [`selection.py`](selection.py) (`Outputs`) holds one object per output type, answers `wanted()`, `stale()` and `layout()`, and computes keys.
 
 ## Up to date

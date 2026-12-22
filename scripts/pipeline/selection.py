@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING
 
 from scripts.pipeline.format.cjk_static import CJKStatic
 from scripts.pipeline.format.cjk_variable import CJKVariable
-from scripts.pipeline.format.nerd_font import NerdFont
-from scripts.pipeline.format.nerd_font_variable import NerdFontVariable
+from scripts.pipeline.format.nerd_font.static import NerdFont
+from scripts.pipeline.format.nerd_font.variable import NerdFontVariable
 from scripts.pipeline.format.otf import Otf
 from scripts.pipeline.format.ttf import Ttf
 from scripts.pipeline.format.ttf_autohint import TtfAutohint
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
     from scripts.config.base import ResolvedConfig
     from scripts.pipeline.cache import Cache
-    from scripts.pipeline.cjk.output import CJKOutput
+    from scripts.pipeline.format.cjk.output import CJKOutput
 
 
 def cjk_outputs(cfg: ResolvedConfig) -> list[CJKOutput]:
@@ -68,6 +68,26 @@ class Outputs:
         self._wanted_names: frozenset[str] = frozenset(
             output.name for output in self.wanted()
         )
+        self._validate_output_directories()
+
+    def _validate_output_directories(self) -> None:
+        """Reject output directory aliases before one output can prune another."""
+        directories: dict[str, str] = {}
+        reserved = {"archive", "temp", ".cache"}
+        for output in self.wanted():
+            dirname = output.dirname()
+            key = dirname.casefold()
+            if key in reserved:
+                raise ValueError(
+                    f"Output {output.name!r} uses reserved output directory {dirname!r}"
+                )
+            previous = directories.get(key)
+            if previous is not None:
+                raise ValueError(
+                    f"Outputs {previous!r} and {output.name!r} share output directory "
+                    f"{dirname!r}"
+                )
+            directories[key] = output.name
 
     def get(self, name: str) -> Output:
         return self._by_name[name]

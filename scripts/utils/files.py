@@ -69,7 +69,10 @@ def is_fresh(files: Iterable[Path], inputs: Iterable[Path], since: int = 0) -> b
         if not stat.S_ISREG(info.st_mode) or info.st_size == 0:
             return False
         oldest = info.st_mtime_ns if oldest is None else min(oldest, info.st_mtime_ns)
-    return oldest is not None and oldest >= max(newest_mtime(inputs), since)
+    input_paths = list(inputs)
+    if any(not path.exists() for path in input_paths):
+        return False
+    return oldest is not None and oldest >= max(newest_mtime(input_paths), since)
 
 
 @contextmanager

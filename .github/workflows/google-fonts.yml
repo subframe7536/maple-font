@@ -77,12 +77,10 @@ jobs:
           enable-cache: true
           python-version: "3.12"
       - run: uv sync --locked
-      - name: Build Google Fonts outputs
-        run: uv run build.py --googlefonts
-      - name: Run Google Fonts QA
+      - name: Build and run Google Fonts QA
         run: |
           if ! uv run build.py --googlefonts --qa >/tmp/qa.log 2>&1; then
-            python3 -c 'import pathlib, re; t = pathlib.Path("fonts/report.md").read_text(encoding="utf-8"); print("\n---\n".join(m.group(0) for m in re.finditer(r"<details>\s*<summary>.*?</details>", t, re.S) if "<b>FAIL</b>" in m.group(0) or "<b>ERROR</b>" in m.group(0)))'
+            cat /tmp/qa.log
             exit 1
           fi
       - name: Publish Google Fonts QA report

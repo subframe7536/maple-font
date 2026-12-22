@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 
 from scripts.pipeline.cache import Cache
-from scripts.pipeline.nerd_font.source import asset_inputs
+from scripts.pipeline.format.nerd_font.source import asset_inputs
 from scripts.pipeline.selection import Outputs
 from scripts.tests.helpers import resolve
 
@@ -51,6 +51,18 @@ class WantedOutputsTest(unittest.TestCase):
         self.assertEqual(
             wanted_names(outputs), ["ttf", "nf", "nf-jp-static", "jp-static"]
         )
+
+    def test_cjk_output_directory_cannot_alias_a_base_output(self) -> None:
+        outputs = outputs_for("--cjk", "jp", "--format", "ttf", "--no-nf")
+        outputs._cjk[0].locale = "TTF"
+        with self.assertRaisesRegex(ValueError, "share output directory"):
+            outputs._validate_output_directories()
+
+    def test_cjk_output_directory_cannot_alias_reserved_directory(self) -> None:
+        outputs = outputs_for("--cjk", "jp", "--format", "ttf", "--no-nf")
+        outputs._cjk[0].locale = "archive"
+        with self.assertRaisesRegex(ValueError, "reserved output directory"):
+            outputs._validate_output_directories()
 
 
 class DependencyTest(unittest.TestCase):

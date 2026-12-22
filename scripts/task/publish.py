@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from scripts.pipeline.build import main as build_main
+from scripts.pipeline.main import main as build_main
 from scripts.task.matrix import (
     BASE_ARCHIVE_TARGETS,
     BASE_CORE_ARCHIVE_TARGETS,

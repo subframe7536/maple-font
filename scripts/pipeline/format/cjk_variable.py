@@ -23,15 +23,15 @@ from scripts.font_ops.variable import (
     merge_vf,
     recalculate_font_metrics,
 )
-from scripts.pipeline.cjk.feature_filter import CNFeatureFilter
-from scripts.pipeline.cjk.output import CJKOutput
-from scripts.pipeline.cjk.postprocess import (
+from scripts.pipeline.format.cjk.feature_filter import CNFeatureFilter
+from scripts.pipeline.format.cjk.output import CJKOutput
+from scripts.pipeline.format.cjk.postprocess import (
     apply_cjk_meta_table,
     build_cjk_family_name,
     build_cjk_postscript_prefix,
     resolve_cjk_meta_params,
 )
-from scripts.pipeline.nerd_font.source import (
+from scripts.pipeline.format.nerd_font.source import (
     asset_inputs,
     load_nerd_font_variable_source,
 )

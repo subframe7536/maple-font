@@ -11,8 +11,8 @@ from scripts.cjk.resolver import CJKBaseResolver
 from scripts.font_ops.fonttools import save_font_atomic
 from scripts.font_ops.hinting import AutoHintJob, hint_loaded_font
 from scripts.font_ops.merge import merge_ttfonts
-from scripts.pipeline.cjk.output import CJKOutput
-from scripts.pipeline.cjk.postprocess import (
+from scripts.pipeline.format.cjk.output import CJKOutput
+from scripts.pipeline.format.cjk.postprocess import (
     get_core_static_font_styles,
     get_static_style_name,
     postprocess_cjk_extended_static_font,

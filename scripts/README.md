@@ -19,7 +19,7 @@ This directory implements `build.py` and `task.py`. The build pipeline is determ
 
 ## Ownership map
 
-For a build, follow [`config/resolver.py`](config/resolver.py) → [`pipeline/build.py`](pipeline/build.py). The resolver combines project settings and CLI options into one `ResolvedConfig`. `build()` turns it into a list of outputs, skips the ones that are up to date and builds the rest. Each output type has its own module under [`pipeline/`](pipeline/).
+For a build, follow [`config/resolver.py`](config/resolver.py) → [`pipeline/main.py`](pipeline/main.py). The resolver combines project settings and CLI options into one `ResolvedConfig`. `main()` turns it into a list of outputs, skips the ones that are up to date and builds the rest. Each output type has its own module under [`pipeline/`](pipeline/).
 
 For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For example, `task.py designspace` uses [`convert.py`](task/designspace/convert.py) to read Glyphs exports, [`stabilize.py`](task/designspace/stabilize.py) to reconcile masters, and the [task entry point](task/designspace/__init__.py) to validate and install the generated sources.
 
@@ -29,13 +29,13 @@ For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For exa
 | CLI and selection      | `config/cli.py`, `config/overrides.py`, `config/cjk.py` | Parse flags, apply overrides, check conflicts and resolve built-in or custom CJK entries. |
 | CJK configuration      | `cjk/config/`, `cjk/cli.py`, `cjk/masters.py`, `cjk/paths.py` | Parse a CJK base definition, validate source masters and derive locale-specific paths. |
 | CJK base resolution    | `cjk/resolver.py`, `cjk/assets.py`, `cjk/cache.py`                 | Resolve reusable bases with validated archive installation and static/variable/source fallback.                                              |
-| Build flow             | [`pipeline/build.py`](pipeline/build.py), `pipeline/selection.py`, `pipeline/command.py` | `main()` lists the steps; `Outputs` chooses what to build; `Command` handles arguments, logging and failures. |
+| Build flow             | [`pipeline/main.py`](pipeline/main.py), `pipeline/selection.py`, `pipeline/command.py` | `run_build()` lists the steps; `Outputs` chooses what to build; `run_command()` handles arguments, logging and failures. |
 | Cache                  | `pipeline/cache.py`, `utils/files.py`                              | `Cache` and `CompileCache`: make-style freshness from config keys and modification times. |
 | Output types           | `pipeline/outputs.py`, `pipeline/format/` | One `Output` subclass per type, one module each: Variable, TTF, OTF, AutoHint, WOFF2, Nerd Font (static and variable) and CJK (static and variable). |
 | Google Fonts QA        | `pipeline/qa.py`                                                   | Run FontBakery Google Fonts checks on validated Variable artifacts and emit `fonts/report.md`.                                               |
 | gftools and post-processing | `pipeline/compile.py`, `pipeline/postprocess.py` | `compile_fonts` runs the official gftools builder once for Variable, TTF and OTF; `postprocess.py` has what every compiled font gets afterwards. |
-| Nerd Font glyphs       | `pipeline/nerd_font/`, `font_ops/nerd_font.py`                     | `source.py` gets glyphs from a prebuilt base or FontPatcher. |
-| CJK integration        | `pipeline/cjk/`, `cjk/`                                            | `pipeline/cjk/` supports merging bases into Maple or NF fonts; `cjk/` builds and resolves the bases. |
+| Nerd Font glyphs       | `pipeline/format/nerd_font/`, `font_ops/nerd_font.py`              | `source.py` gets glyphs from a prebuilt base or FontPatcher. |
+| CJK integration        | `pipeline/format/cjk/`, `cjk/`                                     | `pipeline/format/cjk/` supports merging bases into Maple or NF fonts; `cjk/` builds and resolves the bases. |
 | Shared font operations | `font_ops/` (`designspace.py`, `variable.py`, etc.)                               | Keep Designspace prep, naming, hinting, metrics, glyph transforms, OpenType edits, merging, subsetting, and FontTools boundaries reusable.   |
 | OpenType features      | `feature/`                                                         | Generate and apply rules; checked-in `.fea` files live under `sources/features/`.                                                            |
 | Task adapters          | `task/` (`matrix.py`, etc.)                                        | Keep repository maintenance workflows (`nf`, `fea`, `designspace`, `release`, `cjk`, `publish`) and the release matrix separate from builds. |
@@ -63,7 +63,7 @@ For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For exa
 | `fonts/Variable-<LOCALE>/`, `fonts/Variable-NF-<LOCALE>/` | `pipeline/format/cjk_variable.py` | Release archives and downstream consumers. |
 | `fonts/Variable-NFMono-<LOCALE>/`, `fonts/Variable-NFPropo-<LOCALE>/` | `pipeline/format/cjk_variable.py` | Local Mono/Propo CJK variable builds; these variants are not published. |
 | `fonts/report.md`             | `pipeline/qa.py` (`--qa`)               | FontBakery Google Fonts validation report.                   |
-| `fonts/build-config.json`     | `pipeline/build.py`                     | Reproducing the resolved build inputs.                       |
+| `fonts/build-config.json`     | `pipeline/main.py`                      | Reproducing the resolved build inputs.                       |
 | `fonts/build-cache.json`      | `pipeline/cache.py`                     | Config keys that decide reuse on the next cached build.      |
 | `fonts/.cache/`               | `pipeline/cache.py`                     | Raw gftools output, so post-processing changes do not recompile. |
 
