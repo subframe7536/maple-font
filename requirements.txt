@@ -78,9 +78,7 @@ font-v==2.1.0
 fontfeatures==1.9.0
     # via gftools
 fontmake==3.12.1
-    # via
-    #   gftools
-    #   maple-font
+    # via gftools
 fontmath==0.10.0
     # via
     #   afdko

@@ -5,7 +5,6 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "fontmake>=3.12",
     "fonttools[woff]~=4.63",
     "gftools==0.9.97",
     "glyphsLib>=6.13",
@@ -18,7 +17,6 @@ dependencies = [
 [dependency-groups]
 dev = [
     "fontbakery[googlefonts]==1.1.0",
-    "freetype-py>=2.3.0",
     "pyrefly~=1.1",
     "questionary~=2.1",
     "ruff~=0.15",

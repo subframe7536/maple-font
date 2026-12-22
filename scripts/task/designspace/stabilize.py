@@ -3,41 +3,68 @@ from __future__ import annotations
 from decimal import ROUND_HALF_UP, Decimal
 from typing import TYPE_CHECKING, Any, cast
 
-from fontmake.compatibility import CompatibilityChecker
-
 if TYPE_CHECKING:
     from fontTools.designspaceLib import DesignSpaceDocument, SourceDescriptor
     from ufoLib2 import Font as UFOFont
+    from ufoLib2.objects.glyph import Glyph
 
 TAG_GLYPH_PREFIX = "tag_"
 BACKGROUND_GLYPH_MARKER = ".bg"
 INTEGER_GRID = Decimal(1)
 
 
-class IssueCollectingCompatibilityChecker(CompatibilityChecker):
-    """Run fontmake's compatibility checks without logging every glyph."""
+def _is_empty(glyph: Glyph) -> bool:
+    return not (glyph.contours or glyph.components or glyph.anchors)
 
-    def __init__(self, fonts: list[Any], default_source_idx: int):
-        super().__init__(fonts, default_source_idx)
-        self.glyph_issues: dict[str, set[str]] = {}
 
-    def ensure_all_same(self, func: Any, objs: list[Any], what: str) -> bool:
-        values = {func(value) for value in objs}
-        if len(values) < 2:
-            return True
+def _glyph_compatibility_issues(masters: list[tuple[UFOFont, Glyph]]) -> list[str]:
+    glyphs = [glyph for _, glyph in masters]
+    issues: set[str] = set()
+    if len({len(glyph.contours) for glyph in glyphs}) > 1:
+        issues.add("number of contours")
+    else:
+        for index, contours in enumerate(
+            zip(*(glyph.contours for glyph in glyphs), strict=True)
+        ):
+            if len({len(contour) for contour in contours}) > 1:
+                issues.add(f"contour {index} number of points")
+                continue
+            for point_index, points in enumerate(zip(*contours, strict=True)):
+                if len({point.type for point in points}) > 1:
+                    issues.add(f"contour {index} point {point_index} point type")
 
-        glyph_context = self.context[0]
-        glyph_name = glyph_context.removeprefix("glyph ")
-        detail = " ".join((*self.context[1:], what))
-        if what == "base glyph":
-            master_values = ", ".join(
-                f"{font.info.styleName or 'Unknown'}={func(value)}"
-                for font, value in zip(self.current_fonts, objs, strict=False)
-            )
-            detail = f"{detail}: {master_values}"
-        self.glyph_issues.setdefault(glyph_name, set()).add(detail)
-        self.okay = False
-        return False
+    anchors = [glyph.anchors for glyph in glyphs]
+    if (
+        len({tuple(sorted(anchor.name or "" for anchor in group)) for group in anchors})
+        > 1
+    ):
+        issues.add("anchors")
+    for group in zip(*anchors, strict=False):
+        name = group[0].name
+        if name and name.startswith("*"):
+            contexts = {
+                glyph.lib.get("public.objectLibs", {})
+                .get(anchor.identifier, {})
+                .get("GPOS_Context", "None")
+                .strip()
+                for glyph, anchor in zip(glyphs, group, strict=True)
+            }
+            if len(contexts) > 1:
+                issues.add(f"anchor {name} GPOS context")
+
+    if len({len(glyph.components) for glyph in glyphs}) > 1:
+        issues.add("number of components")
+    else:
+        for index, components in enumerate(
+            zip(*(glyph.components for glyph in glyphs), strict=True)
+        ):
+            if len({component.baseGlyph for component in components}) > 1:
+                values = ", ".join(
+                    f"{font.info.styleName or 'Unknown'}={component.baseGlyph}"
+                    for (font, _), component in zip(masters, components, strict=True)
+                )
+                issues.add(f"component {index} base glyph: {values}")
+    return sorted(issues)
 
 
 def _as_decimal(value: float | int) -> Decimal:
@@ -217,17 +244,20 @@ def _backfill_missing_glyphs_from_default(
 def _collect_master_compatibility_errors(
     sources: list[SourceDescriptor], default_source: SourceDescriptor
 ) -> list[dict[str, Any]]:
-    source_fonts = [source.font for source in sources]
-    checker = IssueCollectingCompatibilityChecker(
-        source_fonts,
-        sources.index(default_source),
-    )
-    checker.check()
-    return [
-        {
-            "glyph": glyph_name,
-            "kind": "incompatible_masters",
-            "details": sorted(details),
-        }
-        for glyph_name, details in sorted(checker.glyph_issues.items())
-    ]
+    default_font = default_source.font
+    assert default_font is not None
+    fonts = [source.font for source in sources if source.font is not None]
+    skip_export = set(default_font.lib.get("public.skipExportGlyphs", ()))
+    errors: list[dict[str, Any]] = []
+    for name in sorted(set(default_font.keys()) - skip_export):
+        default_is_empty = _is_empty(default_font[name])
+        masters = [(font, font[name]) for font in fonts if name in font]
+        if not default_is_empty:
+            masters = [(font, glyph) for font, glyph in masters if not _is_empty(glyph)]
+        if len(masters) < 2:
+            continue
+        if details := _glyph_compatibility_issues(masters):
+            errors.append(
+                {"glyph": name, "kind": "incompatible_masters", "details": details}
+            )
+    return errors
