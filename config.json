@@ -1,11 +1,19 @@
 {
+  "$schema": "./sources/schema.json",
   "family_name": "Maple Mono",
+  "font_version": "8.004",
+  "formats": [
+    "ttf",
+    "otf",
+    "woff2"
+  ],
   "use_hinted": true,
+  "legacy_thin_weight_class": false,
+  "standard_zero": false,
   "pool_size": 4,
-  "enable_ligature": true,
   "ttfautohint_param": {},
   "github_mirror": "github.com",
-  "infinite_arrow": null,
+  "infinite_arrow": true,
   "remove_tag_liga": false,
   "weight_mapping": {
     "thin": 100,
@@ -17,7 +25,8 @@
     "bold": 700,
     "extrabold": 800
   },
-  "line_height": 1,
+  "codepoint_alias": {},
+  "line_height": 1.0,
   "width": "default",
   "feature_freeze": {
     "cv01": "ignore",
@@ -31,6 +40,8 @@
     "cv09": "ignore",
     "cv10": "ignore",
     "cv11": "ignore",
+    "cv12": "ignore",
+    "cv13": "ignore",
     "cv31": "ignore",
     "cv32": "ignore",
     "cv33": "ignore",
@@ -45,12 +56,19 @@
     "cv42": "ignore",
     "cv43": "enable",
     "cv44": "ignore",
+    "cv45": "ignore",
+    "cv46": "ignore",
+    "cv47": "ignore",
     "cv61": "ignore",
     "cv62": "ignore",
     "cv63": "ignore",
     "cv64": "ignore",
     "cv65": "ignore",
     "cv66": "ignore",
+    "cv67": "ignore",
+    "cv68": "ignore",
+    "cv69": "ignore",
+    "cv95": "ignore",
     "cv96": "ignore",
     "cv97": "ignore",
     "cv98": "ignore",
@@ -70,23 +88,34 @@
   },
   "nerd_font": {
     "enable": true,
-    "version": "3.4.0",
+    "version": "3.5.0",
     "mono": false,
     "propo": false,
+    "variable": false,
     "use_font_patcher": false,
     "glyphs": [
       "--complete"
     ],
     "extra_args": []
   },
-  "cn": {
-    "enable": true,
+  "cjk": {
+    "variable": false,
+    "locales": {
+      "cn": true,
+      "jp": false,
+      "tc": false,
+      "kr": false,
+      "custom": []
+    },
     "with_nerd_font": true,
     "fix_meta_table": true,
     "clean_cache": false,
     "narrow": false,
     "use_hinted": false,
-    "use_static_base_font": true,
-    "scale_factor": 1.0
+    "scale_factor": [
+      1.0,
+      1.0
+    ],
+    "scale_punctuation_factor": null
   }
 }

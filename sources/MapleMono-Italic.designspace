@@ -1,0 +1,95 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<designspace format="5.0">
+  <axes>
+    <axis tag="wght" name="Weight" minimum="100" maximum="800" default="400">
+      <map input="100" output="100"/>
+      <map input="200" output="210"/>
+      <map input="300" output="320"/>
+      <map input="400" output="400"/>
+      <map input="500" output="490"/>
+      <map input="600" output="570"/>
+      <map input="700" output="680"/>
+      <map input="800" output="800"/>
+    </axis>
+  </axes>
+  <sources>
+    <source filename="MapleMono-ThinItalic.ufo" name="Maple Mono ThinItalic" familyname="Maple Mono" stylename="ThinItalic">
+      <location>
+        <dimension name="Weight" xvalue="100"/>
+      </location>
+    </source>
+    <source filename="MapleMono-Italic.ufo" name="Maple Mono Italic" familyname="Maple Mono" stylename="Italic">
+      <lib copy="1"/>
+      <groups copy="1"/>
+      <features copy="1"/>
+      <info copy="1"/>
+      <location>
+        <dimension name="Weight" xvalue="400"/>
+      </location>
+    </source>
+    <source filename="MapleMono-ExtraBoldItalic.ufo" name="Maple Mono ExtraBoldItalic" familyname="Maple Mono" stylename="ExtraBoldItalic">
+      <location>
+        <dimension name="Weight" xvalue="800"/>
+      </location>
+    </source>
+  </sources>
+  <instances>
+    <instance name="Maple Mono ThinItalic" familyname="Maple Mono" stylename="ThinItalic" filename="instance_ufos/MapleMono-ThinItalic.ufo" stylemapfamilyname="Maple Mono ThinItalic" stylemapstylename="regular">
+      <location>
+        <dimension name="Weight" xvalue="100"/>
+      </location>
+    </instance>
+    <instance name="Maple Mono ExtraLightItalic" familyname="Maple Mono" stylename="ExtraLightItalic" filename="instance_ufos/MapleMono-ExtraLightItalic.ufo" stylemapfamilyname="Maple Mono ExtraLightItalic" stylemapstylename="regular">
+      <location>
+        <dimension name="Weight" xvalue="210"/>
+      </location>
+    </instance>
+    <instance name="Maple Mono LightItalic" familyname="Maple Mono" stylename="LightItalic" filename="instance_ufos/MapleMono-LightItalic.ufo" stylemapfamilyname="Maple Mono LightItalic" stylemapstylename="regular">
+      <location>
+        <dimension name="Weight" xvalue="320"/>
+      </location>
+    </instance>
+    <instance name="Maple Mono Italic" familyname="Maple Mono" stylename="Italic" filename="instance_ufos/MapleMono-Italic.ufo" stylemapfamilyname="Maple Mono Italic" stylemapstylename="regular">
+      <location>
+        <dimension name="Weight" xvalue="400"/>
+      </location>
+    </instance>
+    <instance name="Maple Mono MediumItalic" familyname="Maple Mono" stylename="MediumItalic" filename="instance_ufos/MapleMono-MediumItalic.ufo" stylemapfamilyname="Maple Mono MediumItalic" stylemapstylename="regular">
+      <location>
+        <dimension name="Weight" xvalue="490"/>
+      </location>
+    </instance>
+    <instance name="Maple Mono SemiBoldItalic" familyname="Maple Mono" stylename="SemiBoldItalic" filename="instance_ufos/MapleMono-SemiBoldItalic.ufo" stylemapfamilyname="Maple Mono SemiBoldItalic" stylemapstylename="regular">
+      <location>
+        <dimension name="Weight" xvalue="570"/>
+      </location>
+    </instance>
+    <instance name="Maple Mono BoldItalic" familyname="Maple Mono" stylename="BoldItalic" filename="instance_ufos/MapleMono-BoldItalic.ufo" stylemapfamilyname="Maple Mono BoldItalic" stylemapstylename="regular">
+      <location>
+        <dimension name="Weight" xvalue="680"/>
+      </location>
+    </instance>
+    <instance name="Maple Mono ExtraBoldItalic" familyname="Maple Mono" stylename="ExtraBoldItalic" filename="instance_ufos/MapleMono-ExtraBoldItalic.ufo" stylemapfamilyname="Maple Mono ExtraBoldItalic" stylemapstylename="regular">
+      <location>
+        <dimension name="Weight" xvalue="800"/>
+      </location>
+    </instance>
+  </instances>
+  <lib>
+    <dict>
+      <key>GSDimensionPlugin.Dimensions</key>
+      <dict>
+        <key>10BFF867-51B4-42D9-A2E6-4F92D29BCCFD</key>
+        <dict/>
+        <key>9365183B-8C5E-43BE-A72B-2D6B1ED29BF7</key>
+        <dict/>
+        <key>D12D0AE6-4383-4C95-8957-81145BAB75A8</key>
+        <dict/>
+      </dict>
+      <key>public.skipExportGlyphs</key>
+      <array>
+        <string>e.orig</string>
+      </array>
+    </dict>
+  </lib>
+</designspace>

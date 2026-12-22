@@ -1,0 +1,49 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="nAryCircledPlusOperator" format="2">
+  <advance width="600"/>
+  <unicode hex="2A01"/>
+  <outline>
+    <contour>
+      <point x="569" y="275" type="curve" smooth="yes"/>
+      <point x="569" y="124"/>
+      <point x="451" y="5"/>
+      <point x="300" y="5" type="curve" smooth="yes"/>
+      <point x="150" y="5"/>
+      <point x="32" y="126"/>
+      <point x="32" y="275" type="curve" smooth="yes"/>
+      <point x="32" y="424"/>
+      <point x="151" y="544"/>
+      <point x="300" y="544" type="curve" smooth="yes"/>
+      <point x="451" y="544"/>
+      <point x="569" y="426"/>
+    </contour>
+    <contour>
+      <point x="332" y="306" type="line"/>
+      <point x="494" y="306" type="line"/>
+      <point x="484" y="391"/>
+      <point x="416" y="458"/>
+      <point x="332" y="470" type="curve"/>
+    </contour>
+    <contour>
+      <point x="269" y="306" type="line"/>
+      <point x="269" y="470" type="line"/>
+      <point x="184" y="458"/>
+      <point x="118" y="390"/>
+      <point x="106" y="306" type="curve"/>
+    </contour>
+    <contour>
+      <point x="332" y="244" type="line"/>
+      <point x="332" y="80" type="line"/>
+      <point x="417" y="92"/>
+      <point x="484" y="158"/>
+      <point x="494" y="244" type="curve"/>
+    </contour>
+    <contour>
+      <point x="269" y="244" type="line"/>
+      <point x="106" y="244" type="line"/>
+      <point x="118" y="159"/>
+      <point x="183" y="92"/>
+      <point x="269" y="80" type="curve"/>
+    </contour>
+  </outline>
+</glyph>
