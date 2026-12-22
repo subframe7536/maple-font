@@ -147,9 +147,7 @@ class CompileCacheStrategyTest(unittest.TestCase):
                         side_effect=fake_compile,
                     ),
                 ):
-                    compile_fonts(
-                        cfg, [Variable(cfg), Ttf(cfg)], SynchronousExecutor()
-                    )
+                    compile_fonts(cfg, [Variable(cfg), Ttf(cfg)], SynchronousExecutor())
 
                 self.assertEqual(compiled_formats, [["ttf"]])
                 self.assertTrue(
