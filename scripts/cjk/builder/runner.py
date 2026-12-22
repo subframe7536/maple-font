@@ -9,7 +9,12 @@ from typing import TYPE_CHECKING
 
 from scripts.cjk.assets import install_files
 from scripts.cjk.builder.static import build_static_fonts
-from scripts.cjk.cache import write_static_hash, write_variable_hash
+from scripts.cjk.cache import (
+    clear_local_base_config,
+    write_local_base_config,
+    write_static_hash,
+    write_variable_hash,
+)
 from scripts.cjk.instances import (
     instantiate_italic_masters_from_vf,
 )
@@ -355,10 +360,12 @@ class CJKBuilder:
     def _write_variable_outputs(
         self, regular_font: TTFont, italic_font: TTFont
     ) -> None:
+        clear_local_base_config(self.config)
         with TemporaryDirectory(dir=self.config.output.dir) as tmp:
             save_font_atomic(regular_font, Path(tmp) / self.regular_output.name)
             save_font_atomic(italic_font, Path(tmp) / self.italic_output.name)
             install_files(Path(tmp), [self.regular_output, self.italic_output])
+        write_local_base_config(self.config)
         logger.info("Saved CJK variable font to %s", self.regular_output)
         logger.info("Saved CJK variable font to %s", self.italic_output)
 

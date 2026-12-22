@@ -90,6 +90,10 @@ class Output(ABC):
         """Files and directories whose modification time can make this output stale."""
         return base_inputs()
 
+    def force_rebuild(self) -> bool:
+        """True when this output must bypass the cache and rebuild."""
+        return False
+
     @property
     def group(self) -> type[Output]:
         """Outputs of the same group are built by one call to ``build_all``."""

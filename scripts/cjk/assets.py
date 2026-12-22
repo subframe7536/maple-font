@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Literal
 
 from scripts.cjk.cache import (
     ArchiveDigestMismatch,
+    clear_local_base_config,
     published_digest,
     static_hash_path,
     variable_hash_path,
@@ -162,6 +163,7 @@ class CJKBaseArchiveStore:
                 return False
             if url is None:
                 validate(extracted_dir, archive)
+            clear_local_base_config(config)
             install_files(extracted_dir, list(expected_paths))
         return True
 

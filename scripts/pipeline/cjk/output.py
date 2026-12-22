@@ -78,6 +78,9 @@ class CJKOutput(Output):
         config = self.entry.build_config
         return [config.output.dir, config.feature_font_path, SRC / "features"]
 
+    def force_rebuild(self) -> bool:
+        return self.entry.common_options.clean_cache
+
     @property
     def group(self) -> type[Output]:
         return CJKOutput

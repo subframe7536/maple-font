@@ -2,13 +2,15 @@ from __future__ import annotations
 
 import re
 import tempfile
+from dataclasses import asdict
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 from zipfile import BadZipFile, ZipFile, ZipInfo
 
+from scripts.cjk.config import serialize_cjk_build_config
 from scripts.font_ops.fonttools import load_font
 from scripts.utils.files import atomic_output
-from scripts.utils.hashing import hash_directory, hash_files
+from scripts.utils.hashing import hash_directory, hash_files, hash_json
 
 if TYPE_CHECKING:
     from scripts.cjk.config import CJKBuildConfig
@@ -27,6 +29,41 @@ def static_hash_path(config: CJKBuildConfig) -> Path:
 def variable_hash_path(config: CJKBuildConfig) -> Path:
     """Return the sidecar hash path for generated variable base fonts."""
     return config.output.dir / config.output.variable_hash
+
+
+def local_base_config_path(config: CJKBuildConfig) -> Path:
+    """Return the sidecar path recording the config key for locally built CJK bases."""
+    return config.output.dir / ".local-base-config.sha256"
+
+
+def base_config_key(config: CJKBuildConfig) -> str:
+    """Hash of the config that shapes locally built CJK variable and static bases."""
+    return hash_json(
+        {
+            "build": serialize_cjk_build_config(config),
+            "naming": asdict(config.naming),
+            "metrics": [config.hhea_metrics, config.os2_metrics, config.post_metrics],
+            "feature_font_path": str(config.feature_font_path),
+        }
+    )
+
+
+def has_matching_local_base_config(config: CJKBuildConfig) -> bool:
+    """True when locally built CJK base outputs match ``config``."""
+    try:
+        recorded = local_base_config_path(config).read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError):
+        return False
+    return recorded == base_config_key(config)
+
+
+def write_local_base_config(config: CJKBuildConfig) -> None:
+    with atomic_output(local_base_config_path(config)) as temporary:
+        temporary.write_text(f"{base_config_key(config)}\n", encoding="utf-8")
+
+
+def clear_local_base_config(config: CJKBuildConfig) -> None:
+    local_base_config_path(config).unlink(missing_ok=True)
 
 
 def published_digest(config: CJKBuildConfig, mode: str) -> str | None:

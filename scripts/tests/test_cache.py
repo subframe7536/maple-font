@@ -1,8 +1,11 @@
 import os
 import time
 import unittest
+from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
+from scripts.pipeline import build as build_pipeline
 from scripts.pipeline.cache import Cache, CompileCache
 from scripts.pipeline.selection import Outputs
 from scripts.tests.helpers import resolve, scratch
@@ -139,6 +142,68 @@ class CacheTest(unittest.TestCase):
             ["ttf", "ttf-autohint"],
         )
 
+    def test_failed_rebuild_invalidates_previous_cache_key(self) -> None:
+        cfg_a = resolve("--format", "ttf", "--debug")
+        cache_a = Cache(cfg_a)
+        outputs_a = Outputs(cfg_a, cache_a)
+        ttf_a = outputs_a.get("ttf")
+        regular, italic = outputs_a.public_files(ttf_a)
+        touch(regular, self.future, b"config-a-regular")
+        touch(italic, self.future, b"config-a-italic")
+        cache_a.record("ttf", outputs_a.key(ttf_a))
+        cache_a.save()
+
+        self.assertEqual(Outputs(cfg_a, Cache(cfg_a)).stale(), [])
+
+        cfg_b = resolve("--format", "ttf", "--debug", "--line-height", "1.2")
+
+        def fail_after_partial_write(_cfg, _stale, layout) -> None:
+            target = layout["ttf"] / regular.name
+            touch(target, self.future + 10**9, b"config-b-regular")
+            raise RuntimeError("simulated mid-build failure")
+
+        with (
+            patch.object(
+                build_pipeline,
+                "build_stale_outputs",
+                side_effect=fail_after_partial_write,
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            build_pipeline.main.run(cfg_b)
+
+        self.assertEqual(
+            [output.name for output in Outputs(cfg_a, Cache(cfg_a)).stale()],
+            ["ttf"],
+        )
+
+    def test_cjk_clean_cache_forces_rebuild_on_hot_cache(self) -> None:
+        cfg = resolve("--cjk", "jp", "--format", "ttf", "--debug", "--no-nf")
+        cache = Cache(cfg)
+        outputs = Outputs(cfg, cache)
+        for output in outputs.wanted():
+            for path in outputs.public_files(output):
+                touch(path, self.future)
+            cache.record(output.name, outputs.key(output))
+        cache.save()
+
+        self.assertEqual(Outputs(cfg, Cache(cfg)).stale(), [])
+
+        cleaned_entries = [
+            replace(
+                entry,
+                common_options=replace(entry.common_options, clean_cache=True),
+            )
+            for entry in cfg.cjk.entries
+        ]
+        cfg_clean = replace(
+            cfg,
+            cjk=replace(cfg.cjk, entries=cleaned_entries),
+        )
+        self.assertEqual(
+            [output.name for output in Outputs(cfg_clean, Cache(cfg_clean)).stale()],
+            ["jp-static"],
+        )
 
 if __name__ == "__main__":
     unittest.main()

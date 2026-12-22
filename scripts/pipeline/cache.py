@@ -17,7 +17,7 @@ from scripts.pipeline.outputs import OUT
 from scripts.utils.files import is_fresh, newest_mtime, write_json
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Iterable, Mapping
 
     from scripts.config.base import ResolvedConfig
 
@@ -62,6 +62,18 @@ class Cache:
 
     def record(self, name: str, key: str) -> None:
         self.keys[name] = key
+
+    def invalidate(self, names: Iterable[str]) -> None:
+        """Drop recorded keys for outputs about to be overwritten, and persist."""
+        if not self.enabled:
+            return
+        removed = False
+        for name in names:
+            if name in self.keys:
+                del self.keys[name]
+                removed = True
+        if removed:
+            self.save()
 
     def save(self) -> None:
         write_json(CACHE_FILE, {"keys": self.keys}, indent=2, atomic=True)

@@ -7,9 +7,12 @@ from typing import TYPE_CHECKING, Literal
 from scripts.cjk.assets import CJKBaseArchiveStore, static_base_dir
 from scripts.cjk.builder import build_cjk_fonts, instantiate_cjk_static_from_variable
 from scripts.cjk.cache import (
+    clear_local_base_config,
+    has_matching_local_base_config,
     has_valid_cjk_static_cache,
     has_valid_variable_base,
     variable_paths,
+    write_local_base_config,
 )
 from scripts.utils.downloads import github_host
 from scripts.utils.errors import CJKBaseUnavailable
@@ -66,10 +69,13 @@ class CJKBaseResolver:
         config = entry.build_config
         variable = list(variable_paths(config))
         if styles is None:
-            return is_fresh(
-                variable, [config.feature_font_path, config.source.path]
+            return (
+                has_matching_local_base_config(config)
+                and is_fresh(variable, [config.feature_font_path, config.source.path])
             ) or (bool(entry.download_locale) and has_valid_variable_base(config))
-        return is_fresh(_static_paths(config, styles), variable) or (
+        return (
+            self._local(entry) and is_fresh(_static_paths(config, styles), variable)
+        ) or (
             bool(entry.download_locale)
             and has_valid_cjk_static_cache(config, static_base_dir(config), set(styles))
         )
@@ -78,6 +84,7 @@ class CJKBaseResolver:
         return self.archive_store.ensure_variable_base(entry, remote=remote)
 
     def _build_variable(self, entry: ResolvedCJKBuildEntry) -> None:
+        clear_local_base_config(entry.build_config)
         build_cjk_fonts(
             entry.build_config,
             self.font_config,
@@ -86,6 +93,7 @@ class CJKBaseResolver:
             github_mirror=self.archive_store.github_mirror,
             publish=False,
         )
+        write_local_base_config(entry.build_config)
 
     def resolve_variable_base(self, entry: ResolvedCJKBuildEntry) -> tuple[Path, Path]:
         paths = variable_paths(entry.build_config)
@@ -99,11 +107,11 @@ class CJKBaseResolver:
         return paths
 
     def _missing_static_styles(
-        self, entry: ResolvedCJKBuildEntry, styles: list[str]
+        self, entry: ResolvedCJKBuildEntry, styles: list[str], *, force: bool = False
     ) -> list[str]:
         """Styles that must be instantiated again from the variable pair."""
         config = entry.build_config
-        if entry.common_options.clean_cache:
+        if force or entry.common_options.clean_cache:
             return styles
         variable = list(variable_paths(config))
         return [
@@ -117,10 +125,12 @@ class CJKBaseResolver:
         entry: ResolvedCJKBuildEntry,
         styles: list[str],
         kind: CJKStaticBaseSource,
+        *,
+        force: bool = False,
     ) -> CJKStaticBaseResolution:
         """Make the static base complete by instantiating the styles it lacks."""
         config = entry.build_config
-        missing = self._missing_static_styles(entry, styles)
+        missing = self._missing_static_styles(entry, styles, force=force)
         if missing:
             instantiate_cjk_static_from_variable(
                 config,
@@ -180,7 +190,7 @@ class CJKBaseResolver:
                     logger.warning("Cannot instantiate CJK base (%s): %s", label, error)
         try:
             self._build_variable(entry)
-            return self._instantiate(entry, styles, "source-rebuild")
+            return self._instantiate(entry, styles, "source-rebuild", force=True)
         except Exception as error:
             failures.append(f"source rebuild: {error}")
             raise CJKBaseUnavailable(

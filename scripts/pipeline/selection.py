@@ -116,6 +116,9 @@ class Outputs:
     def is_up_to_date(self, output: Output) -> bool:
         """True when the finished files in ``fonts/`` can be used as they are."""
         if output.name not in self._up_to_date:
+            if output.force_rebuild():
+                self._up_to_date[output.name] = False
+                return False
             deps = [self.get(dep) for dep in output.deps()]
             inputs = list(self._all_inputs(output))
             for dep in deps:

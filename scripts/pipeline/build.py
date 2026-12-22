@@ -39,6 +39,7 @@ def main(cfg: ResolvedConfig) -> None:
     stale = outputs.stale()
     layout = outputs.layout(stale)
 
+    invalidate_stale_cache(cache, stale, wanted)
     try:
         build_stale_outputs(cfg, stale, layout)
     finally:
@@ -58,6 +59,14 @@ def main(cfg: ResolvedConfig) -> None:
 
 def delete_previous_outputs() -> None:
     shutil.rmtree(OUT, ignore_errors=True)
+
+
+def invalidate_stale_cache(
+    cache: Cache, stale: list[Output], wanted: list[Output]
+) -> None:
+    """Drop cached keys for public outputs before overwriting their files."""
+    wanted_names = {output.name for output in wanted}
+    cache.invalidate(output.name for output in stale if output.name in wanted_names)
 
 
 def build_stale_outputs(
