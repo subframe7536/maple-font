@@ -40,11 +40,13 @@ from scripts.utils.logging import (
 from scripts.utils.process import run_process_jobs
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from concurrent.futures import Executor
 
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
     from scripts.config.runtime import BuildRuntimeContext
     from scripts.pipeline.cache import StageCacheTracker
+    from scripts.pipeline.plan import CJKTarget
 
 
 @dataclass(frozen=True)
@@ -654,30 +656,17 @@ def _update_cjk_variable_names(
     return postscript_prefix
 
 
-def build_cjk_variable_profiles_for_entry(
-    entry: ResolvedCJKBuildEntry,
+def build_cjk_variable_profiles(
+    targets: Sequence[CJKTarget],
     font_config: ResolvedConfig,
     runtime_context: BuildRuntimeContext,
     executor: Executor | None,
-    output_locales: set[str] | None,
     cache: StageCacheTracker | None,
 ) -> list[Path]:
-    include_nf = font_config.nerd_font.enable and entry.common_options.with_nerd_font
-    profiles: list[tuple[str, bool]] = []
-    if include_nf:
-        profiles.append(
-            (
-                font_config.get_nf_variant().cjk_directory_name(entry.locale_name),
-                True,
-            )
-        )
-    if not include_nf or font_config.use_cjk_both:
-        profiles.append((entry.locale_name, False))
-    if output_locales is not None:
-        profiles = [profile for profile in profiles if profile[0] in output_locales]
-
-    if not profiles:
+    """Merge one locale's variable CJK base into each requested output profile."""
+    if not targets:
         return []
+    entry = targets[0].entry
     bases = ensure_cjk_variable_fonts(
         entry,
         font_config,
@@ -688,14 +677,14 @@ def build_cjk_variable_profiles_for_entry(
     )
     jobs = [
         job
-        for locale, include in profiles
+        for target in targets
         for job in _profile_jobs(
             entry,
             font_config,
             runtime_context,
-            variable_output_dir(runtime_context.output_dir, locale),
-            locale,
-            include,
+            variable_output_dir(runtime_context.output_dir, target.output_locale),
+            target.output_locale,
+            target.include_nf,
             bases,
         )
     ]

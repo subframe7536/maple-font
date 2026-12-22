@@ -32,6 +32,22 @@ class ModuleBoundaryTest(unittest.TestCase):
                 module_name,
             )
 
+    def test_feature_ast_layers_do_not_import_upwards(self) -> None:
+        ast_dir = SCRIPTS_DIR / "feature" / "ast"
+        allowed = {
+            "glyphs.py": set(),
+            "nodes.py": {"scripts.feature.ast.glyphs"},
+            "builders.py": {"scripts.feature.ast.glyphs", "scripts.feature.ast.nodes"},
+        }
+        for file_name, expected in allowed.items():
+            with self.subTest(module=file_name):
+                modules = {
+                    module
+                    for module in imported_modules(ast_dir / file_name)
+                    if module.startswith("scripts.feature.ast")
+                }
+                self.assertLessEqual(modules, expected)
+
     def test_runtime_context_has_no_cjk_io_dependency(self) -> None:
         modules = imported_modules(SCRIPTS_DIR / "config" / "runtime.py")
         self.assertFalse(any(module.startswith("scripts.cjk") for module in modules))

@@ -75,7 +75,6 @@ class MapleBuildPipeline:
                 build_base_stage(self.session, execution, process_executor)
                 build_derived_stage(self.session, execution, process_executor)
                 build_cjk_stage(self.session, execution, process_executor)
-                self.session.finish_stages(execution)
         finally:
             shutil.rmtree(
                 self.runtime_context.temp_dir,
@@ -103,7 +102,9 @@ class MapleBuildPipeline:
         if self.font_config.qa:
             run_googlefonts_qa(self.font_config, self.runtime_context)
 
-        log_build_finish(self.font_config, self.runtime_context, self.start_time)
+        log_build_finish(
+            self.font_config, self.runtime_context, self.plan, self.start_time
+        )
 
     def prepare_output_root(self) -> None:
         if not self.font_config.cache:

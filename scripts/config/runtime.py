@@ -25,7 +25,6 @@ class BuildRuntimeContext:
     output_nf: str
     ttf_base_dir: str
     is_nf_built: bool
-    is_cjk_built: bool
     effective_github_mirror: str
     font_forge_bin: str | None
     resolved_vertical_metric: tuple[int, int]
@@ -47,7 +46,6 @@ class BuildRuntimeContext:
             output_nf=join_path(output_dir, nf_variant.directory_name),
             ttf_base_dir=output_ttf_hinted if config.use_hinted else output_ttf,
             is_nf_built=False,
-            is_cjk_built=False,
             effective_github_mirror=github_host(config.github_mirror),
             font_forge_bin=config.nerd_font.font_forge_bin or get_font_forge_bin(),
             resolved_vertical_metric=config.vertical_metric,

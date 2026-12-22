@@ -2,25 +2,20 @@ from __future__ import annotations
 
 from scripts.feature.ast.builders import (
     EMPTY_FEAT_CONTENT,
-    SPC,
     __subst,
     clone_empty,
-    cls,
     cls_states,
     create,
     filter_empty,
-    flatten_to_lines,
-    gly,
-    gly_seq,
     ign,
     lang,
     langsys,
-    recursive_iterate,
     script,
     subst,
     subst_liga,
     subst_map,
 )
+from scripts.feature.ast.glyphs import SPC, cls, gly, gly_seq
 from scripts.feature.ast.nodes import (
     EMPTY_FEAT_SYMBOL,
     CharacterVariant,
@@ -32,6 +27,8 @@ from scripts.feature.ast.nodes import (
     Line,
     Lookup,
     StylisticSet,
+    flatten_to_lines,
+    recursive_iterate,
 )
 
 __all__ = [

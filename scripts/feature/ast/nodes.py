@@ -2,6 +2,8 @@ import re
 from collections.abc import Sequence
 from typing import TypeAlias
 
+from scripts.feature.ast.glyphs import cls
+
 
 class Line:
     __slots__ = ("level", "text")
@@ -29,8 +31,6 @@ class Clazz:
         return f"@{self.name}"
 
     def state(self) -> Line:
-        from scripts.feature.ast.builders import cls
-
         return Line(f"{self.use()} = {cls(self.glyphs)};")
 
 
@@ -56,8 +56,6 @@ class Lookup:
 
         arr.append(Line(f"lookup {self.name} {{"))
 
-        from scripts.feature.ast.builders import flatten_to_lines
-
         arr.extend(c.indent() for c in flatten_to_lines(self.content))
 
         arr.append(Line(f"}} {self.name};"))
@@ -79,8 +77,6 @@ class Feature:
             self.has_lookup = True
             self.content.append(content)
         elif isinstance(content, list):
-            from scripts.feature.ast.builders import recursive_iterate
-
             for item in recursive_iterate(content):
                 if isinstance(item, Lookup):
                     self.has_lookup = True
@@ -95,8 +91,6 @@ class Feature:
         return []
 
     def state(self) -> list[Line]:
-        from scripts.feature.ast.builders import flatten_to_lines
-
         target = [
             c.indent() for c in self.get_name_lines() + flatten_to_lines(self.content)
         ]
@@ -207,3 +201,31 @@ class StylisticSet(FeatureWithDocs):
 
 # Symbol for empty feature in its desc
 EMPTY_FEAT_SYMBOL = "$$$"
+
+
+def recursive_iterate(data):
+    if isinstance(data, Sequence) and not isinstance(data, str):
+        for item in data:
+            yield from recursive_iterate(item)
+    else:
+        yield data
+
+
+def flatten_to_lines(
+    data: Line | Clazz | Lookup | Feature | list | tuple,
+) -> list[Line]:
+    result = []
+
+    for item in recursive_iterate(data):
+        if not item:
+            continue
+        if isinstance(item, Clazz):
+            result.append(item.state())
+        elif isinstance(item, Line):
+            result.append(item)
+        elif isinstance(item, (Lookup, Feature)):
+            result.extend(item.state())
+        else:
+            raise TypeError(f"Invalid item to flatten: {item}")
+
+    return result

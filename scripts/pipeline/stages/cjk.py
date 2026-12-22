@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from scripts.pipeline.artifacts import prune_stale_outputs
 from scripts.pipeline.cjk.static import build_cjk_extended_static_fonts_from_cache
-from scripts.pipeline.cjk.variable import build_cjk_variable_profiles_for_entry
+from scripts.pipeline.cjk.variable import build_cjk_variable_profiles
 from scripts.utils.logging import (
     TaskName,
     log_task,
@@ -77,26 +77,24 @@ def build_cjk_stage(
         scoped_config = replace(
             session.font_config, cjk=replace(session.font_config.cjk, entries=[entry])
         )
-        output_locale_set = {locale for _, locale in missing_profiles}
+        missing_targets = [targets[stage] for stage, _ in missing_profiles]
         if session.plan.cjk_mode == "variable":
             built = len(
-                build_cjk_variable_profiles_for_entry(
-                    entry,
+                build_cjk_variable_profiles(
+                    missing_targets,
                     scoped_config,
                     context,
                     process_executor,
-                    output_locale_set,
                     session.cache,
                 )
             )
         else:
             built = build_cjk_extended_static_fonts_from_cache(
-                entry,
+                missing_targets,
                 scoped_config,
                 context,
                 session.target_styles,
                 process_executor,
-                output_locale_set,
                 session.cache,
             )
         log_task_complete(started_at, f"{built} fonts")
@@ -112,4 +110,3 @@ def build_cjk_stage(
                     output_error = error
         if output_error is not None:
             raise output_error
-    context.is_cjk_built = bool(targets)

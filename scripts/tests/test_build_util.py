@@ -33,7 +33,6 @@ def make_runtime_context() -> BuildRuntimeContext:
         output_nf="fonts/NF",
         ttf_base_dir="fonts/TTF-AutoHint",
         is_nf_built=False,
-        is_cjk_built=False,
         effective_github_mirror="github.com",
         font_forge_bin=None,
         resolved_vertical_metric=(1020, -300),

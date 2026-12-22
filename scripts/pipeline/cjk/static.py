@@ -32,25 +32,34 @@ from scripts.utils.logging import (
 from scripts.utils.process import run_process_jobs
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from concurrent.futures import Executor
 
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
     from scripts.config.runtime import BuildRuntimeContext
     from scripts.pipeline.cache import StageCacheTracker
+    from scripts.pipeline.plan import CJKTarget
 
 
 def cjk_static_base_profiles(
     font_config: ResolvedConfig,
     runtime_context: BuildRuntimeContext,
-    entry: ResolvedCJKBuildEntry,
+    targets: Sequence[CJKTarget],
 ) -> list[CJKStaticBaseProfile]:
+    """Describe the Maple (or Maple NF) base each target merges its CJK base into."""
     profiles: list[CJKStaticBaseProfile] = []
-    should_build_nf_cjk = (
-        runtime_context.is_nf_built and entry.common_options.with_nerd_font
-    )
-    if should_build_nf_cjk:
-        nf_variant = font_config.get_nf_variant()
-        nf_suffix = nf_variant.symbol
+    for target in targets:
+        if not target.include_nf:
+            profiles.append(
+                CJKStaticBaseProfile(
+                    output_locale=target.output_locale,
+                    base_dir=runtime_context.ttf_base_dir,
+                    family_name_compact=font_config.family_name_compact,
+                    font_config=font_config,
+                )
+            )
+            continue
+        nf_suffix = font_config.get_nf_variant().symbol
         nf_font_config = deepcopy(font_config)
         nf_font_config.identity.family_name = f"{font_config.family_name} {nf_suffix}"
         nf_font_config.identity.family_name_compact = (
@@ -58,23 +67,12 @@ def cjk_static_base_profiles(
         )
         profiles.append(
             CJKStaticBaseProfile(
-                output_locale=nf_variant.cjk_directory_name(entry.locale_name),
+                output_locale=target.output_locale,
                 base_dir=runtime_context.output_nf,
                 family_name_compact=f"{font_config.family_name_compact}-{nf_suffix}",
                 font_config=nf_font_config,
             )
         )
-
-    if not should_build_nf_cjk or font_config.use_cjk_both:
-        profiles.append(
-            CJKStaticBaseProfile(
-                output_locale=entry.locale_name,
-                base_dir=runtime_context.ttf_base_dir,
-                family_name_compact=font_config.family_name_compact,
-                font_config=font_config,
-            )
-        )
-
     return profiles
 
 
@@ -135,25 +133,16 @@ def load_cached_cjk_static_fonts(
 
 
 def build_cjk_extended_static_fonts_from_cache(
-    entry: ResolvedCJKBuildEntry,
+    targets: Sequence[CJKTarget],
     font_config: ResolvedConfig,
     runtime_context: BuildRuntimeContext,
     target_styles: list[str] | None,
     executor: Executor | None = None,
-    output_locales: set[str] | None = None,
     cache: StageCacheTracker | None = None,
 ) -> int:
-    base_profiles = cjk_static_base_profiles(
-        font_config,
-        runtime_context,
-        entry,
-    )
-    if output_locales is not None:
-        base_profiles = [
-            profile
-            for profile in base_profiles
-            if profile.output_locale in output_locales
-        ]
+    """Merge one locale's cached CJK base into the given output profiles."""
+    entry = targets[0].entry
+    base_profiles = cjk_static_base_profiles(font_config, runtime_context, targets)
     profile_core_fonts = [
         (
             profile,

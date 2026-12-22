@@ -629,7 +629,8 @@ class CJKVariableFeatureShapingTest(unittest.TestCase):
 
         from scripts.config.base import ResolvedConfig
         from scripts.font_ops.fonttools import TTFont
-        from scripts.pipeline.cjk.variable import build_cjk_variable_profiles_for_entry
+        from scripts.pipeline.cjk.variable import build_cjk_variable_profiles
+        from scripts.pipeline.plan import BuildPlan
         from scripts.tests.pipeline_fixtures import (
             make_builtin_entry,
             make_runtime_context,
@@ -643,7 +644,9 @@ class CJKVariableFeatureShapingTest(unittest.TestCase):
             config.nerd_font.propo = True
             config.nerd_font.variable = True
             config.behavior.use_cjk_both = True
+            config.behavior.cjk_output_format = "variable"
             entry = make_builtin_entry()
+            config.cjk.entries = [entry]
             context = make_runtime_context(root)
             fixture = self._build_punctuation_vf(root / "core.ttf")
             with TTFont(fixture) as font:
@@ -677,11 +680,10 @@ class CJKVariableFeatureShapingTest(unittest.TestCase):
                     ) as nf_source,
                 ):
                     config.nerd_font.variable = reuse_nf
-                    paths = build_cjk_variable_profiles_for_entry(
-                        entry,
+                    paths = build_cjk_variable_profiles(
+                        list(BuildPlan.from_config(config).cjk_targets.values()),
                         config,
                         context,
-                        None,
                         None,
                         None,
                     )

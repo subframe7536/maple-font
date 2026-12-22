@@ -1,149 +1,33 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import Literal
+from typing import TYPE_CHECKING
 
+from scripts.feature.ast.glyphs import (
+    SPC,
+    gly,
+    glyph_name,
+    glyph_prefix,
+    glyph_suffix,
+    parse_glyph,
+)
 from scripts.feature.ast.nodes import (
     EMPTY_FEAT_SYMBOL,
     CharacterVariant,
     Clazz,
-    Feature,
     FeatureWithDocs,
     GlyphContext,
     Line,
     Lookup,
     StylisticSet,
+    flatten_to_lines,
 )
 
-__PUNCTUATION_MAP = {
-    "{": "braceleft",
-    "}": "braceright",
-    "[": "bracketleft",
-    "]": "bracketright",
-    "(": "parenleft",
-    ")": "parenright",
-    "<": "less",
-    ">": "greater",
-    ".": "period",
-    ",": "comma",
-    "-": "hyphen",
-    "_": "underscore",
-    "=": "equal",
-    "+": "plus",
-    ":": "colon",
-    ";": "semicolon",
-    "?": "question",
-    "!": "exclam",
-    "@": "at",
-    "#": "numbersign",
-    "$": "dollar",
-    "%": "percent",
-    "^": "asciicircum",
-    "&": "ampersand",
-    "*": "asterisk",
-    "'": "quotesingle",
-    '"': "quotedbl",
-    "/": "slash",
-    "\\": "backslash",
-    "|": "bar",
-    "`": "grave",
-    "~": "asciitilde",
-}
-
-__PUNCTUATION_CN_MAP = {
-    "“": "quotedblleft",
-    "”": "quotedblright",
-    "‘": "quoteleft",  # noqa: RUF001
-    "’": "quoteright",  # noqa: RUF001
-    "…": "ellipsis",
-    "—": "emdash",
-}
-
-
-def __gly(g: str | Clazz | Sequence[str | Clazz] | None) -> str:
-    if not g:
-        return ""
-    if isinstance(g, Clazz):
-        return g.use()
-    if isinstance(g, str):
-        if g in __PUNCTUATION_MAP:
-            return __PUNCTUATION_MAP[g]
-        if g in __PUNCTUATION_CN_MAP:
-            return __PUNCTUATION_CN_MAP[g]
-        return g
-    if isinstance(g, Sequence):
-        return " ".join(__gly(item) for item in g)
-    raise TypeError(f"{g}({type(g)}) is invalid for __gly")
-
-
-def __prefix(data: str | Clazz | Sequence[str | Clazz] | None) -> str:
-    if data:
-        return __gly(data) + " "
-    return ""
-
-
-def __suffix(data: str | Clazz | Sequence[str | Clazz] | None) -> str:
-    if data:
-        return " " + __gly(data)
-    return ""
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 
 def __subst(source: str, target: str) -> Line:
     return Line(f"sub {source} by {target};")
-
-
-def __parse_glyph(g: str | Clazz):
-    if isinstance(g, str) and len(g) > 1 and g[0] in __PUNCTUATION_MAP:
-        return "_".join(map(__gly, list(g))) + ".liga"
-    return __gly(g)
-
-
-SPC = "SPC"
-
-
-def gly(g: str | Clazz | Sequence[str | Clazz], suffix: str = "", overwrite=False):
-    """
-    Normalize glyph name.
-
-    If no suffix and ``len(g) > 1``, suffix is ``".liga"``;
-    else suffix is ``""``
-
-    >>> gly("_")
-    "underline"
-    >>> gly("++")
-    "plus_plus.liga"
-    >>> gly("cl")
-    "c_l.liga"
-    >>> gly("--", ".suffix")
-    "hyphen_hyphen.liga.suffix"
-    >>> gly("--", ".suffix", True)
-    "hyphen_hyphen.suffix"
-    """
-    if not isinstance(g, Clazz) and len(g) > 1:
-        suf = suffix if overwrite else (".liga" + suffix)
-        return "_".join(map(__gly, list(g))) + suf
-    return __gly(g) + suffix
-
-
-def gly_seq(g: str | list[str], variant: Literal["sta", "mid", "end"]):
-    """
-    >>> gly_seq("{", "sta")
-    "braceleft.sta.seq"
-    """
-    return gly(g, f".{variant}.seq", True)
-
-
-def cls(glyphs: str | Clazz | Sequence[str | Clazz], *rest: str | Clazz) -> str:
-    """
-    Generate inline class.
-
-    >>> cls(["a", "@", "++", cl])
-    "[a at plus_plus.liga @cl]"
-    >>> cls("b", "_", "--", cl)
-    "[b underscore hyphen_hyphen.liga @cl]"
-    """
-    glyphs_list = list(recursive_iterate(glyphs)) + list(rest)
-    return "[" + " ".join([__parse_glyph(g) for g in glyphs_list]) + "]"
 
 
 def cls_states(*cls: Clazz) -> list[Line]:
@@ -206,8 +90,8 @@ def subst(
     if not prefix and not suffix:
         marker = ""
     return __subst(
-        f"{__prefix(prefix)}{__gly(glyph)}{marker}{__suffix(suffix)}",
-        f"{__gly(replace)}",
+        f"{glyph_prefix(prefix)}{glyph_name(glyph)}{marker}{glyph_suffix(suffix)}",
+        f"{glyph_name(replace)}",
     )
 
 
@@ -232,7 +116,7 @@ def subst_map(
         glyphs = [glyphs]
 
     for g in glyphs:
-        _g = __parse_glyph(g)
+        _g = parse_glyph(g)
         result.append(__subst(f"{_g}{source_suffix}", f"{_g}{target_suffix}"))
 
     return result
@@ -356,35 +240,9 @@ def ign(
     >>> ign(["_", "_"], "b", cls)
     Line("ignore sub underscore underscore b' @cls;")
     """
-    return Line(f"ignore sub {__prefix(prefix)}{__gly(glyph)}'{__suffix(suffix)};")
-
-
-def recursive_iterate(data):
-    if isinstance(data, Sequence) and not isinstance(data, str):
-        for item in data:
-            yield from recursive_iterate(item)
-    else:
-        yield data
-
-
-def flatten_to_lines(
-    data: Line | Clazz | Lookup | Feature | list | tuple,
-) -> list[Line]:
-    result = []
-
-    for item in recursive_iterate(data):
-        if not item:
-            continue
-        if isinstance(item, Clazz):
-            result.append(item.state())
-        elif isinstance(item, Line):
-            result.append(item)
-        elif isinstance(item, (Lookup, Feature)):
-            result.extend(item.state())
-        else:
-            raise TypeError(f"Invalid item to flatten: {item}")
-
-    return result
+    return Line(
+        f"ignore sub {glyph_prefix(prefix)}{glyph_name(glyph)}'{glyph_suffix(suffix)};"
+    )
 
 
 EMPTY_FEAT_CONTENT = [Line("# Placeholder"), subst(None, "EMquad", None, "space")]

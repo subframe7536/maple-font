@@ -53,7 +53,6 @@ def make_runtime_context(tmp_path: Path) -> BuildRuntimeContext:
         output_nf=str(tmp_path / "fonts" / "NF"),
         ttf_base_dir=str(tmp_path / "fonts" / "TTF-AutoHint"),
         is_nf_built=False,
-        is_cjk_built=False,
         effective_github_mirror="github.com",
         font_forge_bin=None,
         resolved_vertical_metric=(1020, -300),

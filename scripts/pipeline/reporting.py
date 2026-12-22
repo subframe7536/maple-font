@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from scripts.config.base import ResolvedConfig
     from scripts.config.runtime import BuildRuntimeContext
     from scripts.pipeline.cache import StageCacheTracker
+    from scripts.pipeline.plan import BuildPlan
 
 
 def log_build_start(
@@ -125,6 +126,7 @@ def archive_build_outputs(
 def log_build_finish(
     font_config: ResolvedConfig,
     runtime_context: BuildRuntimeContext,
+    plan: BuildPlan,
     start_time: float,
 ) -> None:
     """Log the final build summary."""
@@ -153,7 +155,9 @@ def log_build_finish(
         font_config.family_name,
         font_config.get_target_width(),
         freeze_str,
-        "built" if runtime_context.is_nf_built else "not built",
+        "built"
+        if plan.build_nerd_font or plan.build_nerd_font_variable
+        else "not built",
         cjk_locales,
-        "built" if runtime_context.is_cjk_built else "not built",
+        "built" if plan.cjk_targets else "not built",
     )

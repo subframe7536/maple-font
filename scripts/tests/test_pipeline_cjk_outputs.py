@@ -20,6 +20,7 @@ from scripts.pipeline.cjk.static import (
 )
 from scripts.pipeline.cjk.variable import _filter_cn_fea_for_glyphs, _merge_gsub_table
 from scripts.pipeline.orchestrator import MapleBuildPipeline
+from scripts.pipeline.plan import BuildPlan
 from scripts.pipeline.session import ExecutionPlan
 from scripts.pipeline.stages.cjk import build_cjk_stage
 from scripts.tests.cjk_font_fixtures import build_test_font
@@ -300,12 +301,13 @@ class PipelineCJKOutputsTest(unittest.TestCase):
     def test_static_cjk_profiles_use_nfpropo_directory(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             runtime_context = make_runtime_context(Path(tmp))
-            runtime_context.is_nf_built = True
             font_config = make_font_config()
+            font_config.nerd_font.enable = True
             font_config.nerd_font.propo = True
-            entry = make_custom_entry("HK")
+            font_config.cjk.entries = [make_custom_entry("HK")]
+            targets = list(BuildPlan.from_config(font_config).cjk_targets.values())
 
-            profiles = cjk_static_base_profiles(font_config, runtime_context, entry)
+            profiles = cjk_static_base_profiles(font_config, runtime_context, targets)
 
             self.assertEqual(
                 [profile.output_locale for profile in profiles], ["NFPropo-HK"]

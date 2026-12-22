@@ -81,13 +81,6 @@ class BuildSession:
             self.target_styles,
         )
 
-    def finish_stages(self, execution: ExecutionPlan) -> None:
-        """Copy state discovered by the stages back to the shared runtime context."""
-        context = execution.context
-        self.runtime_context.resolved_vertical_metric = context.resolved_vertical_metric
-        self.runtime_context.is_nf_built = context.is_nf_built
-        self.runtime_context.is_cjk_built = context.is_cjk_built
-
     def schedule(self) -> ExecutionPlan:
         """Walk requested outputs upstream, stopping at each validated hit."""
         reused: set[str] = set()
