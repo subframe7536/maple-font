@@ -34,17 +34,17 @@
     </source>
   </sources>
   <instances>
-    <instance name="Maple Mono ThinItalic" familyname="Maple Mono" stylename="ThinItalic" filename="instance_ufos/MapleMono-ThinItalic.ufo" stylemapfamilyname="Maple Mono ThinItalic" stylemapstylename="regular">
+    <instance name="Maple Mono Thin Italic" familyname="Maple Mono" stylename="Thin Italic" filename="instance_ufos/MapleMono-ThinItalic.ufo" stylemapfamilyname="Maple Mono ThinItalic" stylemapstylename="regular">
       <location>
         <dimension name="Weight" xvalue="100"/>
       </location>
     </instance>
-    <instance name="Maple Mono ExtraLightItalic" familyname="Maple Mono" stylename="ExtraLightItalic" filename="instance_ufos/MapleMono-ExtraLightItalic.ufo" stylemapfamilyname="Maple Mono ExtraLightItalic" stylemapstylename="regular">
+    <instance name="Maple Mono ExtraLight Italic" familyname="Maple Mono" stylename="ExtraLight Italic" filename="instance_ufos/MapleMono-ExtraLightItalic.ufo" stylemapfamilyname="Maple Mono ExtraLightItalic" stylemapstylename="regular">
       <location>
         <dimension name="Weight" xvalue="210"/>
       </location>
     </instance>
-    <instance name="Maple Mono LightItalic" familyname="Maple Mono" stylename="LightItalic" filename="instance_ufos/MapleMono-LightItalic.ufo" stylemapfamilyname="Maple Mono LightItalic" stylemapstylename="regular">
+    <instance name="Maple Mono Light Italic" familyname="Maple Mono" stylename="Light Italic" filename="instance_ufos/MapleMono-LightItalic.ufo" stylemapfamilyname="Maple Mono LightItalic" stylemapstylename="regular">
       <location>
         <dimension name="Weight" xvalue="320"/>
       </location>
@@ -54,22 +54,22 @@
         <dimension name="Weight" xvalue="400"/>
       </location>
     </instance>
-    <instance name="Maple Mono MediumItalic" familyname="Maple Mono" stylename="MediumItalic" filename="instance_ufos/MapleMono-MediumItalic.ufo" stylemapfamilyname="Maple Mono MediumItalic" stylemapstylename="regular">
+    <instance name="Maple Mono Medium Italic" familyname="Maple Mono" stylename="Medium Italic" filename="instance_ufos/MapleMono-MediumItalic.ufo" stylemapfamilyname="Maple Mono MediumItalic" stylemapstylename="regular">
       <location>
         <dimension name="Weight" xvalue="490"/>
       </location>
     </instance>
-    <instance name="Maple Mono SemiBoldItalic" familyname="Maple Mono" stylename="SemiBoldItalic" filename="instance_ufos/MapleMono-SemiBoldItalic.ufo" stylemapfamilyname="Maple Mono SemiBoldItalic" stylemapstylename="regular">
+    <instance name="Maple Mono SemiBold Italic" familyname="Maple Mono" stylename="SemiBold Italic" filename="instance_ufos/MapleMono-SemiBoldItalic.ufo" stylemapfamilyname="Maple Mono SemiBoldItalic" stylemapstylename="regular">
       <location>
         <dimension name="Weight" xvalue="570"/>
       </location>
     </instance>
-    <instance name="Maple Mono BoldItalic" familyname="Maple Mono" stylename="BoldItalic" filename="instance_ufos/MapleMono-BoldItalic.ufo" stylemapfamilyname="Maple Mono BoldItalic" stylemapstylename="regular">
+    <instance name="Maple Mono Bold Italic" familyname="Maple Mono" stylename="Bold Italic" filename="instance_ufos/MapleMono-BoldItalic.ufo" stylemapfamilyname="Maple Mono BoldItalic" stylemapstylename="regular">
       <location>
         <dimension name="Weight" xvalue="680"/>
       </location>
     </instance>
-    <instance name="Maple Mono ExtraBoldItalic" familyname="Maple Mono" stylename="ExtraBoldItalic" filename="instance_ufos/MapleMono-ExtraBoldItalic.ufo" stylemapfamilyname="Maple Mono ExtraBoldItalic" stylemapstylename="regular">
+    <instance name="Maple Mono ExtraBold Italic" familyname="Maple Mono" stylename="ExtraBold Italic" filename="instance_ufos/MapleMono-ExtraBoldItalic.ufo" stylemapfamilyname="Maple Mono ExtraBoldItalic" stylemapstylename="regular">
       <location>
         <dimension name="Weight" xvalue="800"/>
       </location>
