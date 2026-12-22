@@ -55,11 +55,11 @@ Outputs of the same `group` are built by one call to `build_all`; only the CJK o
 
 | Output                                   | Class and module                                                       | Made from                                         |
 | ---------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------- |
-| `variable`                               | `Variable` in [`format/compiled.py`](format/compiled.py)               | committed sources                                 |
-| `ttf`                                    | `Ttf` in [`format/compiled.py`](format/compiled.py)                              | committed sources                                 |
-| `otf`                                    | `Otf` in [`format/compiled.py`](format/compiled.py)                              | committed sources                                 |
-| `ttf-autohint`                           | `TtfAutohint` in [`format/derived.py`](format/derived.py)    | `ttf`                                             |
-| `woff2`                                  | `Woff2` in [`format/derived.py`](format/derived.py)                        | `ttf`                                             |
+| `variable`                               | `Variable` in [`format/variable.py`](format/variable.py)               | committed sources                                 |
+| `ttf`                                    | `Ttf` in [`format/ttf.py`](format/ttf.py)                              | committed sources                                 |
+| `otf`                                    | `Otf` in [`format/otf.py`](format/otf.py)                              | committed sources                                 |
+| `ttf-autohint`                           | `TtfAutohint` in [`format/ttf_autohint.py`](format/ttf_autohint.py)    | `ttf`                                             |
+| `woff2`                                  | `Woff2` in [`format/woff2.py`](format/woff2.py)                        | `ttf`                                             |
 | `nf`                                     | `NerdFont` in [`format/nerd_font/static.py`](format/nerd_font/static.py) | `ttf-autohint` or `ttf` (hinting on or off)      |
 | `nf-variable`                            | `NerdFontVariable` in [`format/nerd_font/variable.py`](format/nerd_font/variable.py) | `variable` (and the static base with FontPatcher) |
 | `<locale>-static`, `nf-<locale>-static`  | `CJKStatic` in [`format/cjk/static.py`](format/cjk/static.py)          | the Nerd Font or plain static Maple, plus a CJK base |
@@ -69,7 +69,7 @@ Outputs of the same `group` are built by one call to `build_all`; only the CJK o
 
 - [`command.py`](command.py) handles the CLI and reports build settings and results. [`main.py`](main.py) owns the build sequence and temporary directories.
 - [`compile.py`](compile.py) restores cached formats and prepares the two Designspaces for any remaining formats. [`builder.py`](builder.py) stages them, runs gftools once and collects the raw files. It preserves the builder's named instances and adjusts `fvar` weights only when they differ from Designspace user coordinates.
-- `task.py designspace` sets style links, italic angles and caret slopes in the sources. [`format/compiled.py`](format/compiled.py) applies the configured family and instance names, weight classes, version, language metadata and CFF fixes. `--googlefonts` copies the collected fonts directly. [`format/derived.py`](format/derived.py) consumes unhinted TTFs.
+- `task.py designspace` sets style links, italic angles and caret slopes in the sources. [`format/compiled_base.py`](format/compiled_base.py) with [`format/variable.py`](format/variable.py), [`format/ttf.py`](format/ttf.py) and [`format/otf.py`](format/otf.py) applies the configured family and instance names, weight classes, version, language metadata and CFF fixes. `--googlefonts` copies the collected fonts directly. [`format/ttf_autohint.py`](format/ttf_autohint.py) and [`format/woff2.py`](format/woff2.py) consume unhinted TTFs.
 - [`finish.py`](finish.py) runs optional archiving and FontBakery checks.
 - [`format/nerd_font/source.py`](format/nerd_font/source.py) gets the Nerd Font glyphs from a prebuilt base or FontPatcher.
 - `CJKStatic` and `CJKVariable` are `CJKOutput`s ([`format/cjk/output.py`](format/cjk/output.py)). `CJKOutput.build_all` merges the outputs of one locale together so they share one CJK base. [`format/cjk/postprocess.py`](format/cjk/postprocess.py) and [`format/cjk/feature_filter.py`](format/cjk/feature_filter.py) support the merge.

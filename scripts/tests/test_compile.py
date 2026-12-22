@@ -255,7 +255,7 @@ class CompileCacheStrategyTest(unittest.TestCase):
             out_dir = root / "out"
             out_dir.mkdir()
 
-            with patch("scripts.pipeline.format.compiled.load_font") as load:
+            with patch("scripts.pipeline.format.compiled_base.load_font") as load:
                 vf_out = Variable(gf).postprocess(raw_vf, out_dir)
                 ttf_out = Ttf(gf).postprocess(raw_ttf, out_dir)
                 otf_out = Otf(gf).postprocess(raw_otf, out_dir)

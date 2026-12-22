@@ -31,6 +31,7 @@ _COMPILE_CODE = (
     "feature",
     "font_ops/designspace.py",
     "font_ops/fonttools.py",
+    "font_ops/metrics.py",
     "font_ops/transform",
     "pipeline/compile.py",
     "pipeline/builder.py",
