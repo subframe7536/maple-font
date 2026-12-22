@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -51,8 +52,10 @@ class ArchiveStoreQuarantineTest(unittest.TestCase):
         with scratch() as tmp:
             cfg = resolve("--cjk", "jp", "--format", "ttf")
             (output,) = cjk_outputs(cfg)
-            config = output.entry.build_config
-            config.output.dir = Path(tmp)
+            config = replace(
+                output.entry.build_config,
+                output=replace(output.entry.build_config.output, dir=Path(tmp)),
+            )
             managed = config.output.dir / config.output.archive_name
             managed.write_bytes(b"stale-zip")
             store = CJKBaseArchiveStore("https://github.com")
