@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from scripts.cjk.config import CJKBuildConfig, CJKSourceConfig, _validate_transform
+from scripts.cjk.config import CJKBuildConfig, CJKSourceConfig, validate_transform
 from scripts.cjk.masters import build_master_locations, parse_axis_assignments
 from scripts.cjk.paths import (
     naming_config_from_locale,
@@ -76,7 +76,7 @@ def apply_cli_overrides(
     )
     resolved_x_scale = config.transform.x_scale if x_scale is None else x_scale
     resolved_y_scale = config.transform.y_scale if y_scale is None else y_scale
-    transform = _validate_transform(
+    transform = validate_transform(
         resolved_target_width,
         resolved_x_scale,
         resolved_y_scale,

@@ -137,9 +137,6 @@ class StageCacheTracker:
             stage,
         )
 
-    def _store(self, key: dict[str, Any]) -> ArtifactSet:
-        return ArtifactSet(Path(self.runtime_context.output_dir) / ".cache", key)
-
     def _compilation_store(self, files: dict[str, Path]) -> ArtifactSet:
         # Product names encode the requested format and selected static subset.
         key = stage_identity(
@@ -151,7 +148,7 @@ class StageCacheTracker:
             },
             "gftools",
         )
-        return self._store(key)
+        return ArtifactSet(Path(self.runtime_context.output_dir) / ".cache", key)
 
     def save_compilation(self, outputs: Mapping[str, list[Path]]) -> None:
         if self.should_use_cache and not self.font_config.cleanup:

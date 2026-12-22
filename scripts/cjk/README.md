@@ -80,12 +80,11 @@ flowchart LR
 | `builder/runner.py`                       | Standalone CJK build orchestration, executor lifecycle, output hashes and archives.                                 |
 | `builder/static.py`                       | Map feature weights onto variable bases and submit static instance jobs for the selected styles.                    |
 | `assets.py`                               | Verified local/remote static and variable base archive installation.                                                |
-| `resolver.py`                             | Main-build fallback order: cached static base, installed archive, variable base, then source rebuild.               |
+| `resolver.py`                             | Main-build fallback order: local static, remote static, local variable, remote variable, then source rebuild.            |
 | `outlines.py`                             | Glyph command replay, compatibility checks, and CFF/CFF2-to-glyf conversion.                                        |
 | `variable.py`                             | Variable-font loading, master merging, `gvar` construction, italic transforms, and table cleanup.                   |
 | `cache.py`                                | Static-directory and variable-file digest creation, archive validation, and cache checks for standalone CJK assets. |
-| `static.py`                               | Main-build CJK static naming, metrics, metadata, feature application, and width processing.                         |
-| `pipeline/stages/cjk.py`, `pipeline/cjk/` | Select missing profiles and merge CJK bases with Maple and Nerd Font outputs.                                       |
+| `pipeline/stages/cjk.py`, `pipeline/cjk/` | Select missing profiles, merge CJK bases with Maple and Nerd Font outputs, and apply main-build naming, metrics, metadata, feature and width processing (`pipeline/cjk/postprocess.py`). |
 | `config/runtime.py`                       | Resolved paths, immutable runtime choices, and mutable upstream-output flags for the main build.                    |
 | `task/cjk.py`                             | Register `task.py cjk` and dispatch preset, JSON, or direct-CLI builds.                                             |
 

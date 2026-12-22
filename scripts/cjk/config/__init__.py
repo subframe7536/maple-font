@@ -20,12 +20,12 @@ from scripts.cjk.config.models import (
     UnicodePreset,
 )
 from scripts.cjk.config.parser import (
-    _validate_transform,
     config_from_data,
     config_from_json,
     serialize_cjk_build_config,
     validate_narrowed_glyph_width_rules,
     validate_script_lang_tags,
+    validate_transform,
 )
 
 __all__ = [
@@ -46,10 +46,10 @@ __all__ = [
     "CJKUnicodeConfig",
     "CJKWeightInstance",
     "UnicodePreset",
-    "_validate_transform",
     "config_from_data",
     "config_from_json",
     "serialize_cjk_build_config",
     "validate_narrowed_glyph_width_rules",
     "validate_script_lang_tags",
+    "validate_transform",
 ]

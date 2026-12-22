@@ -39,7 +39,7 @@ def validate_script_lang_tags(value: Any, field: str = "language") -> str:
     return normalized
 
 
-def _validate_transform(
+def validate_transform(
     target_advance_width: Any,
     x_scale: Any,
     y_scale: Any,
@@ -188,7 +188,7 @@ def _transform_config_from_data(transform_data: dict[str, Any]) -> CJKTransformC
         raise ValueError(
             "Unsupported transform field(s): " + ", ".join(unknown_transform_keys)
         )
-    return _validate_transform(
+    return validate_transform(
         transform_data.get("target_advance_width", 1200),
         transform_data.get("x_scale", 1),
         transform_data.get("y_scale", 1),

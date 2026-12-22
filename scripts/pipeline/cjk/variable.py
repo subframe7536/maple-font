@@ -11,12 +11,6 @@ from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.feaLib.parser import Parser
 
 from scripts.cjk.resolver import CJKBaseResolver
-from scripts.cjk.static import (
-    apply_cjk_meta_table,
-    build_cjk_family_name,
-    build_cjk_postscript_prefix,
-    resolve_cjk_meta_params,
-)
 from scripts.cjk.variable import (
     drop_font_tables,
     merge_masters_into_vf,
@@ -32,6 +26,12 @@ from scripts.font_ops.names import (
 )
 from scripts.font_ops.transform import reduce_glyph_side_bearings
 from scripts.pipeline.artifacts import merged_variable_name, variable_output_dir
+from scripts.pipeline.cjk.postprocess import (
+    apply_cjk_meta_table,
+    build_cjk_family_name,
+    build_cjk_postscript_prefix,
+    resolve_cjk_meta_params,
+)
 from scripts.pipeline.nerd_fonts import load_nerd_font_variable_source
 from scripts.utils.logging import (
     logger,

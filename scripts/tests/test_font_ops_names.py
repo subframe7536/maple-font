@@ -8,14 +8,14 @@ from fontTools.ttLib.tables._f_v_a_r import NamedInstance
 
 from scripts.cjk.config import CJKBuildConfig, CJKSourceConfig
 from scripts.cjk.postprocess import update_variable_font_names
-from scripts.cjk.static import (
+from scripts.config.resolver import BuildConfigResolver
+from scripts.font_ops.fonttools import TTFont, newTable
+from scripts.font_ops.names import get_font_name, set_font_name, update_font_names
+from scripts.pipeline.cjk.postprocess import (
     apply_cjk_names,
     build_cjk_family_name,
     build_cjk_postscript_prefix,
 )
-from scripts.config.resolver import BuildConfigResolver
-from scripts.font_ops.fonttools import TTFont, newTable
-from scripts.font_ops.names import get_font_name, set_font_name, update_font_names
 
 
 def make_font() -> TTFont:

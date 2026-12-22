@@ -62,9 +62,6 @@ class ModuleBoundaryTest(unittest.TestCase):
                 self.assertFalse(
                     any(module.startswith("scripts.cjk.builder") for module in modules)
                 )
-                self.assertFalse(
-                    any(module.startswith("scripts.cjk.base_") for module in modules)
-                )
 
     def test_cjk_assets_do_not_depend_on_pipeline_or_builder(self) -> None:
         modules = imported_modules(SCRIPTS_DIR / "cjk" / "assets.py")

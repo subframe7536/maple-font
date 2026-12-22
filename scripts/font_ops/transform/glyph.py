@@ -98,7 +98,7 @@ def update_advance_width_max(font: TTFont, hmtx: Any | None = None) -> None:
         )
 
 
-def _clear_glyph_program(glyph: Glyph) -> None:
+def clear_glyph_program(glyph: Glyph) -> None:
     program = getattr(glyph, "program", None)
     if program is not None and program.getBytecode():
         glyph.program = ttProgram.Program()
@@ -154,7 +154,7 @@ def _recalculate_composite_metrics(
         glyph = glyf[glyph_name]
         if not glyph.isComposite() or not is_affected(glyph_name, set()):
             continue
-        _clear_glyph_program(glyph)
+        clear_glyph_program(glyph)
         glyph.recalcBounds(glyf, boundsDone=bounds_done)
         bounds_done.add(glyph_name)
         new_lsb = glyph.xMin if hasattr(glyph, "xMin") else 0
@@ -278,7 +278,7 @@ def _process_glyph_geometry(
             if hasattr(component, "y"):
                 component.y = round(component.y * scale_y)
 
-        _clear_glyph_program(glyph)
+        clear_glyph_program(glyph)
         # Composites need bounds recalc after component shift
         glyph.recalcBounds(glyf_table)
         return glyph.xMin if hasattr(glyph, "xMin") else 0
@@ -314,7 +314,7 @@ def _process_glyph_geometry(
     # 6. Final cleanup
     glyph.coordinates.toInt()  # Ensure integer coordinates for TTF
     glyph.recalcBounds(glyf_table)
-    _clear_glyph_program(glyph)
+    clear_glyph_program(glyph)
 
     return glyph.xMin
 

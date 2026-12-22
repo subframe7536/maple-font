@@ -20,14 +20,6 @@ from scripts.cjk.config import (
 from scripts.cjk.italic import update_italic_metadata
 from scripts.cjk.postprocess import finalize_static_font_instance
 from scripts.cjk.presets import build_preset_config, get_preset
-from scripts.cjk.static import (
-    apply_cjk_meta_table,
-    apply_cjk_width_transform,
-    postprocess_cjk_extended_static_font,
-    resolve_cjk_meta_params,
-    resolve_narrowed_glyph_widths,
-    verify_cjk_widths,
-)
 from scripts.config.base import (
     CJKCommonBuildOptions,
     ResolvedCJKBuildEntry,
@@ -47,6 +39,14 @@ from scripts.font_ops.names import (
 )
 from scripts.font_ops.transform import (
     change_glyph_width_or_scale,
+)
+from scripts.pipeline.cjk.postprocess import (
+    apply_cjk_meta_table,
+    apply_cjk_width_transform,
+    postprocess_cjk_extended_static_font,
+    resolve_cjk_meta_params,
+    resolve_narrowed_glyph_widths,
+    verify_cjk_widths,
 )
 from scripts.pipeline.cjk.variable import _update_cjk_variable_names
 from scripts.pipeline.nerd_fonts import build_nf

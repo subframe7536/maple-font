@@ -542,10 +542,12 @@ class CJKVariableFeatureShapingTest(unittest.TestCase):
 
         from fontTools.fontBuilder import FontBuilder
 
-        from scripts.cjk.static import postprocess_cjk_extended_static_font
         from scripts.config.base import ResolvedConfig
         from scripts.feature.apply import apply_binary_features
         from scripts.font_ops.fonttools import TTFont
+        from scripts.pipeline.cjk.postprocess import (
+            postprocess_cjk_extended_static_font,
+        )
         from scripts.pipeline.cjk.variable import _apply_cjk_variable_features
         from scripts.tests.pipeline_fixtures import (
             make_builtin_entry,

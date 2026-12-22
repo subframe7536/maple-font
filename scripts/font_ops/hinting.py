@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 from ttfautohint import StemWidthMode, ttfautohint
 
 from scripts.font_ops.fonttools import load_font
+from scripts.utils.files import atomic_output
 from scripts.utils.process import run_process_jobs
 
 if TYPE_CHECKING:
@@ -101,11 +102,7 @@ def autohint_static_font_job(job: AutoHintJob) -> None:
 
 def hint_loaded_font(font: TTFont, job: AutoHintJob) -> None:
     target_path = Path(job.input_path)
-    temp_path = target_path.with_name(f".{target_path.name}.autohint.tmp")
-    options: dict[str, Any] = {
-        "out_file": str(temp_path),
-        "no_info": True,
-    }
+    options: dict[str, Any] = {"no_info": True}
     options.update(get_ttfautohint_options(job.params))
     if "glyf" not in font:
         raise ValueError(f"Autohinting requires a TrueType font: {job.input_path}")
@@ -117,12 +114,8 @@ def hint_loaded_font(font: TTFont, job: AutoHintJob) -> None:
     buffer = BytesIO()
     font.save(buffer, reorderTables=None)
     options["in_buffer"] = buffer.getvalue()
-    try:
-        ttfautohint(**options)
-        temp_path.replace(target_path)
-    except BaseException:
-        temp_path.unlink(missing_ok=True)
-        raise
+    with atomic_output(target_path) as temp_path:
+        ttfautohint(**options, out_file=str(temp_path))
 
 
 def _stem_width_mode(mode: str) -> StemWidthMode:

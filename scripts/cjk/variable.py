@@ -16,7 +16,7 @@ from scripts.font_ops.merge import (
     merge_cmap_entries,
     resolve_glyph_additions,
 )
-from scripts.font_ops.transform.glyph import _clear_glyph_program
+from scripts.font_ops.transform.glyph import clear_glyph_program
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -189,13 +189,13 @@ def merge_masters_into_vf(
         base, regular_master, source_glyphs, decompose=True
     )
     if conflicting:
-        from scripts.font_ops.transform.cjk import _decompose_glyf_composite
+        from scripts.font_ops.transform.cjk import decompose_glyf_composite
 
         for master in (min_master, max_master):
             master_glyf = master["glyf"]
             for name in conflicting:
                 if name in master_glyf and master_glyf[name].isComposite():
-                    decomposed = _decompose_glyf_composite(master_glyf, name)
+                    decomposed = decompose_glyf_composite(master_glyf, name)
                     decomposed.recalcBounds(master_glyf)
                     master_glyf.glyphs[name] = decomposed
 
@@ -204,7 +204,7 @@ def merge_masters_into_vf(
     used = (
         set(base_glyph_order) | set(regular_master.getGlyphOrder()) | set(glyphs_to_add)
     )
-    from scripts.font_ops.merge import _allocate_disambiguated_name
+    from scripts.font_ops.merge import allocate_disambiguated_name
 
     shared = set(base_glyph_order)
     for name in source_glyphs:
@@ -213,7 +213,7 @@ def merge_masters_into_vf(
             for component in glyph.components:
                 child = component.glyphName
                 if child in shared and child not in rename_map:
-                    private = _allocate_disambiguated_name(child, used)
+                    private = allocate_disambiguated_name(child, used)
                     used.add(private)
                     rename_map[child] = private
                     source_glyphs.append(child)
@@ -229,7 +229,7 @@ def merge_masters_into_vf(
             dest_name=dest_name,
         )
         if strip_foreign_hints:
-            _clear_glyph_program(base_glyf.glyphs[dest_name])
+            clear_glyph_program(base_glyf.glyphs[dest_name])
         copied = base_glyf[dest_name]
         if copied.isComposite():
             for component in copied.components:
@@ -466,7 +466,7 @@ def _merge_glyph_tables(
     # Copy shared components privately so composites retain both their own
     # variation tuples and all nested component variations.
     used = set(base_glyph_order) | set(extra.getGlyphOrder()) | set(glyphs_to_add)
-    from scripts.font_ops.merge import _allocate_disambiguated_name
+    from scripts.font_ops.merge import allocate_disambiguated_name
 
     shared = set(base_glyph_order)
     for name in source_glyphs:
@@ -475,7 +475,7 @@ def _merge_glyph_tables(
             for component in glyph.components:
                 child = component.glyphName
                 if child in shared and child not in rename_map:
-                    private = _allocate_disambiguated_name(child, used)
+                    private = allocate_disambiguated_name(child, used)
                     used.add(private)
                     rename_map[child] = private
                     source_glyphs.append(child)
@@ -491,7 +491,7 @@ def _merge_glyph_tables(
             dest_name=dest_name,
         )
         if strip_foreign_hints:
-            _clear_glyph_program(base_glyf.glyphs[dest_name])
+            clear_glyph_program(base_glyf.glyphs[dest_name])
         copied = base_glyf[dest_name]
         if copied.isComposite():
             for component in copied.components:

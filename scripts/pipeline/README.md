@@ -20,7 +20,7 @@ Read this document with [`scripts/README.md`](../README.md), which defines packa
 | `ResolvedConfig`      | `config/`           | Normalized user intent: explicit formats, styles, feature options, `--googlefonts`/`--qa`, Nerd Font options, CJK, and cache policy.  |
 | `BuildRuntimeContext` | `config/runtime.py` | Filesystem paths, resolved vertical metrics, and mutable upstream-output flags.                                                       |
 | `CJKBaseResolver`     | `cjk/resolver.py`   | Resolves and validates local/remote static or variable CJK bases before source rebuild fallback.                                      |
-| `BuildPlan`           | `pipeline/plan.py`  | Pure derived stage policy: explicit formats, target styles, public vs internal upstream dirs, NF/CJK/QA/archive selection.            |
+| `BuildPlan`           | `pipeline/plan.py`  | Pure derived stage policy: explicit formats, target styles, static base stage, Font Patcher choice, NF/CJK/QA/archive selection. `BuildSession.schedule()` picks public vs internal upstream dirs.            |
 | Cache record          | `pipeline/cache/`   | Per-stage identities (`identity.py`), manifest I/O (`manifest.py`), and tracker (`tracker.py`) persisted in `fonts/build-cache.json`. |
 
 `BuildPlan` is derived once for a normal build. Dry-run resolves and prints the config/runtime view, then returns without creating one. Local dry-run stdout has two labeled JSON objects, while CI stdout is only the resolved config JSON; warnings are logged to stderr.
@@ -80,9 +80,9 @@ The official gftools builder compiles the requested Variable TTF, Static TTF and
 
 AutoHint consumes static TTFs (from `fonts/TTF/` or `fonts/temp/internal/TTF/`) and writes `fonts/TTF-AutoHint/` (or `fonts/temp/internal/TTF-AutoHint/`). Its `build_mono_autohint()` defaults keep Windows compatibility enabled and set `fallback_scaling: true` so unclassified fallback glyphs do not reference unallocated blue-zone control values; explicit `ttfautohint_param` options take precedence. Final static CJK auto-hinting (`--cjk-hinted`, via `autohint_static_font_job()`) keeps its separate defaults (`no_info: true` plus `ttfautohint_param`). WOFF2 conversion reads static TTFs and writes `fonts/Woff2/`. `qa.py` validates Variable fonts against FontBakery's Google Fonts profile (excluding `family/win_ascent_and_descent`) and emits `fonts/report.md`.
 
-### CJK stages (`stages/cjk.py`, `cjk/static.py`, `cjk/variable.py`)
+### CJK stages (`stages/cjk.py`, `cjk/postprocess.py`, `cjk/variable.py`)
 
-`BuildPlan.cjk_targets` maps stage names such as `cn-static` and `nf-cn-static` to their locale, output directory label and Nerd Font selection. The scheduler, cache and builders share this mapping. Profiles for a locale stay adjacent so they can share one base build. Static output goes to `fonts/<LOCALE>/` or a variant directory such as `fonts/NF-<LOCALE>/`, `fonts/NFMono-<LOCALE>/`, or `fonts/NFPropo-<LOCALE>/`; variable output uses the matching `Variable-*` directory. Release jobs publish the default NF profile only.
+`BuildPlan.cjk_targets` maps stage names such as `cn-static` and `nf-cn-static` to their locale, output directory label and Nerd Font selection. The scheduler, cache and expected-path helpers share this mapping; the CJK stage hands each builder a config scoped to one entry plus the missing output locales. Profiles for a locale stay adjacent so they can share one base build. Static output goes to `fonts/<LOCALE>/` or a variant directory such as `fonts/NF-<LOCALE>/`, `fonts/NFMono-<LOCALE>/`, or `fonts/NFPropo-<LOCALE>/`; variable output uses the matching `Variable-*` directory. Release jobs publish the default NF profile only.
 
 ## Cache lifecycle and failure state
 
@@ -92,4 +92,4 @@ A compiler cache entry holds a complete requested format and style set. It skips
 
 `--no-cache` builds from scratch instead of reusing old products. `--cleanup` removes the private cache after a successful build. The public build and cache records are written after the stages finish and before archiving or FontBakery.
 
-The outer executor is shared by source preparation, Maple-specific postprocessing and derived work. Worker functions live at module scope for Windows process spawning. Pool size one uses an inline executor. Only `BuildDependencyError` is converted to a logged exit status by the CLI.
+The outer executor is shared by source preparation, Maple-specific postprocessing and derived work. Worker functions live at module scope for Windows process spawning. An inline executor is used when the pool size is one or when every requested stage is a cache hit. AutoHint, WOFF2 and Nerd Font run one after another; each one spreads its own jobs over the shared executor. Only `BuildDependencyError` is converted to a logged exit status by the CLI.

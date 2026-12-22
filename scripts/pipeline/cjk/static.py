@@ -5,11 +5,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from scripts.cjk.resolver import CJKBaseResolver
-from scripts.cjk.static import (
-    get_core_static_font_styles,
-    get_static_style_name,
-    postprocess_cjk_extended_static_font,
-)
 from scripts.font_ops.fonttools import (
     save_font_atomic,
 )
@@ -24,6 +19,11 @@ from scripts.pipeline.artifacts import (
 from scripts.pipeline.cjk.jobs import (
     CJKStaticBaseProfile,
     CJKStaticMergeJob,
+)
+from scripts.pipeline.cjk.postprocess import (
+    get_core_static_font_styles,
+    get_static_style_name,
+    postprocess_cjk_extended_static_font,
 )
 from scripts.utils.logging import (
     logger,

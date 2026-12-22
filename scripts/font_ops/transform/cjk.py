@@ -8,10 +8,10 @@ from fontTools.ttLib.tables._g_l_y_f import Glyph
 from scripts.font_ops.transform.glyph import (
     GlyphWidthScaleParams,
     _change_glyph_width,
-    _clear_glyph_program,
     _process_glyph_geometry,
     _recalculate_composite_metrics,
     _reject_non_identity_transform_on_composite_hinted_font,
+    clear_glyph_program,
     update_advance_width_max,
 )
 from scripts.utils.logging import logger
@@ -89,7 +89,7 @@ def _has_unsafe_cjk_component(glyph: Glyph) -> bool:
     return False
 
 
-def _decompose_glyf_composite(glyf: Any, glyph_name: str) -> Glyph:
+def decompose_glyf_composite(glyf: Any, glyph_name: str) -> Glyph:
     coords, end_pts, flags = glyf[glyph_name].getCoordinates(glyf)
     decomposed = Glyph()
     decomposed.numberOfContours = len(end_pts)
@@ -167,7 +167,7 @@ def _decompose_mismatched_cjk_composites(
             continue
         if glyph_name not in special_names and not needs_decomposition(glyph_name):
             continue
-        decomposed_glyphs[glyph_name] = _decompose_glyf_composite(glyf, glyph_name)
+        decomposed_glyphs[glyph_name] = decompose_glyf_composite(glyf, glyph_name)
 
     for glyph_name, decomposed in decomposed_glyphs.items():
         decomposed.recalcBounds(glyf)
@@ -376,13 +376,13 @@ def _scale_simple_cjk_glyph(
                 component.x = round(component.x * scale_w + component_delta)
             if hasattr(component, "y"):
                 component.y = round(component.y * scale_h)
-        _clear_glyph_program(glyph)
+        clear_glyph_program(glyph)
         hmtx[glyph_name] = (target_width, lsb)
         return True
     glyph.coordinates.scale((scale_w, scale_h))
     glyph.coordinates.translate((delta, 0))
     glyph.coordinates.toInt()
     glyph.xMin, glyph.yMin, glyph.xMax, glyph.yMax = glyph.coordinates.calcIntBounds()
-    _clear_glyph_program(glyph)
+    clear_glyph_program(glyph)
     hmtx[glyph_name] = (target_width, glyph.xMin)
     return True

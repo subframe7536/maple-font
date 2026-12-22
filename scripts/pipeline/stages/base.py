@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import shutil
-from concurrent.futures import Future, as_completed, wait
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -23,6 +22,7 @@ from scripts.utils.logging import (
     log_task_complete,
     logger,
 )
+from scripts.utils.process import run_jobs
 
 if TYPE_CHECKING:
     from concurrent.futures import Executor
@@ -65,52 +65,40 @@ def _build_missing_base_formats(
         format_labels = ", ".join(STAGE_SPECS[fmt].label for fmt in base_formats)
         started_at = log_task(TaskName.GFTOOLS, "Build %s", format_labels)
         products = _compile_or_restore(session, execution, process_executor, temp_path)
-        # Submit all independent base postprocessing jobs together so variable,
-        # TTF, and OTF share the executor without sequential barriers.
-        futures_by_format: dict[BaseCompileFormat, list[Future[Path]]] = {}
-        all_futures: list[Future[Path]] = []
-        for fmt in base_formats:
-            fmt_futures: list[Future[Path]] = []
-            if fmt == "variable":
-                for font_path in products[fmt]:
-                    job = VariablePostprocessJob(
-                        raw_path=str(font_path),
-                        style="italic" if font_path.stem == "italic" else "regular",
-                        font_config=session.font_config,
-                        runtime_context=context,
-                    )
-                    fmt_futures.append(
-                        process_executor.submit(postprocess_variable_font_job, job)
-                    )
-            else:
-                for font_path in products[fmt]:
-                    job = StaticPostprocessJob(
-                        input_path=str(font_path),
-                        output_dir=str(directories[fmt]),
-                        font_config=session.font_config,
-                    )
-                    fmt_futures.append(
-                        process_executor.submit(postprocess_static_font_job, job)
-                    )
-            futures_by_format[fmt] = fmt_futures
-            all_futures.extend(fmt_futures)
-
-        try:
-            for future in as_completed(all_futures):
-                future.result()
-        except BaseException:
-            running = [
-                future
-                for future in all_futures
-                if not future.cancel() and not future.done()
+        # Run all independent postprocessing jobs together so variable, TTF and
+        # OTF share the executor without sequential barriers.
+        jobs_by_format: dict[BaseCompileFormat, list[_PostprocessJob]] = {
+            fmt: [
+                VariablePostprocessJob(
+                    raw_path=str(font_path),
+                    style="italic" if font_path.stem == "italic" else "regular",
+                    font_config=session.font_config,
+                    runtime_context=context,
+                )
+                if fmt == "variable"
+                else StaticPostprocessJob(
+                    input_path=str(font_path),
+                    output_dir=str(directories[fmt]),
+                    font_config=session.font_config,
+                )
+                for font_path in products[fmt]
             ]
-            if running:
-                wait(running)
-            raise
+            for fmt in base_formats
+        }
+        results = iter(
+            run_jobs(
+                process_executor,
+                _postprocess_job,
+                [job for jobs in jobs_by_format.values() for job in jobs],
+            )
+        )
+        built_by_format = {
+            fmt: [next(results) for _ in jobs] for fmt, jobs in jobs_by_format.items()
+        }
 
         summary = []
         for fmt in base_formats:
-            built = [future.result() for future in futures_by_format[fmt]]
+            built = built_by_format[fmt]
             expected = session.paths(fmt, context)
             prune_stale_outputs(directories[fmt], expected)
             session.cache.mark_stage_rebuilt(fmt, expected)
@@ -118,6 +106,16 @@ def _build_missing_base_formats(
         log_task_complete(started_at, ", ".join(summary))
     finally:
         shutil.rmtree(temp_path, ignore_errors=True)
+
+
+_PostprocessJob = VariablePostprocessJob | StaticPostprocessJob
+
+
+def _postprocess_job(job: _PostprocessJob) -> Path:
+    """Module-level dispatcher so process pools can pickle the worker."""
+    if isinstance(job, VariablePostprocessJob):
+        return postprocess_variable_font_job(job)
+    return postprocess_static_font_job(job)
 
 
 def _compile_or_restore(
@@ -156,8 +154,7 @@ def _compile_or_restore(
     )
     for fmt, paths in products.items():
         require_existing_files(paths, f"gftools {fmt}")
-    if session.font_config.cache and not session.font_config.cleanup:
-        session.cache.save_compilation(products)
+    session.cache.save_compilation(products)
     return products
 
 

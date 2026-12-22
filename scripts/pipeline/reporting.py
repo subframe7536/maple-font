@@ -20,7 +20,7 @@ def log_build_start(
     font_config: ResolvedConfig,
     target_styles: Sequence[str] | None,
 ) -> float:
-    """Log the resolved build summary and return the monotonic start timestamp."""
+    """Log the resolved build summary and return the wall-clock start timestamp."""
     start_time = time.time()
     cjk_entries = font_config.get_selected_cjk_entries()
     cjk_summary = "off"

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
@@ -12,6 +11,7 @@ from scripts.font_ops.conversion import convert_to_web
 from scripts.font_ops.fonttools import load_font
 from scripts.font_ops.hinting import get_ttfautohint_options
 from scripts.pipeline.artifacts import require_existing_files, require_unique_targets
+from scripts.utils.files import atomic_output
 from scripts.utils.logging import (
     TaskName,
     log_task,
@@ -58,23 +58,17 @@ def build_mono_autohint(
     finally:
         font.close()
 
-    tmp_path = output_path.with_name(f".{output_path.name}.{os.getpid()}.tmp")
     options = {
         **in_source,
         "reference_file": str(reference_path),
-        "out_file": str(tmp_path),
         "windows_compatibility": True,
         # Base mono TTF default only (separate from final CJK autohint_static_font_job):
         # avoids referencing Windows blue zones absent from the fallback style's CVT.
         "fallback_scaling": True,
     }
     options.update(get_ttfautohint_options(font_config.ttfautohint_param))
-    try:
-        ttfautohint(**options)
-        tmp_path.replace(output_path)
-    except BaseException:
-        tmp_path.unlink(missing_ok=True)
-        raise
+    with atomic_output(output_path) as tmp_path:
+        ttfautohint(**options, out_file=str(tmp_path))
     logger.info("Saved hinted font to %s", output_path)
     return output_path
 

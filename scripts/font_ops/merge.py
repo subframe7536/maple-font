@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, cast
 from fontTools.fontBuilder import buildCmapSubTable
 
 from scripts.font_ops.fonttools import TTFont, load_font, remove_overlaps
-from scripts.font_ops.transform.glyph import _clear_glyph_program
+from scripts.font_ops.transform.glyph import clear_glyph_program
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
@@ -23,7 +23,7 @@ def compatible_hint_programs(base: TTFont, extra: TTFont) -> bool:
     )
 
 
-def _allocate_disambiguated_name(name: str, used: set[str]) -> str:
+def allocate_disambiguated_name(name: str, used: set[str]) -> str:
     candidate = f"{name}.extra"
     index = 1
     while candidate in used:
@@ -57,7 +57,7 @@ def resolve_glyph_additions(
                 and glyph_name in base_glyph_names
                 and glyph_name not in rename_map
             ):
-                new_name = _allocate_disambiguated_name(glyph_name, used_names)
+                new_name = allocate_disambiguated_name(glyph_name, used_names)
                 used_names.add(new_name)
                 rename_map[glyph_name] = new_name
                 glyphs_to_add.append(new_name)
@@ -101,11 +101,11 @@ def check_component_references(
             conflicting.append(name)
 
     if decompose and conflicting:
-        from scripts.font_ops.transform.cjk import _decompose_glyf_composite
+        from scripts.font_ops.transform.cjk import decompose_glyf_composite
 
         extra_glyf = extra["glyf"]
         for name in conflicting:
-            decomposed = _decompose_glyf_composite(extra_glyf, name)
+            decomposed = decompose_glyf_composite(extra_glyf, name)
             decomposed.recalcBounds(extra_glyf)
             extra_glyf.glyphs[name] = decomposed
             logger.info(
@@ -229,7 +229,7 @@ def merge_ttfonts(
         for dest_name, source_name in zip(glyphs_to_add, source_glyphs, strict=True):
             glyph = extra_glyf.glyphs[source_name]
             if strip_foreign_hints:
-                _clear_glyph_program(glyph)
+                clear_glyph_program(glyph)
             base_glyf.glyphs[dest_name] = glyph
             if base_hmtx and extra_hmtx and source_name in extra_hmtx.metrics:
                 base_hmtx.metrics[dest_name] = extra_hmtx.metrics[source_name]

@@ -8,9 +8,6 @@ from unittest.mock import MagicMock
 
 from scripts.cjk.config import CJKBuildConfig, CJKSourceConfig
 from scripts.cjk.presets import build_preset_config, get_preset
-from scripts.cjk.static import (
-    apply_cjk_width_transform,
-)
 from scripts.config.base import (
     CJKCommonBuildOptions,
     ResolvedCJKBuildEntry,
@@ -18,6 +15,9 @@ from scripts.config.base import (
 from scripts.config.resolver import BuildConfigResolver
 from scripts.config.runtime import BuildRuntimeContext
 from scripts.font_ops.transform import change_glyph_width_or_scale
+from scripts.pipeline.cjk.postprocess import (
+    apply_cjk_width_transform,
+)
 from scripts.tests.cjk_font_fixtures import build_test_font
 
 
@@ -111,8 +111,8 @@ class PostprocessCJKStaticFontTest(unittest.TestCase):
         from fontTools.fontBuilder import FontBuilder
         from fontTools.pens.ttGlyphPen import TTGlyphPen
 
-        from scripts.cjk.static import verify_cjk_widths
         from scripts.font_ops.fonttools import load_font
+        from scripts.pipeline.cjk.postprocess import verify_cjk_widths
         from scripts.tests.cjk_font_fixtures import roundtrip_font
 
         self._verify_cjk_widths = verify_cjk_widths

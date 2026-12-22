@@ -6,21 +6,12 @@ from pathlib import Path
 from typing import Any
 
 from scripts.config.base import (
-    BuildBehaviorConfig,
-    BuildIdentityConfig,
-    BuildMetricsConfig,
-    CJKBuildSelection,
-    FeatureBuildConfig,
-    NerdFontBuildConfig,
     ResolvedConfig,
 )
 from scripts.config.cjk import resolve_cjk_selection
 from scripts.config.normalize import (
     WIDTH_MAP,
-    default_feature_freeze,
-    default_weight_mapping,
     normalize_build_formats,
-    normalize_cjk_output_format,
     parse_codepoint_alias,
     require_bool,
     require_string_list,
@@ -36,17 +27,7 @@ class BuildConfigResolver:
         self.version_tag = version_tag
 
     def load_defaults(self) -> ResolvedConfig:
-        config = ResolvedConfig(
-            behavior=BuildBehaviorConfig(),
-            feature=FeatureBuildConfig(),
-            nerd_font=NerdFontBuildConfig(),
-            cjk=CJKBuildSelection(),
-            identity=BuildIdentityConfig(),
-            metrics=BuildMetricsConfig(
-                weight_mapping=default_weight_mapping(),
-            ),
-            feature_freeze=default_feature_freeze(),
-        )
+        config = ResolvedConfig()
         self._apply_identity(config)
         return config
 
@@ -194,9 +175,7 @@ class BuildConfigResolver:
         raw_cjk = data.get("cjk")
         if isinstance(raw_cjk, dict) and "variable" in raw_cjk:
             cjk_variable = require_bool(raw_cjk["variable"], "cjk.variable")
-            config.behavior.cjk_output_format = normalize_cjk_output_format(
-                "variable" if cjk_variable else "static"
-            )
+            config.behavior.cjk_output_format = "variable" if cjk_variable else "static"
 
     def _apply_nerd_font_json_config(
         self,

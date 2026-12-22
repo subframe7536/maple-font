@@ -12,6 +12,8 @@ from fontTools.varLib.instancer import (
     instantiateVariableFont as _instantiate_variable_font,
 )
 
+from scripts.utils.files import atomic_output
+
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
@@ -217,14 +219,8 @@ def remove_overlaps(font: TTFont, glyph_names: Iterable[str] | None = None) -> N
 def save_font_atomic(font: TTFont, target_path: str | Path) -> Path:
     """Save a font through a sibling temporary file and atomically publish it."""
     target = Path(target_path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_name(f".{target.name}.tmp")
-    temporary.unlink(missing_ok=True)
-    try:
+    with atomic_output(target) as temporary:
         font.save(temporary)
-        temporary.replace(target)
-    finally:
-        temporary.unlink(missing_ok=True)
     return target
 
 

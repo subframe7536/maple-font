@@ -17,7 +17,6 @@ BUILD_FORMATS: tuple[BuildFormatId, ...] = (
 )
 DEFAULT_BUILD_FORMATS: tuple[BuildFormatId, ...] = ("variable", "ttf", "otf")
 CJKOutputFormat = Literal["static", "variable"]
-CJK_OUTPUT_FORMATS: tuple[CJKOutputFormat, ...] = ("static", "variable")
 
 WIDTH_MAP = {
     "default": 600,
@@ -190,35 +189,26 @@ def parse_scale_factor(value: Any) -> tuple[float, float]:
     )
 
 
+def _split_choices(value: Any) -> list[str]:
+    """Split a comma-separated string or a list of such strings into lowercase items."""
+    raw_items = [value] if isinstance(value, str) else value
+    return [item.strip().lower() for raw in raw_items for item in str(raw).split(",")]
+
+
 def normalize_build_formats(value: Any) -> list[BuildFormatId]:
     if value is None:
         return list(DEFAULT_BUILD_FORMATS)
 
-    if isinstance(value, str):
-        items = [item.strip().lower() for item in value.split(",")]
-    else:
-        items: list[str] = []
-        for raw in value:
-            items.extend(item.strip().lower() for item in str(raw).split(","))
-
     normalized: list[BuildFormatId] = []
-    for item in items:
+    for item in _split_choices(value):
         if not item:
             continue
         if item not in BUILD_FORMATS:
             raise ValueError(f"Unsupported build format: {item}")
-        build_format = item
-        if build_format not in normalized:
-            normalized.append(build_format)
+        if item not in normalized:
+            normalized.append(item)
     if not normalized:
         raise ValueError("At least one build format must be specified")
-    return normalized
-
-
-def normalize_cjk_output_format(value: Any) -> CJKOutputFormat:
-    normalized = str(value).strip().lower()
-    if normalized not in CJK_OUTPUT_FORMATS:
-        raise ValueError(f"Unsupported CJK output format: {value}")
     return normalized
 
 
@@ -226,22 +216,14 @@ def normalize_cjk_locale_list(value: Any) -> list[BuiltinCJKLocaleId]:
     if value is None:
         return []
 
-    if isinstance(value, str):
-        items = [item.strip().lower() for item in value.split(",")]
-    else:
-        items: list[str] = []
-        for raw in value:
-            items.extend(item.strip().lower() for item in str(raw).split(","))
-
     normalized: list[BuiltinCJKLocaleId] = []
-    for item in items:
+    for item in _split_choices(value):
         if not item:
             continue
         if item not in BUILTIN_CJK_LOCALES:
             raise ValueError(f"Unsupported CJK locale: {item}")
-        locale = item
-        if locale not in normalized:
-            normalized.append(locale)
+        if item not in normalized:
+            normalized.append(item)
     return normalized
 
 
