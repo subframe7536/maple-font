@@ -497,11 +497,3 @@ def scale_ufo_width(
 
         if glyph.width == original_ref_width:
             glyph.width = target_width
-
-
-def __getattr__(name: str) -> Any:
-    if name == "change_glyph_width_or_scale":
-        from scripts.font_ops.transform.cjk import change_glyph_width_or_scale
-
-        return change_glyph_width_or_scale
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING
 from fontTools.varLib.instancer import otRound
 
 from scripts.cjk.variable import (
-    drop_font_tables,
     rebuild_weight_masters_with_regular_default,
     recalculate_font_metrics,
 )
@@ -15,7 +14,6 @@ from scripts.font_ops.metadata import BOLD_BIT, sync_ribbi_style_metadata
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
-    from concurrent.futures import Executor
     from pathlib import Path
 
 
@@ -96,13 +94,10 @@ def make_italic_master_file(
     input_path: str,
     output_path: str,
     italic_angle_deg: float,
-    drop_table_tags: tuple[str, ...] = (),
 ) -> None:
     """Load a prepared static master, skew it, and save an italic copy."""
     font = load_font(input_path, decompile=True)
     try:
-        if drop_table_tags:
-            drop_font_tables(font, drop_table_tags)
         skew_glyphs(font, italic_angle_deg)
         update_italic_metadata(font, italic_angle_deg)
         recalculate_font_metrics(font)
@@ -111,49 +106,12 @@ def make_italic_master_file(
         font.close()
 
 
-def generated_italic_master_paths(temp_root: Path) -> tuple[Path, Path, Path]:
-    """Return stable paths for generated italic masters."""
-    italic_master_dir = temp_root / "italic-masters"
-    italic_master_dir.mkdir(parents=True, exist_ok=True)
-    return (
-        italic_master_dir / "italic-min-master.ttf",
-        italic_master_dir / "italic-regular-master.ttf",
-        italic_master_dir / "italic-max-master.ttf",
-    )
-
-
-def make_italic_master_files(
-    source_paths: tuple[Path, Path, Path],
-    output_paths: tuple[Path, Path, Path],
-    italic_angle_deg: float,
-    process_pool: Executor,
-    drop_table_tags: tuple[str, ...] = (),
-) -> None:
-    """Build italic copies of the configured static masters in parallel."""
-    futures = [
-        process_pool.submit(
-            make_italic_master_file,
-            str(source_path),
-            str(output_path),
-            italic_angle_deg,
-            drop_table_tags,
-        )
-        for source_path, output_path in zip(source_paths, output_paths, strict=False)
-    ]
-    for future in futures:
-        future.result()
-
-
 def make_italic_variable_font(
     font: TTFont,
     italic_angle_deg: float,
-    temp_root: Path,
-    process_pool: Executor,
-    master_paths: tuple[Path, Path, Path],
-    drop_table_tags: tuple[str, ...] = (),
-    masters_are_italic: bool = False,
+    italic_master_paths: tuple[Path, Path, Path],
 ) -> TTFont:
-    """Convert a loaded variable font into an italic variable font in place."""
+    """Rebuild a loaded variable font from already-italic masters, in place."""
     skew_factor = math.tan(math.radians(italic_angle_deg))
     logger.debug(
         "Build italic CJK masters: angle=%g, skew_factor=%.6f, glyphs=%s",
@@ -161,18 +119,6 @@ def make_italic_variable_font(
         skew_factor,
         len(font.getGlyphOrder()),
     )
-
-    if masters_are_italic:
-        italic_master_paths = master_paths
-    else:
-        italic_master_paths = generated_italic_master_paths(temp_root)
-        make_italic_master_files(
-            master_paths,
-            italic_master_paths,
-            italic_angle_deg,
-            process_pool,
-            drop_table_tags,
-        )
 
     rebuild_weight_masters_from_paths(font, italic_master_paths)
 

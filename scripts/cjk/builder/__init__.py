@@ -1,63 +1,13 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from scripts.cjk.builder.runner import (
-    BuildStats,
     CJKBuilder,
-    create_font_executor,
+    build_cjk_fonts,
+    instantiate_cjk_static_from_variable,
 )
-from scripts.cjk.builder.static import build_static_fonts
-
-if TYPE_CHECKING:
-    from collections.abc import Collection
-    from concurrent.futures import Executor
-    from pathlib import Path
-
-    from scripts.cjk.config import CJKBuildConfig
-    from scripts.font_ops.names import FontNameConfig
-
-
-def instantiate_cjk_static_from_variable(
-    config: CJKBuildConfig,
-    font_config: FontNameConfig,
-    executor: Executor | None = None,
-    required_styles: Collection[str] | None = None,
-) -> Path:
-    """Instantiate a static base from already-generated CJK variable fonts."""
-    owns_executor = executor is None
-    process_pool = executor or create_font_executor(
-        getattr(font_config, "pool_size", 4)
-    )
-    try:
-        static_dir = build_static_fonts(
-            config, font_config, process_pool, required_styles
-        )
-        return static_dir
-    finally:
-        if owns_executor:
-            process_pool.shutdown(wait=True, cancel_futures=True)
-
-
-def build_cjk_fonts(
-    build_config: CJKBuildConfig,
-    name_config: FontNameConfig,
-    vf_only: bool = False,
-    executor: Executor | None = None,
-    github_mirror: str = "github.com",
-    *,
-    publish: bool = True,
-) -> Path:
-    """Build CJK fonts and return the source path used."""
-    return CJKBuilder(build_config, name_config, executor, github_mirror).build(
-        vf_only=vf_only, publish=publish
-    )
-
 
 __all__ = [
-    "BuildStats",
     "CJKBuilder",
     "build_cjk_fonts",
-    "create_font_executor",
     "instantiate_cjk_static_from_variable",
 ]

@@ -15,6 +15,7 @@ from typing import Any
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
+from scripts.cjk.assets import static_base_dir
 from scripts.cjk.cache import has_valid_cjk_static_cache, write_static_hash
 from scripts.cjk.config import (
     CJKBuildConfig,
@@ -30,7 +31,6 @@ from scripts.config.resolver import BuildConfigResolver
 from scripts.config.runtime import BuildRuntimeContext
 from scripts.pipeline.nerd_fonts import (
     ensure_font_patcher_available,
-    should_use_font_patcher,
 )
 from scripts.tests.cjk_font_fixtures import build_test_font
 from scripts.tests.workflow_fixtures import require_bash
@@ -200,7 +200,7 @@ class BuildRuntimeContextCJKStaticBaseTest(unittest.TestCase):
             tmp_path = Path(tmp)
             runtime_context = make_runtime_context(tmp_path)
             entry = make_entry(tmp_path)
-            static_dir = CJKBaseResolver.static_dir(entry.build_config)
+            static_dir = static_base_dir(entry.build_config)
             write_static_fonts(
                 static_dir,
                 entry.build_config.naming.static_file_prefix,
@@ -217,7 +217,7 @@ class BuildRuntimeContextCJKStaticBaseTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             entry = make_entry(tmp_path)
-            static_dir = CJKBaseResolver.static_dir(entry.build_config)
+            static_dir = static_base_dir(entry.build_config)
             write_static_fonts(
                 static_dir,
                 entry.build_config.naming.static_file_prefix,
@@ -902,13 +902,13 @@ class BuildConfigResolverCodepointAliasTest(unittest.TestCase):
 
 
 class NerdFontDependencyTest(unittest.TestCase):
-    def test_should_use_font_patcher_is_pure_decision(self) -> None:
+    def test_uses_font_patcher_is_pure_decision(self) -> None:
         font_config = make_font_config()
 
-        self.assertFalse(should_use_font_patcher(font_config))
+        self.assertFalse(font_config.nerd_font.uses_font_patcher())
 
         font_config.nerd_font.use_font_patcher = True
-        self.assertTrue(should_use_font_patcher(font_config))
+        self.assertTrue(font_config.nerd_font.uses_font_patcher())
 
     def test_ensure_font_patcher_available_raises_for_missing_fontforge(self) -> None:
         runtime_context = make_runtime_context(Path("."))

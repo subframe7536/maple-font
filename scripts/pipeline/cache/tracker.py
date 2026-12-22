@@ -59,7 +59,6 @@ class StageCacheTracker:
         self.runtime_context = runtime_context
         self.plan = plan
         self.should_use_cache = font_config.cache
-        self.target_styles = plan.target_styles
         self._cache_identity_checked = False
         self._cache_identity_valid = True
         self._cache_record: dict[str, Any] | None = None

@@ -442,42 +442,6 @@ def _merge_cjk_variable_font_job(job: CJKVariableMergeJob) -> Path:
             nerd_font.close()
 
 
-def build_cjk_extended_variable_fonts(
-    entry: ResolvedCJKBuildEntry,
-    font_config: ResolvedConfig,
-    runtime_context: BuildRuntimeContext,
-    output_dir: Path,
-    executor: Executor | None = None,
-    output_locale: str | None = None,
-    include_nerd_font: bool = False,
-    cache: StageCacheTracker | None = None,
-) -> tuple[Path, Path]:
-    base_variable_paths = ensure_cjk_variable_fonts(
-        entry,
-        font_config,
-        runtime_context.effective_github_mirror,
-        executor,
-        runtime_context,
-        cache,
-    )
-    jobs = _profile_jobs(
-        entry,
-        font_config,
-        runtime_context,
-        output_dir,
-        output_locale or entry.locale_name,
-        include_nerd_font,
-        base_variable_paths,
-    )
-    output_paths = run_process_jobs(
-        font_config.pool_size,
-        _merge_cjk_variable_font_job,
-        jobs,
-        executor,
-    )
-    return output_paths[0], output_paths[1]
-
-
 def _profile_jobs(
     entry: ResolvedCJKBuildEntry,
     font_config: ResolvedConfig,

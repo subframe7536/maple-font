@@ -16,7 +16,6 @@ from scripts.pipeline.cache.inputs import (
     tree_times,
 )
 from scripts.pipeline.cache.manifest import stage_identity
-from scripts.pipeline.nerd_fonts import should_use_font_patcher
 from scripts.utils.downloads import cached_download_path
 from scripts.utils.hashing import hash_file
 
@@ -45,7 +44,7 @@ def nf_asset_identity(
 ) -> dict[str, object]:
     src_dir = Path(runtime_context.src_dir)
     variant = font_config.get_nf_variant()
-    use_patcher = should_use_font_patcher(font_config)
+    use_patcher = font_config.nerd_font.uses_font_patcher()
     asset = variant.base_path(src_dir)
     base_assets = (
         {}

@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
     from scripts.config.base import (
-        BuildFormatId,
         ResolvedCJKBuildEntry,
         ResolvedConfig,
     )
@@ -30,10 +29,7 @@ class BuildPlan:
     build_nerd_font: bool
     build_nerd_font_variable: bool
     cjk_mode: Literal["variable", "static"] | None
-    cleanup_base_static: bool
     archive: bool
-    requested_formats: tuple[BuildFormatId, ...] = ()
-    build_autohint: bool = False
     expose_variable: bool = False
     expose_ttf: bool = False
     expose_ttf_autohint: bool = False
@@ -85,10 +81,7 @@ class BuildPlan:
             build_nerd_font=build_nerd_font,
             build_nerd_font_variable=build_nerd_font_variable,
             cjk_mode=cjk_mode,
-            cleanup_base_static=not expose_ttf,
             archive=config.archive,
-            requested_formats=tuple(config.formats),
-            build_autohint=build_autohint,
             expose_variable=expose_variable,
             expose_ttf=expose_ttf,
             expose_ttf_autohint=expose_ttf_autohint,

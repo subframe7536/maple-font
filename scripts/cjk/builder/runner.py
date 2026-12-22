@@ -39,6 +39,7 @@ from scripts.utils.logging import logger, set_log_task
 from scripts.utils.process import SynchronousExecutor, create_process_executor
 
 if TYPE_CHECKING:
+    from collections.abc import Collection
     from concurrent.futures import Executor
 
     from scripts.cjk.config import CJKBuildConfig
@@ -258,10 +259,7 @@ class CJKBuilder:
             italic_font = make_italic_variable_font(
                 feature_font,
                 self.config.transform.italic_angle,
-                self.config.temp_dir,
-                self._require_process_pool(),
                 feature_master_paths,
-                masters_are_italic=True,
             )
         except Exception:
             feature_font.close()
@@ -389,3 +387,36 @@ class CJKBuilder:
         )
         write_static_hash(self.config, static_dir)
         logger.debug("CJK static font archive ready: path=%s", archive_path)
+
+
+def instantiate_cjk_static_from_variable(
+    config: CJKBuildConfig,
+    font_config: FontNameConfig,
+    executor: Executor | None = None,
+    required_styles: Collection[str] | None = None,
+) -> Path:
+    """Instantiate a static base from already-generated CJK variable fonts."""
+    owns_executor = executor is None
+    process_pool = executor or create_font_executor(
+        getattr(font_config, "pool_size", 4)
+    )
+    try:
+        return build_static_fonts(config, font_config, process_pool, required_styles)
+    finally:
+        if owns_executor:
+            process_pool.shutdown(wait=True, cancel_futures=True)
+
+
+def build_cjk_fonts(
+    build_config: CJKBuildConfig,
+    name_config: FontNameConfig,
+    vf_only: bool = False,
+    executor: Executor | None = None,
+    github_mirror: str = "github.com",
+    *,
+    publish: bool = True,
+) -> Path:
+    """Build CJK fonts and return the source path used."""
+    return CJKBuilder(build_config, name_config, executor, github_mirror).build(
+        vf_only=vf_only, publish=publish
+    )

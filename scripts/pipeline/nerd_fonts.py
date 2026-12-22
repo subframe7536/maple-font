@@ -65,13 +65,9 @@ class NerdFontVariableBuildJob:
     runtime_context: BuildRuntimeContext
 
 
-def should_use_font_patcher(config: ResolvedConfig) -> bool:
-    return config.nerd_font.uses_font_patcher()
-
-
 def requires_font_patcher(config: ResolvedConfig) -> bool:
     """Return whether a resolved build will run Nerd Font patching with FontForge."""
-    return config.nerd_font.enable and should_use_font_patcher(config)
+    return config.nerd_font.enable and config.nerd_font.uses_font_patcher()
 
 
 def needs_font_patcher_for_args(
@@ -97,7 +93,7 @@ def ensure_font_patcher_available(
     config: ResolvedConfig,
     runtime_context: BuildRuntimeContext,
 ) -> None:
-    if not should_use_font_patcher(config):
+    if not config.nerd_font.uses_font_patcher():
         return
     if not runtime_context.font_forge_bin or not path.exists(
         runtime_context.font_forge_bin
@@ -205,7 +201,7 @@ def load_nerd_font_variable_source(
 ) -> TTFont:
     """Load the static glyph source used to add Nerd Font glyphs to a VF."""
     variant = font_config.get_nf_variant()
-    if should_use_font_patcher(font_config):
+    if font_config.nerd_font.uses_font_patcher():
         patched_path = variant.patched_style_path(
             runtime_context.output_nf,
             font_config.family_name_compact,
@@ -404,7 +400,7 @@ def build_nerd_fonts(
     started_at = log_task(TaskName.NERD_FONT, "Build Nerd Font outputs")
     require_existing_files(font_paths, "Nerd Font")
     symbol = font_config.get_nf_variant().symbol
-    use_font_patcher = should_use_font_patcher(font_config)
+    use_font_patcher = font_config.nerd_font.uses_font_patcher()
 
     prescaled_dir: Path | None = None
     prebuilt_base_path: Path | None = None
@@ -479,7 +475,7 @@ def build_nerd_font_variable_fonts(
     started_at = log_task(TaskName.NERD_FONT, "Build variable Nerd Font outputs")
     require_existing_files(variable_paths, "variable Nerd Font")
     resolved_static_source_paths: list[Path | None]
-    if should_use_font_patcher(font_config):
+    if font_config.nerd_font.uses_font_patcher():
         if static_source_paths is None:
             raise ValueError("FontPatcher variable NF builds require static sources")
         require_existing_files(static_source_paths, "variable Nerd Font patcher")

@@ -27,15 +27,3 @@ class CJKStaticBaseProfile:
     base_dir: str
     family_name_compact: str
     font_config: ResolvedConfig
-
-
-@dataclass(frozen=True)
-class CJKStaticInstanceJob:
-    entry: ResolvedCJKBuildEntry
-    input_path: str
-    output_dir: str
-    coordinate: float
-    style_compact: str
-    font_config: ResolvedConfig
-    runtime_context: BuildRuntimeContext
-    locale_suffix: str

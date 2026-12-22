@@ -5,12 +5,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from scripts.pipeline.artifacts import prune_stale_outputs
-from scripts.pipeline.derived import build_base_fonts as build_hinted_fonts
-from scripts.pipeline.derived import build_woff2_fonts
+from scripts.pipeline.derived import build_hinted_fonts, build_woff2_fonts
 from scripts.pipeline.nerd_fonts import (
     build_nerd_font_variable_fonts,
     build_nerd_fonts,
-    should_use_font_patcher,
 )
 from scripts.utils.logging import logger, set_log_task
 
@@ -107,7 +105,7 @@ def _build_nerd_font(
     else:
         if variable:
             patcher_sources = None
-            if should_use_font_patcher(config):
+            if config.nerd_font.uses_font_patcher():
                 patcher_sources = [
                     path
                     for style in ("Regular", "Italic")

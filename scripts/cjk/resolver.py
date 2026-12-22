@@ -14,10 +14,10 @@ from scripts.utils.errors import CJKBaseUnavailable
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from concurrent.futures import Executor
     from pathlib import Path
 
-    from scripts.cjk.config import CJKBuildConfig
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
     from scripts.config.runtime import BuildRuntimeContext
     from scripts.pipeline.cache import StageCacheTracker
@@ -40,8 +40,6 @@ class CJKStaticBaseResolution:
 
 class CJKBaseResolver:
     """Prefer verified local assets before downloading or generating bases."""
-
-    static_dir = staticmethod(static_base_dir)
 
     def __init__(
         self,
@@ -128,24 +126,19 @@ class CJKBaseResolver:
                 else styles
             )
             if missing:
-                self._instantiate_static_from_variable(config, missing)
+                instantiate_cjk_static_from_variable(
+                    config,
+                    self.font_config,
+                    executor=self.executor,
+                    required_styles=missing,
+                )
             if self.cache:
                 self.cache.cjk_base(entry, styles, rebuilt=True)
             return CJKStaticBaseResolution(directory, prefix, kind)
 
         if not entry.common_options.clean_cache:
+            # Order: local static, remote static, local variable, remote variable.
             for remote in (False, True):
-                prefer_variable_remote = remote and len(styles) <= 4
-                if prefer_variable_remote and self._variable_archive(
-                    entry, remote=True
-                ):
-                    try:
-                        return instantiate("remote-variable")
-                    except Exception as error:
-                        if self.cache:
-                            self.cache.invalidate_variable_base(entry)
-                        failures.append(f"variable archive: {error}")
-                        logger.warning("Cannot instantiate CJK archive: %s", error)
                 if entry.download_locale and self.archive_store.install_static_base(
                     entry.download_locale, config, styles=styles, remote=remote
                 ):
@@ -154,26 +147,31 @@ class CJKBaseResolver:
                     return CJKStaticBaseResolution(
                         directory, prefix, "remote-static" if remote else "local-static"
                     )
-                if not remote and self._local(entry):
-                    try:
-                        return instantiate("local-variable")
-                    except Exception as error:
-                        if self.cache:
-                            self.cache.invalidate_variable_base(entry)
-                        failures.append(f"local variable: {error}")
-                        logger.warning("Cannot instantiate local CJK base: %s", error)
-                if not prefer_variable_remote and self._variable_archive(
-                    entry, remote=remote
-                ):
-                    try:
-                        return instantiate(
-                            "remote-variable" if remote else "local-variable"
-                        )
-                    except Exception as error:
-                        if self.cache:
-                            self.cache.invalidate_variable_base(entry)
-                        failures.append(f"variable archive: {error}")
-                        logger.warning("Cannot instantiate CJK archive: %s", error)
+            variable_steps: tuple[
+                tuple[CJKStaticBaseSource, str, Callable[[], bool]], ...
+            ] = (
+                ("local-variable", "local variable", lambda: self._local(entry)),
+                (
+                    "local-variable",
+                    "variable archive",
+                    lambda: self._variable_archive(entry, remote=False),
+                ),
+                (
+                    "remote-variable",
+                    "variable archive",
+                    lambda: self._variable_archive(entry, remote=True),
+                ),
+            )
+            for kind, label, available in variable_steps:
+                if not available():
+                    continue
+                try:
+                    return instantiate(kind)
+                except Exception as error:
+                    if self.cache:
+                        self.cache.invalidate_variable_base(entry)
+                    failures.append(f"{label}: {error}")
+                    logger.warning("Cannot instantiate CJK base (%s): %s", label, error)
         try:
             self._build_variable(entry)
             return instantiate("source-rebuild")
@@ -183,13 +181,3 @@ class CJKBaseResolver:
                 f"Unable to resolve {config.locale_name} CJK base: "
                 + "; ".join(failures)
             ) from error
-
-    def _instantiate_static_from_variable(
-        self, config: CJKBuildConfig, required_styles: list[str]
-    ) -> None:
-        instantiate_cjk_static_from_variable(
-            config,
-            self.font_config,
-            executor=self.executor,
-            required_styles=required_styles,
-        )

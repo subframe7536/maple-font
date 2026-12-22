@@ -294,10 +294,9 @@ class PipelineCachePolicyTest(unittest.TestCase):
                 generate.assert_called_once()
                 self.assertFalse(generate.call_args.kwargs["publish"])
             resolver = CJKBaseResolver(runtime, config, cache=cache)
-            with patch.object(
-                resolver,
-                "_instantiate_static_from_variable",
-                side_effect=lambda *_: static.write_bytes(b"static"),
+            with patch(
+                "scripts.cjk.resolver.instantiate_cjk_static_from_variable",
+                side_effect=lambda *_, **__: static.write_bytes(b"static"),
             ):
                 self.assertEqual(
                     resolver.resolve_static_base(entry, ["Regular"]).source_kind,

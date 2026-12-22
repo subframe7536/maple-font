@@ -128,11 +128,6 @@ def create_process_executor(
         return ThreadPoolExecutor(max_workers=max_workers)
 
 
-def create_thread_executor(max_workers: int) -> Executor:
-    """Create a bounded thread executor through the shared process utility."""
-    return ThreadPoolExecutor(max_workers=max_workers)
-
-
 def run_jobs(
     executor: Executor,
     worker: Callable[[T], R],

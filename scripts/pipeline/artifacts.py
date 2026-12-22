@@ -10,9 +10,6 @@ if TYPE_CHECKING:
     from scripts.config.runtime import BuildRuntimeContext
     from scripts.pipeline.plan import BuildPlan
 
-FONT_ARTIFACT_SUFFIXES = {".otf", ".ttf", ".woff", ".woff2", ".zip"}
-IGNORED_OUTPUT_DIRS = {".cjk-temp", "temp"}
-
 DEFAULT_STATIC_STYLES: tuple[str, ...] = (
     "Thin",
     "ThinItalic",
@@ -60,15 +57,6 @@ def expected_variable_font_paths(
     ]
 
 
-def is_target_style_file(file_name: str, target_styles: list[str] | None) -> bool:
-    if target_styles is None:
-        return True
-    stem = file_name
-    for suffix in (".woff2", ".ttf", ".otf"):
-        stem = stem.removesuffix(suffix)
-    return stem.rsplit("-", 1)[-1] in target_styles
-
-
 def expected_static_styles(target_styles: list[str] | None) -> tuple[str, ...]:
     if target_styles is not None:
         return tuple(target_styles)
@@ -84,12 +72,7 @@ def expected_static_font_paths(
     """Return the exact static artifacts owned by the current build."""
     directory = Path(output_dir)
     return [
-        directory
-        / (
-            f"{family_name_compact}-{style}.woff2"
-            if extension == ".woff2"
-            else f"{family_name_compact}-{style}{extension}"
-        )
+        directory / f"{family_name_compact}-{style}{extension}"
         for style in expected_static_styles(target_styles)
     ]
 
@@ -239,27 +222,22 @@ def require_unique_targets(paths: list[Path], stage: str) -> None:
 
 
 def cleanup_unselected_base_formats(
-    font_config: ResolvedConfig,
+    plan: BuildPlan,
     runtime_context: BuildRuntimeContext,
 ) -> None:
-    if not font_config.wants_format("variable"):
+    if not plan.expose_variable:
         shutil.rmtree(runtime_context.output_variable, ignore_errors=True)
-    if not font_config.wants_format("ttf"):
+    if not plan.expose_ttf:
         shutil.rmtree(runtime_context.output_ttf, ignore_errors=True)
-    if not font_config.wants_format("ttf-autohint"):
+    if not plan.expose_ttf_autohint:
         shutil.rmtree(runtime_context.output_ttf_hinted, ignore_errors=True)
 
 
 def ensure_base_output_dirs(
     runtime_context: BuildRuntimeContext,
-    plan: BuildPlan | None = None,
+    plan: BuildPlan,
 ) -> None:
     makedirs(runtime_context.output_dir, exist_ok=True)
-    if plan is None:
-        makedirs(runtime_context.output_variable, exist_ok=True)
-        makedirs(runtime_context.output_ttf, exist_ok=True)
-        makedirs(runtime_context.output_ttf_hinted, exist_ok=True)
-        return
     if plan.expose_variable:
         makedirs(runtime_context.output_variable, exist_ok=True)
     if plan.expose_ttf:

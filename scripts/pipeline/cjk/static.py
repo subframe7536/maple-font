@@ -4,7 +4,6 @@ from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from scripts.cjk.instances import StaticFontCache, feature_weight_instances
 from scripts.cjk.resolver import CJKBaseResolver
 from scripts.cjk.static import (
     get_core_static_font_styles,
@@ -12,13 +11,10 @@ from scripts.cjk.static import (
     postprocess_cjk_extended_static_font,
 )
 from scripts.font_ops.fonttools import (
-    instantiate_variable_font,
-    load_font,
     save_font_atomic,
 )
 from scripts.font_ops.hinting import (
     AutoHintJob,
-    autohint_static_fonts,
     hint_loaded_font,
 )
 from scripts.font_ops.merge import merge_ttfonts
@@ -27,7 +23,6 @@ from scripts.pipeline.artifacts import (
 )
 from scripts.pipeline.cjk.jobs import (
     CJKStaticBaseProfile,
-    CJKStaticInstanceJob,
     CJKStaticMergeJob,
 )
 from scripts.utils.logging import (
@@ -86,86 +81,6 @@ def cjk_static_base_profiles(
     return profiles
 
 
-def instantiate_cjk_extended_static_fonts(
-    entry: ResolvedCJKBuildEntry,
-    font_config: ResolvedConfig,
-    runtime_context: BuildRuntimeContext,
-    merged_paths: tuple[Path, Path],
-    target_styles: list[str] | None,
-    output_locale: str | None = None,
-    executor: Executor | None = None,
-) -> Path:
-    output_dir = static_output_dir(
-        runtime_context.output_dir,
-        output_locale or entry.locale_name,
-    )
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    jobs: list[CJKStaticInstanceJob] = []
-    for is_italic, merged_path in ((False, merged_paths[0]), (True, merged_paths[1])):
-        var_font = load_font(merged_path, decompile=True)
-        try:
-            instances = feature_weight_instances(var_font)
-            for instance in instances:
-                base_name = instance.name.replace(" ", "")
-                if base_name.endswith("Italic"):
-                    base_name = base_name.removesuffix("Italic") or "Regular"
-                style_compact = (
-                    f"{base_name}Italic" if is_italic else base_name
-                ).replace("RegularItalic", "Italic")
-                if target_styles and style_compact not in target_styles:
-                    continue
-                jobs.append(
-                    CJKStaticInstanceJob(
-                        entry=entry,
-                        input_path=str(merged_path),
-                        output_dir=str(output_dir),
-                        coordinate=instance.coordinate,
-                        style_compact=style_compact,
-                        font_config=font_config,
-                        runtime_context=runtime_context,
-                        locale_suffix=output_locale or entry.locale_name,
-                    )
-                )
-        finally:
-            var_font.close()
-
-    outputs = run_process_jobs(
-        font_config.pool_size,
-        instantiate_cjk_extended_static_font_job,
-        jobs,
-        executor,
-    )
-
-    if entry.common_options.use_hinted:
-        logger.debug("Auto-hint CJK static fonts: locale=%s", entry.display_name)
-        autohint_static_fonts(
-            outputs,
-            font_config.ttfautohint_param,
-            pool_size=font_config.pool_size,
-            executor=executor,
-        )
-
-    return output_dir
-
-
-def instantiate_cjk_extended_static_font_job(job: CJKStaticInstanceJob) -> Path:
-    set_log_task(job.entry.locale_name.lower())
-    logger.debug(
-        "Instantiate CJK static font: locale=%s, style=%s",
-        job.entry.display_name,
-        job.style_compact,
-    )
-    var_font = StaticFontCache.get(job.input_path)
-    static_font = instantiate_variable_font(
-        var_font,
-        {"wght": job.coordinate},
-        static=True,
-        downgrade_cff2="CFF2" in var_font,
-    )
-    return _save_cjk_static_font(static_font, job)
-
-
 def merge_cached_cjk_static_font_job(job: CJKStaticMergeJob) -> Path:
     set_log_task(job.entry.locale_name.lower())
     logger.debug(
@@ -183,7 +98,7 @@ def merge_cached_cjk_static_font_job(job: CJKStaticMergeJob) -> Path:
 
 def _save_cjk_static_font(
     static_font,
-    job: CJKStaticInstanceJob | CJKStaticMergeJob,
+    job: CJKStaticMergeJob,
 ) -> Path:
     try:
         postscript_name = postprocess_cjk_extended_static_font(
@@ -195,7 +110,7 @@ def _save_cjk_static_font(
             job.locale_suffix,
         )
         output_path = Path(job.output_dir) / f"{postscript_name}.ttf"
-        if isinstance(job, CJKStaticMergeJob) and job.autohint_params is not None:
+        if job.autohint_params is not None:
             hint_loaded_font(
                 static_font, AutoHintJob(str(output_path), dict(job.autohint_params))
             )

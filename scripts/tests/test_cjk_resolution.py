@@ -92,7 +92,7 @@ class CJKResolutionTest(unittest.TestCase):
         self.assertNotEqual(before, cache.stage_cache_identity("cn-static"))
         self.assertFalse(cache.cjk_base(self.entry, ["Regular"]))
 
-    def test_local_variable_before_network_and_incremental_styles(self) -> None:
+    def test_remote_static_then_local_variable_and_incremental_styles(self) -> None:
         write_real_variable_fonts(self.config)
         write_variable_hash(self.config)
         digest = variable_hash_path(self.config).read_bytes()
@@ -101,19 +101,19 @@ class CJKResolutionTest(unittest.TestCase):
             patch.object(
                 self.resolver.archive_store, "install_static_base", return_value=False
             ) as archive,
-            patch.object(
-                self.resolver,
-                "_instantiate_static_from_variable",
-                side_effect=lambda _, styles: write_static_fonts(
-                    self.directory, self.prefix, styles
+            patch(
+                "scripts.cjk.resolver.instantiate_cjk_static_from_variable",
+                side_effect=lambda *_, required_styles, **__: write_static_fonts(
+                    self.directory, self.prefix, required_styles
                 ),
             ) as build,
         ):
             self.resolver.resolve_static_base(self.entry, ["Regular"])
             self.resolver.resolve_static_base(self.entry, ["Regular", "Bold"])
-            self.assertEqual(build.call_args.args[1], ["Bold"])
-            self.assertTrue(
-                all(not call.kwargs["remote"] for call in archive.call_args_list)
+            self.assertEqual(build.call_args.kwargs["required_styles"], ["Bold"])
+            self.assertEqual(
+                [call.kwargs["remote"] for call in archive.call_args_list],
+                [False, True] * 2,
             )
         self.assertEqual(variable_hash_path(self.config).read_bytes(), digest)
         self.assertEqual(static_hash_path(self.config).read_text(), "0" * 64)
@@ -196,11 +196,10 @@ class CJKResolutionTest(unittest.TestCase):
                     config
                 ),
             ) as build,
-            patch.object(
-                self.resolver,
-                "_instantiate_static_from_variable",
-                side_effect=lambda _, styles: write_static_fonts(
-                    self.directory, self.prefix, styles
+            patch(
+                "scripts.cjk.resolver.instantiate_cjk_static_from_variable",
+                side_effect=lambda *_, required_styles, **__: write_static_fonts(
+                    self.directory, self.prefix, required_styles
                 ),
             ),
         ):
@@ -208,7 +207,7 @@ class CJKResolutionTest(unittest.TestCase):
         self.assertEqual(result.source_kind, "source-rebuild")
         self.assertEqual(
             [call.args[0].split("/")[-1] for call in download.call_args_list],
-            ["cn-base-variable.zip", "cn-base-static.zip"],
+            ["cn-base-static.zip", "cn-base-variable.zip"],
         )
         self.assertFalse(build.call_args.kwargs["publish"])
 

@@ -89,7 +89,7 @@ def build_mono_autohint_job(job: MonoAutohintJob) -> Path:
     )
 
 
-def build_base_fonts(
+def build_hinted_fonts(
     font_config: ResolvedConfig,
     runtime_context: BuildRuntimeContext,
     font_paths: list[Path],
@@ -146,7 +146,7 @@ def build_woff2_fonts(
 
 __all__ = [
     "MonoAutohintJob",
-    "build_base_fonts",
+    "build_hinted_fonts",
     "build_mono_autohint",
     "build_mono_autohint_job",
     "build_woff2_fonts",

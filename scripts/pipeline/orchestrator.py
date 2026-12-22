@@ -51,27 +51,18 @@ class MapleBuildPipeline:
     ) -> None:
         self.font_config = font_config
         self.runtime_context = runtime_context
-        self.should_use_cache = font_config.cache
         self.session = BuildSession(font_config, runtime_context)
         self.plan = self.session.plan
         self.cache = self.session.cache
-        self.target_styles = self.plan.target_styles
         self.start_time = 0.0
 
     def build(self) -> None:
-        self.start_build_timer()
+        self.start_time = log_build_start(self.font_config, self.plan.target_styles)
         self.prepare_output_root()
 
         try:
             execution = self.session.schedule()
-            needs_executor = bool(
-                execution.base_formats
-                or execution.build_autohint
-                or any(
-                    stage not in execution.reused
-                    for stage in self.session.requested_stages
-                )
-            )
+            needs_executor = not set(self.session.requested_stages) <= execution.reused
             process_executor = (
                 SynchronousExecutor()
                 if self.font_config.pool_size <= 1 or not needs_executor
@@ -90,8 +81,8 @@ class MapleBuildPipeline:
                 Path(self.runtime_context.output_dir) / "temp",
                 ignore_errors=True,
             )
-            if not self.should_use_cache and self.plan.cleanup_base_static:
-                cleanup_unselected_base_formats(self.font_config, self.runtime_context)
+            if not self.font_config.cache and not self.plan.expose_ttf:
+                cleanup_unselected_base_formats(self.plan, self.runtime_context)
 
         if self.font_config.cleanup:
             shutil.rmtree(
@@ -102,15 +93,20 @@ class MapleBuildPipeline:
         self.write_build_record()
 
         if self.plan.archive:
-            self.archive_outputs()
+            archive_build_outputs(
+                self.font_config,
+                self.runtime_context,
+                self.cache,
+                self.session.requested_stages,
+            )
 
         if self.font_config.qa:
             run_googlefonts_qa(self.font_config, self.runtime_context)
 
-        self.finish_build()
+        log_build_finish(self.font_config, self.runtime_context, self.start_time)
 
     def prepare_output_root(self) -> None:
-        if not self.should_use_cache:
+        if not self.font_config.cache:
             logger.info("Cache disabled: rebuild requested")
             self.cache.preserve_unselected_bases()
             shutil.rmtree(self.runtime_context.output_dir, ignore_errors=True)
@@ -118,9 +114,6 @@ class MapleBuildPipeline:
         else:
             self.cache.cache_matches_build()
         ensure_base_output_dirs(self.runtime_context, self.plan)
-
-    def start_build_timer(self) -> None:
-        self.start_time = log_build_start(self.font_config, self.target_styles)
 
     def write_build_config(self) -> None:
         write_json(
@@ -137,17 +130,6 @@ class MapleBuildPipeline:
 
     def write_cache_record(self) -> None:
         self.cache.write_cache_record(self.session.requested_stages)
-
-    def archive_outputs(self) -> None:
-        archive_build_outputs(
-            self.font_config,
-            self.runtime_context,
-            self.cache,
-            self.session.requested_stages,
-        )
-
-    def finish_build(self) -> None:
-        log_build_finish(self.font_config, self.runtime_context, self.start_time)
 
 
 def main(args: list[str] | None = None, version: str | None = None) -> None:
