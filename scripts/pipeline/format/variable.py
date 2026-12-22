@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from typing import TYPE_CHECKING, Any
 
 from scripts.font_ops.fonttools import load_font
@@ -41,9 +42,14 @@ class Variable(Output):
     def postprocess(self, raw_path: Path, directory: Path) -> Path:
         cfg = self.cfg
         set_log_task("variable")
-        logger.debug("Postprocess variable font: source=%s", raw_path.name)
         is_italic = raw_path.stem == "italic"
         file_name = cfg.family_name_compact + ("-Italic" if is_italic else "")
+        output = directory / f"{file_name}[wght].ttf"
+        if cfg.googlefonts:
+            shutil.copyfile(raw_path, output)
+            logger.info("Saved variable font to %s", output)
+            return output
+        logger.debug("Postprocess variable font: source=%s", raw_path.name)
         style_name = "Italic" if is_italic else "Regular"
         font = load_font(raw_path)
         try:
@@ -58,7 +64,6 @@ class Variable(Output):
                 variable=True,
             )
             normalize_googlefonts_variable_names(font, italic=is_italic)
-            output = directory / f"{file_name}[wght].ttf"
             finish_font(cfg, font, output)
             logger.info("Saved variable font to %s", output)
             return output

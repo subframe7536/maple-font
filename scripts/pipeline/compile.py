@@ -511,7 +511,14 @@ def compile_fontmake_formats(
 
 # Config that only changes how compiled fonts are post-processed.
 _POSTPROCESS_ONLY = frozenset(
-    {"font_version", "codepoint_alias", "legacy_thin", "version_str", "beta"}
+    {
+        "font_version",
+        "codepoint_alias",
+        "legacy_thin",
+        "version_str",
+        "beta",
+        "googlefonts",
+    }
 )
 
 

@@ -21,8 +21,10 @@ from scripts.pipeline.compile import (
     compile_fonts,
     raw_products,
 )
+from scripts.pipeline.format.otf import Otf
 from scripts.pipeline.format.ttf import Ttf
 from scripts.pipeline.format.variable import Variable
+from scripts.pipeline.outputs import base_key
 from scripts.tests.helpers import resolve, scratch
 from scripts.utils.process import SynchronousExecutor
 
@@ -158,6 +160,38 @@ class CompileCacheStrategyTest(unittest.TestCase):
                 )
             finally:
                 os.chdir(previous)
+
+    def test_googlefonts_skips_postprocess_and_separates_output_key(self) -> None:
+        normal = resolve("--format", "variable,ttf,otf", "--no-nf")
+        gf = resolve("--googlefonts")
+        self.assertEqual(
+            _compile_key(normal, "variable"), _compile_key(gf, "variable")
+        )
+        self.assertNotEqual(base_key(normal), base_key(gf))
+
+        with scratch() as tmp:
+            root = Path(tmp)
+            raw_vf = root / "regular.ttf"
+            raw_ttf = root / "MapleMono-Regular.ttf"
+            raw_otf = root / "MapleMono-Regular.otf"
+            raw_vf.write_bytes(b"raw-vf")
+            raw_ttf.write_bytes(b"raw-ttf")
+            raw_otf.write_bytes(b"raw-otf")
+            out_dir = root / "out"
+            out_dir.mkdir()
+
+            with (
+                patch("scripts.pipeline.format.variable.load_font") as vf_load,
+                patch("scripts.pipeline.format.ttf.load_font") as static_load,
+            ):
+                vf_out = Variable(gf).postprocess(raw_vf, out_dir)
+                ttf_out = Ttf(gf).postprocess(raw_ttf, out_dir)
+                otf_out = Otf(gf).postprocess(raw_otf, out_dir)
+            vf_load.assert_not_called()
+            static_load.assert_not_called()
+            self.assertEqual(vf_out.read_bytes(), b"raw-vf")
+            self.assertEqual(ttf_out.read_bytes(), b"raw-ttf")
+            self.assertEqual(otf_out.read_bytes(), b"raw-otf")
 
 
 if __name__ == "__main__":

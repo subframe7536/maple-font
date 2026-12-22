@@ -193,6 +193,7 @@ def base_key(cfg: ResolvedConfig) -> dict[str, Any]:
         "version_str": cfg.version_str,
         "beta": cfg.beta,
         "apply_fea_file": cfg.apply_fea_file,
+        "googlefonts": cfg.googlefonts,
     }
 
 

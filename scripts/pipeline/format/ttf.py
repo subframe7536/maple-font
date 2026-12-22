@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from typing import TYPE_CHECKING, Any
 
 from scripts.font_ops.fonttools import load_font
@@ -42,14 +43,19 @@ class Ttf(Output):
     def postprocess(self, raw_path: Path, directory: Path) -> Path:
         cfg = self.cfg
         set_log_task(raw_path.suffix.removeprefix(".").lower())
+        style_compact = raw_path.stem.split("-")[-1]
+        postscript_name = f"{cfg.family_name_compact}-{style_compact}"
+        output = directory / f"{postscript_name}{raw_path.suffix.lower()}"
+        if cfg.googlefonts:
+            shutil.copyfile(raw_path, output)
+            logger.info("Saved static font to %s", output)
+            return output
         logger.debug("Postprocess static font: source=%s", raw_path.name)
         font = load_font(raw_path)
         try:
-            style_compact = raw_path.stem.split("-")[-1]
             style_with_prefix_space, style_in_2, style_in_17, is_skip_subfamily, _ = (
                 parse_style_name(style_name_compact=style_compact)
             )
-            postscript_name = f"{cfg.family_name_compact}-{style_compact}"
 
             fix_italic_metadata(font, is_bold=style_in_2 in {"Bold", "Bold Italic"})
             strip_name_whitespace(font)
@@ -77,7 +83,6 @@ class Ttf(Output):
                     if tt_only_table in font:
                         del font[tt_only_table]
 
-            output = directory / f"{postscript_name}{raw_path.suffix.lower()}"
             finish_font(cfg, font, output)
             logger.info("Saved static font to %s", output)
             return output

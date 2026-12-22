@@ -5,7 +5,12 @@ axisOrder:
   - wght
   - ital
 familyName: Maple Mono
-reverseOutlineDirection: false
+reverseOutlineDirection: true
+buildWebfont: false
+autohintTTF: false
+buildSmallCap: false
+extraFontmakeArgs: "--feature-writer None --no-generate-GDEF --no-subset --production-names"
+extraStaticFontmakeArgs: "--overlaps-backend pathops --optimize-cff 2"
 stat:
   MapleMono[wght].ttf:
   - name: Weight
