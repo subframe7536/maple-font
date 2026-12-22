@@ -82,7 +82,7 @@ jobs:
       - name: Run Google Fonts QA
         run: |
           if ! uv run build.py --googlefonts --qa >/tmp/qa.log 2>&1; then
-            test -f fonts/report.md && head -n 180 fonts/report.md || tail -n 80 /tmp/qa.log
+            python3 -c 'import pathlib, re; t = pathlib.Path("fonts/report.md").read_text(encoding="utf-8"); print("\n---\n".join(m.group(0) for m in re.finditer(r"<details>\s*<summary>.*?</details>", t, re.S) if "<b>FAIL</b>" in m.group(0) or "<b>ERROR</b>" in m.group(0)))'
             exit 1
           fi
       - name: Publish Google Fonts QA report
