@@ -205,5 +205,6 @@ class CacheTest(unittest.TestCase):
             ["jp-static"],
         )
 
+
 if __name__ == "__main__":
     unittest.main()
