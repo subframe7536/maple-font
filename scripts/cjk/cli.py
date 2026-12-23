@@ -3,22 +3,28 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from scripts.cjk.config import CJKBuildConfig, CJKSourceConfig, _validate_transform
-from scripts.cjk.masters import build_master_locations, parse_axis_assignments
-from scripts.cjk.paths import (
+from scripts.cjk.config.models import CJKBuildConfig, CJKSourceConfig
+from scripts.cjk.config.parser import validate_transform
+from scripts.cjk.config.paths import (
     naming_config_from_locale,
     output_config_from_locale,
     resolve_cli_path,
     temp_dir_from_locale,
     validate_locale_name,
 )
+from scripts.cjk.masters import build_master_locations, parse_axis_assignments
+from scripts.cjk.source import resolve_source_font
+from scripts.utils.downloads import GITHUB_HOST
 
 if TYPE_CHECKING:
     import argparse
 
 
 def apply_cli_overrides(
-    config: CJKBuildConfig, args: argparse.Namespace
+    config: CJKBuildConfig,
+    args: argparse.Namespace,
+    *,
+    github_mirror: str = GITHUB_HOST,
 ) -> CJKBuildConfig:
     """Apply direct CLI overrides on top of a JSON or default config."""
     source_override = resolve_cli_path(getattr(args, "source", None))
@@ -28,9 +34,12 @@ def apply_cli_overrides(
         getattr(args, name, None) is not None
         for name in ("wght_min", "wght_regular", "wght_max")
     )
+    axis_source = source_path
+    if has_master_override and source_override is None and config.source.download:
+        axis_source = resolve_source_font(config.source, github_mirror)
     masters = (
         build_master_locations(
-            source_path,
+            axis_source,
             fixed_axes,
             getattr(args, "wght_min", None),
             getattr(args, "wght_regular", None),
@@ -68,7 +77,7 @@ def apply_cli_overrides(
     )
     resolved_x_scale = config.transform.x_scale if x_scale is None else x_scale
     resolved_y_scale = config.transform.y_scale if y_scale is None else y_scale
-    transform = _validate_transform(
+    transform = validate_transform(
         resolved_target_width,
         resolved_x_scale,
         resolved_y_scale,

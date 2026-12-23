@@ -4,10 +4,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from scripts.cjk.config import config_from_json
+from scripts.cjk.config.parser import config_from_json
 
 if TYPE_CHECKING:
-    from scripts.cjk.config import CJKBuildConfig
+    from scripts.cjk.config.models import CJKBuildConfig
 
 CJKPresetId = Literal["cn", "jp", "tc", "kr"]
 DEFAULT_PRESET_ROOT = Path("sources/cjk")

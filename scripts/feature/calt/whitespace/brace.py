@@ -1,54 +1,56 @@
-from scripts.feature import ast
+from scripts.feature.ast.builders import ign, subst, subst_liga
+from scripts.feature.ast.glyphs import cls, gly, gly_seq
+from scripts.feature.ast.nodes import Lookup
 
 
 def get_lookup():
-    left_start = ast.gly_seq("{", "sta")
-    left_end = ast.gly_seq("{", "end")
-    right_start = ast.gly_seq("}", "sta")
-    right_end = ast.gly_seq("}", "end")
+    left_start = gly_seq("{", "sta")
+    left_end = gly_seq("{", "end")
+    right_start = gly_seq("}", "sta")
+    right_end = gly_seq("}", "end")
     return [
-        ast.Lookup(
-            ast.gly("{{"),
+        Lookup(
+            gly("{{"),
             "{{",
             [
-                ast.ign("{", "{", "{"),
-                ast.ign(None, "{", ["{", ast.cls("{", "!")]),
-                ast.ign(None, "{", ["{", "-", "-"]),
-                ast.subst(None, "{", "{", left_start),
-                ast.subst(left_start, "{", None, left_end),
+                ign("{", "{", "{"),
+                ign(None, "{", ["{", cls("{", "!")]),
+                ign(None, "{", ["{", "-", "-"]),
+                subst(None, "{", "{", left_start),
+                subst(left_start, "{", None, left_end),
             ],
         ),
-        ast.Lookup(
-            ast.gly("}}"),
+        Lookup(
+            gly("}}"),
             "}}",
             [
-                ast.ign(ast.cls("!", "}", "-"), "}", "}"),
-                ast.ign(None, "}", ["}", "}"]),
-                ast.subst(None, "}", "}", right_start),
-                ast.subst(right_start, "}", None, right_end),
+                ign(cls("!", "}", "-"), "}", "}"),
+                ign(None, "}", ["}", "}"]),
+                subst(None, "}", "}", right_start),
+                subst(right_start, "}", None, right_end),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             "{|",
             ign_prefix="{",
-            ign_suffix=ast.cls("|", "}"),
+            ign_suffix=cls("|", "}"),
         ),
-        ast.subst_liga(
+        subst_liga(
             "|}",
-            ign_prefix=ast.cls("{", "|"),
+            ign_prefix=cls("{", "|"),
             ign_suffix="}",
         ),
-        ast.subst_liga(
+        subst_liga(
             "{{--",
             ign_prefix="{",
             ign_suffix="-",
         ),
-        ast.subst_liga(
+        subst_liga(
             "{{!--",
             ign_prefix="{",
             ign_suffix="-",
         ),
-        ast.subst_liga(
+        subst_liga(
             "--}}",
             ign_prefix="-",
             ign_suffix="}",

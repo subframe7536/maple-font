@@ -1,19 +1,21 @@
-import scripts.feature.ast as ast
+from scripts.feature.ast.builders import subst_liga
+from scripts.feature.ast.glyphs import cls, gly
+from scripts.feature.ast.nodes import StylisticSet
 
 
 def ss10_subst():
     return [
-        ast.subst_liga(
+        subst_liga(
             "=~",
-            target=ast.gly("=~", ".ss10"),
-            ign_prefix=ast.cls("~", "<", ">", ":", "="),
-            ign_suffix=ast.cls("~", "=", ">"),
+            target=gly("=~", ".ss10"),
+            ign_prefix=cls("~", "<", ">", ":", "="),
+            ign_suffix=cls("~", "=", ">"),
         ),
-        ast.subst_liga(
+        subst_liga(
             "!~",
-            target=ast.gly("!~", ".ss10"),
+            target=gly("!~", ".ss10"),
             ign_prefix="!",
-            ign_suffix=ast.cls("!", "~", "=", ">"),
+            ign_suffix=cls("!", "~", "=", ">"),
         ),
     ]
 
@@ -21,6 +23,6 @@ def ss10_subst():
 ss10_name = (
     "Approximately equal to and approximately not equal to ligatures (`=~`, `!~`)"
 )
-ss10_feat = ast.StylisticSet(
+ss10_feat = StylisticSet(
     id=10, desc=ss10_name, content=ss10_subst(), version="7.1", example="=~"
 )

@@ -2,16 +2,21 @@ from __future__ import annotations
 
 import json
 import os
+import plistlib
 import re
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from scripts.config.base import INSTANCE_WEIGHT_MAPPING
+import yaml
+from fontTools.designspaceLib import DesignSpaceDocument
+
 from scripts.font_ops.conversion import convert_to_web
-from scripts.pipeline import main as build_main
-from scripts.utils.files import join_path
+from scripts.font_ops.names import INSTANCE_WEIGHT_MAPPING
+from scripts.pipeline.main import main as build_main
+from scripts.task.base import Task
+from scripts.utils.files import atomic_output, join_path
 from scripts.utils.logging import logger
 from scripts.utils.process import run as run_command
 from scripts.utils.version import (
@@ -64,12 +69,6 @@ class ReleasePlan:
     @property
     def default_build_args(self) -> tuple[str, ...]:
         return (*self.build_args, "--cjk", self.cjk_locale)
-
-
-def register_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]):
-    parser = subparsers.add_parser("release", help="Release new version")
-    parser.add_argument("--dry", action="store_true", help="Dry run")
-    return parser
 
 
 def format_fontsource_name(filename: str):
@@ -184,6 +183,49 @@ def update_font_version(font_version: str, config_path: str = "config.json") -> 
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
+def update_source_font_versions(
+    font_version: str, recipe: Path = Path("sources/config.yaml")
+) -> list[Path]:
+    """Update all UFO masters read by the official gftools recipe."""
+    major, minor = parse_font_version(font_version)
+    source_names = yaml.safe_load(recipe.read_text(encoding="utf-8"))["sources"]
+    updates: dict[Path, bytes] = {}
+    for source_name in source_names:
+        document = DesignSpaceDocument.fromfile(recipe.parent / source_name)
+        for source in document.sources:
+            if not source.path:
+                raise ValueError(f"Missing UFO path in {source_name}")
+            path = Path(source.path) / "fontinfo.plist"
+            updates[path] = path.read_bytes()
+
+    if not updates:
+        raise ValueError(f"No UFO masters found in {recipe}")
+    for path, original in updates.items():
+        data = plistlib.loads(original)
+        for name, value in (("versionMajor", major), ("versionMinor", minor)):
+            # Preserve the existing plist formatting, including unrelated metadata.
+            pattern = (
+                rb"(<key>" + name.encode() + rb"</key>\s*<integer>)-?[0-9]+(</integer>)"
+            )
+            replacement = str(value).encode()
+            original, count = re.subn(
+                pattern,
+                lambda match, replacement=replacement: (
+                    match[1] + replacement + match[2]
+                ),
+                original,
+            )
+            if count != 1 or type(data.get(name)) is not int:
+                raise ValueError(f"Expected one integer {name} in {path}")
+        updates[path] = original
+
+    for path, content in updates.items():
+        if content != path.read_bytes():
+            with atomic_output(path) as temporary:
+                temporary.write_bytes(content)
+    return sorted(updates)
+
+
 def _format_release_choice(bump: ReleaseBump, plan: ReleasePlan) -> str:
     return f"{bump:<11} → {plan.tag:<16} (font {plan.font_version})"
 
@@ -204,6 +246,7 @@ def create_release_plans() -> dict[ReleaseBump, ReleasePlan]:
 def select_release_bump(
     plans: dict[ReleaseBump, ReleasePlan],
 ) -> ReleaseBump | None:
+    # questionary is a development dependency used only for this prompt.
     import questionary
 
     choices = [
@@ -255,7 +298,7 @@ def create_release_plan(
     )
     return ReleasePlan(
         tag=version_tag(target_version),
-        build_args=("--format", "ttf", "--no-nerd-font", "--no-hinted"),
+        build_args=("--format", "variable,ttf", "--no-nerd-font", "--no-hinted"),
         project_version=target_version,
         font_version=target_font_version,
     )
@@ -294,7 +337,7 @@ def generate_release_assets(plan: ReleasePlan) -> None:
         logger.info("Generated %s variable WOFF2 files", width)
 
 
-def publish_release(plan: ReleasePlan) -> None:
+def publish_release(plan: ReleasePlan, version_files: list[Path]) -> None:
     git_release_commit(
         plan.tag,
         [
@@ -303,36 +346,39 @@ def publish_release(plan: ReleasePlan) -> None:
             "config.json",
             "pyproject.toml",
             "uv.lock",
+            *(str(path) for path in version_files),
         ],
     )
 
 
-def release(bump: ReleaseBump | None, dry: bool) -> None:
-    if bump is None:
+class ReleaseTask(Task):
+    def register(
+        self, subparsers: argparse._SubParsersAction[argparse.ArgumentParser]
+    ) -> argparse.ArgumentParser:
+        parser = subparsers.add_parser("release", help="Release new version")
+        parser.add_argument("--dry", action="store_true", help="Dry run")
+        return parser
+
+    def run(self, args: argparse.Namespace) -> None:
         plans = create_release_plans()
         bump = select_release_bump(plans)
         if bump is None:
             logger.info("Release aborted")
             return
         plan = plans[bump]
-    else:
-        plan = create_release_plan(bump)
 
-    print(plan.describe())
+        print(plan.describe())
 
-    if dry:
-        return
+        if args.dry:
+            return
 
-    choose = input("Create this release? (Y or n) ")
-    if choose != "" and choose.lower() != "y":
-        logger.info("Release aborted")
-        return
+        choose = input("Create this release? (Y or n) ")
+        if choose != "" and choose.lower() != "y":
+            logger.info("Release aborted")
+            return
 
-    run_command(["uv", "version", plan.project_version])
-    update_font_version(plan.font_version)
-    generate_release_assets(plan)
-    publish_release(plan)
-
-
-def run(args: argparse.Namespace) -> None:
-    release(None, args.dry)
+        run_command(["uv", "version", plan.project_version])
+        version_files = update_source_font_versions(plan.font_version)
+        update_font_version(plan.font_version)
+        generate_release_assets(plan)
+        publish_release(plan, version_files)

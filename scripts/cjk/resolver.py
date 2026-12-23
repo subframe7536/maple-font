@@ -1,33 +1,40 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, Literal
 
-from scripts.cjk.assets import (
-    CJKBaseArchiveStore,
-    static_base_dir,
-    static_style_names,
+from scripts.cjk.assets import CJKBaseArchiveStore, static_base_dir
+from scripts.cjk.builder.runner import (
+    build_cjk_fonts,
+    instantiate_cjk_static_from_variable,
 )
-from scripts.cjk.builder import build_cjk_fonts, instantiate_cjk_static_from_variable
 from scripts.cjk.cache import (
+    base_code_mtime,
+    has_matching_local_base_config,
     has_valid_cjk_static_cache,
+    has_valid_variable_base,
     variable_paths,
-    write_static_hash,
 )
+from scripts.utils.downloads import github_host
 from scripts.utils.errors import CJKBaseUnavailable
+from scripts.utils.files import is_fresh
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from concurrent.futures import Executor
     from pathlib import Path
 
-    from scripts.cjk.config import CJKBuildConfig
+    from scripts.cjk.config.models import CJKBuildConfig
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
-    from scripts.config.runtime import BuildRuntimeContext
-
 
 CJKStaticBaseSource = Literal[
-    "local-static", "remote-static", "local-variable", "remote-variable"
+    "local-static",
+    "remote-static",
+    "local-variable",
+    "remote-variable",
+    "source-rebuild",
 ]
 
 
@@ -38,128 +45,167 @@ class CJKStaticBaseResolution:
     source_kind: CJKStaticBaseSource
 
 
-class CJKBaseResolver:
-    """Resolve reusable CJK bases through cache, archive, and source fallbacks."""
+def _static_paths(config: CJKBuildConfig, styles: list[str]) -> list[Path]:
+    directory = static_base_dir(config)
+    prefix = config.naming.static_file_prefix
+    return [directory / f"{prefix}-{style}.ttf" for style in styles]
 
-    def __init__(
-        self,
-        runtime_context: BuildRuntimeContext,
-        font_config: ResolvedConfig,
-        executor: Executor | None = None,
-    ) -> None:
-        self.runtime_context = runtime_context
-        self.font_config = font_config
+
+class CJKBaseResolver:
+    """Prefer verified local assets before downloading or generating bases.
+
+    A local base is usable when it matches the published digest, or when it is
+    newer than the files it was made from.
+    """
+
+    def __init__(self, cfg: ResolvedConfig, executor: Executor | None = None) -> None:
+        self.font_config = cfg
         self.executor = executor
-        self.archive_store = CJKBaseArchiveStore(
-            runtime_context.effective_github_mirror
+        self._code_mtime = base_code_mtime()
+        self.archive_store = CJKBaseArchiveStore(github_host(cfg.github_mirror))
+
+    def _local(
+        self, entry: ResolvedCJKBuildEntry, styles: list[str] | None = None
+    ) -> bool:
+        if entry.common_options.clean_cache:
+            return False
+        config = entry.build_config
+        variable = list(variable_paths(config))
+        if styles is None:
+            return (
+                self.font_config.cache
+                and has_matching_local_base_config(config)
+                and is_fresh(variable, [config.feature_font_path], self._code_mtime)
+            ) or (bool(entry.download_locale) and has_valid_variable_base(config))
+        return (
+            self.font_config.cache
+            and self._local(entry)
+            and is_fresh(
+                _static_paths(config, styles),
+                [*variable, config.feature_font_path],
+                self._code_mtime,
+            )
+        ) or (
+            bool(entry.download_locale)
+            and has_valid_cjk_static_cache(config, static_base_dir(config), set(styles))
         )
 
-    @staticmethod
-    def static_dir(config: CJKBuildConfig) -> Path:
-        return static_base_dir(config)
+    def _variable_archive(self, entry: ResolvedCJKBuildEntry, *, remote: bool) -> bool:
+        return self.archive_store.ensure_variable_base(entry, remote=remote)
 
-    def ensure_variable_base(self, entry: ResolvedCJKBuildEntry) -> bool:
-        """Install a reusable variable base when the selected entry supports it."""
-        return self.archive_store.ensure_variable_base(entry)
+    def _build_variable(self, entry: ResolvedCJKBuildEntry) -> None:
+        build_cjk_fonts(
+            entry.build_config,
+            self.font_config,
+            vf_only=True,
+            executor=self.executor,
+            github_mirror=self.archive_store.github_mirror,
+            publish=False,
+        )
 
-    def _resolution(
-        self, config: CJKBuildConfig, source_kind: CJKStaticBaseSource
+    def resolve_variable_base(self, entry: ResolvedCJKBuildEntry) -> tuple[Path, Path]:
+        paths = variable_paths(entry.build_config)
+        if self._local(entry):
+            return paths
+        if not entry.common_options.clean_cache:
+            for remote in (False, True):
+                if self._variable_archive(entry, remote=remote):
+                    return paths
+        self._build_variable(entry)
+        return paths
+
+    def _missing_static_styles(
+        self, entry: ResolvedCJKBuildEntry, styles: list[str], *, force: bool = False
+    ) -> list[str]:
+        """Styles that must be instantiated again from the variable pair."""
+        config = entry.build_config
+        if force or entry.common_options.clean_cache or not self.font_config.cache:
+            return styles
+        variable = list(variable_paths(config))
+        return [
+            style
+            for style in styles
+            if not is_fresh(
+                _static_paths(config, [style]),
+                [*variable, config.feature_font_path],
+                self._code_mtime,
+            )
+        ]
+
+    def _instantiate(
+        self,
+        entry: ResolvedCJKBuildEntry,
+        styles: list[str],
+        kind: CJKStaticBaseSource,
+        *,
+        force: bool = False,
     ) -> CJKStaticBaseResolution:
+        """Make the static base complete by instantiating the styles it lacks."""
+        config = entry.build_config
+        missing = self._missing_static_styles(entry, styles, force=force)
+        if missing:
+            instantiate_cjk_static_from_variable(
+                config,
+                self.font_config,
+                executor=self.executor,
+                required_styles=missing,
+            )
         return CJKStaticBaseResolution(
-            static_base_dir(config), config.naming.static_file_prefix, source_kind
+            static_base_dir(config), config.naming.static_file_prefix, kind
+        )
+
+    def _variable_sources(
+        self, entry: ResolvedCJKBuildEntry
+    ) -> tuple[tuple[CJKStaticBaseSource, str, Callable[[], bool]], ...]:
+        """Where a variable base may come from, in order, each with a check."""
+        return (
+            ("local-variable", "local variable", partial(self._local, entry)),
+            (
+                "local-variable",
+                "variable archive",
+                partial(self._variable_archive, entry, remote=False),
+            ),
+            (
+                "remote-variable",
+                "variable archive",
+                partial(self._variable_archive, entry, remote=True),
+            ),
         )
 
     def resolve_static_base(
         self, entry: ResolvedCJKBuildEntry, required_styles: list[str]
     ) -> CJKStaticBaseResolution:
-        """Resolve local static, remote static, then variable CJK base outputs."""
         config = entry.build_config
-        required_styles = sorted(set(required_styles))
-        static_dir = static_base_dir(config)
-        if has_valid_cjk_static_cache(config, static_dir, set(required_styles)):
-            return self._resolution(config, "local-static")
-        if static_dir.exists():
-            logger.warning(
-                "Cached CJK static fonts are invalid; preserving cache: locale=%s",
-                config.locale_name,
-            )
-        if entry.download_locale and self.archive_store.install_static_base(
-            entry.download_locale, config
-        ):
-            missing = [
-                style
-                for style in required_styles
-                if style
-                not in static_style_names(static_dir, config.naming.static_file_prefix)
-            ]
-            if not missing:
-                write_static_hash(config, static_dir)
-                return self._resolution(config, "remote-static")
-            logger.warning(
-                "Downloaded CJK static fonts are incomplete; locale=%s",
-                config.locale_name,
-            )
+        styles = sorted(set(required_styles))
+        directory = static_base_dir(config)
+        prefix = config.naming.static_file_prefix
+        failures: list[str] = []
+        if self._local(entry, styles):
+            return CJKStaticBaseResolution(directory, prefix, "local-static")
 
-        resolved_variable_base, failures = self._resolve_variable_static_base(
-            entry, required_styles
-        )
-        if resolved_variable_base is not None:
-            return resolved_variable_base
+        if not entry.common_options.clean_cache:
+            # Order: local static, remote static, local variable, remote variable.
+            for remote in (False, True):
+                if entry.download_locale and self.archive_store.install_static_base(
+                    entry.download_locale, config, styles=styles, remote=remote
+                ):
+                    return CJKStaticBaseResolution(
+                        directory, prefix, "remote-static" if remote else "local-static"
+                    )
+            for kind, label, available in self._variable_sources(entry):
+                if not available():
+                    continue
+                try:
+                    return self._instantiate(entry, styles, kind)
+                except Exception as error:
+                    failures.append(f"{label}: {error}")
+                    logger.warning("Cannot instantiate CJK base (%s): %s", label, error)
         try:
-            build_cjk_fonts(
-                config,
-                self.font_config,
-                vf_only=True,
-                executor=self.executor,
-                github_mirror=self.runtime_context.effective_github_mirror,
-            )
-            instantiate_cjk_static_from_variable(
-                config,
-                self.font_config,
-                executor=self.executor,
-                required_styles=required_styles,
-            )
-            return self._resolution(config, "remote-variable")
+            self._build_variable(entry)
+            return self._instantiate(entry, styles, "source-rebuild", force=True)
         except Exception as error:
-            failures.append(f"remote variable source: {error}")
+            failures.append(f"source rebuild: {error}")
             raise CJKBaseUnavailable(
                 f"Unable to resolve {config.locale_name} CJK base: "
                 + "; ".join(failures)
             ) from error
-
-    def _resolve_variable_static_base(
-        self, entry: ResolvedCJKBuildEntry, required_styles: list[str]
-    ) -> tuple[CJKStaticBaseResolution | None, list[str]]:
-        config = entry.build_config
-        failures: list[str] = []
-        if entry.common_options.clean_cache:
-            return None, [
-                "local variable outputs unavailable or clean_cache is enabled"
-            ]
-        if all(path.is_file() for path in variable_paths(config)):
-            try:
-                self._instantiate_static_from_variable(config, required_styles)
-                return self._resolution(config, "local-variable"), failures
-            except Exception as error:
-                failures.append(f"local variable instantiation: {error}")
-        else:
-            failures.append(
-                "local variable outputs unavailable or clean_cache is enabled"
-            )
-        if self.archive_store.ensure_variable_base(entry):
-            try:
-                self._instantiate_static_from_variable(config, required_styles)
-                return self._resolution(config, "remote-variable"), failures
-            except Exception as error:
-                failures.append(f"remote variable archive: {error}")
-        return None, failures
-
-    def _instantiate_static_from_variable(
-        self, config: CJKBuildConfig, required_styles: list[str]
-    ) -> None:
-        instantiate_cjk_static_from_variable(
-            config,
-            self.font_config,
-            executor=self.executor,
-            required_styles=required_styles,
-        )

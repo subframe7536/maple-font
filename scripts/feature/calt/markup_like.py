@@ -1,54 +1,55 @@
-from scripts.feature import ast
+from scripts.feature.ast.builders import subst_liga
+from scripts.feature.ast.glyphs import cls
 
 
 def get_lookup():
     return [
-        ast.subst_liga(
+        subst_liga(
             "<>",
             ign_prefix="<",
             ign_suffix=">",
         ),
-        ast.subst_liga(
+        subst_liga(
             "</",
             ign_prefix="<",
-            ign_suffix=ast.cls("/", ">"),
+            ign_suffix=cls("/", ">"),
         ),
-        ast.subst_liga(
+        subst_liga(
             "/>",
-            ign_prefix=ast.cls("<", "/"),
+            ign_prefix=cls("<", "/"),
             ign_suffix=">",
         ),
-        ast.subst_liga(
+        subst_liga(
             "</>",
             ign_prefix="<",
             ign_suffix=">",
         ),
-        ast.subst_liga(
+        subst_liga(
             "<+",
             ign_prefix="<",
-            ign_suffix=ast.cls("+", ">"),
+            ign_suffix=cls("+", ">"),
         ),
-        ast.subst_liga(
+        subst_liga(
             "+>",
-            ign_prefix=ast.cls("+", "<"),
+            ign_prefix=cls("+", "<"),
             ign_suffix=">",
         ),
-        ast.subst_liga(
+        subst_liga(
             "<+>",
             ign_prefix="<",
             ign_suffix=">",
         ),
-        ast.subst_liga(
+        subst_liga(
             "<*",
             ign_prefix="<",
-            ign_suffix=ast.cls("*", ">"),
+            ign_suffix=cls("*", ">"),
         ),
-        ast.subst_liga(
+        subst_liga(
             "*>",
-            ign_prefix=ast.cls("*", "<"),
+            ign_prefix=cls("*", "<"),
             ign_suffix=">",
         ),
-        ast.subst_liga(
+        subst_liga(
             "<*>",
             ign_prefix="<",
             ign_suffix=">",

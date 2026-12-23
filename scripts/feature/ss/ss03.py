@@ -1,4 +1,5 @@
-from scripts.feature import ast
+from scripts.feature.ast.builders import subst_liga
+from scripts.feature.ast.nodes import StylisticSet
 from scripts.feature.calt.tag import built_in_tag_text
 
 
@@ -25,7 +26,7 @@ def ss03_subst():
     for text in built_in_tag_text:
         arr = ["["] + [f"@{g.upper()}" for g in text] + ["]"]
         result.append(
-            ast.subst_liga(
+            subst_liga(
                 arr,
                 target=f"tag_{text}.liga",
                 lookup_name=f"tag_{text}.liga.ss03",
@@ -36,6 +37,6 @@ def ss03_subst():
 
 
 ss03_name = "Allow to use any case in all tags"
-ss03_feat = ast.StylisticSet(
+ss03_feat = StylisticSet(
     id=3, desc=ss03_name, content=ss03_subst(), version="7.0", example="[info]"
 )

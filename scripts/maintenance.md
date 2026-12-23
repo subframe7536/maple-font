@@ -24,6 +24,10 @@ Do not run a release, publish, or push command until the generated diff has been
    uv run task.py designspace
    ```
 
+   The generator measures `H` in each master to set the UFO italic angle and caret
+   slope. It also sets the Designspace style maps that link Regular, Italic, Bold
+   and Bold Italic. Other weights form separate upright and italic pairs.
+
    `tag_*` ligature glyphs and `.bg` variants are normalized to integer coordinates
    during conversion. Their 400-weight master is derived from the Thin and ExtraBold
    endpoints, so edit those endpoint masters rather than the middle layer. Review the
@@ -44,7 +48,7 @@ Do not run a release, publish, or push command until the generated diff has been
    uv run build.py --format ttf --debug
    ```
 
-   Add `--cjk cn` only when the change needs a CJK merge. Use `--dry` first when checking resolved inputs, and omit `--cache` after changing generator code, dependency versions, UFO contents, or another input that is not part of the stage cache identity.
+   Add `--cjk cn` only when the change needs a CJK merge, and run `uv run build.py --googlefonts --qa` when verifying Google Fonts readiness. Stage cache identities track UFO/Designspace inputs, `.fea` files, transform modules, tool versions, and CJK/NF base assets; use `--dry` first when checking resolved inputs.
 
 Feature generation updates these tracked outputs:
 
@@ -74,7 +78,7 @@ Keep the URL pinned to the intended upstream release or ref. The committed stati
 
 ### Published update (recommended)
 
-1. Update the `source.download.url` value in the relevant preset and run `uv run task.py cjk --preset <locale>` locally. Review the generated fonts, then commit the config and matching `sources/cjk/<locale>/static-<locale>.sha256` and `variable-<locale>.sha256` files together.
+1. Update `source.download.url` and `source.download.sha256` in the relevant preset. Hash the upstream font bytes after extraction (for JP, the OTF inside the 7z); this is separate from the generated static and variable base hashes. Update both TC and KR when their shared upstream changes. Then run `uv run task.py cjk --preset <locale>` locally. Review the generated fonts, then commit the config and matching `sources/cjk/<locale>/static-<locale>.sha256` and `variable-<locale>.sha256` files together.
 2. Pushing one or more static or variable hash files triggers **Update CJK Base Fonts**. The workflow rebuilds the selected locales and validates both ZIPs, including root-level members, variable `fvar` tables, ZIP integrity, and the corresponding committed hash.
 3. For a rebuild without a hash change, run the workflow manually and choose `all`, `cn`, `tc`, `jp`, or `kr`. Use `all` when bootstrapping a missing release or repairing an incomplete release; the workflow refuses to leave the release with fewer than eight locale/kind assets.
 4. The workflow deletes and replaces both static and variable archives for only the changed locales. After upload it downloads the published ZIPs again and repeats the eight-asset validation.
@@ -109,17 +113,17 @@ The task rebuilds the regular and italic variable bases, writes their standalone
    uv run task.py release
    ```
 
-   Choose `minor`, `major`, `pre-minor`, or `pre-major`. The task updates the PEP 440 project version in `pyproject.toml`, updates the three-digit embedded version in `config.json`, builds the release inputs, regenerates Fontsource and default, Narrow, and Slim variable WOFF2 assets under `woff2/variable/`, exports `requirements.txt`, copies CN assets, commits the intended release files, pushes the commit, and pushes the new tag.
+   Choose `minor`, `major`, `pre-minor`, or `pre-major`. The task updates the PEP 440 project version in `pyproject.toml`, synchronizes the three-digit embedded version in `config.json` and all six UFO masters referenced by the two Designspaces in [`sources/config.yaml`](../sources/config.yaml), builds the release inputs, regenerates Fontsource and default, Narrow, and Slim variable WOFF2 assets under `woff2/variable/`, exports `requirements.txt`, copies CN assets, commits the intended release files, pushes the commit, and pushes the new tag.
 
-   Pre-releases use tags such as `v8.0-beta.1` and embedded versions such as `Version 8.001`. Repeating `pre-major` creates `v8.0-beta.2` and `Version 8.002`; choosing `major` while on that release line finalizes `v8.0` with the next embedded version, `Version 8.003`.
+   The Designspace files only point to the UFOs. The version lives in each UFO’s `fontinfo.plist` (`versionMajor` and `versionMinor`). These files are included in the release commit before the tag is created. For example, the next beta after `v8.0-beta.4` uses tag `v8.0-beta.5` and embedded version `Version 8.005`.
 
 ### Build and publish GitHub release assets
 
-The `Build All Formats and Release` workflow starts from a `v*` tag. It builds 8 profile/width bundles in parallel; each bundle builds the base outputs once and then all four CJK locales on the same runner, producing 22 archives. The final manifest still contains 176 archives, and the workflow creates a draft GitHub release with `uv run task.py publish release`.
+The `Build All Formats and Release` workflow starts from a `v*` tag and runs the current single-matrix layout. The older split build workflow is not supported. It builds 12 profile/width bundles in parallel; each builds base outputs and all four CJK locales on the same runner. Default-width bundles produce 22 archives each; Narrow and Slim bundles produce 11 each. The final manifest still contains 176 archives, and the workflow creates a draft GitHub release with `uv run task.py publish release`.
 
-For a manual rerun, use **Run workflow** and enter the existing release tag in the required `release_tag` field (for example, `v8.1`). The workflow checks out that tag; it does not create a new tag or infer one from the default branch. Do not pass a branch name or an unpushed tag.
+For a manual rerun, use **Run workflow**. There is no tag input: it selects the latest `v*` tag by Git version sort. The workflow checks the tag against the project version, pins its commit for the matrix and draft release, and checks the remote tag again before creating the draft.
 
-Before handing off a release, verify the draft contains the generated release manifest and all base, Nerd Font, and locale archives. If an asset is missing, fix the matrix/build input and rerun the workflow rather than uploading an ad-hoc archive.
+Before handing off a release, verify the draft contains the generated release manifest and all base, Nerd Font, and locale archives. If an asset is missing, fix the matrix/build input in `scripts/task/matrix.py` and rerun the workflow rather than uploading an ad-hoc archive.
 
 ## Validation baseline
 
@@ -129,7 +133,7 @@ Run the smallest checks that cover the change, and run the full baseline before 
 uv run build.py --dry
 uv run ruff format --check .
 uv run ruff check .
-uv run pyrefly check
+uv run ty check
 uv run python -m unittest discover -s scripts/tests
 ```
 
@@ -137,9 +141,9 @@ For CJK-only changes, add the focused suite before downloading large sources:
 
 ```sh
 uv run python -m unittest \
-  scripts.tests.test_cjk_config \
-  scripts.tests.test_cjk_cache \
-  scripts.tests.test_cjk_executor
+  scripts.tests.test_cjk_assets \
+  scripts.tests.test_cjk_base_order \
+  scripts.tests.test_cjk_features
 ```
 
 After any task, inspect `git diff --check`, `git diff --stat`, and `git status --short`. Generated outputs are part of the change only when the task intentionally updates their source of truth.

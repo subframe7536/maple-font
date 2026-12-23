@@ -19,7 +19,7 @@ on:
         default: false
         type: boolean
       no_hinted:
-        description: 'Build unhinted font (add "--no-hinted" to build args)'
+        description: 'Use unhinted base fonts for Nerd Font and CJK variants (add "--no-hinted")'
         required: false
         default: false
         type: boolean
@@ -48,7 +48,7 @@ on:
         default: ''
         type: string
       build_args:
-        description: 'Other args for build.py'
+        description: 'Other args for build.py (use --format to select outputs)'
         required: false
         default: ''
         type: string
@@ -67,16 +67,81 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v6
         with:
-          python-version: '3.12'
+          python-version: '3.13'
           cache: 'pip'
           cache-dependency-path: './requirements.txt'
 
       - name: Install dependencies
+        env:
+          INCLUDE_CN: ${{ inputs.cn }}
+          NORMAL: ${{ inputs.normal }}
+          NO_LIGA: ${{ inputs.no_liga }}
+          NO_HINTED: ${{ inputs.no_hinted }}
+          WIDTH: ${{ inputs.width }}
+          NERD_FONT: ${{ inputs.nerd_font }}
+          FEATURES: ${{ inputs.feat }}
+          EXTRA_BUILD_ARGS: ${{ inputs.build_args }}
         run: |
           pip install -r requirements.txt
 
+          extra_args_file="$RUNNER_TEMP/maple-custom-extra-args"
+          python -c 'import os, shlex, sys; tokens = shlex.split(os.environ.get("EXTRA_BUILD_ARGS", "")); sys.stdout.buffer.write("".join(t + "\0" for t in tokens).encode("utf-8"))' > "$extra_args_file"
+          mapfile -d '' -t extra_args < "$extra_args_file"
+          google_fonts=false
+          explicit_format=false
+          for arg in "${extra_args[@]}"; do
+            case "$arg" in
+              --googlefonts) google_fonts=true ;;
+              --format|--format=*|--ttf-only) explicit_format=true ;;
+            esac
+          done
+
+          build_args=(--archive)
+          # Keep the Custom Build archives from before build.py narrowed its defaults.
+          if [[ "$explicit_format" == false && "$google_fonts" == false ]]; then
+            build_args+=(--format variable,ttf,ttf-autohint,otf,woff2)
+          fi
+          if [[ "$INCLUDE_CN" == true ]]; then
+            build_args+=(--cn)
+          fi
+          if [[ "$NORMAL" == true ]]; then
+            build_args+=(--normal)
+          fi
+          if [[ "$NO_LIGA" == true ]]; then
+            build_args+=(--no-liga)
+          fi
+          if [[ "$NO_HINTED" == true ]]; then
+            build_args+=(--no-hinted)
+          fi
+          if [[ "$WIDTH" != default ]]; then
+            build_args+=(--width "$WIDTH")
+          fi
+          case "$NERD_FONT" in
+            default)
+              if [[ "$google_fonts" == false ]]; then
+                build_args+=(--nf)
+              fi
+              ;;
+            mono)
+              build_args+=(--nf-mono)
+              ;;
+            proportional)
+              build_args+=(--nf-propo)
+              ;;
+            none)
+              build_args+=(--no-nf)
+              ;;
+          esac
+          if [[ -n "$FEATURES" ]]; then
+            build_args+=(--feat "$FEATURES")
+          fi
+          build_args+=("${extra_args[@]}")
+
+          printf '%s\0' "${build_args[@]}" > "$RUNNER_TEMP/maple-custom-build-args"
+
           # https://github.com/ryanoasis/nerd-fonts/blob/b3c1b0cf424ac32915cf4fd822c3938d4a815566/.github/workflows/release.yml#L144-L166
-          if [[ "${{ github.event.inputs.build_args }}" == *"--font-patcher"* ]] || python build.py --dry | jq -e '.nerd_font.use_font_patcher == true' >/dev/null; then
+          needs_fontforge="$(python -c 'import sys; from scripts.pipeline.format.nerd_font import needs_font_patcher_for_args; print("true" if needs_font_patcher_for_args(sys.argv[1:]) else "false")' "${build_args[@]}")"
+          if [ "$needs_fontforge" = "true" ]; then
             sudo apt update -y -q
             sudo apt install software-properties-common -y -q
             sudo apt install python3-fontforge -y -q
@@ -95,45 +160,8 @@ jobs:
       - id: build
         name: Run custom script
         run: |
-          build_args="--archive"
-          if [ "${{ github.event.inputs.cn }}" == "true" ]; then
-            build_args="$build_args --cn"
-          fi
-          if [ "${{ github.event.inputs.normal }}" == "true" ]; then
-            build_args="$build_args --normal"
-          fi
-          if [ "${{ github.event.inputs.no_liga }}" == "true" ]; then
-            build_args="$build_args --no-liga"
-          fi
-          if [ "${{ github.event.inputs.no_hinted }}" == "true" ]; then
-            build_args="$build_args --no-hinted"
-          fi
-          if [ "${{ github.event.inputs.width }}" != "default" ]; then
-            build_args="$build_args --width ${{ github.event.inputs.width }}"
-          fi
-          case "${{ github.event.inputs.nerd_font }}" in
-            default)
-              build_args="$build_args --nf"
-              ;;
-            mono)
-              build_args="$build_args --nf-mono"
-              ;;
-            proportional)
-              build_args="$build_args --nf-propo"
-              ;;
-            none)
-              build_args="$build_args --no-nf"
-              ;;
-          esac
-          if [ -n "${{ github.event.inputs.feat }}" ]; then
-            build_args="$build_args --feat ${{ github.event.inputs.feat }}"
-          fi
-          if [ -n "${{ github.event.inputs.build_args }}" ]; then
-            build_args="$build_args ${{ github.event.inputs.build_args }}"
-          fi
-
-          echo "BUILD_ARGS=$build_args" >> $GITHUB_ENV
-          python build.py $build_args
+          mapfile -d '' -t build_args < "$RUNNER_TEMP/maple-custom-build-args"
+          python build.py "${build_args[@]}"
       - id: check_issue
         name: Check issue feature file
         if: ${{ always() }}
@@ -159,11 +187,16 @@ jobs:
           fi
           echo "### Build arguments" >> NOTES
           echo "\`\`\`" >> NOTES
-          echo "python build.py $BUILD_ARGS" >> NOTES
+          mapfile -d '' -t build_args < "$RUNNER_TEMP/maple-custom-build-args"
+          {
+            printf 'python build.py'
+            printf ' %q' "${build_args[@]}"
+            printf '\n'
+          } >> NOTES
           echo "\`\`\`" >> NOTES
           echo "### Final Configuration" >> NOTES
           echo "\`\`\`" >> NOTES
-          python build.py $BUILD_ARGS --dry | sed '1s/^/font_config: /' >> NOTES
+          python build.py "${build_args[@]}" --dry | sed '1s/^/font_config: /' >> NOTES
           echo "\`\`\`" >> NOTES
           gh release create "v$(date +%s)" fonts/archive/*.* --notes-file NOTES
         env:

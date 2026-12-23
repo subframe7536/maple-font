@@ -1,87 +1,78 @@
 from __future__ import annotations
 
-import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts.cjk.assets import CJKBaseArchiveStore
-from scripts.cjk.config import CJKBuildConfig, CJKOutputConfig, CJKSourceConfig
-from scripts.config.base import CJKCommonBuildOptions, ResolvedCJKBuildEntry
+from scripts.cjk.assets import CJKBaseArchiveStore, install_files
+from scripts.cjk.cache import ArchiveDigestMismatch
+from scripts.pipeline.selection import cjk_outputs
+from scripts.tests.helpers import resolve, scratch
 
 
-class CJKBaseArchiveStoreTest(unittest.TestCase):
-    def make_config(self, root: Path) -> CJKBuildConfig:
-        return CJKBuildConfig(
-            source=CJKSourceConfig(
-                path=root / "source.ttf",
-                masters={
-                    100: {"wght": 100},
-                    400: {"wght": 400},
-                    800: {"wght": 800},
-                },
-            ),
-            locale_name="CN",
-            output=CJKOutputConfig(
-                dir=root / "sources" / "cjk" / "cn",
-                static_hash="static-cn.sha256",
-                archive_name="cn-base-static.zip",
-                variable_hash="variable-cn.sha256",
-                variable_archive_name="cn-base-variable.zip",
-            ),
-        )
-
-    def test_static_base_reuses_archive_from_project_root(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
+class InstallFilesTest(unittest.TestCase):
+    def test_rolls_back_previous_files_when_swap_fails(self) -> None:
+        with scratch() as tmp:
             root = Path(tmp)
-            config = self.make_config(root)
-            archive = root / config.output.archive_name
-            archive.write_bytes(b"local archive")
-            store = CJKBaseArchiveStore("github.com")
+            staged = root / "staged"
+            staged.mkdir()
+            target_dir = root / "out"
+            target_dir.mkdir()
+            first = target_dir / "a.ttf"
+            second = target_dir / "b.ttf"
+            first.write_bytes(b"old-a")
+            second.write_bytes(b"old-b")
+            (staged / "a.ttf").write_bytes(b"new-a")
+            (staged / "b.ttf").write_bytes(b"new-b")
+
+            original_replace = Path.replace
+            calls = 0
+
+            def failing_replace(self_path: Path, target: Path) -> Path:
+                nonlocal calls
+                if self_path == staged / "b.ttf":
+                    calls += 1
+                    raise OSError("simulated swap failure")
+                return original_replace(self_path, target)
 
             with (
-                patch("scripts.cjk.assets.Path.cwd", return_value=root),
-                patch.object(
-                    store, "_install_local_archive", return_value=True
-                ) as local,
-                patch.object(store, "_install_static_archive") as remote,
+                patch.object(Path, "replace", failing_replace),
+                self.assertRaises(OSError),
             ):
-                self.assertTrue(store.install_static_base("cn", config))
+                install_files(staged, [first, second])
 
-            self.assertEqual(local.call_args.args[0], archive)
-            remote.assert_not_called()
+            self.assertEqual(calls, 1)
+            self.assertEqual(first.read_bytes(), b"old-a")
+            self.assertEqual(second.read_bytes(), b"old-b")
 
-    def test_variable_base_reuses_archive_from_project_root(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            config = self.make_config(root)
-            config.output.dir.mkdir(parents=True)
-            config.output.dir.joinpath(config.output.variable_hash).write_text(
-                "0" * 64, encoding="utf-8"
+
+class ArchiveStoreQuarantineTest(unittest.TestCase):
+    def test_quarantines_stale_managed_archive_on_digest_mismatch(self) -> None:
+        with scratch() as tmp:
+            cfg = resolve("--cjk", "jp", "--format", "ttf")
+            (output,) = cjk_outputs(cfg)
+            config = replace(
+                output.entry.build_config,
+                output=replace(output.entry.build_config.output, dir=Path(tmp)),
             )
-            archive = root / config.output.variable_archive_name
-            archive.write_bytes(b"local archive")
-            entry = ResolvedCJKBuildEntry(
-                entry_id="cn",
-                locale_name="CN",
-                build_config=config,
-                common_options=CJKCommonBuildOptions(),
-                is_builtin=True,
-                preset_id="cn",
-            )
-            store = CJKBaseArchiveStore("github.com")
+            managed = config.output.dir / config.output.archive_name
+            managed.write_bytes(b"stale-zip")
+            store = CJKBaseArchiveStore("https://github.com")
 
             with (
-                patch("scripts.cjk.assets.Path.cwd", return_value=root),
+                patch("scripts.cjk.assets.published_digest", return_value="a" * 64),
                 patch.object(
-                    store, "_install_local_archive", return_value=True
-                ) as local,
-                patch.object(store, "_install_variable_archive") as remote,
+                    store,
+                    "_install_static_archive",
+                    side_effect=ArchiveDigestMismatch("mismatch"),
+                ),
             ):
-                self.assertTrue(store.ensure_variable_base(entry))
+                ok = store.install_static_base("jp", config, remote=False)
 
-            self.assertEqual(local.call_args.args[0], archive)
-            remote.assert_not_called()
+            self.assertFalse(ok)
+            self.assertFalse(managed.exists())
+            self.assertTrue(managed.with_suffix(".stale.zip").is_file())
 
 
 if __name__ == "__main__":

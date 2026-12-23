@@ -10,6 +10,7 @@ from concurrent.futures import (
     ProcessPoolExecutor,
     ThreadPoolExecutor,
     as_completed,
+    wait,
 )
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
@@ -29,7 +30,6 @@ CI_ENVIRONMENTS = (
     "GITLAB_CI",
     "TF_BUILD",
 )
-T = TypeVar("T")
 R = TypeVar("R")
 
 
@@ -87,6 +87,8 @@ def run(
             stderr=None if should_log else subprocess.PIPE,
             check=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
         )
     except subprocess.CalledProcessError as error:
         failure = ExternalToolError(
@@ -114,21 +116,18 @@ def create_process_executor(
         )
         executor.submit(_probe_process_worker).result()
         return executor
-    except (OSError, PermissionError, BrokenProcessPool):
+    except BaseException as error:
         if executor is not None:
             executor.shutdown(wait=True, cancel_futures=True)
-        if not fallback_to_threads:
+        if not fallback_to_threads or not isinstance(
+            error, (OSError, PermissionError, BrokenProcessPool)
+        ):
             raise
         logger.warning("Process pool unavailable; falling back to thread pool")
         return ThreadPoolExecutor(max_workers=max_workers)
 
 
-def create_thread_executor(max_workers: int) -> Executor:
-    """Create a bounded thread executor through the shared process utility."""
-    return ThreadPoolExecutor(max_workers=max_workers)
-
-
-def run_jobs(
+def run_jobs[T, R](
     executor: Executor,
     worker: Callable[[T], R],
     jobs: Iterable[T],
@@ -141,15 +140,17 @@ def run_jobs(
     try:
         for future in as_completed(futures):
             future.result()
-    except Exception:
-        for future in futures:
-            if not future.done():
-                future.cancel()
+    except BaseException:
+        running = [
+            future for future in futures if not future.cancel() and not future.done()
+        ]
+        if running:
+            wait(running)
         raise
     return [future.result() for future in futures]
 
 
-def run_process_jobs(
+def run_process_jobs[T, R](
     pool_size: int,
     worker: Callable[[T], R],
     jobs: Iterable[T],

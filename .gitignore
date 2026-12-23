@@ -3,6 +3,8 @@ fonts
 release
 sources/cjk/**/*.ttf
 sources/cjk/**/*.otf
+sources/cjk/**/.*.origin
+.maple-downloads/
 sources/cjk/**/*.vfc
 !sources/cjk/variable-source/MapleMono-CJK-Base-VF.vfc
 !sources/cjk/variable-source/MapleMono-CJK-Base-VF.ttf

@@ -1,78 +1,80 @@
-from scripts.feature import ast
+from scripts.feature.ast.builders import subst, subst_liga
+from scripts.feature.ast.glyphs import cls, gly, gly_seq
+from scripts.feature.ast.nodes import Lookup
 from scripts.feature.base.clazz import cls_question
 
 
 def get_lookup():
-    start = ast.gly_seq("#", "sta")
-    mid = ast.gly_seq("#", "mid")
-    end = ast.gly_seq("#", "end")
+    start = gly_seq("#", "sta")
+    mid = gly_seq("#", "mid")
+    end = gly_seq("#", "end")
     return [
-        ast.subst_liga(
+        subst_liga(
             "__",
-            ign_prefix=ast.cls("_", "#"),
+            ign_prefix=cls("_", "#"),
             ign_suffix="_",
         ),
-        ast.subst_liga(
+        subst_liga(
             "#{",
             ign_prefix="#",
             ign_suffix="{",
         ),
-        ast.subst_liga(
+        subst_liga(
             "#[",
             ign_prefix="#",
             ign_suffix="[",
         ),
-        ast.subst_liga(
+        subst_liga(
             "#(",
             ign_prefix="#",
             ign_suffix="(",
         ),
-        ast.subst_liga(
-            [ast.gly("#"), cls_question.use()],
-            target=ast.gly("#?"),
+        subst_liga(
+            [gly("#"), cls_question.use()],
+            target=gly("#?"),
             desc="#?",
             ign_prefix="#",
             ign_suffix=cls_question,
         ),
-        ast.subst_liga(
+        subst_liga(
             "#!",
             ign_prefix="#",
-            ign_suffix=ast.cls("!", "="),
+            ign_suffix=cls("!", "="),
         ),
-        ast.subst_liga(
+        subst_liga(
             "#:",
             ign_prefix="#",
-            ign_suffix=ast.cls(":", "="),
+            ign_suffix=cls(":", "="),
         ),
-        ast.subst_liga(
+        subst_liga(
             "#=",
             ign_prefix="#",
             ign_suffix="=",
         ),
-        ast.subst_liga(
+        subst_liga(
             "#_",
-            ign_suffix=ast.cls("_", "("),
+            ign_suffix=cls("_", "("),
         ),
-        ast.subst_liga(
+        subst_liga(
             "#__",
             ign_suffix="_",
         ),
-        ast.subst_liga(
+        subst_liga(
             "#_(",
             ign_suffix="(",
         ),
-        ast.subst_liga(
+        subst_liga(
             "]#",
             ign_prefix="]",
             ign_suffix="#",
         ),
-        ast.Lookup(
+        Lookup(
             "infinite_numbersigns",
             "#######",
             [
-                ast.subst(ast.cls(start, mid), "#", "#", mid),
-                ast.subst(ast.cls(start, mid), "#", None, end),
-                ast.subst(None, "#", "#", start),
+                subst(cls(start, mid), "#", "#", mid),
+                subst(cls(start, mid), "#", None, end),
+                subst(None, "#", "#", start),
             ],
         ),
     ]

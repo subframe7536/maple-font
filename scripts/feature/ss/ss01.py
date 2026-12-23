@@ -1,8 +1,9 @@
-from scripts.feature import ast
+from scripts.feature.ast.builders import subst_map
+from scripts.feature.ast.nodes import StylisticSet
 
 
 def ss01_subst():
-    return ast.subst_map(
+    return subst_map(
         [
             "==",
             "===",
@@ -15,6 +16,6 @@ def ss01_subst():
 
 
 ss01_name = "Broken multiple equals ligatures (`==`, `===`, `!=`, `!==` ...)"
-ss01_feat = ast.StylisticSet(
+ss01_feat = StylisticSet(
     id=1, desc=ss01_name, content=ss01_subst(), version="7.0", example="=="
 )

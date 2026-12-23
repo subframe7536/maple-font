@@ -12,6 +12,8 @@ from fontTools.varLib.instancer import (
     instantiateVariableFont as _instantiate_variable_font,
 )
 
+from scripts.utils.files import atomic_output
+
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
@@ -47,6 +49,7 @@ class OS2Table(Protocol):
 class HeadTable(Protocol):
     created: int
     flags: int
+    fontRevision: float
     macStyle: int
     modified: int
     unitsPerEm: int
@@ -68,7 +71,7 @@ class HheaTable(Protocol):
 
 
 class PostTable(Protocol):
-    isFixedPitch: bool
+    isFixedPitch: int | bool
     italicAngle: float
 
 
@@ -103,6 +106,10 @@ class CFFTable(Protocol):
 
 class GaspTable(Protocol):
     gaspRange: dict[int, int]
+
+
+class PrepTable(Protocol):
+    program: Any
 
 
 class MaxpTable(Protocol):
@@ -149,7 +156,13 @@ class TTFont(FontToolsTTFont):
     def table(self, tag: Literal["gasp"]) -> GaspTable: ...
 
     @overload
+    def table(self, tag: Literal["prep"]) -> PrepTable: ...
+
+    @overload
     def table(self, tag: Literal["maxp"]) -> MaxpTable: ...
+
+    @overload
+    def table(self, tag: Literal["meta"]) -> MetaTable: ...
 
     @overload
     def table(self, tag: Literal["hmtx", "vmtx"]) -> MetricsTable: ...
@@ -206,14 +219,8 @@ def remove_overlaps(font: TTFont, glyph_names: Iterable[str] | None = None) -> N
 def save_font_atomic(font: TTFont, target_path: str | Path) -> Path:
     """Save a font through a sibling temporary file and atomically publish it."""
     target = Path(target_path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_name(f".{target.name}.tmp")
-    temporary.unlink(missing_ok=True)
-    try:
+    with atomic_output(target) as temporary:
         font.save(temporary)
-        temporary.replace(target)
-    finally:
-        temporary.unlink(missing_ok=True)
     return target
 
 

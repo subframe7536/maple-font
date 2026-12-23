@@ -4,13 +4,15 @@ The `scripts/feature/` package defines Maple Mono's OpenType feature rules as Py
 
 ## Module layout
 
-- `ast.py` provides the small AST used to emit classes, substitutions, lookups, and features.
+- `ast/` provides the small AST used to emit classes, substitutions, lookups, and features.
 - `regular.py` and `italic.py` expose the Latin feature definitions for each style.
 - `base/` contains shared features such as `ccmp`, `locl`, case, and numbers.
 - `calt/` contains contextual ligatures and tags.
 - `cv/` and `ss/` contain character variants and stylistic sets.
-- `compiler.py` assembles the selected feature source and exposes the public generation helpers.
-- `apply.py` chooses generated-source or file-based application during a build.
+- `compiler.py` assembles the selected feature source.
+- `catalog.py` collects feature presets, descriptions, and lookup tags for freezing.
+- `docs.py` renders Markdown and HTML for `documentation/opentype-features.md`.
+- `apply/` chooses generated-source or file-based application during a build.
 
 ## Feature application paths
 
@@ -23,7 +25,8 @@ The normal build path prepares one feature source for each regular and italic De
 `Clazz` declares a reusable glyph class:
 
 ```py
-from scripts.feature.ast import Clazz, subst
+from scripts.feature.ast.builders import subst
+from scripts.feature.ast.nodes import Clazz
 
 cls_digit = Clazz("Digit", ["zero", "one", "two", "three"])
 cls_digit.state()
@@ -40,7 +43,8 @@ sub @Digit a' b by c;
 `Lookup` groups substitutions into a named lookup block:
 
 ```py
-from scripts.feature.ast import Lookup, subst
+from scripts.feature.ast.builders import subst
+from scripts.feature.ast.nodes import Lookup
 
 lookup_example = Lookup(
     name="example_lookup",
@@ -61,7 +65,8 @@ lookup example_lookup {
 `Feature` requires the version argument used by the feature catalog:
 
 ```py
-from scripts.feature.ast import Feature, create
+from scripts.feature.ast.builders import create
+from scripts.feature.ast.nodes import Feature
 
 feature_example = Feature(
     tag="calt",
@@ -101,7 +106,7 @@ The source ends in the final feature block, such as `} ss13;`, and each lookup e
 Tag helpers live in `calt/tag.py`. `subst_liga` creates one ligature lookup:
 
 ```py
-from scripts.feature.ast import subst_liga
+from scripts.feature.ast.builders import subst_liga
 
 todo = subst_liga(
     source="TODO:",

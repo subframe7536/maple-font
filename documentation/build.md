@@ -39,7 +39,7 @@ docker run -v "$(pwd)/fonts:/app/fonts" -e BUILD_ARGS="--normal" maple-font
 
 ### 4. Local Build
 
-V8 is currently available from the `variable` branch. Make sure you have Python 3.10+ and `pip` installed.
+V8 is currently available from the `variable` branch. Make sure you have Python 3.13 and `pip` installed.
 
 ```shell
 git clone https://github.com/subframe7536/maple-font --depth 1 -b variable

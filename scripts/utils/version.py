@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from functools import cache
+from importlib.metadata import version
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -22,6 +24,12 @@ TAG_PATTERN = re.compile(
 )
 
 
+@cache
+def tool_versions(*packages: str) -> dict[str, str]:
+    """Versions of installed producers, shared by all cache keys in this build."""
+    return {package: version(package) for package in packages}
+
+
 @dataclass(frozen=True, slots=True)
 class ParsedVersion:
     major: int
@@ -39,6 +47,18 @@ class ParsedVersion:
     @property
     def tag(self) -> str:
         return self.core if self.beta is None else f"{self.core}-beta.{self.beta}"
+
+
+@dataclass(frozen=True, slots=True)
+class ResolvedBuildVersion:
+    tag: str
+    project: str
+    font: str
+    beta: str | None
+
+    @property
+    def font_str(self) -> str:
+        return f"Version {self.font}"
 
 
 def parse_project_version(version: str) -> ParsedVersion:
@@ -82,6 +102,22 @@ def font_version_for_core(core: str) -> str:
     if len(minor) > 3:
         raise ValueError(f"Project minor version does not fit a font version: {core}")
     return f"{parsed.major}.{minor.ljust(3, '0')}"
+
+
+def resolve_build_version(
+    tag: str, font_version: str | None = None
+) -> ResolvedBuildVersion:
+    parsed = parse_version_tag(tag)
+    resolved_font_version = (
+        font_version if font_version is not None else font_version_for_core(parsed.core)
+    )
+    parse_font_version(resolved_font_version)
+    return ResolvedBuildVersion(
+        tag=tag,
+        project=parsed.core,
+        font=resolved_font_version,
+        beta=f"beta.{parsed.beta}" if parsed.beta is not None else None,
+    )
 
 
 def project_version_from_font_version(version: str) -> str:

@@ -1,7 +1,9 @@
 from dataclasses import dataclass
 from typing import TypeVar
 
-import scripts.feature.ast as ast
+from scripts.feature.ast.builders import subst
+from scripts.feature.ast.glyphs import cls, gly_seq
+from scripts.feature.ast.nodes import Clazz, Line
 
 _T = TypeVar("_T")
 
@@ -23,34 +25,32 @@ class InfiniteOptions:
 
 def infinite_rules(
     glyph: str,
-    cls_start: ast.Clazz,
+    cls_start: Clazz,
     symbols: list[str],
-    extra_rules: list[ast.Line] | None = None,
+    extra_rules: list[Line] | None = None,
 ):
     if extra_rules is None:
         extra_rules = []
     prefix = []
 
     for s in symbols:
-        prefix.append(ast.gly_seq(s + glyph, "sta"))
-        prefix.append(ast.gly_seq(s + glyph, "mid"))
+        prefix.append(gly_seq(s + glyph, "sta"))
+        prefix.append(gly_seq(s + glyph, "mid"))
 
-    prefix_cls = ast.cls(prefix, cls_start)
+    prefix_cls = cls(prefix, cls_start)
 
     return [
-        ast.subst(
-            prefix_cls, glyph, ast.cls(symbols, glyph), ast.gly_seq(glyph, "mid")
-        ),
-        ast.subst(prefix_cls, glyph, None, ast.gly_seq(glyph, "end")),
+        subst(prefix_cls, glyph, cls(symbols, glyph), gly_seq(glyph, "mid")),
+        subst(prefix_cls, glyph, None, gly_seq(glyph, "end")),
         *[
             [
-                ast.subst(cls_start, s, glyph, ast.gly_seq(s + glyph, "mid")),
-                ast.subst(cls_start, s, None, ast.gly_seq(s + glyph, "end")),
-                ast.subst(None, s, glyph, ast.gly_seq(s + glyph, "sta")),
+                subst(cls_start, s, glyph, gly_seq(s + glyph, "mid")),
+                subst(cls_start, s, None, gly_seq(s + glyph, "end")),
+                subst(None, s, glyph, gly_seq(s + glyph, "sta")),
             ]
             for s in symbols
         ],
         *extra_rules,
         # Must be end of rules
-        ast.subst(None, glyph, ast.cls(symbols, glyph), ast.gly_seq(glyph, "sta")),
+        subst(None, glyph, cls(symbols, glyph), gly_seq(glyph, "sta")),
     ]

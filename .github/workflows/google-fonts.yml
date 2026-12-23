@@ -6,6 +6,14 @@ on:
     paths:
       - "sources/**"
       - "!sources/cjk/**"
+      - "build.py"
+      - "scripts/__init__.py"
+      - "scripts/cjk/**"
+      - "scripts/config/**"
+      - "scripts/pipeline/**"
+      - "scripts/font_ops/**"
+      - "scripts/feature/**"
+      - "scripts/utils/**"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/google-fonts.yml"
@@ -24,7 +32,7 @@ jobs:
         with:
           fetch-depth: 0
       - id: changes
-        name: Detect Fonts Source changes
+        name: Detect Google Fonts build input changes
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -37,17 +45,21 @@ jobs:
             exit 0
           fi
 
+          changed_paths="$(mktemp)"
+          trap 'rm -f "$changed_paths"' EXIT
+          git diff --name-only --no-renames -z "$BASE_SHA...$HEAD_SHA" > "$changed_paths"
+
           should_run=false
-          while IFS= read -r path; do
+          while IFS= read -r -d '' path; do
             case "$path" in
               sources/cjk/*)
                 ;;
-              sources/*|pyproject.toml|uv.lock|.github/workflows/google-fonts.yml)
+              sources/*|build.py|scripts/__init__.py|scripts/cjk/*|scripts/config/*|scripts/pipeline/*|scripts/font_ops/*|scripts/feature/*|scripts/utils/*|pyproject.toml|uv.lock|.github/workflows/google-fonts.yml)
                 should_run=true
                 break
                 ;;
             esac
-          done < <(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+          done < "$changed_paths"
 
           echo "should_run=$should_run" >> "$GITHUB_OUTPUT"
 
@@ -61,9 +73,19 @@ jobs:
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
           enable-cache: true
-          python-version: "3.12"
+          python-version: "3.13"
+      - uses: fonttools/setup-fontspector@d53404291dc78a5a41cf76ea48e1d13a731fb812 # main
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          version: 1.9.3
       - run: uv sync --locked
-      - run: uv run task.py googlefonts --qa
+      - name: Build and run Google Fonts QA
+        run: |
+          if ! uv run build.py --googlefonts --qa >/tmp/qa.log 2>&1; then
+            cat /tmp/qa.log
+            exit 1
+          fi
       - name: Publish Google Fonts QA report
         if: always()
         run: test ! -f fonts/report.md || cat fonts/report.md >> "$GITHUB_STEP_SUMMARY"

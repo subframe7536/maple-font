@@ -2,16 +2,22 @@ from __future__ import annotations
 
 import re
 import tempfile
+from dataclasses import asdict
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 from zipfile import BadZipFile, ZipFile, ZipInfo
 
+from scripts.cjk.config.parser import serialize_cjk_build_config
 from scripts.font_ops.fonttools import load_font
-from scripts.utils.hashing import hash_directory, hash_files
+from scripts.utils.downloads import cached_download_path
+from scripts.utils.files import atomic_output, newest_mtime
+from scripts.utils.hashing import hash_directory, hash_file, hash_files, hash_json
+from scripts.utils.version import tool_versions
 
 if TYPE_CHECKING:
-    from scripts.cjk.config import CJKBuildConfig
+    from scripts.cjk.config.models import CJKBuildConfig
 
+_SCRIPTS = Path(__file__).resolve().parents[1]
 HASH_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 VARIABLE_NAME_PATTERN = re.compile(
     r"^MapleMono-(?P<locale>[A-Za-z0-9]+)(?P<italic>-Italic)?-VF\.ttf$"
@@ -28,6 +34,81 @@ def variable_hash_path(config: CJKBuildConfig) -> Path:
     return config.output.dir / config.output.variable_hash
 
 
+def local_base_config_path(config: CJKBuildConfig) -> Path:
+    """Return the sidecar path recording the config key for locally built CJK bases."""
+    return config.output.dir / ".local-base-config.sha256"
+
+
+def base_code_mtime() -> int:
+    return newest_mtime([_SCRIPTS / "cjk", _SCRIPTS / "font_ops"])
+
+
+def base_config_key(config: CJKBuildConfig, source_path: Path) -> str:
+    """Hash of the config that shapes locally built CJK variable and static bases."""
+    if config.source.download:
+        # resolve_cached_download returns the verified origin/digest/name path.
+        source_identity = source_path.parent.name
+    else:
+        stat = source_path.stat()
+        source_identity = (stat.st_mtime_ns, stat.st_size)
+    return hash_json(
+        {
+            "build": serialize_cjk_build_config(config),
+            "source": source_identity,
+            "tools": tool_versions("fonttools", "skia-pathops"),
+            "naming": asdict(config.naming),
+            "metrics": [config.hhea_metrics, config.os2_metrics, config.post_metrics],
+            "feature_font_path": str(config.feature_font_path),
+        }
+    )
+
+
+def has_matching_local_base_config(config: CJKBuildConfig) -> bool:
+    """True when locally built CJK base outputs match ``config``."""
+    try:
+        recorded = local_base_config_path(config).read_text(encoding="utf-8").strip()
+        source = config.source
+        path = source.path
+        if download := source.download:
+            cached = cached_download_path(
+                path, download.url, download.path_in_archive, download.sha256
+            )
+            if cached is None or hash_file(cached) != cached.parent.name:
+                return False
+            path = cached
+        return recorded == base_config_key(config, path)
+    except (OSError, ValueError):
+        return False
+
+
+def write_local_base_config(config: CJKBuildConfig, key: str) -> None:
+    with atomic_output(local_base_config_path(config)) as temporary:
+        temporary.write_text(f"{key}\n", encoding="utf-8")
+
+
+def clear_local_base_config(config: CJKBuildConfig) -> None:
+    local_base_config_path(config).unlink(missing_ok=True)
+
+
+def published_digest(config: CJKBuildConfig, mode: str) -> str | None:
+    path = static_hash_path(config) if mode == "static" else variable_hash_path(config)
+    try:
+        digest = path.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError):
+        return None
+    return digest if HASH_PATTERN.fullmatch(digest) else None
+
+
+def has_valid_variable_base(config: CJKBuildConfig) -> bool:
+    digest = published_digest(config, "variable")
+    if not digest:
+        return False
+    try:
+        return hash_files({p.name: p for p in variable_paths(config)}) == digest
+    except (OSError, ValueError):
+        return False
+
+
 def variable_paths(config: CJKBuildConfig) -> tuple[Path, Path]:
     """Return the regular and italic variable base paths in stable order."""
     return (
@@ -39,11 +120,8 @@ def variable_paths(config: CJKBuildConfig) -> tuple[Path, Path]:
 def write_static_hash(config: CJKBuildConfig, static_dir: Path) -> None:
     """Write one directory digest for the complete static CJK stage."""
     digest = hash_directory(static_dir)
-    hash_path = static_hash_path(config)
-    hash_path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = hash_path.with_name(f".{hash_path.name}.tmp")
-    temporary.write_text(f"{digest}\n", encoding="utf-8")
-    temporary.replace(hash_path)
+    with atomic_output(static_hash_path(config)) as temporary:
+        temporary.write_text(f"{digest}\n", encoding="utf-8")
 
 
 def write_variable_hash(config: CJKBuildConfig) -> None:
@@ -56,11 +134,8 @@ def write_variable_hash(config: CJKBuildConfig) -> None:
             + ", ".join(str(path) for path in missing)
         )
     digest = hash_files({path.name: path for path in paths})
-    hash_path = variable_hash_path(config)
-    hash_path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = hash_path.with_name(f".{hash_path.name}.tmp")
-    temporary.write_text(f"{digest}\n", encoding="utf-8")
-    temporary.replace(hash_path)
+    with atomic_output(variable_hash_path(config)) as temporary:
+        temporary.write_text(f"{digest}\n", encoding="utf-8")
 
 
 def _validate_root_level_ttf_members(
@@ -68,7 +143,7 @@ def _validate_root_level_ttf_members(
 ) -> list[str]:
     """Validate archive member shape shared by static and variable bases."""
     names = [member.filename for member in members]
-    if len(names) != len(set(names)):
+    if len(names) != len({name.lower() for name in names}):
         raise ValueError(f"{archive_label} archive contains duplicate members")
     for member in members:
         member_path = PurePosixPath(member.filename)
@@ -87,6 +162,10 @@ def _validate_root_level_ttf_members(
     return names
 
 
+class ArchiveDigestMismatch(ValueError):
+    """A readable base archive belongs to a different content revision."""
+
+
 def verify_static_archive(
     archive_path: Path,
     expected_hash_path: Path,
@@ -103,9 +182,6 @@ def verify_static_archive(
             if not members:
                 raise ValueError(f"Static archive is empty: {archive_path}")
             _validate_root_level_ttf_members(members, "Static")
-            bad_member = archive.testzip()
-            if bad_member is not None:
-                raise ValueError(f"Corrupt static archive member: {bad_member!r}")
             if extracted_dir is None:
                 with tempfile.TemporaryDirectory(
                     prefix="cjk-static-verify-"
@@ -118,7 +194,7 @@ def verify_static_archive(
         raise ValueError(f"Invalid static archive: {archive_path}") from error
 
     if actual_hash != expected_hash:
-        raise ValueError(
+        raise ArchiveDigestMismatch(
             f"Static archive hash mismatch: expected {expected_hash}, got {actual_hash}"
         )
 
@@ -184,9 +260,6 @@ def verify_variable_archive(
                         "Variable archive members do not match the expected regular "
                         "and italic CJK variable font names"
                     )
-            bad_member = archive.testzip()
-            if bad_member is not None:
-                raise ValueError(f"Corrupt variable archive member: {bad_member!r}")
             if extracted_dir is None:
                 with tempfile.TemporaryDirectory(
                     prefix="cjk-variable-verify-"
@@ -202,7 +275,7 @@ def verify_variable_archive(
         raise ValueError(f"Invalid variable archive: {archive_path}") from error
 
     if actual_hash != expected_hash:
-        raise ValueError(
+        raise ArchiveDigestMismatch(
             f"Variable archive hash mismatch: expected {expected_hash}, got {actual_hash}"
         )
 

@@ -20,7 +20,7 @@
       </dict>
     </array>
     <key>italicAngle</key>
-    <integer>-10</integer>
+    <real>-10.0</real>
     <key>openTypeGaspRangeRecords</key>
     <array>
       <dict>
@@ -37,6 +37,10 @@
     </array>
     <key>openTypeHheaAscender</key>
     <integer>1020</integer>
+    <key>openTypeHheaCaretSlopeRise</key>
+    <integer>1000</integer>
+    <key>openTypeHheaCaretSlopeRun</key>
+    <integer>176</integer>
     <key>openTypeHheaDescender</key>
     <integer>-300</integer>
     <key>openTypeHheaLineGap</key>

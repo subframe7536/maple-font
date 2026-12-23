@@ -1,4 +1,4 @@
-FROM python:3.14-slim
+FROM python:3.13-slim
 
 # Install system dependencies including FontForge
 RUN apt-get update \

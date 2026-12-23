@@ -1,8 +1,9 @@
-from scripts.feature import ast
+from scripts.feature.ast.builders import subst_map
+from scripts.feature.ast.nodes import StylisticSet
 
 
 def ss04_subst():
-    return ast.subst_map(
+    return subst_map(
         [
             "__",
             "#__",
@@ -12,6 +13,6 @@ def ss04_subst():
 
 
 ss04_name = "Broken multiple underscores ligatures (`__`, `#__`)"
-ss04_feat = ast.StylisticSet(
+ss04_feat = StylisticSet(
     id=4, desc=ss04_name, content=ss04_subst(), version="7.0", example="__"
 )

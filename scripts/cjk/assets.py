@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-import shutil
 import tempfile
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from scripts.cjk.cache import (
+    ArchiveDigestMismatch,
+    clear_local_base_config,
+    published_digest,
     static_hash_path,
     variable_hash_path,
     variable_paths,
@@ -16,11 +18,46 @@ from scripts.utils.downloads import download_zip_and_extract
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
-    from scripts.cjk.config import CJKBuildConfig
-    from scripts.config.base import BuiltinCJKLocaleId, ResolvedCJKBuildEntry
+    from scripts.cjk.config.models import CJKBuildConfig
+    from scripts.config.base import ResolvedCJKBuildEntry
+    from scripts.config.normalize import BuiltinCJKLocaleId
 
 
 CJK_BASE_DOWNLOAD_LOCALES = frozenset(("cn", "jp", "tc", "kr"))
+
+
+def _quarantine_stale_archive(path: Path) -> None:
+    """Preserve outdated managed archives without retrying them on every build."""
+    stale = path.with_suffix(".stale.zip")
+    try:
+        if not stale.exists() and not path.is_symlink():
+            path.rename(stale)
+    except OSError as error:
+        logger.debug("Cannot move stale archive %s: %s", path, error)
+
+
+def install_files(staged: Path, targets: list[Path]) -> None:
+    """Install a complete batch on one filesystem, rolling back failed swaps."""
+    if not targets or any(not (staged / p.name).stat().st_size for p in targets):
+        raise ValueError("Incomplete CJK base")
+    backup = staged / ".backup"
+    backup.mkdir()
+    installed: list[Path] = []
+    try:
+        for target in targets:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if target.exists():
+                target.replace(backup / target.name)
+            installed.append(target)
+            (staged / target.name).replace(target)
+    except BaseException:
+        for target in reversed(installed):
+            previous = backup / target.name
+            if previous.exists():
+                previous.replace(target)
+            else:
+                target.unlink(missing_ok=True)
+        raise
 
 
 def static_base_dir(config: CJKBuildConfig) -> Path:
@@ -46,210 +83,158 @@ class CJKBaseArchiveStore:
     def __init__(self, github_mirror: str) -> None:
         self.github_mirror = github_mirror
 
-    @staticmethod
-    def _archive_name(locale: BuiltinCJKLocaleId, kind: str) -> str:
-        return f"{locale}-base-{kind}.zip"
-
-    @classmethod
-    def _download_url(cls, locale: BuiltinCJKLocaleId, kind: str) -> str:
-        return (
-            "https://github.com/subframe7536/maple-font/"
-            + f"releases/download/cjk-base/{cls._archive_name(locale, kind)}"
-        )
-
     def _install_static_archive(
         self,
+        config: CJKBuildConfig,
         archive: Path,
-        expected_hash: Path,
-        output_dir: Path,
-        name: str,
         url: str | None,
+        required: tuple[str, ...],
     ) -> bool:
+        output_dir = static_base_dir(config)
+
+        def validate(extracted: Path, path: Path) -> None:
+            verify_static_archive(
+                path, static_hash_path(config), extracted_dir=extracted
+            )
+            if any(not (extracted / filename).is_file() for filename in required):
+                raise ValueError("Static archive lacks requested styles")
+
+        output_dir.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(
             prefix=f".{output_dir.name}-static-", dir=output_dir.parent
         ) as temporary_dir:
             extracted_dir = Path(temporary_dir) / "files"
             if not download_zip_and_extract(
-                name,
+                f"{config.locale_name} static CJK base font",
                 url,
                 archive,
                 extracted_dir,
                 github_mirror=self.github_mirror,
+                preserve_archive=url is None,
+                validate_output=validate if url else None,
             ):
                 return False
-            verify_static_archive(archive, expected_hash, extracted_dir=extracted_dir)
-            extracted_dir.replace(output_dir)
+            # Let local digest mismatches reach the quarantine handler.
+            if url is None:
+                validate(extracted_dir, archive)
+            if output_dir.exists():
+                backup_dir = Path(temporary_dir) / "backup"
+                output_dir.replace(backup_dir)
+                try:
+                    extracted_dir.replace(output_dir)
+                except BaseException:
+                    backup_dir.replace(output_dir)
+                    raise
+            else:
+                extracted_dir.replace(output_dir)
+            output_dir.chmod(0o755)
         return True
 
     def _install_variable_archive(
         self,
+        config: CJKBuildConfig,
         archive: Path,
-        expected_hash: Path,
-        expected_paths: tuple[Path, Path],
-        output_dir: Path,
-        locale_name: str,
         url: str | None,
     ) -> bool:
+        expected_paths = variable_paths(config)
+        output_dir = config.output.dir
+
+        def validate(extracted: Path, path: Path) -> None:
+            verify_variable_archive(
+                path,
+                variable_hash_path(config),
+                tuple(p.name for p in expected_paths),
+                extracted_dir=extracted,
+            )
+
+        output_dir.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(
-            prefix=f".{output_dir.name}-variable-", dir=output_dir.parent
+            prefix=f".{output_dir.name}-variable-", dir=output_dir
         ) as temporary_dir:
             extracted_dir = Path(temporary_dir) / "files"
             if not download_zip_and_extract(
-                f"{locale_name} variable CJK base font",
+                f"{config.locale_name} variable CJK base font",
                 url,
                 archive,
                 extracted_dir,
                 github_mirror=self.github_mirror,
+                preserve_archive=url is None,
+                validate_output=validate if url else None,
             ):
                 return False
-            verify_variable_archive(
-                archive,
-                expected_hash,
-                tuple(path.name for path in expected_paths),
-                extracted_dir=extracted_dir,
-            )
-            for source_path, target_path in zip(
-                (extracted_dir / path.name for path in expected_paths),
-                expected_paths,
-                strict=True,
-            ):
-                temporary_path = target_path.with_name(f".{target_path.name}.tmp")
-                shutil.copy2(source_path, temporary_path)
-                temporary_path.replace(target_path)
+            if url is None:
+                validate(extracted_dir, archive)
+            clear_local_base_config(config)
+            install_files(extracted_dir, list(expected_paths))
         return True
 
-    def _install_local_archive(
-        self, local_archive: Path, archive_name: str, output_dir: Path, installer
-    ) -> bool:
-        with tempfile.TemporaryDirectory(
-            prefix=f".{output_dir.name}-local-archive-", dir=output_dir.parent
-        ) as temporary_dir:
-            archive_copy = Path(temporary_dir) / archive_name
-            shutil.copy2(local_archive, archive_copy)
-            return installer(archive_copy)
-
     def install_static_base(
-        self, locale: BuiltinCJKLocaleId, config: CJKBuildConfig
+        self,
+        locale: BuiltinCJKLocaleId,
+        config: CJKBuildConfig,
+        *,
+        styles: list[str] | None = None,
+        remote: bool | None = None,
     ) -> bool:
-        output_dir = static_base_dir(config)
-        if locale not in CJK_BASE_DOWNLOAD_LOCALES or output_dir.exists():
-            return False
-        output_dir.parent.mkdir(parents=True, exist_ok=True)
-        archive_name = self._archive_name(locale, "static")
-        expected_hash = static_hash_path(config)
-        local_archive = Path.cwd() / config.output.archive_name
-        if not local_archive.is_file():
-            local_archive = config.output.dir / config.output.archive_name
-        try:
-            if local_archive.is_file() and self._install_local_archive(
-                local_archive,
-                archive_name,
-                output_dir,
-                lambda archive: self._install_static_archive(
-                    archive,
-                    expected_hash,
-                    output_dir,
-                    f"{config.locale_name} local static CJK base font",
-                    None,
-                ),
-            ):
-                logger.info(
-                    "Reuse local CJK static base archive: locale=%s", config.locale_name
-                )
-                return True
-        except (OSError, ValueError) as error:
-            logger.warning(
-                "Local CJK static base archive is invalid; locale=%s, error=%s",
-                config.locale_name,
-                error,
-            )
-        try:
-            with tempfile.TemporaryDirectory(
-                prefix=f".{output_dir.name}-remote-static-", dir=output_dir.parent
-            ) as temporary_dir:
-                archive = Path(temporary_dir) / archive_name
-                if not self._install_static_archive(
-                    archive,
-                    expected_hash,
-                    output_dir,
-                    f"{config.locale_name} static CJK base font",
-                    self._download_url(locale, "static"),
-                ):
-                    return False
-            logger.info(
-                "Downloaded CJK static base archive: locale=%s", config.locale_name
-            )
-            return True
-        except (OSError, ValueError) as error:
-            logger.warning(
-                "Downloaded CJK static base archive is invalid: locale=%s, error=%s",
-                config.locale_name,
-                error,
-            )
-            return False
+        required = tuple(
+            f"{config.naming.static_file_prefix}-{style}.ttf" for style in styles or ()
+        )
+        return self._install_base(locale, config, "static", remote, required)
 
-    def ensure_variable_base(self, entry: ResolvedCJKBuildEntry) -> bool:
+    def ensure_variable_base(
+        self, entry: ResolvedCJKBuildEntry, *, remote: bool | None = None
+    ) -> bool:
         """Populate a preset's reusable variable base from a verified archive."""
         locale = entry.download_locale
-        config = entry.build_config
-        if locale is None or locale not in CJK_BASE_DOWNLOAD_LOCALES:
+        if locale is None:
             return False
-        expected_hash = variable_hash_path(config)
-        if not expected_hash.is_file():
-            return False
-        output_dir = config.output.dir
-        output_dir.mkdir(parents=True, exist_ok=True)
-        archive_name = self._archive_name(locale, "variable")
-        archive = output_dir / f".{archive_name}.download.zip"
-        expected_paths = variable_paths(config)
+        return self._install_base(locale, entry.build_config, "variable", remote)
 
-        try:
-            local_archive = Path.cwd() / config.output.variable_archive_name
-            if not local_archive.is_file():
-                local_archive = output_dir / config.output.variable_archive_name
-            if local_archive.is_file() and self._install_local_archive(
-                local_archive,
-                archive_name,
-                output_dir,
-                lambda copy: self._install_variable_archive(
-                    copy,
-                    expected_hash,
-                    expected_paths,
-                    output_dir,
-                    config.locale_name,
-                    None,
-                ),
-            ):
-                logger.info(
-                    "Reuse local CJK variable base archive: locale=%s",
-                    config.locale_name,
+    def _install_base(
+        self,
+        locale: BuiltinCJKLocaleId,
+        config: CJKBuildConfig,
+        kind: Literal["static", "variable"],
+        remote: bool | None,
+        required: tuple[str, ...] = (),
+    ) -> bool:
+        if locale not in CJK_BASE_DOWNLOAD_LOCALES or not published_digest(
+            config, kind
+        ):
+            return False
+        output = config.output
+        filename = (
+            output.archive_name if kind == "static" else output.variable_archive_name
+        )
+        managed = output.dir / filename
+
+        def install(archive: Path, url: str | None = None) -> bool:
+            try:
+                if kind == "static":
+                    return self._install_static_archive(config, archive, url, required)
+                return self._install_variable_archive(config, archive, url)
+            except (OSError, ValueError) as error:
+                # Never move an archive supplied in the working directory.
+                if (
+                    url is None
+                    and archive == managed
+                    and isinstance(error, ArchiveDigestMismatch)
+                ):
+                    _quarantine_stale_archive(archive)
+                logger.warning(
+                    "Invalid CJK base archive: %s: %s", url or archive, error
                 )
-                return True
-        except (OSError, ValueError) as error:
-            logger.warning(
-                "Local CJK variable base archive is invalid; locale=%s, error=%s",
-                config.locale_name,
-                error,
-            )
-
-        try:
-            if not self._install_variable_archive(
-                archive,
-                expected_hash,
-                expected_paths,
-                output_dir,
-                config.locale_name,
-                self._download_url(locale, "variable"),
-            ):
                 return False
-            logger.info("Downloaded CJK variable base: locale=%s", config.locale_name)
-            return True
-        except (OSError, ValueError) as error:
-            logger.warning(
-                "Downloaded CJK variable base is invalid: locale=%s, error=%s",
-                config.locale_name,
-                error,
-            )
+
+        if remote is not True:
+            for archive in dict.fromkeys((managed, Path.cwd() / filename)):
+                if archive.is_file() and install(archive):
+                    logger.info("Reuse local CJK base archive: %s", archive)
+                    return True
+        if remote is False:
             return False
-        finally:
-            archive.unlink(missing_ok=True)
+        url = (
+            "https://github.com/subframe7536/maple-font/releases/download/"
+            f"cjk-base/{locale}-base-{kind}.zip"
+        )
+        return install(managed, url)

@@ -6,6 +6,7 @@
   "source": {
     "path": "../variable-source/ChironGoRoundTCVF.ttf",
     "download": {
+      "sha256": "ae3e478d82ff5eb2d4c62855915683277a09bbf3c7bd9136631d394c514ea17b",
       "url": "https://github.com/chiron-fonts/chiron-go-round-tc/raw/v1.011/VAR_TTF/ChironGoRoundTCVF.ttf"
     },
     "drop_tables": ["BASE", "VVAR", "vhea", "vmtx"],

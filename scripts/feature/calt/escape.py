@@ -1,9 +1,11 @@
-from scripts.feature import ast
+from scripts.feature.ast.builders import cls_states, ign, subst
+from scripts.feature.ast.glyphs import gly
+from scripts.feature.ast.nodes import Clazz, Lookup
 from scripts.feature.base.clazz import cls_question
 
 
 def get_lookup():
-    escape_cls = ast.Clazz(
+    escape_cls = Clazz(
         "Escape",
         # Reference: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Regular_expressions/Character_escape
         [
@@ -27,17 +29,17 @@ def get_lookup():
             cls_question,
         ],
     )
-    escape_liga = ast.gly("\\", ".liga")
+    escape_liga = gly("\\", ".liga")
     return [
         # Thin backslash (\\) to better distinguish escape chars
-        ast.Lookup(
+        Lookup(
             "escape",
             "\\\\ \\' \\.",
             [
-                ast.cls_states(escape_cls),
-                ast.ign(escape_liga, "\\", escape_cls),
-                ast.ign(None, "\\", ["%", "%"]),
-                ast.subst(None, "\\", escape_cls, escape_liga),
+                cls_states(escape_cls),
+                ign(escape_liga, "\\", escape_cls),
+                ign(None, "\\", ["%", "%"]),
+                subst(None, "\\", escape_cls, escape_liga),
             ],
         )
     ]

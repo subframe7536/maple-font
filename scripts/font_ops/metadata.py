@@ -1,10 +1,6 @@
 from __future__ import annotations
 
-import math
 from typing import TYPE_CHECKING, cast
-
-from fontTools.misc.roundTools import otRound
-from fontTools.pens.statisticsPen import StatisticsPen
 
 from scripts.font_ops.fonttools import MetaTable, newTable
 
@@ -42,44 +38,6 @@ def sync_ribbi_style_metadata(
         head.macStyle = _set_bit(head.macStyle, MAC_ITALIC_BIT, is_italic)
 
 
-def fix_italic_metadata(
-    font: TTFont,
-    min_slant: float = 2.0,
-    *,
-    is_bold: bool = False,
-) -> float:
-    """Recalculate the italic angle and synchronize related font metadata."""
-    glyph_set = font.getGlyphSet()
-    glyph_name = next((name for name in ("H", "uni0048") if name in glyph_set), None)
-    if glyph_name is None:
-        raise ValueError("The font does not contain the glyph 'H' or 'uni0048'.")
-
-    pen = StatisticsPen(glyphset=glyph_set)
-    glyph_set[glyph_name].draw(pen)
-    italic_angle = -math.degrees(math.atan(pen.slant))
-    if abs(italic_angle) < abs(min_slant):
-        italic_angle = 0.0
-
-    head = font.table("head")
-    hhea = font.table("hhea")
-    post = font.table("post")
-
-    is_italic = italic_angle != 0
-    sync_ribbi_style_metadata(font, is_bold=is_bold, is_italic=is_italic)
-
-    post.italicAngle = italic_angle
-    if is_italic:
-        hhea.caretSlopeRise = head.unitsPerEm
-        hhea.caretSlopeRun = otRound(
-            math.tan(math.radians(-italic_angle)) * head.unitsPerEm
-        )
-    else:
-        hhea.caretSlopeRise = 1
-        hhea.caretSlopeRun = 0
-
-    return italic_angle
-
-
 def set_monospace_metadata(font: TTFont) -> None:
     """Set the OpenType metadata used to identify a monospaced font."""
     metrics = font["hmtx"].metrics
@@ -111,19 +69,6 @@ def set_meta_table(
         "slng": supported_languages,
     }
     font["meta"] = meta
-
-
-def strip_name_whitespace(font: TTFont) -> None:
-    """Remove leading and trailing whitespace from every name record."""
-    name_table = font["name"]
-    for record in list(name_table.names):
-        name_table.setName(
-            record.toUnicode().strip(),
-            record.nameID,
-            record.platformID,
-            record.platEncID,
-            record.langID,
-        )
 
 
 def _set_bit(value: int, bit: int, enabled: bool) -> int:

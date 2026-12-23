@@ -113,7 +113,7 @@ jobs:
         with:
           enable-cache: true
           prune-cache: false
-          python-version: "3.12"
+          python-version: "3.13"
       - run: uv sync --locked --no-dev
       - name: Build and validate CJK base
         env:
@@ -154,7 +154,7 @@ jobs:
         with:
           enable-cache: true
           prune-cache: false
-          python-version: "3.12"
+          python-version: "3.13"
       - run: uv sync --locked --no-dev
       - uses: actions/download-artifact@v4
         with:

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 from ttfautohint import StemWidthMode, ttfautohint
 
 from scripts.font_ops.fonttools import load_font
+from scripts.utils.files import atomic_output
 from scripts.utils.process import run_process_jobs
 
 if TYPE_CHECKING:
@@ -75,46 +76,46 @@ def has_ttfautohint_composite_bookkeeping(font: TTFont) -> bool:
 
 
 def autohint_static_fonts(
-    input_path: str | Path,
+    input_path: str | Path | list[Path],
     params: dict[str, Any],
     *,
     pool_size: int = 1,
     executor: Executor | None = None,
 ) -> None:
-    """Autohint a TTF file or every TTF in a flat directory in place."""
-    path = Path(input_path)
-    font_paths = [path] if path.is_file() else sorted(path.glob("*.ttf"))
+    """Hint exactly the listed outputs, a single file or a flat directory."""
+    if isinstance(input_path, list):
+        font_paths = input_path
+    else:
+        path = Path(input_path)
+        font_paths = [path] if path.is_file() else sorted(path.glob("*.ttf"))
     if not font_paths:
-        raise FileNotFoundError(f"No TrueType fonts found in {path}")
+        raise FileNotFoundError(f"No TrueType fonts found in {input_path}")
     jobs = [AutoHintJob(str(font_path), dict(params)) for font_path in font_paths]
     run_process_jobs(pool_size, autohint_static_font_job, jobs, executor)
 
 
 def autohint_static_font_job(job: AutoHintJob) -> None:
-    """Top-level process-pool entrypoint for in-place static font hinting."""
-    options: dict[str, Any] = {
-        "out_file": job.input_path,
-        "no_info": True,
-    }
-    options.update(get_ttfautohint_options(job.params))
-    font = load_font(job.input_path)
-    try:
-        if "glyf" not in font:
-            raise ValueError(f"Autohinting requires a TrueType font: {job.input_path}")
-        if not options.get("dehint") and has_ttfautohint_composite_bookkeeping(font):
-            raise ValueError(
-                "Cannot re-hint a font that already contains ttfautohint composite "
-                f"bookkeeping (.ttfautohint): {job.input_path}. Use an unhinted base "
-                "font (--no-hinted) with --cjk-hinted, or disable "
-                "ttfautohint_param.hint_composites."
-            )
-        buffer = BytesIO()
-        font.save(buffer, reorderTables=None)
-    finally:
-        font.close()
+    """Top-level process-pool entrypoint for atomic in-place static font hinting."""
+    with load_font(job.input_path) as font:
+        hint_loaded_font(font, job)
 
+
+def hint_loaded_font(font: TTFont, job: AutoHintJob) -> None:
+    target_path = Path(job.input_path)
+    options: dict[str, Any] = {"no_info": True}
+    options.update(get_ttfautohint_options(job.params))
+    if "glyf" not in font:
+        raise ValueError(f"Autohinting requires a TrueType font: {job.input_path}")
+    if not options.get("dehint") and has_ttfautohint_composite_bookkeeping(font):
+        raise ValueError(
+            "Cannot re-hint a font that already contains ttfautohint composite "
+            "bookkeeping (.ttfautohint): use an unhinted base (--no-hinted)."
+        )
+    buffer = BytesIO()
+    font.save(buffer, reorderTables=None)
     options["in_buffer"] = buffer.getvalue()
-    ttfautohint(**options)
+    with atomic_output(target_path) as temp_path:
+        ttfautohint(**options, out_file=str(temp_path))
 
 
 def _stem_width_mode(mode: str) -> StemWidthMode:

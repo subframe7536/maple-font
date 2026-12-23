@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.12"]
+        python-version: ["3.13"]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -47,8 +47,56 @@ jobs:
       - name: Lint
         run: uv run ruff check .
       - name: Type check
-        run: uv run pyrefly check
+        run: uv run ty check
       - name: Run unit tests
         run: uv run python -m unittest discover -s scripts/tests
       - name: Validate CI dry-run JSON
         run: GITHUB_ACTIONS=1 uv run build.py --dry | uv run python -m json.tool
+
+  platform-build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: maple font
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: maple font
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          python-version: "3.13"
+      - run: uv sync --locked --no-dev
+      - name: Build all three formats with custom source settings
+        run: |
+          uv run --no-sync python - <<'CONFIG'
+          import json
+          from pathlib import Path
+
+          path = Path("config.json")
+          config = json.loads(path.read_text())
+          config["weight_mapping"].update(regular=350, bold=650)
+          path.write_text(json.dumps(config))
+          CONFIG
+          uv run --no-sync build.py --width slim --line-height 1.12 --least-styles --format variable,ttf,otf
+      - name: Verify style pruning, width and named instances
+        run: |
+          uv run --no-sync python - <<'VERIFY'
+          from pathlib import Path
+          from fontTools.ttLib import TTFont
+
+          root = Path("fonts")
+          variables = sorted((root / "Variable").glob("*.ttf"))
+          assert len(variables) == 2
+          for path in variables:
+              with TTFont(path) as font:
+                  assert {i.coordinates["wght"] for i in font["fvar"].instances} == {100, 200, 300, 350, 500, 600, 650, 800}
+                  assert {w for w, _ in font["hmtx"].metrics.values()} == {0, 500}
+          for fmt in ("ttf", "otf"):
+              paths = (root / fmt.upper()).glob(f"*.{fmt}")
+              assert {p.stem.rsplit("-", 1)[1] for p in paths} == {"Regular", "Italic", "Bold", "BoldItalic"}
+          VERIFY

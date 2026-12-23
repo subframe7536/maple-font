@@ -1,9 +1,10 @@
-import scripts.feature.ast as ast
+from scripts.feature.ast.builders import subst_map
+from scripts.feature.ast.nodes import CharacterVariant
 
 
 def cv67_subst():
     return [
-        ast.subst_map(
+        subst_map(
             [
                 "bar",
                 "bar_bar.liga",
@@ -27,6 +28,6 @@ def cv67_subst():
 
 
 cv67_name = "Alternative longer bar"
-cv67_feat = ast.CharacterVariant(
+cv67_feat = CharacterVariant(
     id=67, desc=cv67_name, content=cv67_subst(), version="8.0", example="|"
 )

@@ -1,19 +1,20 @@
 from __future__ import annotations
 
+import os
 import threading
 from array import array
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, TypeVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
 
 from fontTools.pens.cu2quPen import Cu2QuMultiPen
 from fontTools.pens.recordingPen import RecordingPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
-from scripts.cjk.variable import (
+from scripts.font_ops.fonttools import GlyfTable, TTFont, load_font, newTable
+from scripts.font_ops.variable import (
     drop_font_tables,
     get_unicode_cmap,
 )
-from scripts.font_ops.fonttools import GlyfTable, TTFont, load_font, newTable
 from scripts.utils.logging import configure_logging
 
 if TYPE_CHECKING:
@@ -24,7 +25,6 @@ if TYPE_CHECKING:
     from fontTools.ttLib.tables.DefaultTable import DefaultTable
 
 CFF_GLYPH_CHUNK_SIZE = 256
-_T = TypeVar("_T")
 
 
 @dataclass(frozen=True)
@@ -63,37 +63,38 @@ def detect_outline_format(
 class CFFChunkWorkerState:
     """Lazily cache CFF masters per worker thread and input path set."""
 
-    _states: ClassVar[
-        dict[
-            int,
-            tuple[
-                tuple[str, str, str],
-                tuple[TTFont, TTFont, TTFont],
-                dict[str, str],
-            ],
-        ]
-    ] = {}
+    _local: ClassVar[threading.local] = threading.local()
 
     @classmethod
     def require(
         cls,
         input_paths: tuple[str, str, str],
     ) -> tuple[tuple[TTFont, TTFont, TTFont], dict[str, str]]:
-        worker_id = threading.get_ident()
-        state = cls._states.get(worker_id)
-        if state is not None and state[0] == input_paths:
+        signatures = tuple(
+            (st.st_ino, st.st_mtime_ns, st.st_size, st.st_ctime_ns)
+            for st in (os.stat(path) for path in input_paths)
+        )
+        cache_key = (input_paths, signatures)
+        state = getattr(cls._local, "state", None)
+        if state is not None and state[0] == cache_key:
             return state[1], state[2]
-        if state is not None:
-            for font in state[1]:
-                font.close()
+        cls.clear()
 
         fonts = cast(
             "tuple[TTFont, TTFont, TTFont]",
             tuple(load_font(path, decompile=True) for path in input_paths),
         )
         labels = glyph_labels(fonts[0], fonts[0].getGlyphOrder())
-        cls._states[worker_id] = (input_paths, fonts, labels)
+        cls._local.state = (cache_key, fonts, labels)
         return fonts, labels
+
+    @classmethod
+    def clear(cls) -> None:
+        state = getattr(cls._local, "state", None)
+        if state is not None:
+            for font in state[1]:
+                font.close()
+            cls._local.state = None
 
 
 def build_glyf_table(glyph_order: list[str]) -> DefaultTable:
@@ -110,7 +111,7 @@ def as_fonttools_glyph_mapping(glyph_set: Any) -> dict[str, Any]:
     return cast("dict[str, Any]", glyph_set)
 
 
-def chunked(items: Sequence[_T], chunk_size: int) -> tuple[tuple[_T, ...], ...]:
+def chunked[T](items: Sequence[T], chunk_size: int) -> tuple[tuple[T, ...], ...]:
     """Split items into stable non-empty chunks."""
     if chunk_size <= 0:
         raise ValueError("chunk_size must be positive")
@@ -141,7 +142,7 @@ def glyph_labels(font: TTFont, glyph_names: Sequence[str]) -> dict[str, str]:
 
 def reverse_ttglyph_contours(_glyph_name: str, glyph):
     """Reverse a quadratic glyph's contour direction without changing point count."""
-    if getattr(glyph, "numberOfContours", 0) == 0:
+    if getattr(glyph, "numberOfContours", 0) <= 0:
         return glyph
     coordinates = glyph.coordinates
     flags = glyph.flags

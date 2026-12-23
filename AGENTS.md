@@ -20,19 +20,18 @@ Maple Mono is an open-source monospace font project. Keep changes small, determi
 - `build.py`: Public font-build CLI.
 - `task.py`: Public task-runner CLI.
 - `scripts/`: Python implementation package. Use `scripts.*` imports for cross-module imports.
-  - `scripts/config/`: Build configuration, CLI parsing, and output paths.
-  - `scripts/pipeline/`: Public build entrypoint, `BuildPlan`, stage orchestration,
-    and output/cache lifecycle.
-  - `scripts/config/resolver.py`: Build configuration and runtime resolution.
-  - `scripts/cjk/cache.py`: CJK variable cache identity and manifest validation.
+  - `scripts/config/`: Build configuration and CLI parsing.
+  - `scripts/pipeline/`: `main.py` orchestrates the build, `command.py` handles CLI and reporting, `paths.py` holds shared paths/source helpers, `output.py` defines the `Output` base class and base keys/inputs, `selection.py` selects outputs, `cache.py` tracks freshness, `compiler/` prepares sources (`sources.py`) and runs gftools (`gftools.py`), `format/` groups `Output` subclasses by shared inputs (`variable.py`, `ttf.py`, `otf.py`, `ttf_autohint.py`, `woff2.py`, `nerd_font/` and `cjk/`), and `finish.py` handles archives and QA.
+  - `scripts/config/resolver.py`: Build configuration resolution.
+  - `scripts/cjk/cache.py`: Published digests of the CJK bases.
   - `scripts/utils/`: Filesystem, process, archive, download, errors, and version helpers.
-  - `scripts/font_ops/`: Shared font and glyph operations, transforms, and protocols.
+  - `scripts/font_ops/`: Shared font and glyph operations, Designspace/UFO source preparation (`designspace.py`), transforms, and protocols.
   - `scripts/cjk/`: CJK models, configuration, outline conversion,
     variable-font operations, presets, and builder.
   - `scripts/feature/`: Typed feature catalog, compiler, freeze logic, and feature application.
-  - `scripts/task/`: Task-runner commands.
+  - `scripts/task/`: Task-runner commands and release matrix (`matrix.py`).
   - `scripts/tests/`: Python unit tests.
-- `scripts/pipeline/README.md`: Orchestrator data flow, stage dependencies, cache transitions, and executor lifecycle.
+- `scripts/pipeline/README.md`: How outputs are chosen, skipped and built, and how the cache decides.
 - `scripts/README.md`: Global build-system architecture and ownership map.
 - `scripts/maintenance.md`: Maintainer workflow for source updates, CJK bases, validation, and releases.
 - `scripts/cjk/README.md`: CJK source, configuration, generation, and cache guide.
@@ -49,7 +48,7 @@ Use the smallest command that validates the change.
 uv sync
 uv run ruff format --check .
 uv run ruff check .
-uv run pyrefly check
+uv run ty check
 uv run python -m unittest discover -s scripts/tests
 ```
 
@@ -57,19 +56,19 @@ Useful build commands:
 
 ```sh
 uv run build.py --dry
-uv run build.py --ttf-only --debug
-uv run build.py --ttf-only --cn --debug
+uv run build.py --format ttf --debug
+uv run build.py --format ttf --cn --debug
 uv run task.py fea
 ```
 
-The downloaded `FontPatcher/` tool are intentionally excluded from root Python Ruff and Pyrefly checks.
+The downloaded `FontPatcher/` tool are intentionally excluded from root Python Ruff and ty checks.
 
 ## Validation by Change Type
 
-- **Python changes:** Run Ruff format check, Ruff lint, Pyrefly, and the unit suite. Apply formatting with `uv run ruff format <paths>` when needed; do not hand-format generated files.
-- **FontTools type-adaptation changes:** Run `uv run pyrefly check`; keep table-field types in `scripts/font_ops/fonttools.py` precise enough to expose invalid field names and values.
+- **Python changes:** Run Ruff format check, Ruff lint, ty, and the unit suite. Apply formatting with `uv run ruff format <paths>` when needed; do not hand-format generated files.
+- **FontTools type-adaptation changes:** Run `uv run ty check`; keep table-field types in `scripts/font_ops/fonttools.py` precise enough to expose invalid field names and values.
 - **Feature changes under `scripts/feature/`:** Run `uv run task.py fea`, then inspect all generated changes before keeping them.
-- **Build configuration or pipeline changes:** Start with `uv run build.py --dry`. Use `--debug`, `--ttf-only`, and `--least-styles` before attempting a full build.
+- **Build configuration or pipeline changes:** Start with `uv run build.py --dry`. Use `--debug`, `--format ttf`, and `--least-styles` before attempting a full build.
 - **CJK changes:** Avoid full CJK builds unless required; they may download large source archives and take a long time.
 
 ## Safe Auto-fix Workflow
@@ -81,10 +80,10 @@ uv run ruff check . --fix
 uv run ruff format .
 uv run ruff format --check .
 uv run ruff check .
-uv run pyrefly check
+uv run ty check
 ```
 
-Ruff auto-fixes are limited to its default safe fixes. Pyrefly reports type diagnostics; do not apply automated type fixes or add diagnostic suppressions without reviewing the resulting diff and running the relevant unit tests or build validation.
+Ruff auto-fixes are limited to its default safe fixes. ty reports type diagnostics; do not apply automated type fixes or add diagnostic suppressions without reviewing the resulting diff and running the relevant unit tests or build validation.
 
 ## Generated Outputs
 
@@ -94,11 +93,14 @@ Treat `fonts/` as disposable build output. Do not commit generated churn unless 
 
 ## Code Conventions
 
+- Put imports at the top of the module. Import inside a function only for a development dependency (FontBakery, questionary).
+- Avoid defining functions inside functions. Use a method, a module-level function or a small class.
+- Give outputs and other families of behavior a base class (`Output`) instead of repeating the same shape in each module.
 - Keep APIs focused and names explicit. Reuse nearby helpers such as `scripts/utils.py` instead of adding one-off wrappers.
 - Keep import paths rooted at `scripts.*`; do not reintroduce the previous package namespace or filesystem paths.
 - Keep output ordering stable to minimize generated diffs.
 - Use structured parsing for JSON and font data. Add comments only for non-obvious font or build behavior.
-- Pyrefly checks FontTools table fields through `scripts/font_ops/fonttools.py`. Add only verified fields and use narrow `Protocol` casts at the table boundary instead of suppressing diagnostics or casting to `Any`.
+- ty checks FontTools table fields through `scripts/font_ops/fonttools.py`. Add only verified fields and use narrow `Protocol` casts at the table boundary instead of suppressing diagnostics or casting to `Any`.
 
 ## Dependencies, Network, and Release Safety
 

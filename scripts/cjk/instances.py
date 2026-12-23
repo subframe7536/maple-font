@@ -1,26 +1,31 @@
 from __future__ import annotations
 
+import os
 import threading
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, cast
 
 from fontTools.ttLib.scaleUpem import scale_upem
 
-from scripts.cjk.config import CJKBuildConfig, CJKMasterLocations, CJKWeightInstance
-from scripts.cjk.masters import ordered_master_locations
-from scripts.cjk.outlines import convert_cff_static_to_glyf
-from scripts.cjk.postprocess import finalize_static_font_instance
-from scripts.cjk.variable import (
-    drop_font_tables,
-    recalculate_font_metrics,
-    skew_glyphs,
-    update_italic_metadata,
+from scripts.cjk.config.models import (
+    CJKBuildConfig,
+    CJKMasterLocations,
+    CJKWeightInstance,
 )
+from scripts.cjk.config.parsing import ordered_master_locations
+from scripts.cjk.italic import skew_glyphs, update_italic_metadata
+from scripts.cjk.master_transform import apply_source_master_transform, normalize_widths
+from scripts.cjk.outlines import convert_cff_static_to_glyf
+from scripts.cjk.postprocess import finalize_static_font_instance, recalculate_font
 from scripts.font_ops.fonttools import (
     HeadTable,
     TTFont,
     instantiate_variable_font,
     load_font,
+)
+from scripts.font_ops.variable import (
+    drop_font_tables,
+    recalculate_font_metrics,
 )
 from scripts.utils.logging import logger, set_log_task
 
@@ -68,43 +73,45 @@ class StaticInstanceJob:
 class StaticFontCache:
     """Worker-local cache for repeated variable font instantiation."""
 
-    _fonts: ClassVar[dict[tuple[str, int], TTFont]] = {}
+    _worker: ClassVar[threading.local] = threading.local()
+
+    @classmethod
+    def _fonts(cls) -> dict[str, tuple[tuple[int, ...], TTFont]]:
+        if not hasattr(cls._worker, "fonts"):
+            cls._worker.fonts = {}
+        return cls._worker.fonts
 
     @classmethod
     def get(cls, input_path: str) -> TTFont:
-        cache_key = (input_path, threading.get_ident())
-        font = cls._fonts.get(cache_key)
-        if font is None:
-            font = load_font(input_path, decompile=True)
-            drop_font_tables(font, ("STAT",))
-            cls._fonts[cache_key] = font
+        fonts = cls._fonts()
+        info = os.stat(input_path)
+        signature = (info.st_ino, info.st_mtime_ns, info.st_size, info.st_ctime_ns)
+        cached = fonts.get(input_path)
+        if cached and cached[0] == signature:
+            return cached[1]
+        if cached:
+            fonts.pop(input_path)[1].close()
+        # Keep at most one regular/italic pair per worker across locales.
+        if len(fonts) >= 2:
+            fonts.pop(next(iter(fonts)))[1].close()
+        font = load_font(input_path, decompile=True)
+        drop_font_tables(font, ("STAT",))
+        fonts[input_path] = (signature, font)
         return font
 
     @classmethod
     def clear(cls) -> None:
-        while cls._fonts:
-            _, font = cls._fonts.popitem()
+        fonts = cls._fonts()
+        while fonts:
+            _, (_, font) = fonts.popitem()
             font.close()
 
 
-def instantiate_variable_font_file(
-    input_path: str,
-    output_path: str,
-    axes: dict[str, float],
-    static: bool = False,
-    optimize: bool = True,
-    drop_table_tags: Iterable[str] = (),
-    target_upem: int | None = None,
-    transform_config: CJKBuildConfig | None = None,
-    convert_cff_to_glyf: bool = True,
-) -> None:
-    """Instantiate a variable font from disk and save it to disk."""
-    from scripts.cjk.source import (
-        apply_source_master_transform,
-        normalize_widths,
-        recalculate_font,
-    )
-
+def instantiate_variable_font_job(job: MasterBuildJob) -> None:
+    """Top-level process-pool entrypoint for source master instantiation."""
+    input_path, output_path, axes = job.input_path, job.output_path, job.axes
+    static, optimize = job.static, job.optimize
+    target_upem, transform_config = job.target_upem, job.transform_config
     set_log_task(transform_config.locale_name.lower() if transform_config else "cjk")
     font = load_font(input_path, decompile=True)
     try:
@@ -126,11 +133,11 @@ def instantiate_variable_font_file(
                         target_upem,
                     )
                     scale_upem(instance, target_upem)
-            drop_font_tables(instance, drop_table_tags)
+            drop_font_tables(instance, job.drop_table_tags)
             if transform_config:
                 apply_source_master_transform(instance, transform_config)
                 normalize_widths(instance, transform_config)
-                if convert_cff_to_glyf and "CFF " in instance:
+                if job.convert_cff_to_glyf and "CFF " in instance:
                     convert_cff_static_to_glyf(instance)
                 recalculate_font(instance, transform_config)
             instance.save(output_path)
@@ -138,21 +145,6 @@ def instantiate_variable_font_file(
             instance.close()
     finally:
         font.close()
-
-
-def instantiate_variable_font_job(job: MasterBuildJob) -> None:
-    """Top-level process-pool entrypoint for source master instantiation."""
-    instantiate_variable_font_file(
-        job.input_path,
-        job.output_path,
-        job.axes,
-        job.static,
-        job.optimize,
-        job.drop_table_tags,
-        job.target_upem,
-        job.transform_config,
-        job.convert_cff_to_glyf,
-    )
 
 
 def instantiate_masters_from_vf(
@@ -196,15 +188,11 @@ def instantiate_masters_from_vf(
     return cast("tuple[Path, Path, Path]", tuple(paths))
 
 
-def instantiate_italic_master_file(
-    input_path: str,
-    output_path: str,
-    axes: dict[str, float],
-    italic_angle: float,
-    task: str = "cjk",
-) -> None:
-    """Instantiate one static master from a VF, skew it, and save it."""
-    set_log_task(task)
+def instantiate_italic_master_job(job: ItalicMasterJob) -> None:
+    """Top-level process-pool entrypoint: instantiate, skew and save one master."""
+    input_path, output_path, axes = job.input_path, job.output_path, job.axes
+    italic_angle = job.italic_angle
+    set_log_task(job.task)
     font = load_font(input_path, decompile=True)
     try:
         logger.debug("Instantiate italic font: path=%s, axes=%s", input_path, axes)
@@ -224,17 +212,6 @@ def instantiate_italic_master_file(
             instance.close()
     finally:
         font.close()
-
-
-def instantiate_italic_master_job(job: ItalicMasterJob) -> None:
-    """Top-level process-pool entrypoint for italic master instantiation."""
-    instantiate_italic_master_file(
-        job.input_path,
-        job.output_path,
-        job.axes,
-        job.italic_angle,
-        job.task,
-    )
 
 
 def instantiate_italic_masters_from_vf(
@@ -310,55 +287,29 @@ def feature_weight_instances(feature_font: TTFont) -> tuple[CJKWeightInstance, .
     return tuple(sorted(instances, key=lambda item: item.coordinate))
 
 
-def get_static_worker_font(input_path: str) -> TTFont:
-    """Load each variable font once per worker process or thread."""
-    return StaticFontCache.get(input_path)
-
-
-def instantiate_static_font_file(
-    input_path: str,
-    output_path: str,
-    coordinate: float,
-    name: str,
-    is_italic: bool,
-    config: CJKBuildConfig,
-    font_config: FontNameConfig,
-) -> None:
+def instantiate_static_font_job(job: StaticInstanceJob) -> None:
     """Instantiate one static CJK font and apply final naming cleanup."""
-    set_log_task(config.locale_name.lower())
+    set_log_task(job.config.locale_name.lower())
     logger.debug(
         "Instantiate CJK static font: name=%s, italic=%s",
-        name,
-        is_italic,
+        job.name,
+        job.is_italic,
     )
-    var_font = get_static_worker_font(input_path)
+    var_font = StaticFontCache.get(job.input_path)
     instance = instantiate_variable_font(
         var_font,
-        {"wght": coordinate},
+        {"wght": job.coordinate},
         static=True,
         downgrade_cff2="CFF2" in var_font,
     )
     try:
         finalize_static_font_instance(
             instance,
-            output_path,
-            name,
-            is_italic,
-            config,
-            font_config,
+            job.output_path,
+            job.name,
+            job.is_italic,
+            job.config,
+            job.font_config,
         )
     finally:
         instance.close()
-
-
-def instantiate_static_font_job(job: StaticInstanceJob) -> None:
-    """Top-level process-pool entrypoint for static font instantiation."""
-    instantiate_static_font_file(
-        job.input_path,
-        job.output_path,
-        job.coordinate,
-        job.name,
-        job.is_italic,
-        job.config,
-        job.font_config,
-    )

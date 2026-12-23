@@ -3,28 +3,22 @@ name = "maple-font"
 version = "8.0b4"
 description = "Add your description here"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = "==3.13.*"
 dependencies = [
-    "fontmake~=3.12",
     "fonttools[woff]~=4.63",
-    "glyphsLib~=6.13",
+    "gftools==0.10.11",
     "py7zr~=1.1",
-    "skia-pathops~=0.9",
-    "ttfautohint-py~=0.6",
 ]
 
 [dependency-groups]
 dev = [
-    "fontbakery[googlefonts]==1.1.0",
-    "freetype-py>=2.3.0",
-    "gftools==0.9.97",
-    "pyrefly~=1.1",
     "questionary~=2.1",
     "ruff~=0.15",
+    "ty>=1.5.0",
 ]
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py313"
 extend-exclude = ["FontPatcher"]
 
 [tool.ruff.lint]
@@ -52,6 +46,11 @@ extend-select = [
 ignore = [
     "E501",
     "RET504",
+    # New Ruff 0.17 defaults deferred to avoid changing exception types or file modes.
+    "BLE001",
+    "EXE001",
+    "TRY002",
+    "TRY004",
 ]
 unfixable = ["B028"]
 fixable = ["ALL"]
@@ -65,7 +64,7 @@ fixable = ["ALL"]
 # The wrapper owns the one raw FontTools import; the browser script is generated standalone.
 "scripts/font_ops/fonttools.py" = ["TID251"]
 "scripts/in_browser.py" = ["T20", "TID251"]
-"scripts/pipeline/orchestrator.py" = ["T20"]
+"scripts/pipeline/command.py" = ["T20"]
 "scripts/task/publish.py" = ["T20"]
 "scripts/task/release.py" = ["T20"]
 "scripts/feature/ast.py" = ["RUF001"]
@@ -73,7 +72,9 @@ fixable = ["ALL"]
 "scripts/feature/cv/cv99.py" = ["RUF001"]
 "scripts/feature/ss/ss13.py" = ["RUF001"]
 
-[tool.pyrefly]
-project-includes = ["scripts/**/*.py", "build.py", "task.py"]
-project-excludes = ["FontPatcher/**"]
-python-version = "3.10"
+[tool.ty.src]
+include = ["scripts/**/*.py", "build.py", "task.py"]
+exclude = ["FontPatcher/**"]
+
+[tool.ty.environment]
+python-version = "3.13"

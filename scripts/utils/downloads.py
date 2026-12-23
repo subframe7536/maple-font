@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
+import stat
 import tempfile
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 from zipfile import ZipFile
@@ -13,7 +15,11 @@ from zipfile import ZipFile
 import py7zr
 
 from scripts.utils.errors import ArchiveError, ArchiveMemberNotFoundError, DownloadError
+from scripts.utils.hashing import hash_file, hash_json
 from scripts.utils.logging import log_progress, logger
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 GITHUB_HOST = "github.com"
 GITHUB_RAW_HOST = "raw.githubusercontent.com"
@@ -48,6 +54,12 @@ def resolve_download_url(url: str, github_mirror: str = GITHUB_HOST) -> str:
     mirror = github_host(github_mirror)
     parsed = urlsplit(url)
     host = parsed.hostname
+    if (
+        mirror != GITHUB_HOST
+        and host in {GITHUB_HOST, GITHUB_RAW_HOST, "api.github.com"}
+        and "{url}" in mirror
+    ):
+        return mirror.replace("{url}", url)
     if host == GITHUB_RAW_HOST:
         path_parts = parsed.path.lstrip("/").split("/", 2)
         if len(path_parts) == 3:
@@ -146,6 +158,8 @@ def download_file(
             total_size = int(response.headers.get("Content-Length", 0))
         except (TypeError, ValueError):
             total_size = 0
+        if total_size < 0:
+            raise OSError(f"Invalid negative Content-Length: {total_size}")
         if total_size > MAX_DOWNLOAD_BYTES:
             raise OSError(
                 "Declared download size exceeds limit: "
@@ -158,7 +172,7 @@ def download_file(
             log_progress(progress_message)
             last_percentage = 0
         try:
-            while chunk := response.read(8192):
+            while chunk := response.read(65536):
                 downloaded_size += len(chunk)
                 if downloaded_size > MAX_DOWNLOAD_BYTES:
                     raise OSError(
@@ -194,6 +208,35 @@ def download_file(
     logger.info("Downloaded file: path=%s, bytes=%s", target_path, downloaded_size)
 
 
+def _origin_directory(target: Path, url: str, member: str | None) -> Path:
+    return target.parent / ".maple-downloads" / hash_json([target.name, url, member])
+
+
+def cached_download_path(
+    target: Path, url: str, member: str | None, expected_sha256: str | None
+) -> Path | None:
+    """Locate the immutable bytes for this download without fetching anything."""
+    origin = _origin_directory(target, url, member)
+    digest = expected_sha256
+    if digest is None:
+        try:
+            digest = (origin / "current").read_text(encoding="ascii").strip()
+        except (OSError, UnicodeError):
+            return None
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", digest):
+        return None
+    return origin / digest.lower() / target.name
+
+
+def _check_digest(name: str, path: Path, expected: str | None) -> str:
+    digest = hash_file(path)
+    if expected is not None and digest != expected.lower():
+        raise DownloadError(
+            f"Checksum mismatch for {name}: expected {expected}, got {digest}"
+        )
+    return digest
+
+
 def resolve_cached_download(
     name: str,
     target_path: str | Path,
@@ -201,78 +244,110 @@ def resolve_cached_download(
     github_mirror: str = GITHUB_HOST,
     *,
     path_in_archive: str | None = None,
+    expected_sha256: str | None = None,
+    validate: Callable[[Path], None] | None = None,
 ) -> Path:
-    """Return a cached file or atomically populate it from a file or 7z URL."""
+    """Return the manual input or a verified, content-addressed download."""
     target = Path(target_path)
-    if target.is_file():
-        return target
     if not url:
-        raise FileNotFoundError(f"{name} not found: {target}")
+        if not target.is_file():
+            raise FileNotFoundError(f"{name} not found: {target}")
+        if expected_sha256 is not None:
+            _check_digest(name, target, expected_sha256)
+        if validate:
+            validate(target)
+        return target
 
-    temporary_path = _temporary_download_path(target)
-    is_archive = False
-    try:
-        _download_to_temporary(name, url, temporary_path, github_mirror)
-        is_archive = py7zr.is_7zfile(temporary_path)
-        if is_archive:
-            _extract_7z_member(temporary_path, target, path_in_archive)
-        else:
-            _publish_plain_download(temporary_path, target, path_in_archive)
-    except (DownloadError, ArchiveError):
-        temporary_path.unlink(missing_ok=True)
-        raise
-    except Exception as error:
-        temporary_path.unlink(missing_ok=True)
-        if is_archive:
-            raise ArchiveError(
-                f"Failed to extract {name} to {target}: {error}"
-            ) from error
-        raise DownloadError(
-            f"Failed to finalize {name} at {target}: {error}"
-        ) from error
-    temporary_path.unlink(missing_ok=True)
-    return target
+    origin = _origin_directory(target, url, path_in_archive)
+    cached = cached_download_path(target, url, path_in_archive, expected_sha256)
+    if (
+        cached is not None
+        and cached.is_file()
+        and not cached.is_symlink()
+        and hash_file(cached) == cached.parent.name
+    ):
+        try:
+            if validate:
+                validate(cached)
+            return cached
+        except Exception:
+            # A release asset may have been replaced at the same URL.
+            logger.info(
+                "Cached download failed validation; refresh it: name=%s, url=%s",
+                name,
+                url,
+            )
 
-
-def _temporary_download_path(target: Path) -> Path:
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temporary_path = target.with_name(f".{target.name}.download")
-    temporary_path.unlink(missing_ok=True)
-    return temporary_path
-
-
-def _download_to_temporary(
-    name: str, url: str, temporary_path: Path, github_mirror: str
-) -> None:
-    try:
-        download_file(url, temporary_path, github_mirror)
-    except Exception as error:
-        raise DownloadError(f"Failed to download {name} from {url}: {error}") from error
+    origin.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=origin) as tmp:
+        staging = Path(tmp)
+        staged = staging / "payload"
+        # Never attribute a legacy file to a URL on structure alone. A matching
+        # pin is sufficient proof; hash the private copy, not a reopenable path.
+        adopted = False
+        if expected_sha256 is not None and target.is_file():
+            shutil.copyfile(target, staged)
+            adopted = hash_file(staged) == expected_sha256.lower()
+        if not adopted:
+            try:
+                download_file(url, staged, github_mirror)
+            except Exception as error:
+                raise DownloadError(
+                    f"Failed to download {name} from {url}: {error}"
+                ) from error
+            if py7zr.is_7zfile(staged):
+                staged = _extract_7z_member(
+                    staged, staging / "extracted", path_in_archive
+                )
+            elif path_in_archive is not None:
+                raise ArchiveError(
+                    "download.path_in_archive is only valid for a 7z archive"
+                )
+        digest = _check_digest(name, staged, expected_sha256)
+        if validate:
+            validate(staged)
+        blob = origin / digest / target.name
+        blob.parent.mkdir(exist_ok=True)
+        if not (blob.is_file() and not blob.is_symlink() and hash_file(blob) == digest):
+            try:
+                staged.replace(blob)
+            except PermissionError:
+                if not (
+                    blob.is_file()
+                    and not blob.is_symlink()
+                    and hash_file(blob) == digest
+                ):
+                    raise
+        # Publish the pointer only after its immutable payload exists. A
+        # concurrent refresh can change the pointer but not our returned bytes.
+        pointer = staging / "current"
+        pointer.write_text(digest, encoding="ascii")
+        pointer.replace(origin / "current")
+        return blob
 
 
 def _extract_7z_member(
-    archive_path: Path, target: Path, path_in_archive: str | None
-) -> None:
+    archive_path: Path, directory: Path, path_in_archive: str | None
+) -> Path:
     if path_in_archive is None:
         raise ArchiveError("download.path_in_archive is required for a 7z archive")
     member_path = validate_archive_path(path_in_archive)
-    with tempfile.TemporaryDirectory(
-        prefix=f".{target.name}.extract-", dir=target.parent
-    ) as extract_tmp:
-        extract_dir = Path(extract_tmp)
+    try:
         with py7zr.SevenZipFile(archive_path, mode="r") as archive:
             _select_7z_member(archive.list(), member_path)
-            archive.extract(path=extract_dir, targets=[member_path])
-        extracted_path = extract_dir.joinpath(*member_path.split("/"))
-        if not extracted_path.is_file():
-            raise ArchiveError(
-                f"extracted archive member is not a file: {member_path!r}"
-            )
-        if extracted_path.stat().st_size > MAX_EXTRACTED_BYTES:
-            raise ArchiveError(
-                f"Selected 7z member exceeds extracted size limit: {member_path!r}"
-            )
-        extracted_path.replace(target)
+            archive.extract(path=directory, targets=[member_path])
+    except ArchiveError:
+        raise
+    except Exception as error:
+        raise ArchiveError(f"Failed to extract {member_path}: {error}") from error
+    extracted = directory.joinpath(*member_path.split("/"))
+    if (
+        extracted.is_symlink()
+        or not extracted.is_file()
+        or extracted.stat().st_size > MAX_EXTRACTED_BYTES
+    ):
+        raise ArchiveError(f"Invalid extracted archive member: {member_path!r}")
+    return extracted
 
 
 def _select_7z_member(members: list[Any], member_path: str) -> Any:
@@ -303,14 +378,6 @@ def _select_7z_member(members: list[Any], member_path: str) -> Any:
     return member
 
 
-def _publish_plain_download(
-    temporary_path: Path, target: Path, path_in_archive: str | None
-) -> None:
-    if path_in_archive is not None:
-        raise ArchiveError("download.path_in_archive is only valid for a 7z archive")
-    temporary_path.replace(target)
-
-
 def validate_archive_path(value: str) -> str:
     """Validate a slash-separated file path relative to an archive root."""
     if not value or value != value.strip():
@@ -338,6 +405,53 @@ def _validate_zip_resources(zip_file: ZipFile) -> None:
             f"{_format_size(MAX_EXTRACTED_BYTES)}"
         )
 
+    for member in members:
+        if stat.S_ISLNK(member.external_attr >> 16):
+            raise ValueError(f"archive member cannot be a symlink: {member.filename}")
+        if "\\" in member.filename or ":" in member.filename:
+            raise ValueError(
+                f"archive member uses invalid path syntax: {member.filename}"
+            )
+        member_path = PurePosixPath(member.filename)
+        if (
+            not member_path.parts
+            or member_path.is_absolute()
+            or any(part in {".", ".."} for part in member_path.parts)
+        ):
+            raise ValueError(
+                f"archive member escapes extraction root: {member.filename}"
+            )
+
+
+def _extract_zip_safely(archive: ZipFile, destination: Path) -> None:
+    total_bytes = 0
+    chunk_size = 65536
+    dest_root = destination.resolve()
+    for member in archive.infolist():
+        target_path = (destination / member.filename).resolve()
+        if target_path != dest_root and dest_root not in target_path.parents:
+            raise ValueError(
+                f"archive member escapes extraction root: {member.filename}"
+            )
+        if member.is_dir():
+            target_path.mkdir(parents=True, exist_ok=True)
+            continue
+        if dest_root not in target_path.parents:
+            raise ValueError(
+                f"archive member escapes extraction root: {member.filename}"
+            )
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        with archive.open(member, "r") as src, target_path.open("wb") as dst:
+            while chunk := src.read(chunk_size):
+                total_bytes += len(chunk)
+                if total_bytes > MAX_EXTRACTED_BYTES:
+                    raise ValueError(
+                        "ZIP archive exceeds extracted size limit: "
+                        f"{_format_size(total_bytes)} > "
+                        f"{_format_size(MAX_EXTRACTED_BYTES)}"
+                    )
+                dst.write(chunk)
+
 
 def download_zip_and_extract(
     name: str,
@@ -346,68 +460,66 @@ def download_zip_and_extract(
     output_dir: str | Path,
     remove_zip: bool = False,
     github_mirror: str = GITHUB_HOST,
+    *,
+    preserve_archive: bool = False,
+    expected_sha256: str | None = None,
+    validate_output: Callable[[Path, Path], None] | None = None,
 ) -> bool:
-    archive_path = Path(zip_path)
-    if archive_path.exists():
-        try:
-            with ZipFile(archive_path, "r") as zip_file:
-                if zip_file.testzip() is not None:
-                    raise ValueError("archive contains a corrupt member")
-                _validate_zip_resources(zip_file)
-        except Exception:
-            logger.warning("Remove invalid cached archive: path=%s", archive_path)
-            archive_path.unlink(missing_ok=True)
-
-    if not archive_path.exists():
-        if url is None:
-            return False
-        logger.info("Download archive: name=%s, url=%s", name, url)
-        archive_path.parent.mkdir(parents=True, exist_ok=True)
-        temporary_archive = archive_path.with_name(f".{archive_path.name}.download")
-        temporary_archive.unlink(missing_ok=True)
-        try:
-            download_file(url, temporary_archive, github_mirror)
-            with ZipFile(temporary_archive, "r") as zip_file:
-                if zip_file.testzip() is not None:
-                    raise ValueError("downloaded archive contains a corrupt member")
-                _validate_zip_resources(zip_file)
-            temporary_archive.replace(archive_path)
-        except Exception as error:
-            temporary_archive.unlink(missing_ok=True)
-            logger.error(
-                "Failed to download archive: name=%s, url=%s, error=%s",
-                name,
-                url,
-                error,
-            )
-            return False
-
+    target = Path(zip_path)
     output_path = Path(output_dir)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     try:
         with tempfile.TemporaryDirectory(
-            prefix=f".{output_path.name}.extract-",
-            dir=output_path.parent,
+            prefix=f".{output_path.name}.extract-", dir=output_path.parent
         ) as temporary_dir:
-            temporary_output = Path(temporary_dir)
-            with ZipFile(archive_path, "r") as zip_file:
-                _validate_zip_resources(zip_file)
-                for member in zip_file.infolist():
-                    member_path = PurePosixPath(member.filename)
-                    if member_path.is_absolute() or ".." in member_path.parts:
-                        raise ValueError(
-                            f"archive member escapes extraction root: {member.filename}"
-                        )
-                zip_file.extractall(temporary_output)
-            if output_path.exists():
-                shutil.rmtree(output_path)
-            temporary_output.replace(output_path)
+            temporary_output = Path(temporary_dir) / "files"
+
+            def extract(path: Path) -> None:
+                # A retry must not inherit files from a rejected cached archive.
+                shutil.rmtree(temporary_output, ignore_errors=True)
+                temporary_output.mkdir()
+                with ZipFile(path) as archive:
+                    _validate_zip_resources(archive)
+                    _extract_zip_safely(archive, temporary_output)
+                if validate_output is not None:
+                    validate_output(temporary_output, path)
+
+            # Extraction verifies member CRCs before a new cache entry is published.
+            try:
+                archive_path = resolve_cached_download(
+                    name,
+                    target,
+                    url,
+                    github_mirror,
+                    expected_sha256=expected_sha256,
+                    validate=extract,
+                )
+            except Exception:
+                if url is None and not preserve_archive:
+                    target.unlink(missing_ok=True)
+                raise
+            if output_path.exists() or output_path.is_symlink():
+                backup_dir = Path(temporary_dir) / "backup"
+                output_path.replace(backup_dir)
+                try:
+                    temporary_output.replace(output_path)
+                except BaseException:
+                    backup_dir.replace(output_path)
+                    raise
+            else:
+                temporary_output.replace(output_path)
+            output_path.chmod(0o755)
+            if url is not None and not remove_zip:
+                # The ZIP may also be a requested output. Extract from the
+                # resolved object above, never from this mutable export path.
+                with tempfile.TemporaryDirectory(dir=target.parent) as export_tmp:
+                    copy = Path(export_tmp) / "archive"
+                    shutil.copyfile(archive_path, copy)
+                    copy.replace(target)
         if remove_zip:
-            archive_path.unlink()
+            target.unlink(missing_ok=True)
         return True
     except Exception as error:
-        shutil.rmtree(output_path, ignore_errors=True)
-        archive_path.unlink(missing_ok=True)
         logger.error("Failed to extract archive: name=%s, error=%s", name, error)
         return False
 
@@ -420,29 +532,38 @@ def check_font_patcher(
     target_path = Path(target_dir)
     patcher_path = target_path / "font-patcher"
     if target_path.exists():
-        if f"# Nerd Fonts Version: {version}" in patcher_path.read_text(
-            encoding="utf-8"
+        if patcher_path.is_file() and f"# Nerd Fonts Version: {version}" in (
+            patcher_path.read_text(encoding="utf-8")
         ):
             return True
         logger.info("Remove mismatched FontPatcher version: path=%s", target_path)
         shutil.rmtree(target_path, ignore_errors=True)
 
-    zip_path = Path("FontPatcher.zip")
+    zip_path = target_path.parent / f"FontPatcher-{version}.zip"
     url = (
         "https://github.com/ryanoasis/nerd-fonts/releases/"
-        f"download/v{version}/{zip_path.name}"
+        f"download/v{version}/FontPatcher.zip"
     )
+
+    def validate_patcher(extracted_dir: Path, _archive_path: Path) -> None:
+        candidate = extracted_dir / "font-patcher"
+        if not candidate.is_file() or f"# Nerd Fonts Version: {version}" not in (
+            candidate.read_text(encoding="utf-8")
+        ):
+            raise ValueError(
+                f"FontPatcher version mismatch: expected {version} from {url}"
+            )
+
     if not download_zip_and_extract(
         name="Nerd Font Patcher",
         url=url,
         zip_path=zip_path,
         output_dir=target_path,
         github_mirror=github_mirror,
+        validate_output=validate_patcher,
     ):
         return False
 
-    if f"# Nerd Fonts Version: {version}" in patcher_path.read_text(encoding="utf-8"):
-        return True
-
-    logger.error("FontPatcher version mismatch: version=%s, url=%s", version, url)
-    return False
+    return patcher_path.is_file() and f"# Nerd Fonts Version: {version}" in (
+        patcher_path.read_text(encoding="utf-8")
+    )

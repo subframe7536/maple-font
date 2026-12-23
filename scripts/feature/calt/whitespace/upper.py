@@ -1,4 +1,6 @@
-from scripts.feature import ast
+from scripts.feature.ast.builders import subst
+from scripts.feature.ast.glyphs import cls, gly
+from scripts.feature.ast.nodes import Lookup
 from scripts.feature.base.clazz import cls_digit, cls_uppercase
 
 
@@ -6,24 +8,24 @@ def get_lookup():
     dbls = "germandbls"
     dbls_calt = f"{dbls}.calt"
     return [
-        ast.Lookup(
+        Lookup(
             "uppercase_colon",
             None,
             [
-                ast.subst(
-                    ast.cls(cls_digit, cls_uppercase),
+                subst(
+                    cls(cls_digit, cls_uppercase),
                     ":",
-                    ast.cls(cls_digit, cls_uppercase),
-                    ast.gly(":", ".case"),
+                    cls(cls_digit, cls_uppercase),
+                    gly(":", ".case"),
                 )
             ],
         ),
-        ast.Lookup(
+        Lookup(
             "uppercase_sharp_s",
             None,
             [
-                ast.subst([cls_uppercase, cls_uppercase], dbls, None, dbls_calt),
-                ast.subst(None, dbls, cls_uppercase, dbls_calt),
+                subst([cls_uppercase, cls_uppercase], dbls, None, dbls_calt),
+                subst(None, dbls, cls_uppercase, dbls_calt),
             ],
         ),
     ]

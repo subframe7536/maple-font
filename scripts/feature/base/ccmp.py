@@ -1,7 +1,9 @@
-import scripts.feature.ast as ast
+from scripts.feature.ast.builders import __subst, cls_states, script, subst
+from scripts.feature.ast.glyphs import cls
+from scripts.feature.ast.nodes import Clazz, Feature, Line, Lookup
 from scripts.feature.base.clazz import cls_uppercase
 
-comb_top_acc = ast.Clazz(
+comb_top_acc = Clazz(
     "CombiningTopAccents",
     [
         "acutecomb",
@@ -22,7 +24,7 @@ comb_top_acc = ast.Clazz(
     ],
 )
 
-comb_non_top_acc = ast.Clazz(
+comb_non_top_acc = Clazz(
     "CombiningNonTopAccents",
     [
         "cedillacomb",
@@ -78,26 +80,26 @@ marks = [
     "circumflexcomb_tildecomb",
 ]
 
-marks_comb = ast.Clazz("Markscomb", marks)
-marks_comb_case = ast.Clazz("MarkscombCase", [f"{m}.case" for m in marks])
+marks_comb = Clazz("Markscomb", marks)
+marks_comb_case = Clazz("MarkscombCase", [f"{m}.case" for m in marks])
 
 
-def comb(c1: str, c2: str) -> list[ast.Line]:
+def comb(c1: str, c2: str) -> list[Line]:
     return [
-        ast.__subst(f"{c1}comb {c2}comb", f"{c1}comb_{c2}comb"),
-        ast.__subst(f"{c1}comb.case {c2}comb.case", f"{c1}comb_{c2}comb.case"),
+        __subst(f"{c1}comb {c2}comb", f"{c1}comb_{c2}comb"),
+        __subst(f"{c1}comb.case {c2}comb.case", f"{c1}comb_{c2}comb.case"),
     ]
 
 
-def comb_jp(c1: str, c2: str) -> ast.Line:
-    return ast.__subst(f"uni{c1} uni{c2}", f"uni{c1}{c2}")
+def comb_jp(c1: str, c2: str) -> Line:
+    return __subst(f"uni{c1} uni{c2}", f"uni{c1}{c2}")
 
 
-ccmp_latn = ast.Lookup(
+ccmp_latn = Lookup(
     "ccmp_latn",
     None,
     [
-        ast.Line("lookupflag 0;"),
+        Line("lookupflag 0;"),
         comb("breve", "acute"),
         comb("breve", "grave"),
         comb("breve", "hookabove"),
@@ -108,8 +110,8 @@ ccmp_latn = ast.Lookup(
         comb("circumflex", "tilde"),
     ],
 )
-start_other = ast.cls("i", "i-cy", "iogonek", "idotbelow", "j", "je-cy")
-end_other = ast.cls(
+start_other = cls("i", "i-cy", "iogonek", "idotbelow", "j", "je-cy")
+end_other = cls(
     "idotless",
     "idotless",
     "iogonekdotless",
@@ -119,30 +121,30 @@ end_other = ast.cls(
 )
 
 ccmp_other_name = "ccmp_other"
-ccmp_other = ast.Lookup(
+ccmp_other = Lookup(
     ccmp_other_name,
     None,
     [
-        ast.subst(
+        subst(
             None,
             start_other,
             comb_top_acc,
             end_other,
         ),
-        ast.subst(
+        subst(
             None,
             start_other,
             [comb_non_top_acc, comb_top_acc],
             end_other,
         ),
-        ast.subst(marks_comb, marks_comb, None, marks_comb_case),
-        ast.subst(cls_uppercase, marks_comb, None, marks_comb_case),
-        ast.subst(None, marks_comb, marks_comb_case, marks_comb_case),
-        ast.subst(marks_comb_case, marks_comb, None, marks_comb_case),
+        subst(marks_comb, marks_comb, None, marks_comb_case),
+        subst(cls_uppercase, marks_comb, None, marks_comb_case),
+        subst(None, marks_comb, marks_comb_case, marks_comb_case),
+        subst(marks_comb_case, marks_comb, None, marks_comb_case),
     ],
 )
 
-ccmp_jp = ast.Lookup(
+ccmp_jp = Lookup(
     "ccmp_jp",
     None,
     [
@@ -172,23 +174,24 @@ ccmp_jp = ast.Lookup(
     ],
 )
 
-__ccmp = [
-    ast.cls_states(
-        comb_top_acc,
-        comb_non_top_acc,
-        marks_comb,
-        marks_comb_case,
-    ),
-    ccmp_other,
-    ccmp_latn,
-    ast.script("latn"),
-    ccmp_other.use(),
-    ast.script("cyrl"),
-    ccmp_other.use(),
-]
-
 
 def get_ccmp_feature(cn: bool, cn_only: bool = False):
-    content = (ccmp_jp if cn_only else [__ccmp, ccmp_jp]) if cn else __ccmp
+    if cn and cn_only:
+        return Feature("ccmp", ccmp_jp, "7.0")
 
-    return ast.Feature("ccmp", content, "7.0")
+    return Feature(
+        "ccmp",
+        [
+            cls_states(comb_top_acc, comb_non_top_acc, marks_comb, marks_comb_case),
+            ccmp_other,
+            ccmp_latn,
+            # Register kana composition with the default language systems before
+            # any script statement restricts the following lookups.
+            ccmp_jp if cn else None,
+            script("latn"),
+            ccmp_other.use(),
+            script("cyrl"),
+            ccmp_other.use(),
+        ],
+        "7.0",
+    )

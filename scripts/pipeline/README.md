@@ -1,90 +1,96 @@
 # Maple Build Pipeline
 
-[`orchestrator.py`](orchestrator.py) coordinates stage selection, cache transitions, cleanup, and archiving. [`fontmake.py`](fontmake.py) owns source preparation, Fontmake compilation, and base Variable/TTF/OTF post-processing. [`base_fonts.py`](base_fonts.py) produces AutoHint TTFs and WOFF2 files from the already-published static TTF outputs.
+[`main.py`](main.py) `main()` is the whole build, written as the steps a person would list:
 
-Read this document with [`scripts/README.md`](../README.md), which defines package ownership and output layout. Follow [`scripts/maintenance.md`](../maintenance.md) for source, generated-file, CJK, and release procedures.
+```python
+def run_build(cfg):
+    started = announce_build(cfg)
+    if not cfg.cache:
+        clear_build_outputs()
 
-## Entry points and state
+    cache = BuildCache(cfg)
+    outputs = OutputPlanner(cfg, cache)
+    wanted = outputs.wanted()  # what the config asks for
+    stale = outputs.stale()  # what is missing or out of date, plus what it needs
+    layout = outputs.layout(stale)  # where each of them lives in this run
 
-`main(args, version)` parses CLI arguments, resolves `ResolvedConfig`, creates a `BuildRuntimeContext`, and handles `--dry` before constructing a `BuildPlan`. For a normal build it constructs `MapleBuildPipeline` and calls `build()`.
+    invalidate_overwritten_outputs(cache, stale, wanted)
+    try:
+        compile_and_postprocess(cfg, stale, layout)
+    finally:
+        clear_temporary_build_files()
 
-| State                 | Owner               | Purpose                                                                                                                         |
-| --------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `ResolvedConfig`      | `config/`           | Normalized user intent: formats, styles, feature options, Nerd Font options, CJK selections, cache policy, and output settings. |
-| `BuildRuntimeContext` | `config/runtime.py` | Filesystem paths, resolved vertical metrics, and mutable upstream-output flags.                                                 |
-| `CJKBaseResolver`     | `cjk/resolver.py`      | Resolves and validates local/remote static or variable CJK bases before source rebuild fallback.                           |
-| `BuildPlan`           | `orchestrator.py`   | Derived stage policy: target styles, base formats, WOFF2, Nerd Font, CJK mode, cleanup, and archive selection.                  |
-| Cache record          | `pipeline/cache.py` | Per-stage identities, exact output snapshots, and file digests persisted in `fonts/build-cache.json`.                           |
+    prune_unowned_output_files(wanted, layout)
+    save_build_state(cfg, cache, outputs, wanted)
 
-`BuildPlan` is derived once for a normal build. Dry-run resolves and prints the config/runtime view, then returns without creating one. Local dry-run stdout has two labeled JSON objects, while CI stdout is only the resolved config JSON; warnings are logged to stderr.
-
-## Normal call order
-
-```mermaid
-flowchart TD
-    ENTRY["build.py"] --> MAIN["parse and resolve"]
-    MAIN --> DRY{"--dry?"}
-    DRY -->|yes| PRINT["print config/runtime and exit"]
-    DRY -->|no| PLAN["construct BuildPlan"]
-    PLAN --> ROOT["prepare output root"]
-    ROOT --> CONFIG["write build-config.json"]
-    CONFIG --> SOURCES["prepare Designspace/UFO sources"]
-    SOURCES --> COMPILE["compile Fontmake branches"]
-    COMPILE --> BASE["post-process Variable/TTF/OTF"]
-    BASE --> DERIVED["AutoHint and WOFF2"]
-    DERIVED --> NF["Nerd Font stage"]
-    NF --> CJK["CJK profile stages"]
-    CJK --> CLEAN["remove TTF outputs when not requested"]
-    CLEAN --> RECORD["write config and cache after success"]
-    RECORD --> ARCHIVE{"--archive?"}
-    ARCHIVE -->|yes| ZIP["archive existing non-JSON output directories"]
-    ARCHIVE -->|no| DONE["finish"]
-    ZIP --> DONE
+    if cfg.archive:
+        archive_outputs(cfg, wanted, layout)
+    if cfg.qa:
+        run_googlefonts_qa(cfg)
+    announce_finish(cfg, started)
 ```
 
-The normal pipeline creates one shared executor for preparation, compilation, post-processing, and derived stages. Temporary Fontmake work under `fonts/temp/` is removed after base work, including the failure path.
+`main()` calls `run_command(run_build, ...)` from [`command.py`](command.py): it parses arguments, applies `--debug` to logging, resolves the config, prints it for `--dry`, and turns a missing build dependency into exit status 1.
 
-## BuildPlan decisions
+Read this together with [`scripts/README.md`](../README.md) for package ownership and [`scripts/maintenance.md`](../maintenance.md) for source, generated-file, CJK and release procedures.
 
-| Decision      | Rule                                                                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Target styles | `least_styles` selects Regular, Bold, Italic, and BoldItalic; `debug` selects Regular and Italic; otherwise all styles are eligible.                   |
-| Base formats  | Variable is always required. TTF is required for requested TTF/WOFF2 or hinted consumers. OTF is added only when requested and the build is not debug. |
-| WOFF2         | Built only when requested and not in debug mode, from static TTF output in `fonts/TTF/` into `fonts/Woff2/`.                                           |
-| Nerd Font     | Built when `nerd_font.enable` is true; debug resolution disables it.                                                                                   |
-| CJK mode      | `None` when no locale is selected; otherwise the configured `static` or `variable` mode.                                                               |
-| CJK profiles  | NF is selected when the NF stage is available and `with_nerd_font` is true; plain is added when NF is unavailable or `cjk-both` is enabled.            |
-| Cleanup       | If TTF is not requested, remove `fonts/TTF/` and `fonts/TTF-AutoHint/` only after every consumer completes.                                            |
-| Archive       | Controlled only by the resolved archive flag; it processes every existing non-JSON output directory at archive time and is never a cache stage.        |
+## One class per output type
 
-## Stage contracts
+An output type is a subclass of `Output` ([`output.py`](output.py)). It says where it lives, what it is made from, which files it owns, what rebuilds it and how to build it, so `main.py` never special-cases a type, apart from the gftools compile step for `compiled` outputs.
 
-### Base stages in `fontmake.py`
+| Method                  | Question                                   | Example (`Woff2`)                          |
+| ----------------------- | ------------------------------------------ | ------------------------------------------ |
+| `name`                  | What is it called?                         | `"woff2"`                                  |
+| `dirname()`             | Which directory under `fonts/`?            | `"Woff2"`                                  |
+| `deps()`                | What is it made from?                      | `("ttf",)`                                 |
+| `files(directory)`      | Which files does it own?                   | `MapleMono-<Style>.woff2` for each style   |
+| `key()`, `inputs()`     | What rebuilds it?                          | styles changed / sources or code are newer |
+| `postprocess(layout, executor)` | How is it built?                         | convert the TTFs                           |
 
-`prepare_fontmake_sources` loads the committed regular and italic Designspace/UFO sources, applies build metrics and feature configuration, freezes single substitutions across every master, and materializes the result in a disposable workspace.
+Outputs of the same `group` are built by one call to `postprocess_all`; only the CJK outputs use it, to share one CJK base per locale.
 
-`compile_fontmake_formats` submits Variable, TTF, and OTF Fontmake branches from those shared prepared sources. The module then post-processes metadata, names, aliases, and width verification before files are published under `fonts/Variable/`, `fonts/TTF/`, and `fonts/OTF/`. Worker functions stay at module scope so process executors can pickle them.
+[`format/`](format/) groups outputs by the inputs and processing they share.
 
-### Derived stages in `base_fonts.py`
+| Output                                   | Class and module                                                       | Made from                                         |
+| ---------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------- |
+| `variable`                               | `Variable` in [`format/variable.py`](format/variable.py)               | committed sources                                 |
+| `ttf`                                    | `Ttf` in [`format/ttf.py`](format/ttf.py)                              | committed sources                                 |
+| `otf`                                    | `Otf` in [`format/otf.py`](format/otf.py)                              | committed sources                                 |
+| `ttf-autohint`                           | `TtfAutohint` in [`format/ttf_autohint.py`](format/ttf_autohint.py)    | `ttf`                                             |
+| `woff2`                                  | `Woff2` in [`format/woff2.py`](format/woff2.py)                        | `ttf`                                             |
+| `nf`                                     | `NerdFont` in [`format/nerd_font/static.py`](format/nerd_font/static.py) | `ttf-autohint` or `ttf` (hinting on or off)      |
+| `nf-variable`                            | `NerdFontVariable` in [`format/nerd_font/variable.py`](format/nerd_font/variable.py) | `variable` (and the static base with FontPatcher) |
+| `<locale>-static`, `nf-<locale>-static`  | `CJKStatic` in [`format/cjk/static.py`](format/cjk/static.py)          | the Nerd Font or plain static Maple, plus a CJK base |
+| `<locale>-variable`, `nf-<locale>-variable` | `CJKVariable` in [`format/cjk/variable.py`](format/cjk/variable.py) | variable Maple (plain or Nerd Font), plus a CJK base |
 
-AutoHint consumes published static TTFs and writes `fonts/TTF-AutoHint/`. Its `build_mono_autohint()` defaults keep Windows compatibility enabled and set `fallback_scaling: true` so unclassified fallback glyphs (such as Powerline separators) do not reference unallocated blue-zone control values; explicit `ttfautohint_param` options still take precedence. Final static CJK auto-hinting (`--cjk-hinted`, via `autohint_static_font_job()`) keeps its own separate defaults (`no_info: true` plus `ttfautohint_param`). WOFF2 conversion consumes `fonts/TTF/` and writes `fonts/Woff2/`. Each has an independent stage identity and can be reused without recompiling unrelated base formats.
+## Build stages
 
-### CJK stages
+- [`command.py`](command.py) handles the CLI and reports build settings and results. [`main.py`](main.py) owns the build sequence and temporary directories.
+- [`compiler/`](compiler/__init__.py) restores cached formats/styles, prepares the two Designspaces in [`compiler/sources.py`](compiler/sources.py), and uses [`compiler/gftools.py`](compiler/gftools.py) to stage them, run gftools and collect the raw files. Formats with the same required style set can share a gftools run; a partial TTF style update compiles only its missing styles. gftools owns compiler parallelism; Maple's worker pool only controls its own tasks. It preserves the builder's named instances and adjusts `fvar` weights only when they differ from Designspace user coordinates.
+- `task.py designspace` sets style links, italic angles and caret slopes in the sources. [`format/compiled_base.py`](format/compiled_base.py) with [`format/variable.py`](format/variable.py), [`format/ttf.py`](format/ttf.py) and [`format/otf.py`](format/otf.py) applies the configured family and instance names, weight classes, version, language metadata and CFF fixes. `--googlefonts` uses the committed gftools recipe and sources unchanged, then adds only fixed language metadata. It ignores both the build cache and compiler cache. [`format/ttf_autohint.py`](format/ttf_autohint.py) and [`format/woff2.py`](format/woff2.py) consume unhinted TTFs.
+- [`finish.py`](finish.py) runs optional archiving and Fontspector checks.
+- [`format/nerd_font/source.py`](format/nerd_font/source.py) gets the Nerd Font glyphs from a prebuilt base or FontPatcher.
+- `CJKStatic` and `CJKVariable` are `CJKOutput`s ([`format/cjk/output.py`](format/cjk/output.py)). `CJKOutput.postprocess_all` merges the outputs of one locale together so they share one CJK base. [`format/cjk/postprocess.py`](format/cjk/postprocess.py) and [`format/cjk/feature_filter.py`](format/cjk/feature_filter.py) support the merge.
+- [`selection.py`](selection.py) (`OutputPlanner`) holds one object per output type, answers `wanted()`, `stale()` and `layout()`, and computes keys.
 
-`_cjk_stage_targets` records separate locale/profile stages such as `cn-static`, `nf-cn-static`, `cn-variable`, and `nf-cn-variable`. Static output goes to `fonts/<LOCALE>/` or a variant directory such as `fonts/NF-<LOCALE>/`, `fonts/NFMono-<LOCALE>/`, or `fonts/NFPropo-<LOCALE>/`; variable output uses the matching `Variable-*` directory. A CJK cache miss removes only the selected stage record before rebuilding, so other locale and profile records and files remain available. Release jobs publish the default NF profile only; Mono and Propo CJK/VF outputs are supported for custom builds but are not release targets.
+## Up to date
 
-## Cache lifecycle and failure state
+[`cache.py`](cache.py) works like `make`. An output is up to date when its resolved configuration key matches and its files are fresh against the inputs and code. For ordinary outputs, that check is grouped by output; TTF uses one record per style:
 
-Caching is opt-in. With `--cache`, `prepare_output_root` reads `fonts/build-cache.json` and leaves existing output files and unrelated directories in place. It validates each stage using the recorded identity, exact relative output list, file existence, and content digest. A miss does not clear the stage directory; CJK misses only remove their own cache record.
+1. Each required file has a matching key recorded in `fonts/build-cache.json`. TTF keys combine the resolved base-font configuration with one style; changing the requested style set does not invalidate shared styles.
+2. Every required file exists and has content.
+3. Every file is newer than its inputs: `inputs()`, the outputs it is made from that already exist in `fonts/`, and the code under `scripts/`.
 
-Each requested stage is validated only after its task log section starts, then reports its `Cache hit` or `Cache miss` result. If the cache record is unavailable, every requested stage reports `missing-cache-record` in the active section instead of relying on one global miss.
+Only modification times are compared; file contents are never hashed. This assumes one person rebuilding on one machine. After copying fonts in from elsewhere with different timestamps, use `--no-cache`.
 
-Without `--cache`, the generated output root and WOFF2 directory are cleared before the build. If TTF was not requested, TTF and AutoHint directories are removed at the post-build cleanup point, after WOFF2/NF/CJK consumers have used them.
+- Outputs that nobody asked for but others need (for example `ttf` under `--format woff2`) are built under `fonts/.cache/temp/internal/` and deleted afterwards, unless a valid copy already sits in `fonts/`.
+- `CompileCache` keeps raw gftools output in `fonts/.cache/gftools/<key>/`, so changing only post-processing configuration/code does not recompile. TTF raw keys are per style; other formats keep their existing grouped keys. `_COMPILE_CODE` in `cache.py` tracks the compile-time modules, including `compiler/`. Ordinary builds apply the family name and line height after compilation, so changing them reuses raw fonts while regenerating the affected final outputs. The Google Fonts delivery still uses its fixed recipe.
+- `--no-cache` deletes `fonts/` first and disables reuse of both finished outputs and raw compiler products.
 
-`build-config.json` is written before the executor starts and is rewritten by successful finalization. `build-cache.json` is written only by successful `write_build_record()`. If compilation or a later stage fails, the new config can remain while the cache is old, partially invalidated, or absent; no failed build is presented as a completed cache.
+## Layout of one run
 
-Stage identities contain the related resolved configuration, target styles, Designspace dimension dictionaries, generated feature-file fingerprint, and upstream stage identities. They intentionally exclude generator source code, dependency versions, UFO outline contents, and CJK base contents. Changing any of those excluded inputs requires a build without `--cache`.
+`layout` maps each output name to the directory it uses in this run: `fonts/<Dir>` for requested or reusable outputs, `fonts/.cache/temp/internal/<Dir>` for private ones. Builders read their inputs from `layout[dep]` and write to `layout[self.name]`, so they never need to know which case applies.
 
-## Executor and exception boundaries
+## Failure behavior
 
-Worker functions and job dataclasses stay at module scope so process spawning can pickle them. Pool size one uses `SynchronousExecutor`; larger pools use the process executor with thread fallback. Temporary workspaces are cleaned in `finally` blocks, while domain exceptions propagate so callers and tests can identify the failing stage. Only `BuildDependencyError` is converted by `main()` to a logged exit status.
+`fonts/.cache/temp/` is removed in a `finally` block. Cache records for files about to be overwritten are invalidated before building; a failed build therefore preserves unaffected per-style records and retries missing or overwritten styles on the next run.
