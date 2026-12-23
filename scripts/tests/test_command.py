@@ -2,7 +2,11 @@ import contextlib
 import io
 import json
 import os
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from scripts.pipeline.command import run_command
@@ -47,6 +51,46 @@ class CommandTest(unittest.TestCase):
             run_command(record_log_level, ["--debug", "--format", "ttf"])
             self.assertNotIn(ENVIRONMENT_VARIABLE, os.environ)
         self.assertEqual(log_levels, ["DEBUG"])
+
+    def test_custom_workflow_shlex_parsing_and_error_propagation(self) -> None:
+        workflow = Path(".github/workflows/custom.yml").read_text(encoding="utf-8")
+        lines = [line.strip() for line in workflow.splitlines()]
+        start = next(i for i, line in enumerate(lines) if "extra_args_file=" in line)
+        snippet = "\n".join(lines[start : start + 3])
+
+        def run_snippet(extra_build_args: str) -> subprocess.CompletedProcess[str]:
+            with tempfile.TemporaryDirectory() as tmp:
+                env = {
+                    **os.environ,
+                    "RUNNER_TEMP": tmp,
+                    "EXTRA_BUILD_ARGS": extra_build_args,
+                }
+                script = (
+                    f"{snippet}\n"
+                    f'"{sys.executable}" -c '
+                    "'import json, sys; print(json.dumps(sys.argv[1:]))' "
+                    '"${extra_args[@]}"\n'
+                )
+                return subprocess.run(
+                    ["bash", "-euo", "pipefail", "-c", script],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+
+        empty = run_snippet("")
+        self.assertEqual(empty.returncode, 0, empty.stderr)
+        self.assertEqual(json.loads(empty.stdout), [])
+
+        quoted = run_snippet('--feat "cv01,ss02" --width "narrow"')
+        self.assertEqual(quoted.returncode, 0, quoted.stderr)
+        self.assertEqual(
+            json.loads(quoted.stdout), ["--feat", "cv01,ss02", "--width", "narrow"]
+        )
+
+        broken = run_snippet('--feat "unclosed')
+        self.assertNotEqual(broken.returncode, 0)
 
 
 if __name__ == "__main__":

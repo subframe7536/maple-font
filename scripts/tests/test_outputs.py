@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 from scripts.pipeline.cache import Cache
@@ -63,6 +64,25 @@ class WantedOutputsTest(unittest.TestCase):
         outputs._cjk[0].locale = "archive"
         with self.assertRaisesRegex(ValueError, "reserved output directory"):
             outputs._validate_output_directories()
+
+    def test_custom_cjk_locale_cannot_conflict_with_implicit_woff2_ttf_base(
+        self,
+    ) -> None:
+        for locale in ("TTF", "ttf"):
+            with self.subTest(locale=locale):
+                base_cfg = resolve("--cjk", "jp", "--format", "woff2", "--no-nf")
+                entry = base_cfg.get_selected_cjk_entries()[0]
+                custom_entry = replace(
+                    entry,
+                    entry_id=f"custom:{locale.lower()}",
+                    locale_name=locale,
+                    build_config=replace(entry.build_config, locale_name=locale),
+                )
+                cfg = replace(
+                    base_cfg, cjk=replace(base_cfg.cjk, entries=[custom_entry])
+                )
+                with self.assertRaisesRegex(ValueError, "share output directory"):
+                    Outputs(cfg, Cache(resolve("--no-cache")))
 
 
 class DependencyTest(unittest.TestCase):

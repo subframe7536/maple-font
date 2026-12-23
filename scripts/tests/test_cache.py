@@ -286,6 +286,108 @@ class CacheTest(unittest.TestCase):
             ["jp-static"],
         )
 
+    def _seed_normal_build(self) -> tuple[Path, Path, Path, Path, Path]:
+        cfg = resolve("--format", "variable,ttf,otf")
+        cache = Cache(cfg)
+        outputs = Outputs(cfg, cache)
+        for output in outputs.wanted():
+            for path in outputs.public_files(output):
+                touch(path, self.future, b"normal-font")
+            if isinstance(output, Ttf) and output.name == "ttf":
+                cache.replace_group(output.name, output.cache_records())
+            else:
+                cache.record(output.name, outputs.key(output))
+        cache.save()
+
+        gftools_entry = touch(
+            Path("fonts/.cache/gftools/normal/ttf/MapleMono-Regular.ttf"),
+            self.future,
+            b"normal-raw",
+        )
+        cjk_file = touch(Path("fonts/CN/MapleMono-CN-Regular.ttf"), self.future, b"cn")
+        nf_file = touch(Path("fonts/NF/MapleMono-NF-Regular.ttf"), self.future, b"nf")
+        zip_file = touch(
+            Path("fonts/archive/unrelated.zip"), self.future, b"unrelated-zip"
+        )
+        return (
+            Path("fonts/TTF/MapleMono-Regular.ttf"),
+            gftools_entry,
+            cjk_file,
+            nf_file,
+            zip_file,
+        )
+
+    def test_googlefonts_preserves_artifacts_and_prevents_false_cache_hit(
+        self,
+    ) -> None:
+        normal_cfg = resolve("--format", "variable,ttf,otf")
+        _reg, gftools_entry, cjk_file, nf_file, zip_file = self._seed_normal_build()
+        self.assertEqual(Outputs(normal_cfg, Cache(normal_cfg)).stale(), [])
+
+        def fake_googlefonts(_cfg, stale, layout) -> None:
+            for output in stale:
+                for path in output.files(layout[output.name]):
+                    touch(path, self.future + 10**9, b"googlefonts-official")
+
+        with patch.object(
+            build_pipeline, "build_outputs", side_effect=fake_googlefonts
+        ):
+            build_pipeline.run_build(resolve("--googlefonts"))
+
+        self.assertEqual(gftools_entry.read_bytes(), b"normal-raw")
+        self.assertEqual(cjk_file.read_bytes(), b"cn")
+        self.assertEqual(nf_file.read_bytes(), b"nf")
+        self.assertEqual(zip_file.read_bytes(), b"unrelated-zip")
+        self.assertEqual(
+            [output.name for output in Outputs(normal_cfg, Cache(normal_cfg)).stale()],
+            ["variable", "ttf", "otf"],
+        )
+
+    def test_googlefonts_failure_preserves_unaffected_cache_and_artifacts(self) -> None:
+        regular, gftools_entry, cjk_file, nf_file, zip_file = self._seed_normal_build()
+
+        def fail_mid_googlefonts(_cfg, _stale, _layout) -> None:
+            touch(regular, self.future + 10**9, b"googlefonts-partial")
+            raise RuntimeError("simulated googlefonts failure")
+
+        with (
+            patch.object(
+                build_pipeline, "build_outputs", side_effect=fail_mid_googlefonts
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            build_pipeline.run_build(resolve("--googlefonts"))
+
+        self.assertEqual(gftools_entry.read_bytes(), b"normal-raw")
+        self.assertEqual(cjk_file.read_bytes(), b"cn")
+        self.assertEqual(nf_file.read_bytes(), b"nf")
+        self.assertEqual(zip_file.read_bytes(), b"unrelated-zip")
+        self.assertEqual(
+            Path("fonts/TTF/MapleMono-Italic.ttf").read_bytes(), b"normal-font"
+        )
+        remaining_keys = Cache.load_keys()
+        self.assertNotIn("ttf:Regular", remaining_keys)
+        self.assertIn("ttf:Italic", remaining_keys)
+        self.assertIn("variable", remaining_keys)
+        self.assertIn("otf", remaining_keys)
+
+    def test_googlefonts_does_not_prune_other_family_fonts(self) -> None:
+        other_font = touch(
+            Path("fonts/Variable/CustomMono[wght].ttf"), self.future, b"custom"
+        )
+
+        def fake_googlefonts(_cfg, stale, layout) -> None:
+            for output in stale:
+                for path in output.files(layout[output.name]):
+                    touch(path, self.future + 10**9, b"googlefonts-official")
+
+        with patch.object(
+            build_pipeline, "build_outputs", side_effect=fake_googlefonts
+        ):
+            build_pipeline.run_build(resolve("--googlefonts"))
+
+        self.assertEqual(other_font.read_bytes(), b"custom")
+
 
 if __name__ == "__main__":
     unittest.main()
