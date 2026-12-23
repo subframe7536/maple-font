@@ -57,13 +57,18 @@ class Ttf(Compiled):
         }
 
     def public_style_is_fresh(
-        self, cache: Cache, style: str, inputs: list[Path]
+        self,
+        cache: Cache,
+        style: str,
+        inputs: list[Path],
+        inputs_mtime: int | None = None,
     ) -> bool:
         return cache.valid(
             self.style_cache_name(style),
             self.style_cache_key(style),
             [self.style_file(OUT / self.dirname(), style)],
             inputs,
+            inputs_mtime=inputs_mtime,
         )
 
     def build(self, layout: Layout, executor: Executor) -> None:

@@ -118,7 +118,14 @@ class Cache:
             Cache.save_state(keys, files)
         return invalidated
 
-    def valid(self, name: str, key: str, files: list[Path], inputs: list[Path]) -> bool:
+    def valid(
+        self,
+        name: str,
+        key: str,
+        files: list[Path],
+        inputs: list[Path],
+        inputs_mtime: int | None = None,
+    ) -> bool:
         """True when ``name`` was built with ``key`` and its files are newer than the inputs and the code."""
         if not self.enabled or self.keys.get(name) != key:
             return False
@@ -130,7 +137,7 @@ class Cache:
         }
         if expected != {normalize_cache_path(path) for path in recorded}:
             return False
-        return is_fresh(files, inputs, self._code_mtime)
+        return is_fresh(files, inputs, self._code_mtime, inputs_mtime=inputs_mtime)
 
     def record(self, name: str, key: str, files: Iterable[Path] | None = None) -> None:
         self.keys[name] = key
