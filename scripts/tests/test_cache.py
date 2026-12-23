@@ -501,6 +501,50 @@ class CacheTest(unittest.TestCase):
         self.assertEqual(font.read_bytes(), b"legacy-font")
         self.assertTrue(cache_file.is_file())
 
+    def test_warm_ttf_planning_scans_each_source_input_once(self) -> None:
+        full_cfg = resolve("--format", "ttf")
+        cache = Cache(full_cfg)
+        outputs = Outputs(full_cfg, cache)
+        ttf = cast("Ttf", outputs.get("ttf"))
+        self.assertEqual(len(ttf.configured_styles()), 16)
+        for path in outputs.public_files(ttf):
+            touch(path, self.future, b"normal-font")
+        self._record_ttf(cache, ttf)
+        cache.save()
+
+        seen_paths: list[Path] = []
+        from scripts.pipeline import selection as selection_module
+
+        real_newest_mtime = selection_module.newest_mtime
+
+        def counting_newest_mtime(paths):
+            path_list = list(paths)
+            seen_paths.extend(path_list)
+            return real_newest_mtime(path_list)
+
+        with patch.object(
+            selection_module, "newest_mtime", side_effect=counting_newest_mtime
+        ):
+            warm = Outputs(full_cfg, Cache(full_cfg))
+            self.assertEqual(warm.stale(), [])
+
+        self.assertEqual(len(seen_paths), len(set(seen_paths)))
+        self.assertGreater(len(seen_paths), 0)
+
+        # Deleting one font invalidates only that style.
+        missing = Path("fonts/TTF/MapleMono-Bold.ttf")
+        missing.unlink()
+        partial = Outputs(full_cfg, Cache(full_cfg))
+        self.assertEqual([out.name for out in partial.stale()], ["ttf"])
+        self.assertEqual(cast("Ttf", partial.get("ttf")).styles_to_build, ["Bold"])
+
+        # Modifying one source file invalidates all remaining warm styles.
+        touch(missing, self.future, b"normal-font")
+        touch(Path("sources/MapleMono.designspace"), self.future + 10**9)
+        modified = Outputs(full_cfg, Cache(full_cfg))
+        self.assertEqual([out.name for out in modified.stale()], ["ttf"])
+        self.assertEqual(len(cast("Ttf", modified.get("ttf")).styles_to_build), 16)
+
 
 if __name__ == "__main__":
     unittest.main()
