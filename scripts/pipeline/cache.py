@@ -39,6 +39,19 @@ _COMPILE_CODE = (
 )
 
 
+def normalize_cache_path(path: str | Path) -> str:
+    """Normalize a cache path for case-insensitive filesystem comparison."""
+    return Path(path).as_posix().casefold()
+
+
+def relative_output_path(path: Path) -> str:
+    """Return ``path`` relative to ``OUT`` in POSIX form when possible."""
+    try:
+        return path.relative_to(OUT).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
 class Cache:
     """Which outputs were built with which config, remembered between runs."""
 
