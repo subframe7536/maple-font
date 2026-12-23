@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from scripts.pipeline.main import main as build_main
+from scripts.task.base import Task
 from scripts.task.matrix import (
     ReleaseBuildStep,
     ReleaseTask,
@@ -28,51 +29,6 @@ if TYPE_CHECKING:
 RELEASE_ASSET_DIR = Path("release")
 RELEASE_TASK_DIR = Path("release-task")
 BUILD_ARCHIVE_DIR = Path("fonts/archive")
-
-
-def register_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]):
-    parser = subparsers.add_parser(
-        "publish", help="Build and publish GitHub Release font archives"
-    )
-    actions = parser.add_subparsers(dest="publish_action", required=True)
-
-    actions.add_parser("matrix", help="Print a GitHub Actions release task matrix")
-
-    build_parser = actions.add_parser("build", help="Run one release build task")
-    build_parser.add_argument("task", help="Task id emitted by the matrix command")
-    build_parser.add_argument(
-        "--build-args",
-        default="",
-        help="Additional build.py arguments used by workflow dispatch",
-    )
-
-    validate_parser = actions.add_parser(
-        "validate",
-        help="Validate a release tag, project version, and peeled commit SHA",
-    )
-    validate_parser.add_argument(
-        "--tag",
-        help="Git tag to validate (defaults to the unique tag pointing at HEAD)",
-    )
-    validate_parser.add_argument(
-        "--require-head",
-        action="store_true",
-        help="Require HEAD to match the peeled commit SHA of the release tag",
-    )
-
-    release_parser = actions.add_parser(
-        "release", help="Validate assets and create a draft GitHub Release"
-    )
-    release_parser.add_argument(
-        "--write",
-        action="store_true",
-        help="Write changelog to release note file (auto write in CI)",
-    )
-    release_parser.add_argument(
-        "--tag",
-        help="Git tag to publish (defaults to the unique tag pointing at HEAD)",
-    )
-    return parser
 
 
 def collect_release_task_archives(
@@ -281,39 +237,85 @@ def publish(write: bool, tag: str | None = None, dry: bool = not is_ci()):
         subprocess.run(cmd, check=True)
 
 
-def run(args: argparse.Namespace) -> None:
-    if args.publish_action == "matrix":
-        print(json.dumps(release_matrix(), separators=(",", ":")))
-    elif args.publish_action == "build":
-        build_release_task(args.task, args.build_args)
-    elif args.publish_action == "validate":
-        prev_tag, resolved_tag, commit_sha = validate_release_target(
-            args.tag,
-            require_head_match=args.require_head,
+class PublishTask(Task):
+    def register(
+        self, subparsers: argparse._SubParsersAction[argparse.ArgumentParser]
+    ) -> argparse.ArgumentParser:
+        parser = subparsers.add_parser(
+            "publish", help="Build and publish GitHub Release font archives"
         )
-        print(
-            json.dumps(
-                {"tag": resolved_tag, "prev_tag": prev_tag, "sha": commit_sha},
-                separators=(",", ":"),
+        actions = parser.add_subparsers(dest="publish_action", required=True)
+
+        actions.add_parser("matrix", help="Print a GitHub Actions release task matrix")
+
+        build_parser = actions.add_parser("build", help="Run one release build task")
+        build_parser.add_argument("task", help="Task id emitted by the matrix command")
+        build_parser.add_argument(
+            "--build-args",
+            default="",
+            help="Additional build.py arguments used by workflow dispatch",
+        )
+
+        validate_parser = actions.add_parser(
+            "validate",
+            help="Validate a release tag, project version, and peeled commit SHA",
+        )
+        validate_parser.add_argument(
+            "--tag",
+            help="Git tag to validate (defaults to the unique tag pointing at HEAD)",
+        )
+        validate_parser.add_argument(
+            "--require-head",
+            action="store_true",
+            help="Require HEAD to match the peeled commit SHA of the release tag",
+        )
+
+        release_parser = actions.add_parser(
+            "release", help="Validate assets and create a draft GitHub Release"
+        )
+        release_parser.add_argument(
+            "--write",
+            action="store_true",
+            help="Write changelog to release note file (auto write in CI)",
+        )
+        release_parser.add_argument(
+            "--tag",
+            help="Git tag to publish (defaults to the unique tag pointing at HEAD)",
+        )
+        return parser
+
+    def run(self, args: argparse.Namespace) -> None:
+        if args.publish_action == "matrix":
+            print(json.dumps(release_matrix(), separators=(",", ":")))
+        elif args.publish_action == "build":
+            build_release_task(args.task, args.build_args)
+        elif args.publish_action == "validate":
+            prev_tag, resolved_tag, commit_sha = validate_release_target(
+                args.tag,
+                require_head_match=args.require_head,
             )
-        )
-    else:
-        publish(args.write, args.tag)
+            print(
+                json.dumps(
+                    {"tag": resolved_tag, "prev_tag": prev_tag, "sha": commit_sha},
+                    separators=(",", ":"),
+                )
+            )
+        else:
+            publish(args.write, args.tag)
 
 
 __all__ = [
     "BUILD_ARCHIVE_DIR",
     "RELEASE_ASSET_DIR",
     "RELEASE_TASK_DIR",
+    "PublishTask",
     "archive_release_step",
     "build_release_task",
     "collect_release_task_archives",
     "get_output",
     "prepare_release_assets",
     "publish",
-    "register_parser",
     "resolve_release_commit",
     "resolve_release_tags",
-    "run",
     "validate_release_target",
 ]

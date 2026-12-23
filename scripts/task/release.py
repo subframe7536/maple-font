@@ -15,6 +15,7 @@ from fontTools.designspaceLib import DesignSpaceDocument
 from scripts.font_ops.conversion import convert_to_web
 from scripts.font_ops.names import INSTANCE_WEIGHT_MAPPING
 from scripts.pipeline.main import main as build_main
+from scripts.task.base import Task
 from scripts.utils.files import atomic_output, join_path
 from scripts.utils.logging import logger
 from scripts.utils.process import run as run_command
@@ -68,12 +69,6 @@ class ReleasePlan:
     @property
     def default_build_args(self) -> tuple[str, ...]:
         return (*self.build_args, "--cjk", self.cjk_locale)
-
-
-def register_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]):
-    parser = subparsers.add_parser("release", help="Release new version")
-    parser.add_argument("--dry", action="store_true", help="Dry run")
-    return parser
 
 
 def format_fontsource_name(filename: str):
@@ -356,33 +351,34 @@ def publish_release(plan: ReleasePlan, version_files: list[Path]) -> None:
     )
 
 
-def release(bump: ReleaseBump | None, dry: bool) -> None:
-    if bump is None:
+class ReleaseTask(Task):
+    def register(
+        self, subparsers: argparse._SubParsersAction[argparse.ArgumentParser]
+    ) -> argparse.ArgumentParser:
+        parser = subparsers.add_parser("release", help="Release new version")
+        parser.add_argument("--dry", action="store_true", help="Dry run")
+        return parser
+
+    def run(self, args: argparse.Namespace) -> None:
         plans = create_release_plans()
         bump = select_release_bump(plans)
         if bump is None:
             logger.info("Release aborted")
             return
         plan = plans[bump]
-    else:
-        plan = create_release_plan(bump)
 
-    print(plan.describe())
+        print(plan.describe())
 
-    if dry:
-        return
+        if args.dry:
+            return
 
-    choose = input("Create this release? (Y or n) ")
-    if choose != "" and choose.lower() != "y":
-        logger.info("Release aborted")
-        return
+        choose = input("Create this release? (Y or n) ")
+        if choose != "" and choose.lower() != "y":
+            logger.info("Release aborted")
+            return
 
-    run_command(["uv", "version", plan.project_version])
-    version_files = update_source_font_versions(plan.font_version)
-    update_font_version(plan.font_version)
-    generate_release_assets(plan)
-    publish_release(plan, version_files)
-
-
-def run(args: argparse.Namespace) -> None:
-    release(None, args.dry)
+        run_command(["uv", "version", plan.project_version])
+        version_files = update_source_font_versions(plan.font_version)
+        update_font_version(plan.font_version)
+        generate_release_assets(plan)
+        publish_release(plan, version_files)

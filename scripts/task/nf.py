@@ -13,6 +13,7 @@ from scripts.font_ops.names import (
 )
 from scripts.font_ops.nerd_font import NerdFontVariant, parse_codes_from_json
 from scripts.font_ops.subset import subset_to_codepoints
+from scripts.task.base import Task
 from scripts.utils.downloads import (
     check_font_patcher,
     download_json,
@@ -28,16 +29,6 @@ if TYPE_CHECKING:
 BASE_FONT_PATH = "fonts/TTF/MapleMono-Regular.ttf"
 FAMILY_NAME = "Maple Mono"
 FONT_FORGE_BIN = get_font_forge_bin()
-
-
-def register_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]):
-    parser = subparsers.add_parser("nf", help="Build Nerd-Font base font")
-    parser.add_argument(
-        "--no-update",
-        action="store_true",
-        help="Do not check version and update if available",
-    )
-    return parser
 
 
 def update_config_json(config_path: str, version: str) -> None:
@@ -157,21 +148,29 @@ def subset(mono: bool, propo: bool, unicodes: list[int]):
     font.close()
 
 
-def nerd_font(no_update: bool):
-    if not path.exists(BASE_FONT_PATH):
-        logger.error(
-            "Base font is missing; run: python build.py --format ttf --no-nerd-font --least-styles"
+class NFTask(Task):
+    def register(
+        self, subparsers: argparse._SubParsersAction[argparse.ArgumentParser]
+    ) -> argparse.ArgumentParser:
+        parser = subparsers.add_parser("nf", help="Build Nerd-Font base font")
+        parser.add_argument(
+            "--no-update",
+            action="store_true",
+            help="Do not check version and update if available",
         )
-        exit(1)
+        return parser
 
-    if not no_update:
-        check_update()
+    def run(self, args: argparse.Namespace) -> None:
+        if not path.exists(BASE_FONT_PATH):
+            logger.error(
+                "Base font is missing; run: python build.py --format ttf --no-nerd-font --least-styles"
+            )
+            exit(1)
 
-    unicodes = parse_codes_from_json()
-    subset(mono=False, propo=False, unicodes=unicodes)
-    subset(mono=True, propo=False, unicodes=unicodes)
-    subset(mono=False, propo=True, unicodes=unicodes)
+        if not args.no_update:
+            check_update()
 
-
-def run(args: argparse.Namespace) -> None:
-    nerd_font(args.no_update)
+        unicodes = parse_codes_from_json()
+        subset(mono=False, propo=False, unicodes=unicodes)
+        subset(mono=True, propo=False, unicodes=unicodes)
+        subset(mono=False, propo=True, unicodes=unicodes)

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from fontTools.designspaceLib import DesignSpaceDocument
 
 from scripts.feature.compiler import generate_fea_string
+from scripts.task.base import Task
 from scripts.task.designspace.convert import (
     PreparedGlyphsSource,
     convert_glyphs_source,
@@ -21,9 +22,7 @@ if TYPE_CHECKING:
     import argparse
 
 __all__ = [
-    "generate_designspaces",
-    "register_parser",
-    "run",
+    "DesignspaceTask",
     "write_designspace_source",
 ]
 SOURCE_ISSUE_REPORT = Path("fonts/source-issues.json")
@@ -31,26 +30,6 @@ SOURCE_ISSUE_REPORT = Path("fonts/source-issues.json")
 
 class SourceCompatibilityError(RuntimeError):
     """Raised after all generated source issues have been written."""
-
-
-def register_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]):
-    parser = subparsers.add_parser(
-        "designspace",
-        help="Generate committed Designspace and UFO sources from Glyphs exports",
-    )
-    parser.add_argument(
-        "--source-dir",
-        type=Path,
-        default=Path("sources"),
-        help="Directory containing exported .glyphs files",
-    )
-    parser.add_argument(
-        "--output-dir",
-        type=Path,
-        default=Path("sources"),
-        help="Directory for generated Designspace and UFO sources",
-    )
-    return parser
 
 
 def write_source_issue_report(
@@ -179,66 +158,84 @@ def _install_generated_paths(
         raise
 
 
-def generate_designspaces(source_dir: Path, output_dir: Path) -> list[Path]:
-    glyphs_paths = sorted(source_dir.glob("*.glyphs"))
-    if not glyphs_paths:
-        raise FileNotFoundError(f"No .glyphs exports found in {source_dir}")
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-    existing_paths = _existing_generated_paths(glyphs_paths, output_dir)
-    prepared_list: list[PreparedGlyphsSource] = []
-    for glyphs_path in glyphs_paths:
-        log_task(TaskName.DESIGNSPACE, "Converting %s", glyphs_path.name)
-        style = infer_source_style(glyphs_path)
-        feature_source = generate_fea_string(
-            is_italic=style == "italic",
-            is_cn=False,
+class DesignspaceTask(Task):
+    def register(
+        self, subparsers: argparse._SubParsersAction[argparse.ArgumentParser]
+    ) -> argparse.ArgumentParser:
+        parser = subparsers.add_parser(
+            "designspace",
+            help="Generate committed Designspace and UFO sources from Glyphs exports",
         )
-        prepared_list.append(
-            prepare_static_source(
-                convert_glyphs_source(
-                    glyphs_path,
-                    style,
-                    feature_source=feature_source,
+        parser.add_argument(
+            "--source-dir",
+            type=Path,
+            default=Path("sources"),
+            help="Directory containing exported .glyphs files",
+        )
+        parser.add_argument(
+            "--output-dir",
+            type=Path,
+            default=Path("sources"),
+            help="Directory for generated Designspace and UFO sources",
+        )
+        return parser
+
+    def run(self, args: argparse.Namespace) -> None:
+        source_dir: Path = args.source_dir
+        output_dir: Path = args.output_dir
+        glyphs_paths = sorted(source_dir.glob("*.glyphs"))
+        if not glyphs_paths:
+            raise FileNotFoundError(f"No .glyphs exports found in {source_dir}")
+
+        output_dir.mkdir(parents=True, exist_ok=True)
+        existing_paths = _existing_generated_paths(glyphs_paths, output_dir)
+        prepared_list: list[PreparedGlyphsSource] = []
+        for glyphs_path in glyphs_paths:
+            log_task(TaskName.DESIGNSPACE, "Converting %s", glyphs_path.name)
+            style = infer_source_style(glyphs_path)
+            feature_source = generate_fea_string(
+                is_italic=style == "italic",
+                is_cn=False,
+            )
+            prepared_list.append(
+                prepare_static_source(
+                    convert_glyphs_source(
+                        glyphs_path,
+                        style,
+                        feature_source=feature_source,
+                    )
                 )
             )
-        )
-    prepared_sources = tuple(prepared_list)
-    validate_source_reports(prepared_sources)
-    with tempfile.TemporaryDirectory(prefix=".designspace-", dir=output_dir) as tmp:
-        staging_dir = Path(tmp)
-        staged_paths: list[Path] = []
-        seen_names: set[str] = set()
-        for prepared in prepared_sources:
-            designspace_name = prepared.source_path.with_suffix(
-                ".designspace"
-            ).name.replace("[wght]", "")
-            designspace_path = write_designspace_source(
-                prepared,
-                staging_dir,
-                designspace_name,
+        prepared_sources = tuple(prepared_list)
+        validate_source_reports(prepared_sources)
+        with tempfile.TemporaryDirectory(prefix=".designspace-", dir=output_dir) as tmp:
+            staging_dir = Path(tmp)
+            staged_paths: list[Path] = []
+            seen_names: set[str] = set()
+            for prepared in prepared_sources:
+                designspace_name = prepared.source_path.with_suffix(
+                    ".designspace"
+                ).name.replace("[wght]", "")
+                designspace_path = write_designspace_source(
+                    prepared,
+                    staging_dir,
+                    designspace_name,
+                )
+                DesignSpaceDocument.fromfile(designspace_path)
+                generated = _generated_paths(prepared, designspace_path)
+                collisions = seen_names.intersection(path.name for path in generated)
+                if collisions:
+                    names = ", ".join(sorted(collisions))
+                    raise ValueError(f"Generated source names conflict: {names}")
+                seen_names.update(path.name for path in generated)
+                staged_paths.extend(generated)
+
+            installed = {output_dir / path.name for path in staged_paths}
+            _install_generated_paths(
+                staged_paths,
+                output_dir,
+                existing_paths - installed,
             )
-            DesignSpaceDocument.fromfile(designspace_path)
-            generated = _generated_paths(prepared, designspace_path)
-            collisions = seen_names.intersection(path.name for path in generated)
-            if collisions:
-                names = ", ".join(sorted(collisions))
-                raise ValueError(f"Generated source names conflict: {names}")
-            seen_names.update(path.name for path in generated)
-            staged_paths.extend(generated)
 
-        installed = {output_dir / path.name for path in staged_paths}
-        _install_generated_paths(
-            staged_paths,
-            output_dir,
-            existing_paths - installed,
-        )
-
-    installed_paths = [output_dir / path.name for path in staged_paths]
-    for path in installed_paths:
-        logger.info("Saved generated font source to %s", path)
-    return installed_paths
-
-
-def run(args: argparse.Namespace) -> None:
-    generate_designspaces(args.source_dir, args.output_dir)
+        for path in (output_dir / path.name for path in staged_paths):
+            logger.info("Saved generated font source to %s", path)
