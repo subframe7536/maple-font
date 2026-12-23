@@ -403,6 +403,104 @@ class CacheTest(unittest.TestCase):
 
         self.assertEqual(other_font.read_bytes(), b"custom")
 
+    @unittest.skipUnless(hasattr(os, "fork"), "requires os.fork")
+    def test_googlefonts_hard_kill_during_publish_never_leaves_false_cache_hit(
+        self,
+    ) -> None:
+        normal_cfg = resolve("--format", "variable,ttf,otf")
+        self._seed_normal_build()
+        self.assertEqual(Outputs(normal_cfg, Cache(normal_cfg)).stale(), [])
+
+        def fake_googlefonts(_cfg, stale, layout) -> None:
+            for output in stale:
+                for path in output.files(layout[output.name]):
+                    touch(path, self.future + 10**9, b"googlefonts-official")
+
+        real_copy2 = build_pipeline.shutil.copy2
+
+        def kill_after_first_publish(src, dst, *args, **kwargs):
+            result = real_copy2(src, dst, *args, **kwargs)
+            os._exit(137)
+            return result
+
+        pid = os.fork()
+        if pid == 0:
+            with (
+                patch.object(
+                    build_pipeline, "build_outputs", side_effect=fake_googlefonts
+                ),
+                patch.object(
+                    build_pipeline.shutil,
+                    "copy2",
+                    side_effect=kill_after_first_publish,
+                ),
+            ):
+                build_pipeline.run_build(resolve("--googlefonts"))
+            os._exit(0)
+
+        _, status = os.waitpid(pid, 0)
+        self.assertEqual(os.waitstatus_to_exitcode(status), 137)
+        self.assertEqual(
+            [output.name for output in Outputs(normal_cfg, Cache(normal_cfg)).stale()],
+            ["variable", "ttf", "otf"],
+        )
+
+    def test_googlefonts_preserves_other_family_cache_hit(self) -> None:
+        other_cfg = resolve("--family-name", "Other Mono", "--format", "ttf", "--debug")
+        other_cache = Cache(other_cfg)
+        other_outputs = Outputs(other_cfg, other_cache)
+        other_ttf = cast("Ttf", other_outputs.get("ttf"))
+        for path in other_outputs.public_files(other_ttf):
+            touch(path, self.future, b"other-mono")
+        self._record_ttf(other_cache, other_ttf)
+        other_cache.save()
+        self.assertEqual(Outputs(other_cfg, Cache(other_cfg)).stale(), [])
+
+        def fake_googlefonts(_cfg, stale, layout) -> None:
+            for output in stale:
+                for path in output.files(layout[output.name]):
+                    touch(path, self.future + 10**9, b"googlefonts-official")
+
+        with patch.object(
+            build_pipeline, "build_outputs", side_effect=fake_googlefonts
+        ):
+            build_pipeline.run_build(resolve("--googlefonts"))
+
+        self.assertEqual(Outputs(other_cfg, Cache(other_cfg)).stale(), [])
+        self.assertIn("ttf:Regular", Cache.load_keys())
+        self.assertIn("ttf:Italic", Cache.load_keys())
+
+    def test_googlefonts_refilling_missing_normal_file_invalidates_cache_record(
+        self,
+    ) -> None:
+        regular, _gftools, _cjk, _nf, _zip = self._seed_normal_build()
+        regular.unlink()
+
+        def fake_googlefonts(_cfg, stale, layout) -> None:
+            for output in stale:
+                for path in output.files(layout[output.name]):
+                    touch(path, self.future + 10**9, b"googlefonts-official")
+
+        with patch.object(
+            build_pipeline, "build_outputs", side_effect=fake_googlefonts
+        ):
+            build_pipeline.run_build(resolve("--googlefonts"))
+
+        self.assertNotIn("ttf:Regular", Cache.load_keys())
+        self.assertTrue(regular.is_file())
+        self.assertEqual(regular.read_bytes(), b"googlefonts-official")
+
+    def test_legacy_pathless_cache_record_misses_without_wiping_disk(self) -> None:
+        font = touch(Path("fonts/TTF/a.ttf"), self.future, b"legacy-font")
+        cache_file = Path("fonts/build-cache.json")
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        cache_file.write_text(json.dumps({"keys": {"ttf": "k1"}}), encoding="utf-8")
+
+        reloaded = Cache(self.cfg)
+        self.assertFalse(reloaded.valid("ttf", "k1", [font], []))
+        self.assertEqual(font.read_bytes(), b"legacy-font")
+        self.assertTrue(cache_file.is_file())
+
 
 if __name__ == "__main__":
     unittest.main()
