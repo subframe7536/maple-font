@@ -4,9 +4,8 @@ from dataclasses import asdict, dataclass, field
 from os import getenv
 from typing import TYPE_CHECKING, Any, Literal
 
-from scripts.cjk.config import serialize_cjk_build_config
+from scripts.cjk.config.parser import serialize_cjk_build_config
 from scripts.config.normalize import (
-    BUILD_FORMATS,
     BUILTIN_CJK_LOCALES,
     DEFAULT_BUILD_FORMATS,
     WIDTH_MAP,
@@ -16,17 +15,13 @@ from scripts.config.normalize import (
     default_feature_freeze,
     default_weight_mapping,
     format_freeze_config,
-    normalize_build_formats,
-    normalize_cjk_locale_list,
     normalize_feature_freeze,
-    parse_codepoint_alias,
-    parse_scale_factor,
     serialize_codepoint_alias,
 )
 from scripts.font_ops.nerd_font import NerdFontVariant
 
 if TYPE_CHECKING:
-    from scripts.cjk.config import CJKBuildConfig
+    from scripts.cjk.config.models import CJKBuildConfig
     from scripts.cjk.presets import CJKPresetSpec
 
 
@@ -479,15 +474,9 @@ class ResolvedConfig:
 
 
 __all__ = [
-    "BUILD_FORMATS",
-    "BUILTIN_CJK_LOCALES",
-    "DEFAULT_BUILD_FORMATS",
-    "WIDTH_MAP",
     "BuildBehaviorConfig",
-    "BuildFormatId",
     "BuildIdentityConfig",
     "BuildMetricsConfig",
-    "BuiltinCJKLocaleId",
     "CJKBuildSelection",
     "CJKCommonBuildOptions",
     "CJKLocaleSelection",
@@ -496,13 +485,4 @@ __all__ = [
     "NerdFontBuildConfig",
     "ResolvedCJKBuildEntry",
     "ResolvedConfig",
-    "default_feature_freeze",
-    "default_weight_mapping",
-    "format_freeze_config",
-    "normalize_build_formats",
-    "normalize_cjk_locale_list",
-    "normalize_feature_freeze",
-    "parse_codepoint_alias",
-    "parse_scale_factor",
-    "serialize_codepoint_alias",
 ]

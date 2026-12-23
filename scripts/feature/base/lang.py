@@ -1,28 +1,29 @@
-import scripts.feature.ast as ast
+from scripts.feature.ast.builders import langsys
+from scripts.feature.ast.nodes import Line
 
 
 def get_lang_list(cn: bool = False):
     return [
-        ast.Line(""),
-        ast.langsys("DFLT", "dflt"),
-        *([ast.langsys("DFLT", lang) for lang in ("ZHH", "ZHT")] if cn else []),
-        ast.Line(""),
-        ast.langsys("latn", "dflt"),
-        ast.langsys("latn", "AZE"),
-        ast.langsys("latn", "CRT"),
-        ast.langsys("latn", "KAZ"),
-        ast.langsys("latn", "TAT"),
-        ast.langsys("latn", "TRK"),
-        ast.langsys("latn", "ROM"),
-        ast.langsys("latn", "MOL"),
-        ast.langsys("latn", "CAT"),
+        Line(""),
+        langsys("DFLT", "dflt"),
+        *([langsys("DFLT", lang) for lang in ("ZHH", "ZHT")] if cn else []),
+        Line(""),
+        langsys("latn", "dflt"),
+        langsys("latn", "AZE"),
+        langsys("latn", "CRT"),
+        langsys("latn", "KAZ"),
+        langsys("latn", "TAT"),
+        langsys("latn", "TRK"),
+        langsys("latn", "ROM"),
+        langsys("latn", "MOL"),
+        langsys("latn", "CAT"),
         *(
             [
-                ast.langsys(script, lang)
+                langsys(script, lang)
                 for script in ("hani", "latn")
                 for lang in ("ZHH", "ZHT")
             ]
-            + [ast.langsys(script, "dflt") for script in ("hani", "kana", "hang")]
+            + [langsys(script, "dflt") for script in ("hani", "kana", "hang")]
             if cn
             else []
         ),
@@ -31,17 +32,17 @@ def get_lang_list(cn: bool = False):
 
 def get_lang_list_cn_only():
     return [
-        ast.Line(""),
-        ast.langsys("DFLT", "dflt"),
-        ast.langsys("DFLT", "ZHH"),
-        ast.langsys("DFLT", "ZHT"),
-        ast.Line(""),
-        ast.langsys("latn", "dflt"),
-        ast.langsys("latn", "ZHH"),
-        ast.langsys("latn", "ZHT"),
-        ast.langsys("hani", "dflt"),
-        ast.langsys("hani", "ZHH"),
-        ast.langsys("hani", "ZHT"),
-        ast.langsys("kana", "dflt"),
-        ast.langsys("hang", "dflt"),
+        Line(""),
+        langsys("DFLT", "dflt"),
+        langsys("DFLT", "ZHH"),
+        langsys("DFLT", "ZHT"),
+        Line(""),
+        langsys("latn", "dflt"),
+        langsys("latn", "ZHH"),
+        langsys("latn", "ZHT"),
+        langsys("hani", "dflt"),
+        langsys("hani", "ZHH"),
+        langsys("hani", "ZHT"),
+        langsys("kana", "dflt"),
+        langsys("hang", "dflt"),
     ]

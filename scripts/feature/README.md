@@ -25,7 +25,8 @@ The normal build path prepares one feature source for each regular and italic De
 `Clazz` declares a reusable glyph class:
 
 ```py
-from scripts.feature.ast import Clazz, subst
+from scripts.feature.ast.builders import subst
+from scripts.feature.ast.nodes import Clazz
 
 cls_digit = Clazz("Digit", ["zero", "one", "two", "three"])
 cls_digit.state()
@@ -42,7 +43,8 @@ sub @Digit a' b by c;
 `Lookup` groups substitutions into a named lookup block:
 
 ```py
-from scripts.feature.ast import Lookup, subst
+from scripts.feature.ast.builders import subst
+from scripts.feature.ast.nodes import Lookup
 
 lookup_example = Lookup(
     name="example_lookup",
@@ -63,7 +65,8 @@ lookup example_lookup {
 `Feature` requires the version argument used by the feature catalog:
 
 ```py
-from scripts.feature.ast import Feature, create
+from scripts.feature.ast.builders import create
+from scripts.feature.ast.nodes import Feature
 
 feature_example = Feature(
     tag="calt",
@@ -103,7 +106,7 @@ The source ends in the final feature block, such as `} ss13;`, and each lookup e
 Tag helpers live in `calt/tag.py`. `subst_liga` creates one ligature lookup:
 
 ```py
-from scripts.feature.ast import subst_liga
+from scripts.feature.ast.builders import subst_liga
 
 todo = subst_liga(
     source="TODO:",

@@ -1,8 +1,9 @@
-from scripts.feature import ast
+from scripts.feature.ast.builders import subst_map
+from scripts.feature.ast.nodes import StylisticSet
 
 
 def ss02_subst():
-    return ast.subst_map(
+    return subst_map(
         [
             "<=",
             ">=",
@@ -12,6 +13,6 @@ def ss02_subst():
 
 
 ss02_name = "Broken compare and equal ligatures (`<=`, `>=`)"
-ss02_feat = ast.StylisticSet(
+ss02_feat = StylisticSet(
     id=2, desc=ss02_name, content=ss02_subst(), version="7.0", example=">="
 )

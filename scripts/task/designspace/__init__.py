@@ -21,10 +21,7 @@ if TYPE_CHECKING:
     import argparse
 
 __all__ = [
-    "convert_glyphs_source",
     "generate_designspaces",
-    "infer_source_style",
-    "prepare_static_source",
     "register_parser",
     "run",
     "write_designspace_source",

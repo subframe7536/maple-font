@@ -7,7 +7,7 @@ from dataclasses import asdict, replace
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 from scripts.cjk.cache import has_matching_local_base_config, local_base_config_path
-from scripts.cjk.config import serialize_cjk_build_config
+from scripts.cjk.config.parser import serialize_cjk_build_config
 from scripts.pipeline.outputs import SRC, Output
 from scripts.utils.logging import TaskName, log_task, log_task_complete
 

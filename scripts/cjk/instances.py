@@ -7,7 +7,11 @@ from typing import TYPE_CHECKING, ClassVar, cast
 
 from fontTools.ttLib.scaleUpem import scale_upem
 
-from scripts.cjk.config import CJKBuildConfig, CJKMasterLocations, CJKWeightInstance
+from scripts.cjk.config.models import (
+    CJKBuildConfig,
+    CJKMasterLocations,
+    CJKWeightInstance,
+)
 from scripts.cjk.config.parsing import ordered_master_locations
 from scripts.cjk.italic import skew_glyphs, update_italic_metadata
 from scripts.cjk.master_transform import apply_source_master_transform, normalize_widths

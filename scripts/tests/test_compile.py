@@ -26,7 +26,9 @@ from scripts.pipeline.compile import (
     compile_fonts,
     raw_products,
 )
-from scripts.pipeline.format.compiled import Otf, Ttf, Variable
+from scripts.pipeline.format.otf import Otf
+from scripts.pipeline.format.ttf import Ttf
+from scripts.pipeline.format.variable import Variable
 from scripts.pipeline.outputs import base_key
 from scripts.tests.helpers import resolve, scratch
 from scripts.utils.process import SynchronousExecutor

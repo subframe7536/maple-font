@@ -1,56 +1,58 @@
-from scripts.feature import ast
+from scripts.feature.ast.builders import cls_states, subst, subst_liga
+from scripts.feature.ast.glyphs import SPC, cls, gly
+from scripts.feature.ast.nodes import Clazz, GlyphContext
 from scripts.feature.base.clazz import cls_digit, cls_space
 
 
-def get_lookup(cls_var: ast.Clazz):
-    cls_leading_symbol_liga = ast.Clazz("LeadingSymbolLiga", ["++", "--", "__"])
-    cls_equal_hyphen = ast.Clazz("EqualHyphen", ["=", "-"])
-    cls_symbol_before_greater = ast.Clazz(
+def get_lookup(cls_var: Clazz):
+    cls_leading_symbol_liga = Clazz("LeadingSymbolLiga", ["++", "--", "__"])
+    cls_equal_hyphen = Clazz("EqualHyphen", ["=", "-"])
+    cls_symbol_before_greater = Clazz(
         "SymbolBeforeGreater",
         ["|", "!", "~", "~", "#", "%", cls_space, cls_equal_hyphen],
     )
-    cls_number = ast.Clazz("Number", ["+", "-", cls_digit])
-    cls_quote_like = ast.Clazz("QuoteLike", ["`", "'", '"'])
+    cls_number = Clazz("Number", ["+", "-", cls_digit])
+    cls_quote_like = Clazz("QuoteLike", ["`", "'", '"'])
 
-    surround: list[tuple[ast.GlyphContext, ast.GlyphContext]] = [
-        (cls_var, [cls_space, ast.SPC, cls_leading_symbol_liga]),
-        (cls_var, [ast.SPC, cls_leading_symbol_liga]),
-        (cls_var, ast.cls(cls_var, cls_number)),
+    surround: list[tuple[GlyphContext, GlyphContext]] = [
+        (cls_var, [cls_space, SPC, cls_leading_symbol_liga]),
+        (cls_var, [SPC, cls_leading_symbol_liga]),
+        (cls_var, cls(cls_var, cls_number)),
         (cls_symbol_before_greater, None),
         (None, [cls_space, cls_number]),
-        (None, ast.cls("/", cls_number, cls_equal_hyphen)),
+        (None, cls("/", cls_number, cls_equal_hyphen)),
         (cls_quote_like, cls_quote_like),
     ]
 
     return [
-        ast.subst_liga(
+        subst_liga(
             "<<",
             ign_prefix="<",
-            ign_suffix=ast.cls("<", "~"),
+            ign_suffix=cls("<", "~"),
         ),
-        ast.subst_liga(
+        subst_liga(
             "<<<",
             ign_prefix="<",
             ign_suffix="<",
         ),
-        ast.cls_states(
+        cls_states(
             cls_leading_symbol_liga,
             cls_equal_hyphen,
             cls_symbol_before_greater,
             cls_number,
             cls_quote_like,
         ),
-        ast.subst_liga(
+        subst_liga(
             ">>",
             extra_rules=[
-                ast.subst(None, ">", [">", "$"], ast.SPC),
-                ast.subst(ast.SPC, ">", None, ast.gly(">>")),
+                subst(None, ">", [">", "$"], SPC),
+                subst(SPC, ">", None, gly(">>")),
             ],
-            ign_prefix=ast.cls("<", "/", ">"),
+            ign_prefix=cls("<", "/", ">"),
             ign_suffix=">",
             surround=surround,
         ),
-        ast.subst_liga(
+        subst_liga(
             ">>>",
             ign_prefix=">",
             ign_suffix=">",

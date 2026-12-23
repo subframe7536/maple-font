@@ -12,7 +12,7 @@ from scripts.cjk.cache import (
     write_local_base_config,
     write_variable_hash,
 )
-from scripts.cjk.config import CJKDownloadConfig
+from scripts.cjk.config.models import CJKDownloadConfig
 from scripts.cjk.resolver import CJKBaseResolver
 from scripts.pipeline.selection import cjk_outputs
 from scripts.tests.helpers import resolve, scratch

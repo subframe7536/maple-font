@@ -13,7 +13,7 @@ from fontTools.designspaceLib import (
 )
 from ufoLib2 import Font as UFOFont
 
-from scripts.font_ops.transform import scale_ufo_width
+from scripts.font_ops.transform.glyph import scale_ufo_width
 
 if TYPE_CHECKING:
     from collections.abc import Iterable

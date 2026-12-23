@@ -1,68 +1,70 @@
-import scripts.feature.ast as ast
+from scripts.feature.ast.builders import __subst, lang, subst, subst_map
+from scripts.feature.ast.builders import script as ast_script
+from scripts.feature.ast.nodes import Feature, Lookup
 
-i_acc = ast.__subst("i", "idotaccent")
-locl_0 = ast.Lookup(
+i_acc = __subst("i", "idotaccent")
+locl_0 = Lookup(
     "locl_latn_0",
     None,
     [
-        ast.script("latn"),
-        ast.lang("AZE"),
+        ast_script("latn"),
+        lang("AZE"),
         i_acc,
-        ast.lang("CRT"),
+        lang("CRT"),
         i_acc,
-        ast.lang("KAZ"),
+        lang("KAZ"),
         i_acc,
-        ast.lang("TAT"),
+        lang("TAT"),
         i_acc,
-        ast.lang("TRK"),
+        lang("TRK"),
         i_acc,
     ],
 )
 
-st_acc = ast.subst_map(
+st_acc = subst_map(
     ["S", "s", "T", "t"], source_suffix="cedilla", target_suffix="commaaccent"
 )
 
-locl_LATN = ast.Lookup(
+locl_LATN = Lookup(
     "locl_latn_1",
     None,
     [
-        ast.script("latn"),
-        ast.lang("ROM"),
+        ast_script("latn"),
+        lang("ROM"),
         st_acc,
-        ast.lang("MOL"),
+        lang("MOL"),
         st_acc,
     ],
 )
 
 glyph_2 = "periodcentered"
 
-locl_CAT = ast.Lookup(
+locl_CAT = Lookup(
     "locl_latn_2",
     None,
     [
-        ast.script("latn"),
-        ast.lang("CAT"),
-        ast.subst(["l"], glyph_2, ["l"], f"{glyph_2}.loclCAT"),
-        ast.subst(["L"], glyph_2, ["L"], f"{glyph_2}.loclCAT.case"),
+        ast_script("latn"),
+        lang("CAT"),
+        subst(["l"], glyph_2, ["l"], f"{glyph_2}.loclCAT"),
+        subst(["L"], glyph_2, ["L"], f"{glyph_2}.loclCAT.case"),
     ],
 )
 
-locl_NLD = ast.Lookup(
+locl_NLD = Lookup(
     "locl_latn_3",
     None,
     [
-        ast.script("latn"),
-        ast.lang("NLD"),
-        ast.__subst("ij acutecomb", "ij_acute"),
-        ast.__subst("IJ acutecomb", "IJ_acute"),
+        ast_script("latn"),
+        lang("NLD"),
+        __subst("ij acutecomb", "ij_acute"),
+        __subst("IJ acutecomb", "IJ_acute"),
     ],
 )
 
-lookup_CY_BGR = ast.Lookup(
+lookup_CY_BGR = Lookup(
     "CyrillicBGR",
     None,
-    ast.subst_map(
+    subst_map(
         [
             "De-cy",
             "El-cy",
@@ -90,10 +92,10 @@ lookup_CY_BGR = ast.Lookup(
     ),
 )
 
-lookup_CY_BGR_ITALIC = ast.Lookup(
+lookup_CY_BGR_ITALIC = Lookup(
     "CyrillicBGR",
     None,
-    ast.subst_map(
+    subst_map(
         [
             "De-cy",
             "El-cy",
@@ -110,26 +112,24 @@ lookup_CY_BGR_ITALIC = ast.Lookup(
     ),
 )
 
-lookup_CY_SRB = ast.Lookup(
+lookup_CY_SRB = Lookup(
     "CyrillicSRB",
     None,
-    ast.subst_map(["be-cy"], target_suffix=".loclSRB"),
+    subst_map(["be-cy"], target_suffix=".loclSRB"),
 )
 
-lookup_CY_SRB_ITALIC = ast.Lookup(
+lookup_CY_SRB_ITALIC = Lookup(
     "CyrillicSRB",
     None,
-    ast.subst_map(
-        ["be-cy", "de-cy", "ge-cy", "pe-cy", "te-cy"], target_suffix=".loclSRB"
-    ),
+    subst_map(["be-cy", "de-cy", "ge-cy", "pe-cy", "te-cy"], target_suffix=".loclSRB"),
 )
 
 
 # Must before all features
-lookup_TW = ast.Lookup(
+lookup_TW = Lookup(
     "PunctuationTW",
     "Centered punctuations",
-    ast.subst_map(
+    subst_map(
         [
             "uni3001",
             "uni3002",
@@ -145,9 +145,9 @@ lookup_TW = ast.Lookup(
 
 
 __locl_cn_only = [
-    ast.lang("ZHH"),
+    lang("ZHH"),
     lookup_TW.use(),
-    ast.lang("ZHT"),
+    lang("ZHT"),
     lookup_TW.use(),
 ]
 
@@ -160,25 +160,25 @@ def get_locl_feature_list(cn: bool, cn_only: bool = False, italic: bool = False)
         locl_LATN,
         locl_CAT,
         locl_NLD,
-        ast.script("cyrl"),
-        ast.lang("BGR"),
+        ast_script("cyrl"),
+        lang("BGR"),
         lookup_bgr.use(),
-        ast.lang("SRB"),
+        lang("SRB"),
         lookup_srb.use(),
     ]
 
     if not cn:
-        return [lookup_bgr, lookup_srb, ast.Feature("locl", locl, "7.0")]
+        return [lookup_bgr, lookup_srb, Feature("locl", locl, "7.0")]
 
     cn_only_content = [
         item
         for script in ("DFLT", "hani", "latn")
-        for item in (ast.script(script), *__locl_cn_only)
+        for item in (ast_script(script), *__locl_cn_only)
     ]
     content = cn_only_content if cn_only else locl + cn_only_content
     return [
         *([] if cn_only else [lookup_bgr, lookup_srb]),
         lookup_TW,
-        ast.Feature("locl", content, "7.0"),
-        ast.Feature("cpct", lookup_TW.use(), "8.0"),
+        Feature("locl", content, "7.0"),
+        Feature("cpct", lookup_TW.use(), "8.0"),
     ]

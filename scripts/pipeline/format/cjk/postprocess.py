@@ -5,9 +5,8 @@ from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from scripts.cjk.config import validate_narrowed_glyph_width_rules
-from scripts.feature.apply import (
-    FeatureSubstitution,
+from scripts.cjk.config.parser import validate_narrowed_glyph_width_rules
+from scripts.feature.apply.fonts import (
     apply_binary_features,
     apply_ttfont_substitutions,
 )
@@ -20,8 +19,8 @@ from scripts.font_ops.names import (
     update_font_names,
 )
 from scripts.font_ops.opentype import remove_target_glyph
-from scripts.font_ops.transform import (
-    change_glyph_width_or_scale,
+from scripts.font_ops.transform.cjk import change_glyph_width_or_scale
+from scripts.font_ops.transform.glyph import (
     smart_change_width,
     update_advance_width_max,
 )
@@ -31,12 +30,13 @@ from scripts.utils.logging import logger
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from scripts.cjk.config import CJKNarrowedGlyphWidthRule
+    from scripts.cjk.config.models import CJKNarrowedGlyphWidthRule
     from scripts.config.base import (
         CJKCommonBuildOptions,
         ResolvedCJKBuildEntry,
         ResolvedConfig,
     )
+    from scripts.feature.apply.source import FeatureSubstitution
     from scripts.font_ops.fonttools import TTFont
 
 

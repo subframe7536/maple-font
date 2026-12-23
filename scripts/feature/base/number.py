@@ -1,4 +1,6 @@
-import scripts.feature.ast as ast
+from scripts.feature.ast.builders import __subst, subst, subst_map
+from scripts.feature.ast.glyphs import cls
+from scripts.feature.ast.nodes import Feature, Lookup
 
 _number_list = [
     "zero",
@@ -12,40 +14,40 @@ _number_list = [
     "eight",
     "nine",
 ]
-clazz_number = ast.cls(_number_list)
-clazz_numr = ast.cls([f"{n}.numr" for n in _number_list])
-clazz_dnom = ast.cls([f"{n}.dnom" for n in _number_list])
+clazz_number = cls(_number_list)
+clazz_numr = cls([f"{n}.numr" for n in _number_list])
+clazz_dnom = cls([f"{n}.dnom" for n in _number_list])
 
-zero = ast.subst_map(
+zero = subst_map(
     ["zero", "zero.dnom", "zero.numr", "zeroinferior", "zerosuperior"],
     target_suffix=".zero",
 )
 
-sinf = ast.subst_map(_number_list, target_suffix="inferior")
+sinf = subst_map(_number_list, target_suffix="inferior")
 # subs is same as sinf, use another instance to correct indent
-subs = ast.subst_map(_number_list, target_suffix="inferior")
-sups = ast.subst_map(_number_list, target_suffix="superior")
-numr = ast.subst_map(_number_list, target_suffix=".numr")
-dnom = ast.subst_map(_number_list, target_suffix=".dnom")
+subs = subst_map(_number_list, target_suffix="inferior")
+sups = subst_map(_number_list, target_suffix="superior")
+numr = subst_map(_number_list, target_suffix=".numr")
+dnom = subst_map(_number_list, target_suffix=".dnom")
 ordn = [
-    ast.subst(clazz_number, ast.cls("A", "a"), None, "ordfeminine"),
-    ast.subst(clazz_number, ast.cls("O", "o"), None, "ordmasculine"),
-    ast.__subst("N o period", "numero"),
+    subst(clazz_number, cls("A", "a"), None, "ordfeminine"),
+    subst(clazz_number, cls("O", "o"), None, "ordmasculine"),
+    __subst("N o period", "numero"),
 ]
 
 frac = [
-    ast.Lookup("FRAC", None, [ast.subst(None, "/", None, "fraction")]),
-    ast.Lookup(
+    Lookup("FRAC", None, [subst(None, "/", None, "fraction")]),
+    Lookup(
         "UP",
         None,
-        [ast.subst(None, clazz_number, None, clazz_numr)],
+        [subst(None, clazz_number, None, clazz_numr)],
     ),
-    ast.Lookup(
+    Lookup(
         "DOWN",
         None,
         [
-            ast.subst("fraction", clazz_numr, None, clazz_dnom),
-            ast.subst(
+            subst("fraction", clazz_numr, None, clazz_dnom),
+            subst(
                 clazz_dnom,
                 clazz_numr,
                 None,
@@ -58,12 +60,12 @@ frac = [
 
 def get_number_feature_list():
     return [
-        ast.Feature("sinf", sinf, "7.0"),
-        ast.Feature("subs", subs, "7.0"),
-        ast.Feature("sups", sups, "7.0"),
-        ast.Feature("numr", numr, "7.0"),
-        ast.Feature("dnom", dnom, "7.0"),
-        ast.Feature("frac", frac, "7.0"),
-        ast.Feature("ordn", ordn, "7.0"),
-        ast.Feature("zero", zero, "7.0"),
+        Feature("sinf", sinf, "7.0"),
+        Feature("subs", subs, "7.0"),
+        Feature("sups", sups, "7.0"),
+        Feature("numr", numr, "7.0"),
+        Feature("dnom", dnom, "7.0"),
+        Feature("frac", frac, "7.0"),
+        Feature("ordn", ordn, "7.0"),
+        Feature("zero", zero, "7.0"),
     ]

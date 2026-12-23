@@ -10,7 +10,7 @@ from fontTools.feaLib import ast as fea_ast
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.feaLib.parser import Parser
 
-from scripts.config.base import ResolvedConfig, normalize_feature_freeze
+from scripts.config.normalize import normalize_feature_freeze
 from scripts.feature.catalog import get_freeze_moving_rules
 from scripts.feature.compiler import generate_fea_string
 from scripts.font_ops.fonttools import TTFont
@@ -18,6 +18,8 @@ from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+
+    from scripts.config.base import ResolvedConfig
 
 
 @dataclass(frozen=True, slots=True)

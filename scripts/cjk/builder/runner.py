@@ -48,7 +48,7 @@ if TYPE_CHECKING:
     from collections.abc import Collection
     from concurrent.futures import Executor
 
-    from scripts.cjk.config import CJKBuildConfig
+    from scripts.cjk.config.models import CJKBuildConfig
     from scripts.font_ops.names import FontNameConfig
 
 

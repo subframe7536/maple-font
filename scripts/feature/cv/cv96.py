@@ -1,8 +1,9 @@
-import scripts.feature.ast as ast
+from scripts.feature.ast.builders import subst_map
+from scripts.feature.ast.nodes import CharacterVariant
 
 
 def cv96_subst():
-    return ast.subst_map(
+    return subst_map(
         [
             "“",
             "”",
@@ -14,6 +15,6 @@ def cv96_subst():
 
 
 cv96_name = "Full width quotes (`“` / `”` / `‘` / `’`)"
-cv96_feat_cn = ast.CharacterVariant(
+cv96_feat_cn = CharacterVariant(
     id=96, desc=cv96_name, content=cv96_subst(), version="7.0", example="“‘’”"
 )

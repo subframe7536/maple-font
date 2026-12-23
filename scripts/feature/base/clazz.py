@@ -1,9 +1,10 @@
-import scripts.feature.ast as ast
+from scripts.feature.ast.glyphs import gly
+from scripts.feature.ast.nodes import Clazz
 
-cls_zero = ast.Clazz("Zero", ["zero", "zero.zero"])
-cls_one = ast.Clazz("One", ["one", "one.cv04"])
-cls_one_italic = ast.Clazz("One", ["one", "one.cv46"])
-cls_digit = ast.Clazz(
+cls_zero = Clazz("Zero", ["zero", "zero.zero"])
+cls_one = Clazz("One", ["one", "one.cv04"])
+cls_one_italic = Clazz("One", ["one", "one.cv46"])
+cls_digit = Clazz(
     "Digit",
     [
         cls_zero,
@@ -18,11 +19,11 @@ cls_digit = ast.Clazz(
         "nine",
     ],
 )
-cls_space = ast.Clazz("Space", ["space", "nbspace"])
-cls_comma = ast.Clazz("Comma", [",", ast.gly(",", ".cv61")])
-cls_question = ast.Clazz("Question", ["?", ast.gly("?", ".cv62")])
+cls_space = Clazz("Space", ["space", "nbspace"])
+cls_comma = Clazz("Comma", [",", gly(",", ".cv61")])
+cls_question = Clazz("Question", ["?", gly("?", ".cv62")])
 
-cls_uppercase = ast.Clazz(
+cls_uppercase = Clazz(
     "Uppercase",
     [
         "A",
@@ -306,7 +307,7 @@ cls_uppercase = ast.Clazz(
 )
 
 
-def get_base_class_list(is_italic: bool) -> list[ast.Clazz]:
+def get_base_class_list(is_italic: bool) -> list[Clazz]:
     return [
         cls_zero,
         cls_one_italic if is_italic else cls_one,

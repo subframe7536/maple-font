@@ -1,4 +1,5 @@
-import scripts.feature.ast as ast
+from scripts.feature.ast.builders import clone_empty, filter_empty
+from scripts.feature.ast.nodes import Clazz
 from scripts.feature.base.clazz import cls_digit, get_base_class_list
 from scripts.feature.calt._infinite_utils import InfiniteOptions
 from scripts.feature.cv import (
@@ -58,32 +59,32 @@ from scripts.feature.ss import (
     ss13,
 )
 
-cls_a = ast.Clazz("A", ["A", "a", "a.cv02"])
-cls_b = ast.Clazz("B", ["B", "b"])
-cls_c = ast.Clazz("C", ["C", "c"])
-cls_d = ast.Clazz("D", ["D", "d"])
-cls_e = ast.Clazz("E", ["E", "e"])
-cls_f = ast.Clazz("F", ["F", "f"])
-cls_g = ast.Clazz("G", ["G", "g", "g.cv05"])
-cls_h = ast.Clazz("H", ["H", "h"])
-cls_i = ast.Clazz("I", ["I", "i", "i.cv03", "i.cv06"])
-cls_j = ast.Clazz("J", ["J", "j", "J.cv07"])
-cls_k = ast.Clazz("K", ["K", "k"])
-cls_l = ast.Clazz("L", ["L", "l", "l.cv04"])
-cls_m = ast.Clazz("M", ["M", "m"])
-cls_n = ast.Clazz("N", ["N", "n"])
-cls_o = ast.Clazz("O", ["O", "o"])
-cls_p = ast.Clazz("P", ["P", "p"])
-cls_q = ast.Clazz("Q", ["Q", "q", "Q.cv01"])
-cls_r = ast.Clazz("R", ["R", "r"])
-cls_s = ast.Clazz("S", ["S", "s"])
-cls_t = ast.Clazz("T", ["T", "t"])
-cls_u = ast.Clazz("U", ["U", "u"])
-cls_v = ast.Clazz("V", ["V", "v"])
-cls_w = ast.Clazz("W", ["W", "w"])
-cls_x = ast.Clazz("X", ["X", "x"])
-cls_y = ast.Clazz("Y", ["Y", "y", "y.cv13"])
-cls_z = ast.Clazz("Z", ["Z", "z"])
+cls_a = Clazz("A", ["A", "a", "a.cv02"])
+cls_b = Clazz("B", ["B", "b"])
+cls_c = Clazz("C", ["C", "c"])
+cls_d = Clazz("D", ["D", "d"])
+cls_e = Clazz("E", ["E", "e"])
+cls_f = Clazz("F", ["F", "f"])
+cls_g = Clazz("G", ["G", "g", "g.cv05"])
+cls_h = Clazz("H", ["H", "h"])
+cls_i = Clazz("I", ["I", "i", "i.cv03", "i.cv06"])
+cls_j = Clazz("J", ["J", "j", "J.cv07"])
+cls_k = Clazz("K", ["K", "k"])
+cls_l = Clazz("L", ["L", "l", "l.cv04"])
+cls_m = Clazz("M", ["M", "m"])
+cls_n = Clazz("N", ["N", "n"])
+cls_o = Clazz("O", ["O", "o"])
+cls_p = Clazz("P", ["P", "p"])
+cls_q = Clazz("Q", ["Q", "q", "Q.cv01"])
+cls_r = Clazz("R", ["R", "r"])
+cls_s = Clazz("S", ["S", "s"])
+cls_t = Clazz("T", ["T", "t"])
+cls_u = Clazz("U", ["U", "u"])
+cls_v = Clazz("V", ["V", "v"])
+cls_w = Clazz("W", ["W", "w"])
+cls_x = Clazz("X", ["X", "x"])
+cls_y = Clazz("Y", ["Y", "y", "y.cv13"])
+cls_z = Clazz("Z", ["Z", "z"])
 
 cls_letters_list = [
     cls_a,
@@ -114,8 +115,8 @@ cls_letters_list = [
     cls_z,
 ]
 
-cls_var = ast.Clazz("Var", ["_", "__", *cls_letters_list, cls_digit])
-cls_hex_letter = ast.Clazz("HexLetter", [cls_a, cls_b, cls_c, cls_d, cls_e, cls_f])
+cls_var = Clazz("Var", ["_", "__", *cls_letters_list, cls_digit])
+cls_hex_letter = Clazz("HexLetter", [cls_a, cls_b, cls_c, cls_d, cls_e, cls_f])
 
 class_list = [
     *get_base_class_list(False),
@@ -131,7 +132,7 @@ _DEFAULT_INFINITE_OPTIONS = InfiniteOptions()
 def cv_list(
     full: bool = False, infinite_options: InfiniteOptions = _DEFAULT_INFINITE_OPTIONS
 ):
-    return ast.filter_empty(
+    return filter_empty(
         [
             cv01.cv01_feat(infinite_options),
             cv02.cv02_feat_regular,
@@ -146,23 +147,23 @@ def cv_list(
             cv11.cv11_feat_regular,
             cv12.cv12_feat_regular,
             cv13.cv13_feat_regular,
-            ast.clone_empty(cv31.cv31_feat_italic, italic_prefix),
-            ast.clone_empty(cv32.cv32_feat_italic, italic_prefix),
-            ast.clone_empty(cv33.cv33_feat_italic, italic_prefix),
-            ast.clone_empty(cv34.cv34_feat_italic, italic_prefix),
-            ast.clone_empty(cv35.cv35_feat_italic, italic_prefix),
-            ast.clone_empty(cv36.cv36_feat_italic, italic_prefix),
-            ast.clone_empty(cv37.cv37_feat_italic, italic_prefix),
-            ast.clone_empty(cv38.cv38_feat_italic, italic_prefix),
-            ast.clone_empty(cv39.cv39_feat_italic, italic_prefix),
-            ast.clone_empty(cv40.cv40_feat_italic, italic_prefix),
-            ast.clone_empty(cv41.cv41_feat_italic, italic_prefix),
-            ast.clone_empty(cv42.cv42_feat_italic, italic_prefix),
-            ast.clone_empty(cv43.cv43_feat_italic, italic_prefix),
-            ast.clone_empty(cv44.cv44_feat_italic, italic_prefix),
-            ast.clone_empty(cv45.cv45_feat_italic, italic_prefix),
-            ast.clone_empty(cv46.cv46_feat_italic, italic_prefix),
-            ast.clone_empty(cv47.cv47_feat_italic, italic_prefix),
+            clone_empty(cv31.cv31_feat_italic, italic_prefix),
+            clone_empty(cv32.cv32_feat_italic, italic_prefix),
+            clone_empty(cv33.cv33_feat_italic, italic_prefix),
+            clone_empty(cv34.cv34_feat_italic, italic_prefix),
+            clone_empty(cv35.cv35_feat_italic, italic_prefix),
+            clone_empty(cv36.cv36_feat_italic, italic_prefix),
+            clone_empty(cv37.cv37_feat_italic, italic_prefix),
+            clone_empty(cv38.cv38_feat_italic, italic_prefix),
+            clone_empty(cv39.cv39_feat_italic, italic_prefix),
+            clone_empty(cv40.cv40_feat_italic, italic_prefix),
+            clone_empty(cv41.cv41_feat_italic, italic_prefix),
+            clone_empty(cv42.cv42_feat_italic, italic_prefix),
+            clone_empty(cv43.cv43_feat_italic, italic_prefix),
+            clone_empty(cv44.cv44_feat_italic, italic_prefix),
+            clone_empty(cv45.cv45_feat_italic, italic_prefix),
+            clone_empty(cv46.cv46_feat_italic, italic_prefix),
+            clone_empty(cv47.cv47_feat_italic, italic_prefix),
             cv61.cv61_feat,
             cv62.cv62_feat,
             cv63.cv63_feat,
@@ -178,14 +179,14 @@ def cv_list(
 
 
 def ss_list(full: bool = False):
-    return ast.filter_empty(
+    return filter_empty(
         [
             ss01.ss01_feat,
             ss02.ss02_feat,
             ss03.ss03_feat,
             ss04.ss04_feat,
             ss05.ss05_feat,
-            ast.clone_empty(ss06.ss06_feat, italic_prefix),
+            clone_empty(ss06.ss06_feat, italic_prefix),
             ss07.ss07_feat,
             ss08.ss08_feat,
             ss09.ss09_feat,

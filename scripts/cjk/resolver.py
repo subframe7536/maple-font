@@ -5,7 +5,10 @@ from functools import partial
 from typing import TYPE_CHECKING, Literal
 
 from scripts.cjk.assets import CJKBaseArchiveStore, static_base_dir
-from scripts.cjk.builder import build_cjk_fonts, instantiate_cjk_static_from_variable
+from scripts.cjk.builder.runner import (
+    build_cjk_fonts,
+    instantiate_cjk_static_from_variable,
+)
 from scripts.cjk.cache import (
     base_code_mtime,
     has_matching_local_base_config,
@@ -23,7 +26,7 @@ if TYPE_CHECKING:
     from concurrent.futures import Executor
     from pathlib import Path
 
-    from scripts.cjk.config import CJKBuildConfig
+    from scripts.cjk.config.models import CJKBuildConfig
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
 
 CJKStaticBaseSource = Literal[

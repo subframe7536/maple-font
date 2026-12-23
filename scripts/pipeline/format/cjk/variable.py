@@ -9,7 +9,7 @@ from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.ttLib.tables import otTables as ot
 
 from scripts.cjk.resolver import CJKBaseResolver
-from scripts.feature.apply import apply_binary_features
+from scripts.feature.apply.fonts import apply_binary_features
 from scripts.feature.catalog import CJK_FEATURES
 from scripts.feature.compiler import generate_fea_string_cn_only
 from scripts.font_ops.fonttools import TTFont, load_font, save_font_atomic
@@ -17,7 +17,7 @@ from scripts.font_ops.names import (
     normalize_googlefonts_variable_names,
     update_font_names,
 )
-from scripts.font_ops.transform import reduce_glyph_side_bearings
+from scripts.font_ops.transform.glyph import reduce_glyph_side_bearings
 from scripts.font_ops.variable import (
     drop_font_tables,
     merge_masters_into_vf,

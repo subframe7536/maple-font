@@ -12,7 +12,7 @@ from scripts.font_ops.fonttools import TTFont, load_font, save_font_atomic
 from scripts.font_ops.metadata import sync_ribbi_style_metadata
 from scripts.font_ops.metrics import adjust_line_height, verify_glyph_width
 from scripts.font_ops.names import parse_style_name, update_font_names
-from scripts.font_ops.transform import smart_change_width
+from scripts.font_ops.transform.glyph import smart_change_width
 from scripts.pipeline.format.nerd_font.source import (
     asset_inputs,
     build_nf_by_font_patcher,

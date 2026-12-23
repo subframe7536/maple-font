@@ -1,4 +1,5 @@
-import scripts.feature.ast as ast
+from scripts.feature.ast.builders import subst_map
+from scripts.feature.ast.nodes import Feature
 
 case_glyphs = [
     "colon",
@@ -46,9 +47,9 @@ case_glyphs = [
 
 
 def get_case_feature():
-    return ast.Feature(
+    return Feature(
         "case",
-        ast.subst_map(
+        subst_map(
             case_glyphs,
             target_suffix=".case",
         ),

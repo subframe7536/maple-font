@@ -1,6 +1,7 @@
 """Feature presets and metadata shared by configuration and source generation."""
 
-from scripts.feature import ast, italic, regular
+from scripts.feature import italic, regular
+from scripts.feature.ast.nodes import FeatureWithDocs
 from scripts.feature.cv import cv95, cv96, cv97, cv98, cv99
 
 NORMAL_ENABLED_FEATURES = (
@@ -19,7 +20,7 @@ NORMAL_ENABLED_FEATURES = (
     "ss08",
 )
 
-CJK_FEATURES: tuple[ast.FeatureWithDocs, ...] = (
+CJK_FEATURES: tuple[FeatureWithDocs, ...] = (
     cv95.cv95_feat_cn,
     cv96.cv96_feat_cn,
     cv97.cv97_feat_cn,

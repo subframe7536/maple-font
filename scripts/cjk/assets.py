@@ -18,8 +18,9 @@ from scripts.utils.downloads import download_zip_and_extract
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
-    from scripts.cjk.config import CJKBuildConfig
-    from scripts.config.base import BuiltinCJKLocaleId, ResolvedCJKBuildEntry
+    from scripts.cjk.config.models import CJKBuildConfig
+    from scripts.config.base import ResolvedCJKBuildEntry
+    from scripts.config.normalize import BuiltinCJKLocaleId
 
 
 CJK_BASE_DOWNLOAD_LOCALES = frozenset(("cn", "jp", "tc", "kr"))

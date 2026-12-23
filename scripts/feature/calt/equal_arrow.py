@@ -1,4 +1,6 @@
-from scripts.feature import ast
+from scripts.feature.ast.builders import ign, subst, subst_liga
+from scripts.feature.ast.glyphs import SPC, cls, gly, gly_seq
+from scripts.feature.ast.nodes import Clazz, Lookup
 from scripts.feature.base.clazz import cls_question
 from scripts.feature.calt._infinite_utils import InfiniteOptions, infinite_rules
 
@@ -9,228 +11,228 @@ def infinite_equals(options: InfiniteOptions):
     if not options.enabled:
         return None
 
-    eq_start = ast.gly_seq("=", "sta")
-    eq_middle = ast.gly_seq("=", "mid")
-    eq_end = ast.gly_seq("=", "end")
-    cls_start = ast.Clazz("EqualStart", [eq_start, eq_middle])
-    colon_case = ast.gly(":", ".case", True)
+    eq_start = gly_seq("=", "sta")
+    eq_middle = gly_seq("=", "mid")
+    eq_end = gly_seq("=", "end")
+    cls_start = Clazz("EqualStart", [eq_start, eq_middle])
+    colon_case = gly(":", ".case", True)
 
-    return ast.Lookup(
+    return Lookup(
         "infinite_equal",
         "<=> <==> <== ==> => <=| |=> =<= =>= ======= >=< := =: :=: =:=",
         [
             cls_start.state(),
-            ast.ign(None, "!", ["=", "="]),
-            ast.ign("|", "|", "="),
-            ast.ign("=", "|", "|"),
-            ast.ign(["(", cls_question], "<", "="),
-            ast.ign(["(", cls_question, "<"], "=", ast.cls("<", ">", "|", "=")),
-            ast.ign(["(", cls_question, "<"], "=", ["=", ast.cls("<", ">", "|")]),
+            ign(None, "!", ["=", "="]),
+            ign("|", "|", "="),
+            ign("=", "|", "|"),
+            ign(["(", cls_question], "<", "="),
+            ign(["(", cls_question, "<"], "=", cls("<", ">", "|", "=")),
+            ign(["(", cls_question, "<"], "=", ["=", cls("<", ">", "|")]),
             # Disable >=</
-            ast.ign(None, ">", ["=", ast.SPC, ast.gly("</")]),
-            ast.ign(None, ">", ["=", "<", "/"]),
+            ign(None, ">", ["=", SPC, gly("</")]),
+            ign(None, ">", ["=", "<", "/"]),
             # Disable >==</
-            ast.ign(None, ">", ["=", "=", ast.SPC, ast.gly("</")]),
-            ast.ign(None, ">", ["=", "=", "<", "/"]),
+            ign(None, ">", ["=", "=", SPC, gly("</")]),
+            ign(None, ">", ["=", "=", "<", "/"]),
             # Disable >===</
-            ast.ign(None, ">", ["=", "=", "=", ast.SPC, ast.gly("</")]),
-            ast.ign(None, ">", ["=", "=", "=", "<", "/"]),
-            ast.ign(">", "=", ["=", "=", ast.SPC, ast.gly("</")]),
-            ast.ign(">", "=", ["=", "=", "<", "/"]),
-            ast.ign([">", "="], "=", ["=", ast.SPC, ast.gly("</")]),
-            ast.ign([">", "="], "=", ["=", "<", "/"]),
+            ign(None, ">", ["=", "=", "=", SPC, gly("</")]),
+            ign(None, ">", ["=", "=", "=", "<", "/"]),
+            ign(">", "=", ["=", "=", SPC, gly("</")]),
+            ign(">", "=", ["=", "=", "<", "/"]),
+            ign([">", "="], "=", ["=", SPC, gly("</")]),
+            ign([">", "="], "=", ["=", "<", "/"]),
             *infinite_rules(
                 glyph="=",
                 cls_start=cls_start,
                 symbols=["<", ">", "|"],
                 extra_rules=[
                     # Colon support
-                    ast.ign(":", ":", "="),
-                    ast.ign(eq_end, ":", ":"),
-                    ast.subst(None, ":", "=", colon_case),
-                    ast.subst(ast.cls(["=", eq_end]), ":", None, colon_case),
+                    ign(":", ":", "="),
+                    ign(eq_end, ":", ":"),
+                    subst(None, ":", "=", colon_case),
+                    subst(cls(["=", eq_end]), ":", None, colon_case),
                     # Disable =<
-                    ast.subst(None, "=", ["<", "="], eq_start),
-                    ast.ign(None, "=", "<"),
+                    subst(None, "=", ["<", "="], eq_start),
+                    ign(None, "=", "<"),
                 ],
             ),
         ],
     )
 
 
-def get_lookup(cls_var: ast.Clazz, options: InfiniteOptions):
+def get_lookup(cls_var: Clazz, options: InfiniteOptions):
     return [
-        ast.subst_liga(
+        subst_liga(
             "<=>",
-            ign_prefix=ast.cls("<", "="),
-            ign_suffix=ast.cls(">", "="),
+            ign_prefix=cls("<", "="),
+            ign_suffix=cls(">", "="),
             extra_rules=[
-                ast.ign(["(", cls_question], "<", ["=", ">"]),
+                ign(["(", cls_question], "<", ["=", ">"]),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             "<==>",
-            ign_prefix=ast.cls("<", "="),
-            ign_suffix=ast.cls(">", "="),
+            ign_prefix=cls("<", "="),
+            ign_suffix=cls(">", "="),
             extra_rules=[
-                ast.ign(["(", cls_question], "<", ["=", "=", ">"]),
+                ign(["(", cls_question], "<", ["=", "=", ">"]),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             ">=",
-            ign_prefix=ast.cls(">", "=", "|"),
-            ign_suffix=ast.cls("<", ">", "=", "!", ast.SPC),
+            ign_prefix=cls(">", "=", "|"),
+            ign_suffix=cls("<", ">", "=", "!", SPC),
         ),
-        ast.subst_liga(
+        subst_liga(
             "<=",
-            ign_prefix=ast.cls("<", "="),
-            ign_suffix=ast.cls("<", ">", "=", "!", "|", ast.SPC),
+            ign_prefix=cls("<", "="),
+            ign_suffix=cls("<", ">", "=", "!", "|", SPC),
             extra_rules=[
-                ast.ign(["(", cls_question], "<", "="),
+                ign(["(", cls_question], "<", "="),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             "<==",
-            ign_prefix=ast.cls("<", "="),
-            ign_suffix=ast.cls("=", ">", "<"),
+            ign_prefix=cls("<", "="),
+            ign_suffix=cls("=", ">", "<"),
             extra_rules=[
-                ast.ign(["(", cls_question], "<", ["=", "="]),
+                ign(["(", cls_question], "<", ["=", "="]),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             "==>",
-            ign_prefix=ast.cls("[", "=", ">", "<"),
-            ign_suffix=ast.cls(">", "="),
+            ign_prefix=cls("[", "=", ">", "<"),
+            ign_suffix=cls(">", "="),
             extra_rules=[
-                ast.ign(["(", cls_question, "<"], "=", ["=", ">"]),
-                ast.ign(["(", cls_question], "=", ["=", ">"]),
+                ign(["(", cls_question, "<"], "=", ["=", ">"]),
+                ign(["(", cls_question], "=", ["=", ">"]),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             "=>",
-            ign_prefix=ast.cls("[", "=", ">", "|"),
-            ign_suffix=ast.cls("=", ">"),
+            ign_prefix=cls("[", "=", ">", "|"),
+            ign_suffix=cls("=", ">"),
             extra_rules=[
-                ast.ign(["(", cls_question, "<"], "=", ">"),
-                ast.ign(["(", cls_question], "=", ">"),
+                ign(["(", cls_question, "<"], "=", ">"),
+                ign(["(", cls_question], "=", ">"),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             "<=<",
-            ign_prefix=ast.cls("<", "="),
+            ign_prefix=cls("<", "="),
             # `cls_var` is used to prevent confliction in Swift operator overload
             #
             # ```swift
             # public func <=<V: Value>(lhs: Expression<V>, rhs: Expression<V>) -> Expression<Bool> where V.Datatype: Comparable
             # ```
-            ign_suffix=ast.cls("<", "=", cls_var),
+            ign_suffix=cls("<", "=", cls_var),
             extra_rules=[
-                ast.ign(["(", cls_question], "<", ["=", "<"]),
+                ign(["(", cls_question], "<", ["=", "<"]),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             ">=>",
-            ign_prefix=ast.cls(">", "="),
-            ign_suffix=ast.cls(">", "="),
+            ign_prefix=cls(">", "="),
+            ign_suffix=cls(">", "="),
         ),
-        ast.subst_liga(
+        subst_liga(
             "<=|",
             ign_prefix="<",
-            ign_suffix=ast.cls("<", ">", "=", "|"),
+            ign_suffix=cls("<", ">", "=", "|"),
             extra_rules=[
-                ast.ign(["(", cls_question], "<", ["=", "|"]),
+                ign(["(", cls_question], "<", ["=", "|"]),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             "|=>",
-            ign_prefix=ast.cls("<", ">", "=", "|"),
+            ign_prefix=cls("<", ">", "=", "|"),
             ign_suffix=">",
         ),
-        ast.subst_liga(
+        subst_liga(
             "==",
-            ign_prefix=ast.cls(":", "=", "!", "<", ">", "|"),
-            ign_suffix=ast.cls(":", "=", "<", ">", "|"),
+            ign_prefix=cls(":", "=", "!", "<", ">", "|"),
+            ign_suffix=cls(":", "=", "<", ">", "|"),
             extra_rules=[
-                ast.ign(["(", cls_question], "=", "="),
-                ast.ign(["(", cls_question, "<"], "=", "="),
+                ign(["(", cls_question], "=", "="),
+                ign(["(", cls_question, "<"], "=", "="),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             "===",
-            ign_prefix=ast.cls("=", "<", ">", "|", ":", ast.SPC),
-            ign_suffix=ast.cls("=", "<", ">", "|", ":", ast.SPC),
+            ign_prefix=cls("=", "<", ">", "|", ":", SPC),
+            ign_suffix=cls("=", "<", ">", "|", ":", SPC),
             extra_rules=[
-                ast.ign(["(", cls_question], "=", ["=", "="]),
-                ast.ign(["(", cls_question, "<"], "=", ["=", "="]),
+                ign(["(", cls_question], "=", ["=", "="]),
+                ign(["(", cls_question, "<"], "=", ["=", "="]),
             ],
         ),
         options.ignore_when_disabled(
-            ast.subst_liga(
+            subst_liga(
                 "===",
-                lookup_name=ast.gly("===", "__ALT__"),
+                lookup_name=gly("===", "__ALT__"),
                 desc=">===</",
                 surround=[
-                    (">", [ast.SPC, ast.gly("</")]),
+                    (">", [SPC, gly("</")]),
                     (">", ["<", "/"]),
                 ],
             )
         ),
-        ast.subst_liga(
+        subst_liga(
             "!=",
-            ign_prefix=ast.cls("!", "="),
+            ign_prefix=cls("!", "="),
             ign_suffix="=",
             extra_rules=[
-                ast.ign(["(", cls_question], "!", "="),
-                ast.ign(["(", cls_question, "<"], "!", "="),
+                ign(["(", cls_question], "!", "="),
+                ign(["(", cls_question, "<"], "!", "="),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             "!==",
-            ign_prefix=ast.cls("!", "="),
-            ign_suffix=ast.cls("!", "="),
+            ign_prefix=cls("!", "="),
+            ign_suffix=cls("!", "="),
             extra_rules=[
-                ast.ign(["(", cls_question], "!", ["=", "="]),
-                ast.ign(["(", cls_question, "<"], "!", ["=", "="]),
+                ign(["(", cls_question], "!", ["=", "="]),
+                ign(["(", cls_question, "<"], "!", ["=", "="]),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             "=/=",
             ign_prefix="=",
             ign_suffix="=",
             extra_rules=[
-                ast.ign(["(", cls_question], "=", ["/", "="]),
-                ast.ign(["(", cls_question, "<"], "=", ["/", "="]),
+                ign(["(", cls_question], "=", ["/", "="]),
+                ign(["(", cls_question, "<"], "=", ["/", "="]),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             "=!=",
             ign_prefix="=",
             ign_suffix="=",
             extra_rules=[
-                ast.ign(["(", cls_question], "=", ["!", "="]),
-                ast.ign(["(", cls_question, "<"], "=", ["!", "="]),
+                ign(["(", cls_question], "=", ["!", "="]),
+                ign(["(", cls_question, "<"], "=", ["!", "="]),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             "=<=",
-            ign_prefix=ast.cls("=", ">", "<", "|"),
-            ign_suffix=ast.cls("=", "<", ">"),
+            ign_prefix=cls("=", ">", "<", "|"),
+            ign_suffix=cls("=", "<", ">"),
             extra_rules=[
-                ast.ign(["(", cls_question], "=", [">", "="]),
+                ign(["(", cls_question], "=", [">", "="]),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             "=>=",
-            ign_prefix=ast.cls("=", ">", "<", "|"),
-            ign_suffix=ast.cls("=", "<", ">", "|"),
+            ign_prefix=cls("=", ">", "<", "|"),
+            ign_suffix=cls("=", "<", ">", "|"),
             extra_rules=[
-                ast.ign(["(", cls_question], "=", [">", "="]),
+                ign(["(", cls_question], "=", [">", "="]),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             "|=",
-            ign_prefix=ast.cls("|", "="),
-            ign_suffix=ast.cls(">", "|", "="),
+            ign_prefix=cls("|", "="),
+            ign_suffix=cls(">", "|", "="),
         ),
         infinite_equals(options),
     ]

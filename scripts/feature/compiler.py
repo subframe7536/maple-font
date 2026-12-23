@@ -1,6 +1,7 @@
 """Assemble OpenType feature source for one font variant."""
 
-from scripts.feature import ast, italic, regular
+from scripts.feature import italic, regular
+from scripts.feature.ast.builders import create
 from scripts.feature.base import get_base_feature_cn_only, get_base_features
 from scripts.feature.base.lang import get_lang_list, get_lang_list_cn_only
 from scripts.feature.calt import get_calt
@@ -30,7 +31,7 @@ def generate_fea_string(
         remove_italic_calt=remove_italic_calt,
         infinite_options=infinite,
     )
-    return ast.create(
+    return create(
         [
             style.class_list,
             get_lang_list(is_cn),
@@ -43,6 +44,4 @@ def generate_fea_string(
 
 
 def generate_fea_string_cn_only() -> str:
-    return ast.create(
-        [get_lang_list_cn_only(), get_base_feature_cn_only(), CJK_FEATURES]
-    )
+    return create([get_lang_list_cn_only(), get_base_feature_cn_only(), CJK_FEATURES])

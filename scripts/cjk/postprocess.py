@@ -18,7 +18,7 @@ from scripts.utils.logging import logger
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from scripts.cjk.config import CJKBuildConfig
+    from scripts.cjk.config.models import CJKBuildConfig
     from scripts.font_ops.fonttools import TTFont
     from scripts.font_ops.names import FontNameConfig
 

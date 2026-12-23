@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 from zipfile import BadZipFile, ZipFile, ZipInfo
 
-from scripts.cjk.config import serialize_cjk_build_config
+from scripts.cjk.config.parser import serialize_cjk_build_config
 from scripts.font_ops.fonttools import load_font
 from scripts.utils.downloads import cached_download_path
 from scripts.utils.files import atomic_output, newest_mtime
@@ -15,7 +15,7 @@ from scripts.utils.hashing import hash_directory, hash_file, hash_files, hash_js
 from scripts.utils.version import tool_versions
 
 if TYPE_CHECKING:
-    from scripts.cjk.config import CJKBuildConfig
+    from scripts.cjk.config.models import CJKBuildConfig
 
 _SCRIPTS = Path(__file__).resolve().parents[1]
 HASH_PATTERN = re.compile(r"^[0-9a-f]{64}$")

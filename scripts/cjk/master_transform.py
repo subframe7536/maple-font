@@ -13,7 +13,7 @@ from scripts.cjk.outlines import as_fonttools_glyph_mapping
 from scripts.font_ops.variable import get_unicode_cmap
 
 if TYPE_CHECKING:
-    from scripts.cjk.config import CJKBuildConfig, CJKTransformConfig
+    from scripts.cjk.config.models import CJKBuildConfig, CJKTransformConfig
     from scripts.font_ops.fonttools import TTFont
 
 

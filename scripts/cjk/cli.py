@@ -3,7 +3,8 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from scripts.cjk.config import CJKBuildConfig, CJKSourceConfig, validate_transform
+from scripts.cjk.config.models import CJKBuildConfig, CJKSourceConfig
+from scripts.cjk.config.parser import validate_transform
 from scripts.cjk.config.paths import (
     naming_config_from_locale,
     output_config_from_locale,

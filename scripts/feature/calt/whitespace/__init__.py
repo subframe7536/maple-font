@@ -1,4 +1,6 @@
-from scripts.feature import ast
+from scripts.feature.ast.builders import ign, subst_liga
+from scripts.feature.ast.glyphs import cls, gly
+from scripts.feature.ast.nodes import Clazz
 from scripts.feature.base.clazz import cls_question
 from scripts.feature.calt._infinite_utils import InfiniteOptions
 from scripts.feature.calt.whitespace import (
@@ -12,137 +14,137 @@ from scripts.feature.calt.whitespace import (
 
 def get_base_lookup():
     return [
-        ast.subst_liga(
+        subst_liga(
             "[|",
             ign_prefix="[",
-            ign_suffix=ast.cls("]", "|"),
+            ign_suffix=cls("]", "|"),
         ),
-        ast.subst_liga(
+        subst_liga(
             "|]",
-            ign_prefix=ast.cls("[", "|"),
+            ign_prefix=cls("[", "|"),
             ign_suffix="]",
         ),
-        ast.subst_liga(
+        subst_liga(
             "!!",
             ign_prefix="!",
             ign_suffix="!",
             extra_rules=[
-                ast.ign(["(", cls_question], "!", "!"),
-                ast.ign(["(", cls_question, "<"], "!", "!"),
+                ign(["(", cls_question], "!", "!"),
+                ign(["(", cls_question, "<"], "!", "!"),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             "||",
-            ign_prefix=ast.cls("|", "[", "<"),
-            ign_suffix=ast.cls("|", "]", ">"),
+            ign_prefix=cls("|", "[", "<"),
+            ign_suffix=cls("|", "]", ">"),
         ),
-        ast.subst_liga(
+        subst_liga(
             2 * [cls_question.use()],
-            target=ast.gly("??"),
+            target=gly("??"),
             desc="??",
             ign_prefix=cls_question,
             ign_suffix=cls_question,
         ),
-        ast.subst_liga(
+        subst_liga(
             3 * [cls_question.use()],
-            target=ast.gly("???"),
+            target=gly("???"),
             desc="???",
             ign_prefix=cls_question,
             ign_suffix=cls_question,
         ),
-        ast.subst_liga(
+        subst_liga(
             "&&",
             ign_prefix="&",
             ign_suffix="&",
         ),
-        ast.subst_liga(
+        subst_liga(
             "&&&",
             ign_prefix="&",
             ign_suffix="&",
         ),
-        ast.subst_liga(
+        subst_liga(
             "//",
             ign_prefix="/",
             ign_suffix="/",
         ),
-        ast.subst_liga(
+        subst_liga(
             "///",
             ign_prefix="/",
             ign_suffix="/",
         ),
-        ast.subst_liga(
+        subst_liga(
             "/*",
-            ign_prefix=ast.cls("/", "*"),
-            ign_suffix=ast.cls("/", "*", "."),
+            ign_prefix=cls("/", "*"),
+            ign_suffix=cls("/", "*", "."),
         ),
-        ast.subst_liga(
+        subst_liga(
             "/**",
-            ign_prefix=ast.cls("/", "*"),
-            ign_suffix=ast.cls("/", "*", "."),
+            ign_prefix=cls("/", "*"),
+            ign_suffix=cls("/", "*", "."),
         ),
-        ast.subst_liga(
+        subst_liga(
             "*/",
-            ign_prefix=ast.cls("/", "*", "."),
-            ign_suffix=ast.cls("/", "*"),
+            ign_prefix=cls("/", "*", "."),
+            ign_suffix=cls("/", "*"),
         ),
-        ast.subst_liga(
+        subst_liga(
             "++",
-            ign_prefix=ast.cls("+", ":"),
-            ign_suffix=ast.cls("+", ":"),
+            ign_prefix=cls("+", ":"),
+            ign_suffix=cls("+", ":"),
         ),
-        ast.subst_liga(
+        subst_liga(
             "+++",
             ign_prefix="+",
             ign_suffix="+",
         ),
-        ast.subst_liga(
+        subst_liga(
             ";;",
             ign_prefix=";",
             ign_suffix=";",
         ),
-        ast.subst_liga(
+        subst_liga(
             ";;;",
             ign_prefix=";",
             ign_suffix=";",
         ),
-        ast.subst_liga(
+        subst_liga(
             "..",
             ign_prefix=".",
-            ign_suffix=ast.cls(".", "<", cls_question),
+            ign_suffix=cls(".", "<", cls_question),
         ),
-        ast.subst_liga(
+        subst_liga(
             "...",
             ign_prefix=".",
-            ign_suffix=ast.cls(".", "<", cls_question),
+            ign_suffix=cls(".", "<", cls_question),
         ),
-        ast.subst_liga(
-            [ast.gly("."), cls_question.use()],  # Zig
-            target=ast.gly(".?"),
+        subst_liga(
+            [gly("."), cls_question.use()],  # Zig
+            target=gly(".?"),
             desc=".?",
             ign_prefix=".",
             ign_suffix=cls_question,
         ),
-        ast.subst_liga(
-            [cls_question.use(), ast.gly(".")],  # TypeScript / Rust
-            target=ast.gly("?."),
+        subst_liga(
+            [cls_question.use(), gly(".")],  # TypeScript / Rust
+            target=gly("?."),
             desc="?.",
             ign_prefix=cls_question,
-            ign_suffix=ast.cls(".", "=", cls_question),
+            ign_suffix=cls(".", "=", cls_question),
         ),
-        ast.subst_liga(
+        subst_liga(
             "..<",  # Swift / Kotlin
             ign_prefix=".",
-            ign_suffix=ast.cls("<", "/", ">"),
+            ign_suffix=cls("<", "/", ">"),
         ),
-        ast.subst_liga(
+        subst_liga(
             ".=",  # Swift
             ign_prefix=".",
-            ign_suffix=ast.cls("=", ">"),
+            ign_suffix=cls("=", ">"),
         ),
     ]
 
 
-def get_lookup(cls_var: ast.Clazz, options: InfiniteOptions):
+def get_lookup(cls_var: Clazz, options: InfiniteOptions):
     return (
         upper.get_lookup()
         + colon.get_lookup(options)

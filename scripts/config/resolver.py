@@ -275,6 +275,5 @@ def resolve_default_build_config() -> ResolvedConfig:
 
 __all__ = [
     "BuildConfigResolver",
-    "ResolvedConfig",
     "resolve_default_build_config",
 ]

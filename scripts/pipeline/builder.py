@@ -223,7 +223,7 @@ def compile_fontmake_formats(
     if width_transform is not None:
         width, reference = width_transform
         config["extraFontmakeArgs"] = (
-            '--filter "scripts.font_ops.transform::SmartWidthThickenFilter('
+            '--filter "scripts.font_ops.transform.glyph::SmartWidthThickenFilter('
             f'target_width={width},original_ref_width={reference})"'
         )
     # Keep all named VF instances/STAT values, regardless of a static style filter.

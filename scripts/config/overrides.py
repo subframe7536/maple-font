@@ -5,14 +5,15 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     import argparse
 
-from scripts.cjk.config import validate_script_lang_tags
-from scripts.config.base import (
+    from scripts.config.base import ResolvedConfig
+
+from scripts.cjk.config.parser import validate_script_lang_tags
+from scripts.config.cjk import build_cjk_entries
+from scripts.config.normalize import (
     BUILTIN_CJK_LOCALES,
     BuiltinCJKLocaleId,
-    ResolvedConfig,
+    normalize_cjk_locale_list,
 )
-from scripts.config.cjk import build_cjk_entries
-from scripts.config.normalize import normalize_cjk_locale_list
 from scripts.feature.catalog import NORMAL_ENABLED_FEATURES
 from scripts.utils.logging import logger
 

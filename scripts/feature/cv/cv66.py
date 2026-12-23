@@ -1,9 +1,10 @@
-import scripts.feature.ast as ast
+from scripts.feature.ast.builders import subst_map
+from scripts.feature.ast.nodes import CharacterVariant
 
 
 def cv66_subst():
     return [
-        ast.subst_map(
+        subst_map(
             ["||>", "<||", "<|", "|>", "<|>", "|||>", "<|||"],
             target_suffix=".cv66",
         ),
@@ -11,6 +12,6 @@ def cv66_subst():
 
 
 cv66_name = "Alternative pipe arrows"
-cv66_feat = ast.CharacterVariant(
+cv66_feat = CharacterVariant(
     id=66, desc=cv66_name, content=cv66_subst(), version="7.8", example="|>"
 )

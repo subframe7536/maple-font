@@ -26,7 +26,7 @@ from scripts.utils.logging import logger
 if TYPE_CHECKING:
     from concurrent.futures import Executor
 
-    from scripts.cjk.config import CJKBuildConfig, CJKSourceConfig
+    from scripts.cjk.config.models import CJKBuildConfig, CJKSourceConfig
 
 
 @dataclass(frozen=True)

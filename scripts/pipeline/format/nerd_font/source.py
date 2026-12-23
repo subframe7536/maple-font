@@ -11,7 +11,7 @@ from scripts.font_ops.fonttools import TTFont, load_font, save_font_atomic
 from scripts.font_ops.merge import merge_ttfonts
 from scripts.font_ops.nerd_font import parse_codes_from_json
 from scripts.font_ops.subset import subset_to_codepoints
-from scripts.font_ops.transform import smart_change_width
+from scripts.font_ops.transform.glyph import smart_change_width
 from scripts.pipeline.outputs import SRC, TEMP, static_base
 from scripts.utils.downloads import check_font_patcher, github_host
 from scripts.utils.errors import BuildDependencyError

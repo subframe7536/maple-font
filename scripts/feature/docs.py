@@ -4,7 +4,8 @@ import re
 from html import escape
 from itertools import zip_longest
 
-from scripts.feature import ast, italic, regular
+from scripts.feature import italic, regular
+from scripts.feature.ast.nodes import Lookup
 from scripts.feature.calt import get_calt
 from scripts.feature.catalog import CJK_FEATURES, ZERO_DESC
 
@@ -24,7 +25,7 @@ def get_all_calt_text() -> str:
     calt = get_calt(regular.cls_var, regular.cls_hex_letter, is_italic=True)
     descriptions = []
     for item in calt.content:
-        if not isinstance(item, ast.Lookup) or not item.desc:
+        if not isinstance(item, Lookup) or not item.desc:
             continue
         if item.name == "escape":
             descriptions.append(item.desc.replace("\\ ", "\\\\ "))

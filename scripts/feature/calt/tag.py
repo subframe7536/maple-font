@@ -1,4 +1,7 @@
-from scripts.feature import ast
+from scripts.feature.ast.builders import cls_states, ign, subst, subst_liga
+from scripts.feature.ast.glyphs import cls, gly_seq
+from scripts.feature.ast.glyphs import gly as ast_gly
+from scripts.feature.ast.nodes import Clazz, Line, Lookup
 from scripts.feature.base.clazz import cls_comma, cls_space
 from scripts.utils.logging import logger
 
@@ -55,7 +58,7 @@ def tag_upper(text_list: list[str]):
 
         source = ["["] + [g.upper() for g in text] + ["]"]
         result.append(
-            ast.subst_liga(
+            subst_liga(
                 source,
                 target=f"tag_{text}.liga",
                 lookup_name=f"tag_{text}",
@@ -66,7 +69,7 @@ def tag_upper(text_list: list[str]):
     return result
 
 
-def tag_any(text_list: list[str], cls_var: ast.Clazz):
+def tag_any(text_list: list[str], cls_var: Clazz):
     """
     Generate substitution rules for tags based on a list of text strings.
 
@@ -94,15 +97,15 @@ def tag_any(text_list: list[str], cls_var: ast.Clazz):
 
         glyphs = [f"@{g.upper()}" for g in text] + [")", ")"]
         result.append(
-            ast.subst_liga(
+            subst_liga(
                 glyphs,
                 target=f"tag_{text}.liga",
                 lookup_name=f"tag_{text}_alt",
                 desc=f"{text}))",
                 extra_rules=[
-                    ast.ign([ast.cls(":", "::", ","), cls_space], glyphs[0], glyphs[1:])
+                    ign([cls(":", "::", ","), cls_space], glyphs[0], glyphs[1:])
                 ],
-                ign_prefix=ast.cls(
+                ign_prefix=cls(
                     "(",
                     ".",
                     "..",
@@ -111,19 +114,19 @@ def tag_any(text_list: list[str], cls_var: ast.Clazz):
                     ":",
                     "::",
                     "~",
-                    ast.gly_seq(">-", "end"),
-                    ast.gly_seq(">-", "end") + ".cv01",
+                    gly_seq(">-", "end"),
+                    gly_seq(">-", "end") + ".cv01",
                     "->",
-                    ast.gly("->", ".cv01"),
+                    ast_gly("->", ".cv01"),
                     "&",
-                    ast.gly("&", ".cv01"),
+                    ast_gly("&", ".cv01"),
                     "$",
-                    ast.gly("$", ".cv01"),
+                    ast_gly("$", ".cv01"),
                     "-",
-                    ast.gly_seq("-", "end"),
+                    gly_seq("-", "end"),
                     cls_var,
                 ),
-                ign_suffix=ast.cls(";", ")", "."),
+                ign_suffix=cls(";", ")", "."),
             )
         )
 
@@ -153,16 +156,14 @@ def _validate_custom_tag(source: str, target: str) -> None:
         )
 
 
-def _custom_tag_source(source: str) -> list[str | ast.Clazz]:
+def _custom_tag_source(source: str) -> list[str | Clazz]:
     return [
-        f"@{glyph.upper()}" if glyph.isalpha() else ast.gly(glyph) for glyph in source
+        f"@{glyph.upper()}" if glyph.isalpha() else ast_gly(glyph) for glyph in source
     ]
 
 
-def _custom_tag_target(
-    target: str, bg_cls_dict: dict[str, ast.Clazz]
-) -> list[str | ast.Clazz]:
-    target_list: list[str | ast.Clazz] = []
+def _custom_tag_target(target: str, bg_cls_dict: dict[str, Clazz]) -> list[str | Clazz]:
+    target_list: list[str | Clazz] = []
     for target_glyph in target:
         if target_glyph in __map:
             target_list.append(f"{__map[target_glyph]}.bg")
@@ -178,15 +179,15 @@ def _custom_tag_target(
 
 
 def _custom_tag_rules(
-    source_list: list[str | ast.Clazz], target_list: list[str | ast.Clazz]
-) -> list[ast.Line]:
-    substitutions: list[ast.Line] = []
+    source_list: list[str | Clazz], target_list: list[str | Clazz]
+) -> list[Line]:
+    substitutions: list[Line] = []
     for index in range(len(source_list), 0, -1):
         replacement = target_list[index - 1]
-        if isinstance(replacement, ast.Clazz):
+        if isinstance(replacement, Clazz):
             replacement = replacement.glyphs[0]
         substitutions.append(
-            ast.subst(
+            subst(
                 target_list[: index - 1],
                 source_list[index - 1],
                 source_list[index:] or None,
@@ -198,7 +199,7 @@ def _custom_tag_rules(
 
 def tag_custom(
     content_list: list[tuple[str, str]],
-    bg_cls_dict: dict[str, ast.Clazz],
+    bg_cls_dict: dict[str, Clazz],
 ):
     """
     Generate custom tag lookup.
@@ -227,13 +228,13 @@ def tag_custom(
         for item in source_list:
             if isinstance(item, str):
                 desc.append(item.replace("@", ""))
-            elif isinstance(item, ast.Clazz):
+            elif isinstance(item, Clazz):
                 desc.append(f"_{item.name}_")
 
         lookup_name = f"custom_tag_{'_'.join(desc)}"
 
         result.append(
-            ast.Lookup(
+            Lookup(
                 name=lookup_name,
                 desc=source,
                 content=_custom_tag_rules(source_list, target_list),
@@ -253,7 +254,7 @@ def tag_suffix_colon(text_list: list[str]):
             )
 
         result.append(
-            ast.subst_liga(
+            subst_liga(
                 source=f"{text.upper()}:",
                 target=f"tag_{text}.liga",
                 lookup_name=f"{text}_colon",
@@ -262,13 +263,13 @@ def tag_suffix_colon(text_list: list[str]):
     return result
 
 
-def get_lookup(cls_var: ast.Clazz):
+def get_lookup(cls_var: Clazz):
     # Dict to map letter and class.
     # Only letter that has uppercase variant will be added.
     # {"q": ast.Clazz("BgQ", ["Q", "Q.cv01"])}
     bg_cls_dict = {}
     for item in cls_var.glyphs:
-        if not isinstance(item, ast.Clazz):
+        if not isinstance(item, Clazz):
             continue
 
         first = item.glyphs[0]
@@ -282,10 +283,10 @@ def get_lookup(cls_var: ast.Clazz):
                 gly_list.append(f"{first}.bg.{feat}")
 
         if len(gly_list) > 1:
-            bg_cls_dict[first] = ast.Clazz(f"Bg{first.capitalize()}", gly_list)
+            bg_cls_dict[first] = Clazz(f"Bg{first.capitalize()}", gly_list)
 
     return [
-        ast.cls_states(*bg_cls_dict.values()),
+        cls_states(*bg_cls_dict.values()),
         tag_upper(built_in_tag_text),
         tag_any(["todo", "fixme"], cls_var),
         # =========================================================

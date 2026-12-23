@@ -1,105 +1,107 @@
-from scripts.feature import ast
+from scripts.feature.ast.builders import ign, subst, subst_liga
+from scripts.feature.ast.glyphs import SPC, cls, gly
+from scripts.feature.ast.nodes import StylisticSet
 from scripts.feature.base.clazz import cls_question
 
 
 def ss08_subst():
     return [
-        ast.subst_liga(
+        subst_liga(
             "<<-",
-            target=ast.gly("<<-", ".ss08"),
-            ign_prefix=ast.cls("<", "-"),
-            ign_suffix=ast.cls("<", ">", "-"),
+            target=gly("<<-", ".ss08"),
+            ign_prefix=cls("<", "-"),
+            ign_suffix=cls("<", ">", "-"),
             extra_rules=[
-                ast.subst(ast.SPC, ast.gly("<<"), "-", ast.SPC),
+                subst(SPC, gly("<<"), "-", SPC),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             ">>-",
-            target=ast.gly(">>-", ".ss08"),
-            ign_prefix=ast.cls(">", "-"),
-            ign_suffix=ast.cls("-", ">", "<"),
+            target=gly(">>-", ".ss08"),
+            ign_prefix=cls(">", "-"),
+            ign_suffix=cls("-", ">", "<"),
             extra_rules=[
-                ast.subst(ast.SPC, ast.gly(">>"), "-", ast.SPC),
+                subst(SPC, gly(">>"), "-", SPC),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             "<<=",
-            target=ast.gly("<<=", ".ss08"),
-            ign_prefix=ast.cls("=", "<"),
-            ign_suffix=ast.cls("=", ">", "<"),
+            target=gly("<<=", ".ss08"),
+            ign_prefix=cls("=", "<"),
+            ign_suffix=cls("=", ">", "<"),
             extra_rules=[
-                ast.subst(ast.SPC, ast.gly("<<"), "=", ast.SPC),
+                subst(SPC, gly("<<"), "=", SPC),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             ">>=",
-            target=ast.gly(">>=", ".ss08"),
-            ign_prefix=ast.cls(">", "="),
-            ign_suffix=ast.cls("=", ">", "<"),
+            target=gly(">>=", ".ss08"),
+            ign_prefix=cls(">", "="),
+            ign_suffix=cls("=", ">", "<"),
             extra_rules=[
-                ast.subst(ast.SPC, ast.gly(">>"), "=", ast.SPC),
+                subst(SPC, gly(">>"), "=", SPC),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             "-<<",
-            target=ast.gly("-<<", ".ss08"),
-            ign_prefix=ast.cls("-", "<", ">"),
-            ign_suffix=ast.cls("<", "-"),
+            target=gly("-<<", ".ss08"),
+            ign_prefix=cls("-", "<", ">"),
+            ign_suffix=cls("<", "-"),
             extra_rules=[
-                ast.subst(
-                    [ast.SPC, ast.SPC],
-                    ast.gly("<<"),
+                subst(
+                    [SPC, SPC],
+                    gly("<<"),
                     None,
-                    ast.gly("-<<", ".ss08"),
+                    gly("-<<", ".ss08"),
                 ),
-                ast.subst(None, "-", [ast.SPC, ast.gly("<<")], ast.SPC),
+                subst(None, "-", [SPC, gly("<<")], SPC),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             "->>",
-            target=ast.gly("->>", ".ss08"),
-            ign_prefix=ast.cls("-", ">", "<"),
-            ign_suffix=ast.cls(">", "-"),
+            target=gly("->>", ".ss08"),
+            ign_prefix=cls("-", ">", "<"),
+            ign_suffix=cls(">", "-"),
             extra_rules=[
-                ast.subst(
-                    [ast.SPC, ast.SPC],
-                    ast.gly(">>"),
+                subst(
+                    [SPC, SPC],
+                    gly(">>"),
                     None,
-                    ast.gly("->>", ".ss08"),
+                    gly("->>", ".ss08"),
                 ),
-                ast.subst(None, "-", [ast.SPC, ast.gly(">>")], ast.SPC),
+                subst(None, "-", [SPC, gly(">>")], SPC),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             "=<<",
-            target=ast.gly("=<<", ".ss08"),
-            ign_prefix=ast.cls("=", "<", ">"),
-            ign_suffix=ast.cls("<", "="),
+            target=gly("=<<", ".ss08"),
+            ign_prefix=cls("=", "<", ">"),
+            ign_suffix=cls("<", "="),
             extra_rules=[
-                ast.ign(["(", cls_question], "=", ["<", "<"]),
-                ast.subst(
-                    [ast.SPC, ast.SPC],
-                    ast.gly("<<"),
+                ign(["(", cls_question], "=", ["<", "<"]),
+                subst(
+                    [SPC, SPC],
+                    gly("<<"),
                     None,
-                    ast.gly("=<<", ".ss08"),
+                    gly("=<<", ".ss08"),
                 ),
-                ast.subst(None, "=", [ast.SPC, ast.gly("<<")], ast.SPC),
+                subst(None, "=", [SPC, gly("<<")], SPC),
             ],
         ),
-        ast.subst_liga(
+        subst_liga(
             "=>>",
-            target=ast.gly("=>>", ".ss08"),
-            ign_prefix=ast.cls("=", ">", "<"),
-            ign_suffix=ast.cls(">", "="),
+            target=gly("=>>", ".ss08"),
+            ign_prefix=cls("=", ">", "<"),
+            ign_suffix=cls(">", "="),
             extra_rules=[
-                ast.ign(["(", cls_question], "=", [">", ">"]),
-                ast.subst(
-                    [ast.SPC, ast.SPC],
-                    ast.gly(">>"),
+                ign(["(", cls_question], "=", [">", ">"]),
+                subst(
+                    [SPC, SPC],
+                    gly(">>"),
                     None,
-                    ast.gly("=>>", ".ss08"),
+                    gly("=>>", ".ss08"),
                 ),
-                ast.subst(None, "=", [ast.SPC, ast.gly(">>")], ast.SPC),
+                subst(None, "=", [SPC, gly(">>")], SPC),
             ],
         ),
     ]
@@ -108,6 +110,6 @@ def ss08_subst():
 ss08_name = (
     "Double headed arrows and reverse arrows ligatures (`>>=`, `-<<`, `->>`, `>>-` ...)"
 )
-ss08_feat = ast.StylisticSet(
+ss08_feat = StylisticSet(
     id=8, desc=ss08_name, content=ss08_subst(), version="7.0", example=">>="
 )

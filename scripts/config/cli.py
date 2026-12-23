@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 
-from scripts.config.base import (
+from scripts.config.normalize import (
     WIDTH_MAP,
     normalize_build_formats,
     parse_scale_factor,

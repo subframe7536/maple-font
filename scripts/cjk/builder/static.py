@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
 from scripts.cjk.assets import install_files, static_base_dir
-from scripts.cjk.config import CJKBuildConfig, CJKWeightInstance
+from scripts.cjk.config.models import CJKBuildConfig, CJKWeightInstance
 from scripts.cjk.instances import (
     StaticInstanceJob,
     feature_weight_instances,

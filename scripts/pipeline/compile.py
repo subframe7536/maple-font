@@ -11,7 +11,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from scripts.config.normalize import normalize_feature_freeze
-from scripts.feature.apply import prepare_designspace_features
+from scripts.feature.apply.fonts import prepare_designspace_features
 from scripts.feature.compiler import generate_fea_string
 from scripts.font_ops.designspace import (
     SourceStyle,

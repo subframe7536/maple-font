@@ -6,21 +6,23 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from pathlib import Path
 
-from scripts.cjk.config import (
+from scripts.cjk.config.parser import (
     config_from_data,
     validate_narrowed_glyph_width_rules,
 )
 from scripts.cjk.presets import build_preset_config, get_preset
 from scripts.config.base import (
-    BUILTIN_CJK_LOCALES,
     CJKBuildSelection,
     CJKCommonBuildOptions,
     CJKLocaleSelection,
     CustomCJKEntryConfig,
     ResolvedCJKBuildEntry,
-    parse_scale_factor,
 )
-from scripts.config.normalize import require_bool
+from scripts.config.normalize import (
+    BUILTIN_CJK_LOCALES,
+    parse_scale_factor,
+    require_bool,
+)
 
 
 def apply_legacy_cn_config(

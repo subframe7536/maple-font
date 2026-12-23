@@ -1,4 +1,5 @@
-import scripts.feature.ast as ast
+from scripts.feature.ast.builders import subst_map
+from scripts.feature.ast.nodes import CharacterVariant
 
 # East Asian Width "Ambiguous" glyphs default to half width so terminals that
 # treat them as single cells do not overlap; this variant restores full width.
@@ -8,7 +9,7 @@ CIRCLED_NUMBER_ON_SQUARE_CODEPOINTS = range(0x3248, 0x3250)
 
 
 def cv95_subst():
-    return ast.subst_map(
+    return subst_map(
         [
             f"uni{codepoint:04X}"
             for codepoints in (
@@ -23,6 +24,6 @@ def cv95_subst():
 
 
 cv95_name = "Full width Roman numerals and enclosed alphanumerics (`Ⅻ` / `①` / `ⓐ`)"
-cv95_feat_cn = ast.CharacterVariant(
+cv95_feat_cn = CharacterVariant(
     id=95, desc=cv95_name, content=cv95_subst(), version="8.0", example="Ⅻ①ⓐ"
 )
