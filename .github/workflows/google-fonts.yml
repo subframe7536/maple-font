@@ -7,7 +7,6 @@ on:
       - "sources/**"
       - "!sources/cjk/**"
       - "build.py"
-      - "config.json"
       - "scripts/__init__.py"
       - "scripts/cjk/**"
       - "scripts/config/**"
@@ -16,7 +15,6 @@ on:
       - "scripts/feature/**"
       - "scripts/utils/**"
       - "pyproject.toml"
-      - "requirements.txt"
       - "uv.lock"
       - ".github/workflows/google-fonts.yml"
   pull_request: {}
@@ -56,7 +54,7 @@ jobs:
             case "$path" in
               sources/cjk/*)
                 ;;
-              sources/*|build.py|config.json|scripts/__init__.py|scripts/cjk/*|scripts/config/*|scripts/pipeline/*|scripts/font_ops/*|scripts/feature/*|scripts/utils/*|pyproject.toml|requirements.txt|uv.lock|.github/workflows/google-fonts.yml)
+              sources/*|build.py|scripts/__init__.py|scripts/cjk/*|scripts/config/*|scripts/pipeline/*|scripts/font_ops/*|scripts/feature/*|scripts/utils/*|pyproject.toml|uv.lock|.github/workflows/google-fonts.yml)
                 should_run=true
                 break
                 ;;
