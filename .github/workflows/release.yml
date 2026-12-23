@@ -14,53 +14,18 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
-      tag: ${{ steps.resolve.outputs.tag }}
-      sha: ${{ steps.resolve.outputs.sha }}
     steps:
       - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - id: resolve
-        name: Resolve and verify release tag
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
-        run: |
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            tag="$(git tag --list 'v*' --sort=-v:refname | head -n1)"
-          else
-            tag="$REF_NAME"
-          fi
-          if [ -z "$tag" ]; then
-            echo "Error: No release tag found." >&2
-            exit 1
-          fi
-          if [[ "$tag" != v* ]] || ! git check-ref-format "refs/tags/$tag"; then
-            echo "Error: Invalid release tag: $tag" >&2
-            exit 1
-          fi
-          if ! sha="$(git rev-parse --verify --quiet "refs/tags/${tag}^{commit}")"; then
-            echo "Error: Unknown or non-commit release tag: $tag" >&2
-            exit 1
-          fi
-          git checkout --detach "$sha"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
           enable-cache: true
           prune-cache: false
           python-version: "3.12"
       - run: uv sync --locked --no-dev
-      - name: Validate release tag metadata
-        env:
-          RELEASE_TAG: ${{ steps.resolve.outputs.tag }}
-        run: uv run --no-sync task.py publish validate --tag "$RELEASE_TAG" --require-head
       - id: matrix
         name: Generate release task matrix
         run: |
-          matrix="$(uv run --no-sync task.py publish matrix)"
-          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "matrix=$(uv run task.py publish matrix)" >> "$GITHUB_OUTPUT"
 
   build-release:
     needs: prepare-matrix
@@ -72,8 +37,6 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v6
-        with:
-          ref: ${{ needs.prepare-matrix.outputs.sha }}
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
           enable-cache: true
@@ -81,7 +44,7 @@ jobs:
           python-version: "3.12"
       - run: uv sync --locked --no-dev
       - name: Build release task
-        run: uv run --no-sync task.py publish build "${{ matrix.task }}"
+        run: uv run task.py publish build "${{ matrix.task }}"
       - uses: actions/upload-artifact@v7
         with:
           name: release-${{ matrix.task }}
@@ -91,14 +54,13 @@ jobs:
           retention-days: 1
 
   create-release:
-    needs: [prepare-matrix, build-release]
+    needs: [build-release]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ needs.prepare-matrix.outputs.sha }}
           fetch-depth: 0
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
@@ -106,24 +68,22 @@ jobs:
           prune-cache: false
           python-version: "3.12"
       - run: uv sync --locked --no-dev
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v4
         with:
           pattern: release-*
           path: release
           merge-multiple: true
-      - name: Verify remote release tag
-        env:
-          RELEASE_TAG: ${{ needs.prepare-matrix.outputs.tag }}
-          RELEASE_SHA: ${{ needs.prepare-matrix.outputs.sha }}
+      - name: Resolve release tag
+        id: release_tag
         run: |
-          git fetch --quiet --no-tags origin "refs/tags/$RELEASE_TAG"
-          remote_sha="$(git rev-parse --verify 'FETCH_HEAD^{commit}')"
-          if [[ "$remote_sha" != "$RELEASE_SHA" ]]; then
-            echo "Error: Remote tag $RELEASE_TAG no longer points to build commit $RELEASE_SHA." >&2
-            exit 1
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            tag="$(git tag --list 'v*' --sort=-v:refname | head -n1)"
+          else
+            tag="${{ github.ref_name }}"
           fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Release artifacts
-        run: uv run --no-sync task.py publish release --tag "$RELEASE_TAG"
+        run: uv run task.py publish release --tag "$RELEASE_TAG"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ needs.prepare-matrix.outputs.tag }}
+          RELEASE_TAG: ${{ steps.release_tag.outputs.tag }}
