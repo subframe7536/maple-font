@@ -392,7 +392,6 @@
       <string>kgreenlandic</string>
       <string>l</string>
       <string>lacute</string>
-      <string>lambdastroke</string>
       <string>lcaron</string>
       <string>lcommaaccent</string>
       <string>ldot</string>
@@ -3971,8 +3970,6 @@
       <string>uni2096</string>
       <key>kje-cy</key>
       <string>uni045C</string>
-      <key>lambdastroke</key>
-      <string>uni019B</string>
       <key>lambdastroke.decorator</key>
       <string>uni019B.decorator</string>
       <key>lazysinverted</key>

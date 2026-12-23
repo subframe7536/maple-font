@@ -2,10 +2,10 @@
 <glyph name="gcommaaccent.cv38" format="2">
   <advance width="600"/>
   <anchor x="172" y="-270" name="bottom"/>
-  <anchor x="307" y="880" name="top"/>
+  <anchor x="463.799414" y="880.0" name="top"/>
   <outline>
     <component base="g.cv38"/>
-    <component base="commaturnedabovecomb" xOffset="517"/>
+    <component base="commaturnedabovecomb" yxScale="0.17818115189228256" xOffset="517.0"/>
   </outline>
   <lib>
     <dict>
