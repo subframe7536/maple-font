@@ -49,6 +49,18 @@ class ParsedVersion:
         return self.core if self.beta is None else f"{self.core}-beta.{self.beta}"
 
 
+@dataclass(frozen=True, slots=True)
+class ResolvedBuildVersion:
+    tag: str
+    project: str
+    font: str
+    beta: str | None
+
+    @property
+    def font_str(self) -> str:
+        return f"Version {self.font}"
+
+
 def parse_project_version(version: str) -> ParsedVersion:
     match = PROJECT_VERSION_PATTERN.fullmatch(version)
     if match is None:
@@ -90,6 +102,22 @@ def font_version_for_core(core: str) -> str:
     if len(minor) > 3:
         raise ValueError(f"Project minor version does not fit a font version: {core}")
     return f"{parsed.major}.{minor.ljust(3, '0')}"
+
+
+def resolve_build_version(
+    tag: str, font_version: str | None = None
+) -> ResolvedBuildVersion:
+    parsed = parse_version_tag(tag)
+    resolved_font_version = (
+        font_version if font_version is not None else font_version_for_core(parsed.core)
+    )
+    parse_font_version(resolved_font_version)
+    return ResolvedBuildVersion(
+        tag=tag,
+        project=parsed.core,
+        font=resolved_font_version,
+        beta=f"beta.{parsed.beta}" if parsed.beta is not None else None,
+    )
 
 
 def project_version_from_font_version(version: str) -> str:

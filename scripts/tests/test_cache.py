@@ -29,9 +29,13 @@ class FreshnessTest(unittest.TestCase):
             os.utime(root / "src", ns=(old, old))  # directories count as inputs too
             output = touch(root / "out.ttf", new)
             self.assertTrue(is_fresh([output], [root / "src"]))
-            touch(source, new + 1)
+            source_newer = new + 2_000_000_000
+            touch(source, source_newer)
+            # Creating the source also updates its parent directory to wall-clock
+            # time; keep the directory older so this assertion isolates the file.
+            os.utime(root / "src", ns=(new, new))
             self.assertFalse(is_fresh([output], [root / "src"]))
-            self.assertEqual(newest_mtime([source]), new + 1)
+            self.assertEqual(newest_mtime([source]), source_newer)
 
     def test_missing_or_empty_outputs_are_never_fresh(self) -> None:
         with scratch() as tmp:

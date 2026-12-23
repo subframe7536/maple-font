@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from os import environ
 from typing import TYPE_CHECKING
 
-from scripts.config.cli import parse_args
+from scripts.config.cli.args import parse_args
 from scripts.config.resolver import BuildConfigResolver
 from scripts.pipeline.outputs import OUT, target_styles
 from scripts.utils.errors import BuildDependencyError

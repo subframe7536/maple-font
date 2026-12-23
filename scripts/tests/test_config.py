@@ -3,9 +3,10 @@ import io
 import unittest
 from pathlib import Path
 
-from scripts.config.cli import parse_args
+from scripts.config.cli.args import parse_args
 from scripts.config.resolver import BuildConfigResolver
 from scripts.tests.helpers import resolve, scratch
+from scripts.utils.version import version_tag
 
 
 class ConfigTest(unittest.TestCase):
@@ -58,7 +59,7 @@ class ConfigTest(unittest.TestCase):
         )
         with scratch() as tmp:
             Path(tmp, "config.json").write_text("invalid JSON")
-            resolver = BuildConfigResolver(tmp)
+            resolver = BuildConfigResolver(tmp, version_tag=version_tag())
             cfg = resolver.resolve(args)
             self.assertEqual(
                 cfg.to_dict(),

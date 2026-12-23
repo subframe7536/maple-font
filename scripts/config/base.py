@@ -182,9 +182,9 @@ class BuildIdentityConfig:
     base_family_name: str = "Maple Mono"
     family_name: str = "Maple Mono"
     family_name_compact: str = "MapleMono"
-    version_tag: str = "v7.9"
-    version: str = "7.9"
-    version_str: str = "Version 7.900"
+    version_tag: str = ""
+    version: str = ""
+    version_str: str = ""
     font_version: str | None = None
     beta: str | None = None
 

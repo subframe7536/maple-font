@@ -1,3 +1,5 @@
+"""Apply command-line options to the resolved build configuration."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING

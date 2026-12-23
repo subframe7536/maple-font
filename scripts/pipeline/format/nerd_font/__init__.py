@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from scripts.config.cli import parse_args
+from scripts.config.cli.args import parse_args
 from scripts.config.resolver import BuildConfigResolver
 from scripts.utils.version import version_tag
 

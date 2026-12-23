@@ -9,6 +9,7 @@ from scripts.config.base import (
     ResolvedConfig,
 )
 from scripts.config.cjk import resolve_cjk_selection
+from scripts.config.cli.overrides import apply_cli_overrides
 from scripts.config.normalize import (
     WIDTH_MAP,
     normalize_build_formats,
@@ -16,17 +17,15 @@ from scripts.config.normalize import (
     require_bool,
     require_string_list,
 )
-from scripts.config.overrides import apply_cli_overrides
 from scripts.utils.logging import logger
 from scripts.utils.version import (
-    font_version_for_core,
-    parse_font_version,
+    resolve_build_version,
     version_tag,
 )
 
 
 class BuildConfigResolver:
-    def __init__(self, project_root: str | Path = ".", version_tag: str = "v7.9"):
+    def __init__(self, project_root: str | Path = ".", *, version_tag: str):
         self.project_root = Path(project_root)
         self.version_tag = version_tag
 
@@ -104,10 +103,6 @@ class BuildConfigResolver:
             font_version = data["font_version"]
             if not isinstance(font_version, str):
                 raise ValueError("font_version must be a string")
-            try:
-                parse_font_version(font_version)
-            except ValueError as error:
-                raise ValueError(f"Invalid font_version: {font_version}") from error
             config.identity.font_version = font_version
 
     def _apply_metrics_json_config(
@@ -235,7 +230,7 @@ class BuildConfigResolver:
                 )
 
     def _apply_identity(self, config: ResolvedConfig) -> None:
-        version_tag = self.version_tag
+        version = resolve_build_version(self.version_tag, config.identity.font_version)
         base_name = config.identity.base_family_name
         if not base_name.strip() or any(c in base_name for c in "/\\:"):
             raise ValueError(f"Invalid font family name for filenames: {base_name!r}")
@@ -251,21 +246,13 @@ class BuildConfigResolver:
         if config.debug:
             name_parts.append("Debug")
 
-        version_core = version_tag.removeprefix("v").split("-", 1)[0]
-        major, minor = version_core.split(".")
-        if config.identity.font_version is None:
-            config.identity.font_version = font_version_for_core(version_core)
-
-        beta = None
-        if "-" in version_tag:
-            beta = version_tag.split("-", 1)[1]
-
         config.identity.family_name = " ".join(name_parts)
         config.identity.family_name_compact = "".join(name_parts)
-        config.identity.version_tag = version_tag
-        config.identity.version = f"{major}.{minor}"
-        config.identity.version_str = f"Version {config.identity.font_version}"
-        config.identity.beta = beta
+        config.identity.version_tag = version.tag
+        config.identity.version = version.project
+        config.identity.font_version = version.font
+        config.identity.version_str = version.font_str
+        config.identity.beta = version.beta
 
 
 def resolve_default_build_config() -> ResolvedConfig:

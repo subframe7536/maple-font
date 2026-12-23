@@ -26,7 +26,7 @@ For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For exa
 | Area                   | Source of truth                                                    | Responsibility                                                                                                                               |
 | ---------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | Configuration          | `config/base.py`, `config/resolver.py`, `config/normalize.py` | Define the build model, load JSON and normalize values. |
-| CLI and selection      | `config/cli.py`, `config/overrides.py`, `config/cjk.py` | Parse flags, apply overrides, check conflicts and resolve built-in or custom CJK entries. |
+| CLI and selection      | `config/cli/args.py`, `config/cli/overrides.py`, `config/cjk.py` | Parse flags, apply CLI overrides, check conflicts and resolve built-in or custom CJK entries. |
 | CJK configuration      | `cjk/config/`, `cjk/cli.py`, `cjk/masters.py`, `cjk/paths.py` | Parse a CJK base definition, validate source masters and derive locale-specific paths. |
 | CJK base resolution    | `cjk/resolver.py`, `cjk/assets.py`, `cjk/cache.py`                 | Resolve reusable bases with validated archive installation and static/variable/source fallback.                                              |
 | Build flow             | [`pipeline/main.py`](pipeline/main.py), `pipeline/selection.py`, `pipeline/command.py` | `run_build()` lists the steps; `Outputs` chooses what to build; `run_command()` handles arguments, logging and failures. |
