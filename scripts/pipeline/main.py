@@ -101,50 +101,28 @@ def _file_digest(path: Path) -> str | None:
         return None
 
 
-def _output_cache_targets(
-    output: Output, layout: Layout
-) -> list[tuple[str, list[Path]]]:
-    directory = layout[output.name]
-    if isinstance(output, Ttf) and output.name == "ttf":
-        return [
-            (output.style_cache_name(style), [output.style_file(directory, style)])
-            for style in output.styles_to_build
-        ]
-    return [(output.name, output.files(directory))]
-
-
-def _snapshot_googlefonts_targets(
-    stale: list[Output], layout: Layout
-) -> dict[str, dict[Path, str | None]]:
-    existing_keys = Cache.load_keys()
-    if not existing_keys:
-        return {}
-    snapshot: dict[str, dict[Path, str | None]] = {}
-    for output in stale:
-        for cache_name, paths in _output_cache_targets(output, layout):
-            if cache_name in existing_keys:
-                snapshot[cache_name] = {path: _file_digest(path) for path in paths}
-    return snapshot
-
-
-def _invalidate_changed_googlefonts_targets(
-    snapshot: dict[str, dict[Path, str | None]],
+def _publish_googlefonts_outputs(
+    stale: list[Output], staging_layout: Layout, layout: Layout
 ) -> None:
-    invalidated = [
-        cache_name
-        for cache_name, before in snapshot.items()
-        if any(_file_digest(path) != digest for path, digest in before.items())
-    ]
-    if not invalidated:
+    """Atomically invalidate affected cache records, then publish staged files."""
+    to_publish: list[tuple[Path, Path]] = []
+    seen: set[Path] = set()
+    for output in stale:
+        staged_dir = staging_layout[output.name]
+        target_dir = layout[output.name]
+        for staged in output.files(staged_dir):
+            target = target_dir / staged.relative_to(staged_dir)
+            if target in seen:
+                continue
+            seen.add(target)
+            if _file_digest(staged) != _file_digest(target):
+                to_publish.append((staged, target))
+    if not to_publish:
         return
-    keys = Cache.load_keys()
-    removed = False
-    for name in invalidated:
-        if name in keys:
-            del keys[name]
-            removed = True
-    if removed:
-        write_json(CACHE_FILE, {"keys": keys}, indent=2, atomic=True)
+    Cache.invalidate_paths(target for _, target in to_publish)
+    for staged, target in to_publish:
+        with atomic_output(target) as temporary:
+            shutil.copy2(staged, temporary)
 
 
 def build_outputs(cfg: ResolvedConfig, stale: list[Output], layout: Layout) -> None:
