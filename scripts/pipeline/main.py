@@ -26,6 +26,8 @@ if TYPE_CHECKING:
     from scripts.config.base import ResolvedConfig
     from scripts.pipeline.outputs import Layout, Output
 
+GOOGLEFONTS_STAGING = TEMP / "googlefonts"
+
 
 def run_build(cfg: ResolvedConfig) -> None:
     """Build every output the config asks for."""
