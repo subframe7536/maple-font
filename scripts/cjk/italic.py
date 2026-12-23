@@ -44,7 +44,14 @@ def update_italic_metadata(
         hhea.caretSlopeRun = otRound(math.tan(math.radians(italic_angle_deg)) * rise)
 
 
-def skew_glyphs(font: TTFont, italic_angle_deg: float) -> None:
+ITALIC_X_SHIFT = -80
+
+
+def skew_glyphs(
+    font: TTFont,
+    italic_angle_deg: float,
+    x_shift: int = ITALIC_X_SHIFT,
+) -> None:
     """Apply skew transformation to all glyphs."""
     skew_factor = math.tan(math.radians(italic_angle_deg))
     glyf_table = font["glyf"]
@@ -76,7 +83,9 @@ def skew_glyphs(font: TTFont, italic_angle_deg: float) -> None:
             coordinates, _, _ = glyph.getCoordinates(glyf_table)
             glyph.coordinates = coordinates
         glyph.coordinates.transform(((1, 0), (skew_factor, 1)))
-        glyph.coordinates.translate((-otRound(skew_factor * advance_width / 2), 0))
+        glyph.coordinates.translate(
+            (-otRound(skew_factor * advance_width / 2) + x_shift, 0)
+        )
         glyph.coordinates.toInt()
         glyph.xMin, glyph.yMin, glyph.xMax, glyph.yMax = (
             glyph.coordinates.calcIntBounds()

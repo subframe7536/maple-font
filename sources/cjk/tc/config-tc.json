@@ -12,10 +12,10 @@
     "drop_tables": ["BASE", "VVAR", "vhea", "vmtx"],
     "masters": {
       "100": {
-        "wght": 310
+        "wght": 250
       },
       "400": {
-        "wght": 570
+        "wght": 470
       },
       "800": {
         "wght": 900

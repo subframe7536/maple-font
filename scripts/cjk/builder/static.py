@@ -14,7 +14,7 @@ from scripts.cjk.instances import (
     map_weight_coordinate,
 )
 from scripts.cjk.postprocess import load_feature_variable_font
-from scripts.font_ops.fonttools import load_font
+from scripts.font_ops.fonttools import TTFont
 from scripts.font_ops.variable import (
     weight_axis,
 )
@@ -81,7 +81,7 @@ def _generate_instances(
         for font_name in var_font_names:
             is_italic = "Italic" in font_name
             input_path = config.output.dir / font_name
-            var_font = load_font(input_path, decompile=True)
+            var_font = TTFont(input_path, lazy=True)
             try:
                 var_axis = weight_axis(var_font)
                 if var_axis is None:

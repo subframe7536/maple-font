@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Protocol, cast, overload
 
 from fontTools.ttLib import TTFont as FontToolsTTFont
 from fontTools.ttLib import newTable
 from fontTools.ttLib.removeOverlaps import removeOverlaps as _remove_overlaps
+from fontTools.varLib import instancer as _instancer
 from fontTools.varLib.instancer import (
     instantiateVariableFont as _instantiate_variable_font,
 )
@@ -198,16 +200,36 @@ def instantiate_variable_font(
     optimize: bool = True,
     static: bool = False,
     downgrade_cff2: bool = False,
+    specialize_cff2: bool = True,
 ) -> TTFont:
     """Instantiate a wrapper font while preserving its concrete type."""
-    instance = _instantiate_variable_font(
-        font,
-        axis_limits,
-        inplace=False,
-        optimize=optimize,
-        static=static,
-        downgradeCFF2=downgrade_cff2,
+    if specialize_cff2 or "CFF2" not in font:
+        instance = _instantiate_variable_font(
+            font,
+            axis_limits,
+            inplace=False,
+            optimize=optimize,
+            static=static,
+            downgradeCFF2=downgrade_cff2,
+        )
+        return adapt_ttfont(instance)
+
+    orig_instantiate_cff2 = _instancer.instantiateCFF2
+
+    _instancer.instantiateCFF2 = cast(
+        "Any", partial(orig_instantiate_cff2, specialize=False)
     )
+    try:
+        instance = _instantiate_variable_font(
+            font,
+            axis_limits,
+            inplace=False,
+            optimize=optimize,
+            static=static,
+            downgradeCFF2=downgrade_cff2,
+        )
+    finally:
+        _instancer.instantiateCFF2 = orig_instantiate_cff2
     return adapt_ttfont(instance)
 
 

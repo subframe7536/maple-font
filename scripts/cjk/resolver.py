@@ -11,7 +11,6 @@ from scripts.cjk.builder.runner import (
 )
 from scripts.cjk.cache import (
     base_code_mtime,
-    has_matching_local_base_config,
     has_valid_cjk_static_cache,
     has_valid_variable_base,
     variable_paths,
@@ -74,7 +73,6 @@ class CJKBaseResolver:
         if styles is None:
             return (
                 self.font_config.cache
-                and has_matching_local_base_config(config)
                 and is_fresh(variable, [config.feature_font_path], self._code_mtime)
             ) or (bool(entry.download_locale) and has_valid_variable_base(config))
         return (

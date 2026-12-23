@@ -288,7 +288,7 @@ def convert_cff_glyphs_from_loaded_fonts(
 
 def validate_cff_master_fonts(fonts: Sequence[TTFont]) -> list[str]:
     """Validate compatible CFF inputs and return the shared glyph order."""
-    if not fonts or "CFF " not in fonts[0]:
+    if not fonts or ("CFF " not in fonts[0] and "CFF2" not in fonts[0]):
         return []
     glyph_order = fonts[0].getGlyphOrder()
     glyph_orders = [font.getGlyphOrder() for font in fonts]
@@ -361,7 +361,7 @@ def cff_master_glyph_order(input_paths: tuple[str, str, str]) -> list[str]:
     for path in input_paths:
         font = load_font(path, decompile=True)
         try:
-            if "CFF " not in font:
+            if "CFF " not in font and "CFF2" not in font:
                 return []
             glyph_order = font.getGlyphOrder()
             if expected_order is None:

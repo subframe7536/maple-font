@@ -121,7 +121,8 @@ def instantiate_variable_font_job(job: MasterBuildJob) -> None:
             axes,
             optimize=optimize,
             static=static,
-            downgrade_cff2=static and "CFF2" in font,
+            downgrade_cff2=static and job.convert_cff_to_glyf and "CFF2" in font,
+            specialize_cff2=job.convert_cff_to_glyf,
         )
         try:
             if target_upem is not None and "head" in instance:

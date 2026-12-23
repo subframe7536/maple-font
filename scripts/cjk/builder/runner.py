@@ -10,9 +10,6 @@ from typing import TYPE_CHECKING
 from scripts.cjk.assets import install_files
 from scripts.cjk.builder.static import build_static_fonts
 from scripts.cjk.cache import (
-    base_config_key,
-    clear_local_base_config,
-    write_local_base_config,
     write_static_hash,
     write_variable_hash,
 )
@@ -58,12 +55,19 @@ class BuildStats:
     added_codepoints: int
 
 
-def create_font_executor(pool_size: int = 4) -> Executor:
+def _resolve_cjk_pool_size(font_config: FontNameConfig) -> int:
+    configured = getattr(font_config, "pool_size", 4)
+    if configured <= 1:
+        return 1
+    return min(max(configured, 8), cpu_count() or configured)
+
+
+def create_font_executor(pool_size: int = 8) -> Executor:
     """Create a bounded executor for expensive font instantiation work."""
     if pool_size <= 1:
         return SynchronousExecutor()
     return create_process_executor(
-        min(pool_size, 4, cpu_count() or 4),
+        min(pool_size, cpu_count() or pool_size),
         fallback_to_threads=True,
     )
 
@@ -97,12 +101,11 @@ class CJKBuilder:
         logger.debug("Build CJK fonts")
         try:
             source_path = self._resolve_source()
-            source_key = base_config_key(self.config, source_path)
         except FileNotFoundError as error:
             raise CJKSourceUnavailable(str(error)) from error
         if self.process_pool is None:
             self.process_pool = create_font_executor(
-                getattr(self.font_config, "pool_size", 4)
+                _resolve_cjk_pool_size(self.font_config)
             )
         try:
             self.config.output.dir.mkdir(parents=True, exist_ok=True)
@@ -111,7 +114,6 @@ class CJKBuilder:
                 italic_font = self._build_italic_variable_font(source_state)
                 try:
                     self._write_variable_outputs(regular_font, italic_font)
-                    write_local_base_config(self.config, source_key)
                 finally:
                     italic_font.close()
             finally:
@@ -244,6 +246,9 @@ class CJKBuilder:
 
     def _build_italic_variable_font(self, source_state: SourceBuildState) -> TTFont:
         logger.info("Build italic CJK variable font")
+        italic_master_paths, italic_master_futures = (
+            self._submit_source_italic_master_paths(source_state.master_paths)
+        )
         feature_font = load_feature_variable_font(self.config.feature_font_path)
         try:
             protected_glyphs = set(get_unicode_cmap(feature_font).values())
@@ -270,13 +275,14 @@ class CJKBuilder:
                 feature_master_paths,
             )
         except Exception:
+            for future in italic_master_futures:
+                future.cancel()
             feature_font.close()
             raise
 
         try:
-            italic_master_paths = self._build_source_italic_master_paths(
-                source_state.master_paths
-            )
+            for future in italic_master_futures:
+                future.result()
             logger.debug("Italic source masters ready")
             stats = self._merge_master_paths(italic_font, italic_master_paths)
             self._log_build_stats("Italic", stats)
@@ -300,10 +306,10 @@ class CJKBuilder:
             italic_font.close()
             raise
 
-    def _build_source_italic_master_paths(
+    def _submit_source_italic_master_paths(
         self,
         source_master_paths: tuple[Path, Path, Path],
-    ) -> tuple[Path, Path, Path]:
+    ) -> tuple[tuple[Path, Path, Path], list]:
         italic_master_dir = self.config.temp_dir / "source-italic-masters"
         italic_master_dir.mkdir(parents=True, exist_ok=True)
         logger.debug("Create italic source masters: output_dir=%s", italic_master_dir)
@@ -312,22 +318,18 @@ class CJKBuilder:
             italic_master_dir / "source-italic-regular-master.ttf",
             italic_master_dir / "source-italic-max-master.ttf",
         )
-        futures = []
-        for source_path, output_path in zip(
-            source_master_paths, italic_master_paths, strict=False
-        ):
-            futures.append(
-                self._require_process_pool().submit(
-                    make_italic_master_file,
-                    str(source_path),
-                    str(output_path),
-                    self.config.transform.italic_angle,
-                )
+        futures = [
+            self._require_process_pool().submit(
+                make_italic_master_file,
+                str(source_path),
+                str(output_path),
+                self.config.transform.italic_angle,
             )
-        for future in futures:
-            future.result()
-        logger.debug("Italic source masters created: output_dir=%s", italic_master_dir)
-        return italic_master_paths
+            for source_path, output_path in zip(
+                source_master_paths, italic_master_paths, strict=False
+            )
+        ]
+        return italic_master_paths, futures
 
     def _merge_master_paths(
         self,
@@ -363,7 +365,6 @@ class CJKBuilder:
     def _write_variable_outputs(
         self, regular_font: TTFont, italic_font: TTFont
     ) -> None:
-        clear_local_base_config(self.config)
         with TemporaryDirectory(dir=self.config.output.dir) as tmp:
             save_font_atomic(regular_font, Path(tmp) / self.regular_output.name)
             save_font_atomic(italic_font, Path(tmp) / self.italic_output.name)
@@ -406,9 +407,7 @@ def instantiate_cjk_static_from_variable(
 ) -> Path:
     """Instantiate a static base from already-generated CJK variable fonts."""
     owns_executor = executor is None
-    process_pool = executor or create_font_executor(
-        getattr(font_config, "pool_size", 4)
-    )
+    process_pool = executor or create_font_executor(_resolve_cjk_pool_size(font_config))
     try:
         return build_static_fonts(config, font_config, process_pool, required_styles)
     finally:
