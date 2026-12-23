@@ -8,14 +8,14 @@ from itertools import groupby
 from operator import attrgetter
 from typing import TYPE_CHECKING
 
-from scripts.pipeline.cache import CACHE_FILE, Cache
+from scripts.pipeline.cache import Cache
 from scripts.pipeline.command import announce_build, announce_finish, run_command
 from scripts.pipeline.compile import compile_fonts
 from scripts.pipeline.finish import archive_outputs, run_googlefonts_qa
 from scripts.pipeline.format.ttf import Ttf
 from scripts.pipeline.outputs import OUT, TEMP, prune, require_files
 from scripts.pipeline.selection import Outputs
-from scripts.utils.files import write_json
+from scripts.utils.files import atomic_output, write_json
 from scripts.utils.hashing import hash_file
 from scripts.utils.process import SynchronousExecutor, create_process_executor
 
