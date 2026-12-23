@@ -79,6 +79,87 @@ class PublishMatrixTest(unittest.TestCase):
                 self.assertIn("--no-hinted", steps[3].args)
                 self.assertIn("--cjk", steps[3].args)
 
+    def test_build_release_task_writes_directly_without_hash_or_copy(self) -> None:
+        with scratch() as tmp:
+            previous = Path.cwd()
+            os.chdir(tmp)
+            try:
+                Path("OFL.txt").write_text("license", encoding="utf-8")
+                stale = Path("release-task/stale.zip")
+                stale.parent.mkdir(parents=True, exist_ok=True)
+                stale.write_bytes(b"stale")
+
+                task = resolve_release_task("bundle-default-default")
+                steps = release_build_steps(task)
+                step_index = 0
+
+                def fake_build_main(_args: list[str]) -> None:
+                    nonlocal step_index
+                    cfg = Path("fonts/build-config.json")
+                    cfg.parent.mkdir(parents=True, exist_ok=True)
+                    cfg.write_text("{}", encoding="utf-8")
+                    for spec in steps[step_index].archives:
+                        target_dir = Path("fonts") / spec.directory
+                        target_dir.mkdir(parents=True, exist_ok=True)
+                        (target_dir / "MapleMono-Regular.ttf").write_bytes(b"ttf")
+                    step_index += 1
+
+                with (
+                    patch.object(
+                        publish_module, "build_main", side_effect=fake_build_main
+                    ),
+                    patch.object(
+                        publish_module.shutil,
+                        "copy2",
+                        side_effect=AssertionError("unexpected copy2"),
+                    ),
+                    patch(
+                        "scripts.utils.files.hash_file",
+                        side_effect=AssertionError("unexpected hash"),
+                    ),
+                ):
+                    build_release_task("bundle-default-default")
+
+                actual = {p.name for p in Path("release-task").glob("*.zip")}
+                self.assertEqual(actual, set(task.archive_names()))
+                self.assertFalse(stale.exists())
+
+                ref_dir = Path("ref-archive")
+                _, ref_name = archive_fonts(
+                    Path("fonts/NF"),
+                    str(ref_dir),
+                    task.family_name,
+                    "",
+                    "fonts/build-config.json",
+                    compute_hash=True,
+                )
+                with (
+                    ZipFile(Path("release-task") / f"{ref_name}.zip") as direct_zip,
+                    ZipFile(ref_dir / f"{ref_name}.zip") as ref_zip,
+                ):
+                    self.assertEqual(direct_zip.namelist(), ref_zip.namelist())
+            finally:
+                os.chdir(previous)
+
+    def test_build_release_task_cleans_output_dir_on_failure(self) -> None:
+        with scratch() as tmp:
+            previous = Path.cwd()
+            os.chdir(tmp)
+            try:
+                output_dir = Path("release-task")
+                with (
+                    patch.object(
+                        publish_module,
+                        "build_main",
+                        side_effect=RuntimeError("boom"),
+                    ),
+                    self.assertRaises(RuntimeError),
+                ):
+                    build_release_task("bundle-default-default", output_dir=output_dir)
+                self.assertFalse(output_dir.exists())
+            finally:
+                os.chdir(previous)
+
 
 if __name__ == "__main__":
     unittest.main()
