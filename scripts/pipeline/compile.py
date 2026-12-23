@@ -242,9 +242,7 @@ def compile_fonts(
     )
 
 
-def _compile_googlefonts_formats(
-    cfg: ResolvedConfig, fonts: Sequence[Output]
-) -> None:
+def _compile_googlefonts_formats(cfg: ResolvedConfig, fonts: Sequence[Output]) -> None:
     names = [font.name for font in fonts]
     started_at = log_task(
         TaskName.GFTOOLS,

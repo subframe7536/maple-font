@@ -44,11 +44,11 @@ class Cache:
 
     def __init__(self, cfg: ResolvedConfig) -> None:
         self.enabled = cfg.cache
-        self.keys: dict[str, str] = self._load() if self.enabled else {}
+        self.keys: dict[str, str] = self.load_keys() if self.enabled else {}
         self._code_mtime = newest_mtime([_SCRIPTS])
 
     @staticmethod
-    def _load() -> dict[str, str]:
+    def load_keys() -> dict[str, str]:
         try:
             record = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
         except (OSError, ValueError):

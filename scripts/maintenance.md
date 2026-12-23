@@ -141,9 +141,9 @@ For CJK-only changes, add the focused suite before downloading large sources:
 
 ```sh
 uv run python -m unittest \
-  scripts.tests.test_cjk_config \
-  scripts.tests.test_cjk_cache \
-  scripts.tests.test_cjk_executor
+  scripts.tests.test_cjk_assets \
+  scripts.tests.test_cjk_base_order \
+  scripts.tests.test_cjk_features
 ```
 
 After any task, inspect `git diff --check`, `git diff --stat`, and `git status --short`. Generated outputs are part of the change only when the task intentionally updates their source of truth.

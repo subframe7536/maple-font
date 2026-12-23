@@ -74,7 +74,7 @@ class Outputs:
         """Reject output directory aliases before one output can prune another."""
         directories: dict[str, str] = {}
         reserved = {"archive", "temp", ".cache"}
-        for output in self.wanted():
+        for output in self._by_name.values():
             dirname = output.dirname()
             key = dirname.casefold()
             if key in reserved:

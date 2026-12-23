@@ -8,7 +8,7 @@ from itertools import groupby
 from operator import attrgetter
 from typing import TYPE_CHECKING
 
-from scripts.pipeline.cache import Cache
+from scripts.pipeline.cache import CACHE_FILE, Cache
 from scripts.pipeline.command import announce_build, announce_finish, run_command
 from scripts.pipeline.compile import compile_fonts
 from scripts.pipeline.finish import archive_outputs, run_googlefonts_qa
@@ -16,10 +16,12 @@ from scripts.pipeline.format.ttf import Ttf
 from scripts.pipeline.outputs import OUT, TEMP, prune, require_files
 from scripts.pipeline.selection import Outputs
 from scripts.utils.files import write_json
+from scripts.utils.hashing import hash_file
 from scripts.utils.process import SynchronousExecutor, create_process_executor
 
 if TYPE_CHECKING:
     from concurrent.futures import Executor
+    from pathlib import Path
 
     from scripts.config.base import ResolvedConfig
     from scripts.pipeline.outputs import Layout, Output
@@ -28,7 +30,7 @@ if TYPE_CHECKING:
 def run_build(cfg: ResolvedConfig) -> None:
     """Build every output the config asks for."""
     started = announce_build(cfg)
-    if not cfg.cache:
+    if not cfg.cache and not cfg.googlefonts:
         clear_build_outputs()
 
     cache = Cache(cfg)
@@ -38,11 +40,17 @@ def run_build(cfg: ResolvedConfig) -> None:
     layout = outputs.layout(stale)
 
     invalidate_overwritten_outputs(cache, stale, wanted)
+    gf_snapshot = (
+        _snapshot_googlefonts_targets(stale, layout) if cfg.googlefonts else {}
+    )
     try:
         build_outputs(cfg, stale, layout)
     finally:
+        if gf_snapshot:
+            _invalidate_changed_googlefonts_targets(gf_snapshot)
         clear_temporary_build_files()
-    prune_unowned_output_files(wanted, layout)
+    if not cfg.googlefonts:
+        prune_unowned_output_files(wanted, layout)
     write_build_record(cfg, cache, outputs, wanted)
 
     if cfg.archive:
@@ -78,6 +86,59 @@ def invalidate_overwritten_outputs(
         else:
             names.append(output.name)
     cache.invalidate(names)
+
+
+def _file_digest(path: Path) -> str | None:
+    try:
+        return hash_file(path)
+    except (OSError, ValueError):
+        return None
+
+
+def _output_cache_targets(
+    output: Output, layout: Layout
+) -> list[tuple[str, list[Path]]]:
+    directory = layout[output.name]
+    if isinstance(output, Ttf) and output.name == "ttf":
+        return [
+            (output.style_cache_name(style), [output.style_file(directory, style)])
+            for style in output.styles_to_build
+        ]
+    return [(output.name, output.files(directory))]
+
+
+def _snapshot_googlefonts_targets(
+    stale: list[Output], layout: Layout
+) -> dict[str, dict[Path, str | None]]:
+    existing_keys = Cache.load_keys()
+    if not existing_keys:
+        return {}
+    snapshot: dict[str, dict[Path, str | None]] = {}
+    for output in stale:
+        for cache_name, paths in _output_cache_targets(output, layout):
+            if cache_name in existing_keys:
+                snapshot[cache_name] = {path: _file_digest(path) for path in paths}
+    return snapshot
+
+
+def _invalidate_changed_googlefonts_targets(
+    snapshot: dict[str, dict[Path, str | None]],
+) -> None:
+    invalidated = [
+        cache_name
+        for cache_name, before in snapshot.items()
+        if any(_file_digest(path) != digest for path, digest in before.items())
+    ]
+    if not invalidated:
+        return
+    keys = Cache.load_keys()
+    removed = False
+    for name in invalidated:
+        if name in keys:
+            del keys[name]
+            removed = True
+    if removed:
+        write_json(CACHE_FILE, {"keys": keys}, indent=2, atomic=True)
 
 
 def build_outputs(cfg: ResolvedConfig, stale: list[Output], layout: Layout) -> None:

@@ -84,7 +84,9 @@ jobs:
         run: |
           pip install -r requirements.txt
 
-          mapfile -d '' -t extra_args < <(python -c 'import os, shlex, sys; tokens = shlex.split(os.environ.get("EXTRA_BUILD_ARGS", "")); sys.stdout.write("".join(t + "\0" for t in tokens))')
+          extra_args_file="$RUNNER_TEMP/maple-custom-extra-args"
+          python -c 'import os, shlex, sys; tokens = shlex.split(os.environ.get("EXTRA_BUILD_ARGS", "")); sys.stdout.buffer.write("".join(t + "\0" for t in tokens).encode("utf-8"))' > "$extra_args_file"
+          mapfile -d '' -t extra_args < "$extra_args_file"
           google_fonts=false
           explicit_format=false
           for arg in "${extra_args[@]}"; do
