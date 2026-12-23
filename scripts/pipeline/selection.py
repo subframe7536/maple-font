@@ -14,6 +14,7 @@ from scripts.pipeline.format.ttf_autohint import TtfAutohint
 from scripts.pipeline.format.variable import Variable
 from scripts.pipeline.format.woff2 import Woff2
 from scripts.pipeline.outputs import INTERNAL, OUT, Layout, Output
+from scripts.utils.files import newest_mtime
 from scripts.utils.hashing import hash_json
 from scripts.utils.logging import logger
 
@@ -64,6 +65,7 @@ class Outputs:
         }
         self._keys: dict[str, str] = {}
         self._inputs: dict[str, list[Path]] = {}
+        self._input_mtimes: dict[Path, int | None] = {}
         self._up_to_date: dict[str, bool] = {}
         self._wanted_names: frozenset[str] = frozenset(
             output.name for output in self.wanted()
@@ -133,6 +135,19 @@ class Outputs:
             self._inputs[output.name] = list(dict.fromkeys(paths))
         return self._inputs[output.name]
 
+    def _latest_inputs_mtime(self, inputs: list[Path]) -> int | None:
+        latest = 0
+        for path in inputs:
+            if path not in self._input_mtimes:
+                self._input_mtimes[path] = (
+                    newest_mtime([path]) if path.exists() else None
+                )
+            mtime = self._input_mtimes[path]
+            if mtime is None:
+                return None
+            latest = max(latest, mtime)
+        return latest
+
     def is_up_to_date(self, output: Output) -> bool:
         """True when the finished files in ``fonts/`` can be used as they are."""
         if output.name not in self._up_to_date:
@@ -147,16 +162,26 @@ class Outputs:
                 elif dep.name in self._wanted_names:
                     self._up_to_date[output.name] = False
                     return False
+            inputs_mtime = self._latest_inputs_mtime(inputs)
+            if inputs_mtime is None:
+                self._up_to_date[output.name] = False
+                return False
             if isinstance(output, Ttf) and output.name == "ttf":
                 output.styles_to_build = [
                     style
                     for style in output.configured_styles()
-                    if not output.public_style_is_fresh(self.cache, style, inputs)
+                    if not output.public_style_is_fresh(
+                        self.cache, style, inputs, inputs_mtime=inputs_mtime
+                    )
                 ]
                 self._up_to_date[output.name] = not output.styles_to_build
                 return self._up_to_date[output.name]
             self._up_to_date[output.name] = self.cache.valid(
-                output.name, self.key(output), self.public_files(output), inputs
+                output.name,
+                self.key(output),
+                self.public_files(output),
+                inputs,
+                inputs_mtime=inputs_mtime,
             )
         return self._up_to_date[output.name]
 
