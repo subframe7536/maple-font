@@ -132,8 +132,12 @@ class Cache:
             return False
         return is_fresh(files, inputs, self._code_mtime)
 
-    def record(self, name: str, key: str) -> None:
+    def record(self, name: str, key: str, files: Iterable[Path] | None = None) -> None:
         self.keys[name] = key
+        if files is not None:
+            self.files[name] = [relative_output_path(path) for path in files]
+        else:
+            self.files.pop(name, None)
 
     def replace_group(self, name: str, records: Mapping[str, str]) -> None:
         """Replace one output's per-unit records, dropping obsolete units."""
