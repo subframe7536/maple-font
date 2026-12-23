@@ -418,10 +418,9 @@ class CacheTest(unittest.TestCase):
 
         real_copy2 = build_pipeline.shutil.copy2
 
-        def kill_after_first_publish(src, dst, *args, **kwargs):
-            result = real_copy2(src, dst, *args, **kwargs)
+        def kill_after_first_publish(src, dst, *args, **kwargs) -> None:
+            real_copy2(src, dst, *args, **kwargs)
             os._exit(137)
-            return result
 
         pid = os.fork()
         if pid == 0:
@@ -446,7 +445,10 @@ class CacheTest(unittest.TestCase):
         )
 
     def test_googlefonts_preserves_other_family_cache_hit(self) -> None:
-        other_cfg = resolve("--family-name", "Other Mono", "--format", "ttf", "--debug")
+        Path("config.json").write_text(
+            json.dumps({"family_name": "Other Mono"}), encoding="utf-8"
+        )
+        other_cfg = resolve("--format", "ttf", "--debug")
         other_cache = Cache(other_cfg)
         other_outputs = Outputs(other_cfg, other_cache)
         other_ttf = cast("Ttf", other_outputs.get("ttf"))

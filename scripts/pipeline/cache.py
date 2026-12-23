@@ -163,9 +163,7 @@ class Cache:
         self.keys.update(records)
         if files is not None:
             for record_name, paths in files.items():
-                self.files[record_name] = [
-                    relative_output_path(path) for path in paths
-                ]
+                self.files[record_name] = [relative_output_path(path) for path in paths]
 
     def invalidate(self, names: Iterable[str]) -> None:
         """Drop recorded keys for outputs about to be overwritten, and persist."""
