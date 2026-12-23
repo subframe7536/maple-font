@@ -130,7 +130,7 @@ class CacheTest(unittest.TestCase):
         products = {"ttf": public.public_files(ttf)}
         for path in products["ttf"]:
             touch(path, self.future)
-        public.cache.replace_group("ttf", ttf.cache_records())
+        self._record_ttf(public.cache, ttf)
         public.cache.save()
         raw = CompileCache(self.cfg)
         raw.save(_compile_key(self.cfg, "ttf"), products)
@@ -152,7 +152,7 @@ class CacheTest(unittest.TestCase):
                 original_ttf.style_file(Path("fonts/TTF"), style),
                 self.future,
             )
-        original_cache.replace_group("ttf", original_ttf.cache_records())
+        self._record_ttf(original_cache, original_ttf)
         original_cache.save()
 
         expanded = resolve("--format", "ttf", "--debug", "--least-styles")
@@ -170,7 +170,7 @@ class CacheTest(unittest.TestCase):
         original_ttf = cast("Ttf", original_outputs.get("ttf"))
         for style in original_ttf.configured_styles():
             touch(original_ttf.style_file(Path("fonts/TTF"), style), self.future)
-        original_cache.replace_group("ttf", original_ttf.cache_records())
+        self._record_ttf(original_cache, original_ttf)
         original_cache.save()
 
         reduced = resolve("--format", "ttf", "--debug")
@@ -194,7 +194,7 @@ class CacheTest(unittest.TestCase):
         ttf_a = cast("Ttf", outputs_a.get("ttf"))
         for path in outputs_a.public_files(ttf_a):
             touch(path, self.future)
-        cache_a.replace_group("ttf", ttf_a.cache_records())
+        self._record_ttf(cache_a, ttf_a)
         cache_a.save()
 
         cfg_b = resolve("--format", "ttf-autohint", "--debug", "--line-height", "1.2")
@@ -203,7 +203,7 @@ class CacheTest(unittest.TestCase):
         hinted_b = outputs_b.get("ttf-autohint")
         for path in outputs_b.public_files(hinted_b):
             touch(path, self.future + 10**9)
-        cache_b.record("ttf-autohint", outputs_b.key(hinted_b))
+        self._record_output(cache_b, outputs_b, hinted_b)
         cache_b.save()
 
         reloaded = Outputs(cfg_b, Cache(cfg_b))
@@ -218,7 +218,7 @@ class CacheTest(unittest.TestCase):
         hinted = outputs.get("ttf-autohint")
         for path in outputs.public_files(hinted):
             touch(path, self.future)
-        cache.record("ttf-autohint", outputs.key(hinted))
+        self._record_output(cache, outputs, hinted)
         cache.save()
 
         self.assertEqual(Outputs(cfg, Cache(cfg)).stale(), [])
@@ -236,7 +236,7 @@ class CacheTest(unittest.TestCase):
         regular, italic = outputs_a.public_files(ttf_a)
         touch(regular, self.future, b"config-a-regular")
         touch(italic, self.future, b"config-a-italic")
-        cache_a.replace_group("ttf", ttf_a.cache_records())
+        self._record_ttf(cache_a, ttf_a)
         cache_a.save()
 
         self.assertEqual(Outputs(cfg_a, Cache(cfg_a)).stale(), [])
@@ -280,10 +280,7 @@ class CacheTest(unittest.TestCase):
         for output in outputs.wanted():
             for path in outputs.public_files(output):
                 touch(path, self.future)
-            if isinstance(output, Ttf):
-                cache.replace_group(output.name, output.cache_records())
-            else:
-                cache.record(output.name, outputs.key(output))
+            self._record_output(cache, outputs, output)
         cache.save()
 
         self.assertEqual(Outputs(cfg, Cache(cfg)).stale(), [])
@@ -311,10 +308,7 @@ class CacheTest(unittest.TestCase):
         for output in outputs.wanted():
             for path in outputs.public_files(output):
                 touch(path, self.future, b"normal-font")
-            if isinstance(output, Ttf) and output.name == "ttf":
-                cache.replace_group(output.name, output.cache_records())
-            else:
-                cache.record(output.name, outputs.key(output))
+            self._record_output(cache, outputs, output)
         cache.save()
 
         gftools_entry = touch(
