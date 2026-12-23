@@ -182,7 +182,7 @@ def compile_fonts(
                 path.unlink(missing_ok=True)
         if cfg.googlefonts:
             compile_googlefonts(
-                SRC, RAW, {fmt: products[fmt] for fmt in missing_formats}, cfg.pool_size
+                SRC, RAW, {fmt: products[fmt] for fmt in missing_formats}
             )
         else:
             prepared = prepare_fontmake_sources(cfg, executor)
@@ -194,7 +194,6 @@ def compile_fonts(
                 if cfg.get_width_name()
                 else None,
                 target_styles=target_styles(cfg),
-                worker_budget=cfg.pool_size,
             )
         for fmt in missing_formats:
             require_files(products[fmt], f"gftools {fmt}")

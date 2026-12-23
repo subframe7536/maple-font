@@ -2,18 +2,14 @@
 
 from __future__ import annotations
 
-import ctypes
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
-from contextlib import contextmanager
-from ctypes import wintypes
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-from uuid import uuid4
 
 import yaml
 from fontTools.designspaceLib import DesignSpaceDocument
@@ -22,42 +18,9 @@ from scripts.font_ops.fonttools import load_font
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
-    from collections.abc import Generator, Sequence
+    from collections.abc import Sequence
 
     from scripts.font_ops.designspace import SourceStyle
-
-
-@contextmanager
-def builder_jobserver(root: Path, workers: int) -> Generator[str]:
-    # The jobserver protocol gives the child one implicit slot.
-    slots = max(0, workers - 1)
-    if os.name == "nt":
-        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-        create = kernel.CreateSemaphoreW
-        create.argtypes = (
-            wintypes.LPVOID,
-            wintypes.LONG,
-            wintypes.LONG,
-            wintypes.LPCWSTR,
-        )
-        create.restype = wintypes.HANDLE
-        name = f"maple-{uuid4().hex}"
-        handle = create(None, slots, max(1, slots), name)
-        if not handle:
-            raise ctypes.WinError(ctypes.get_last_error())
-        try:
-            yield f"-j --jobserver-auth={name}"
-        finally:
-            kernel.CloseHandle(wintypes.HANDLE(handle))
-    else:
-        fifo = root / "jobserver"
-        os.mkfifo(fifo, 0o600)
-        fd = os.open(fifo, os.O_RDWR | os.O_NONBLOCK)
-        try:
-            os.write(fd, b"+" * slots)
-            yield f"-j --jobserver-auth=fifo:{fifo}"
-        finally:
-            os.close(fd)
 
 
 def _vf_filename(style: SourceStyle) -> str:
@@ -184,7 +147,7 @@ def _collect_variable(source: Path, output: Path, weights: dict[str, float]) -> 
     shutil.copyfile(source, output)
 
 
-def _run_builder(root: Path, config_path: Path, workers: int) -> None:
+def _run_builder(root: Path, config_path: Path) -> None:
     env = os.environ.copy()
     env.update(dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(root)))
     for key, path in (
@@ -193,21 +156,18 @@ def _run_builder(root: Path, config_path: Path, workers: int) -> None:
     ):
         env[key] = os.pathsep.join(filter(None, (str(path), env.get(key))))
     env["PYTHONUTF8"] = "1"
-    with builder_jobserver(root, workers) as flags:
-        env["MAKEFLAGS"] = flags
-        subprocess.run(
-            [sys.executable, "-m", "gftools.builder", str(config_path)],
-            check=True,
-            cwd=root,
-            env=env,
-        )
+    subprocess.run(
+        [sys.executable, "-m", "gftools.builder", str(config_path)],
+        check=True,
+        cwd=root,
+        env=env,
+    )
 
 
 def compile_googlefonts(
     source_dir: Path,
     output_dir: Path,
     products: dict[str, list[Path]],
-    worker_budget: int,
 ) -> None:
     """Run the unmodified distribution recipe in isolation from other build outputs."""
     with tempfile.TemporaryDirectory(
@@ -220,7 +180,7 @@ def compile_googlefonts(
             shutil.copyfile(path, source / path.name)
         for path in [*source_dir.glob("*.ufo"), source_dir / "features"]:
             shutil.copytree(path, source / path.name)
-        _run_builder(root, source / "config.yaml", worker_budget)
+        _run_builder(root, source / "config.yaml")
         for fmt, paths in products.items():
             for target in paths:
                 name = target.name
@@ -239,7 +199,6 @@ def compile_fontmake_formats(
     output_dir: Path,
     width_transform: tuple[int, int] | None,
     target_styles: Sequence[str] | None = None,
-    worker_budget: int = 1,
 ) -> None:
     documents = {
         style: DesignSpaceDocument.fromfile(path.resolve())
@@ -296,17 +255,10 @@ def compile_fontmake_formats(
                 raise ValueError(
                     f"No exportable designspace instances for: {', '.join(sorted(missing))}"
                 )
-        # More slots than available outputs cannot increase parallelism.
-        output_count = len(documents) * variable + len(static_names) * sum(
-            fmt != "variable" for fmt in build_formats
-        )
-        workers = max(1, min(worker_budget, output_count))
-        logger.info(
-            "Compile %s with gftools (%d workers)", ", ".join(build_formats), workers
-        )
+        logger.info("Compile %s with gftools", ", ".join(build_formats))
         recipe = root / "gftools.yaml"
         recipe.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
-        _run_builder(root, recipe, workers)
+        _run_builder(root, recipe)
 
         if variable:
             directory = output_dir / "variable"
