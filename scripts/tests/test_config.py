@@ -58,6 +58,7 @@ class ConfigTest(unittest.TestCase):
         with scratch() as tmp:
             Path(tmp, "config.json").write_text("invalid JSON")
             resolver = BuildConfigResolver(tmp, version_tag=version_tag())
+            self.assertFalse(resolver.resolve(parse_args(["--googlefonts"])).cache)
             cfg = resolver.resolve(args)
             self.assertEqual(
                 cfg.to_dict(),

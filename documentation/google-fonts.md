@@ -11,7 +11,7 @@ uv run build.py --googlefonts --qa
 
 - `--googlefonts` builds the checked-in [gftools recipe](../sources/config.yaml) and its UFO/Designspace sources. It does not read [`config.json`](../config.json). Passing font options such as `--width`, `--feat`, `--format`, `--least-styles`, or `--debug` is an error. Use the ordinary build for custom fonts.
 - The recipe produces two variable fonts and sixteen styles each of unhinted static TTF and static CFF OTF. It does not build webfonts, separate AutoHint outputs, Nerd Fonts, or CJK variants. The family, version, cmap and glyph data come from the sources. The sole post-processing step sets the fixed language metadata (`dlng=Latn`, `slng=Latn, Cyrl, Grek`).
-- Build operations `--dry`, `--no-cache`, `--archive`, and `--qa` remain available. The dry run and build record identify the recipe rather than claiming that local font settings were used.
+- Build operations `--dry`, `--no-cache`, `--archive`, and `--qa` remain available. `--googlefonts` always ignores the build and compiler caches and rebuilds cleanly. The dry run and build record identify the recipe rather than claiming that local font settings were used.
 - `--qa` runs FontBakery's `check-googlefonts` profile (excluding `family/win_ascent_and_descent`) against the built variable fonts (including cached runs) and writes the markdown report to `fonts/report.md`. Warnings must be reviewed rather than automatically suppressed.
 
 To check only the variable fonts, run `uv run build.py --format variable --no-nf --no-cn --qa` with no other CJK profiles enabled.

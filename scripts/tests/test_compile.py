@@ -376,6 +376,45 @@ class CompileCacheStrategyTest(unittest.TestCase):
         self.assertNotEqual(base_key(normal), base_key(gf))
         self.assertIn(Path("sources/config.yaml"), Variable(gf).inputs())
 
+    def test_googlefonts_ignores_compile_cache(self) -> None:
+        gf = resolve("--googlefonts")
+        self.assertFalse(gf.cache)
+        with scratch() as tmp:
+            previous = Path.cwd()
+            os.chdir(tmp)
+            try:
+                calls: list[list[str]] = []
+
+                def fake_googlefonts(
+                    _src: Path, _raw: Path, products: dict[str, list[Path]]
+                ) -> None:
+                    calls.append(sorted(products))
+                    for paths in products.values():
+                        for path in paths:
+                            path.parent.mkdir(parents=True, exist_ok=True)
+                            path.write_bytes(b"gf-font")
+
+                with (
+                    patch(
+                        "scripts.pipeline.compile.compile_googlefonts",
+                        side_effect=fake_googlefonts,
+                    ),
+                    patch(
+                        "scripts.pipeline.compile.CompileCache",
+                        side_effect=AssertionError(
+                            "CompileCache should not be used for --googlefonts"
+                        ),
+                    ),
+                ):
+                    compile_fonts(
+                        gf,
+                        [Variable(gf), Ttf(gf), Otf(gf)],
+                        SynchronousExecutor(),
+                    )
+                self.assertEqual(calls, [["otf", "ttf", "variable"]])
+            finally:
+                os.chdir(previous)
+
     def test_googlefonts_only_sets_language_metadata(self) -> None:
         gf = resolve("--googlefonts")
         with scratch() as tmp:

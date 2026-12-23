@@ -172,6 +172,9 @@ def compile_fonts(
     fonts = [output for output in stale if output.compiled]
     if not fonts:
         return
+    if cfg.googlefonts:
+        _compile_googlefonts_formats(cfg, fonts)
+        return
     ttf = next((font for font in fonts if font.name == "ttf"), None)
     other_fonts = [font for font in fonts if font.name != "ttf"]
     ttf_styles = list(getattr(ttf, "styles_to_build", [])) if ttf is not None else []
@@ -198,7 +201,7 @@ def compile_fonts(
     keys = {name: _compile_key(cfg, name) for name in names}
     reused: list[str] = []
     missing_formats: list[str] = []
-    inputs = base_inputs(googlefonts=cfg.googlefonts)
+    inputs = base_inputs()
     for name in names:
         if name == "ttf":
             # TTF raw products are keyed and restored per style below.
@@ -213,21 +216,16 @@ def compile_fonts(
         for fmt in missing_formats:
             for path in products[fmt]:
                 path.unlink(missing_ok=True)
-        if cfg.googlefonts:
-            compile_googlefonts(
-                SRC, RAW, {fmt: products[fmt] for fmt in missing_formats}
-            )
-        else:
-            prepared = prepare_fontmake_sources(cfg, executor)
-            compile_fontmake_formats(
-                prepared,
-                missing_formats,
-                output_dir=RAW,
-                width_transform=(cfg.get_target_width(), cfg.glyph_width)
-                if cfg.get_width_name()
-                else None,
-                target_styles=target_styles(cfg),
-            )
+        prepared = prepare_fontmake_sources(cfg, executor)
+        compile_fontmake_formats(
+            prepared,
+            missing_formats,
+            output_dir=RAW,
+            width_transform=(cfg.get_target_width(), cfg.glyph_width)
+            if cfg.get_width_name()
+            else None,
+            target_styles=target_styles(cfg),
+        )
         for fmt in missing_formats:
             require_files(products[fmt], f"gftools {fmt}")
             if fmt == "ttf":
@@ -244,10 +242,32 @@ def compile_fonts(
     )
 
 
+def _compile_googlefonts_formats(
+    cfg: ResolvedConfig, fonts: Sequence[Output]
+) -> None:
+    names = [font.name for font in fonts]
+    started_at = log_task(
+        TaskName.GFTOOLS,
+        "Build %s",
+        ", ".join(font.dirname() for font in fonts),
+    )
+    products = raw_products(cfg, names)
+    for fmt in names:
+        for path in products[fmt]:
+            path.unlink(missing_ok=True)
+    compile_googlefonts(SRC, RAW, products)
+    for fmt in names:
+        require_files(products[fmt], f"gftools {fmt}")
+    log_task_complete(
+        started_at,
+        ", ".join(f"{font.dirname()}: {len(products[font.name])}" for font in fonts),
+    )
+
+
 def _restore_ttf_styles(cfg: ResolvedConfig, styles: Sequence[str]) -> list[str]:
     products = raw_products(cfg, ["ttf"], styles_by_format={"ttf": styles})["ttf"]
     cache = CompileCache(cfg)
-    inputs = base_inputs(googlefonts=cfg.googlefonts)
+    inputs = base_inputs()
     missing_styles: list[str] = []
     for style, product in zip(styles, products, strict=True):
         key = _compile_key(cfg, "ttf", [style])
@@ -266,19 +286,16 @@ def _compile_ttf_styles(
     products = raw_products(cfg, ["ttf"], styles_by_format={"ttf": styles})["ttf"]
     cache = CompileCache(cfg)
     product_by_style = dict(zip(styles, products, strict=True))
-    if cfg.googlefonts:
-        compile_googlefonts(SRC, RAW, {"ttf": products})
-    else:
-        prepared = prepare_fontmake_sources(cfg, executor)
-        compile_fontmake_formats(
-            prepared,
-            ["ttf"],
-            output_dir=RAW,
-            width_transform=(cfg.get_target_width(), cfg.glyph_width)
-            if cfg.get_width_name()
-            else None,
-            target_styles=styles,
-        )
+    prepared = prepare_fontmake_sources(cfg, executor)
+    compile_fontmake_formats(
+        prepared,
+        ["ttf"],
+        output_dir=RAW,
+        width_transform=(cfg.get_target_width(), cfg.glyph_width)
+        if cfg.get_width_name()
+        else None,
+        target_styles=styles,
+    )
     for style, product in product_by_style.items():
         require_files([product], f"gftools TTF {style}")
         cache.save(_compile_key(cfg, "ttf", [style]), {"ttf": [product]})

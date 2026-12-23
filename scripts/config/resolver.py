@@ -40,7 +40,7 @@ class BuildConfigResolver:
             config = ResolvedConfig()
             config.behavior.googlefonts = True
             config.behavior.archive = args.archive
-            config.behavior.cache = args.cache
+            config.behavior.cache = False
             config.behavior.qa = args.qa
             config.feature.hinted = False
             return config

@@ -115,10 +115,12 @@ def write_build_record(
     cfg: ResolvedConfig, cache: Cache, outputs: Outputs, wanted: list[Output]
 ) -> None:
     """Persist the resolved config and output keys for the next build."""
+    write_json(OUT / "build-config.json", cfg.to_build_record(), indent=4, atomic=True)
+    if cfg.googlefonts:
+        return
     for output in wanted:
         if isinstance(output, Ttf):
             cache.replace_group(output.name, output.cache_records())
         else:
             cache.record(output.name, outputs.key(output))
-    write_json(OUT / "build-config.json", cfg.to_build_record(), indent=4, atomic=True)
     cache.save()
