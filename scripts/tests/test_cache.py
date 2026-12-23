@@ -1,6 +1,5 @@
 import json
 import os
-import sys
 import time
 import unittest
 from dataclasses import replace
@@ -357,9 +356,11 @@ class CacheTest(unittest.TestCase):
 
     def test_googlefonts_failure_preserves_unaffected_cache_and_artifacts(self) -> None:
         regular, gftools_entry, cjk_file, nf_file, zip_file = self._seed_normal_build()
+        normal_cfg = resolve("--format", "variable,ttf,otf")
 
-        def fail_mid_googlefonts(_cfg, _stale, _layout) -> None:
-            touch(regular, self.future + 10**9, b"googlefonts-partial")
+        def fail_mid_googlefonts(_cfg, _stale, layout) -> None:
+            staged = layout["ttf"] / regular.name
+            touch(staged, self.future + 10**9, b"googlefonts-partial")
             raise RuntimeError("simulated googlefonts failure")
 
         with (
@@ -370,6 +371,7 @@ class CacheTest(unittest.TestCase):
         ):
             build_pipeline.run_build(resolve("--googlefonts"))
 
+        self.assertEqual(regular.read_bytes(), b"normal-font")
         self.assertEqual(gftools_entry.read_bytes(), b"normal-raw")
         self.assertEqual(cjk_file.read_bytes(), b"cn")
         self.assertEqual(nf_file.read_bytes(), b"nf")
@@ -378,10 +380,11 @@ class CacheTest(unittest.TestCase):
             Path("fonts/TTF/MapleMono-Italic.ttf").read_bytes(), b"normal-font"
         )
         remaining_keys = Cache.load_keys()
-        self.assertNotIn("ttf:Regular", remaining_keys)
+        self.assertIn("ttf:Regular", remaining_keys)
         self.assertIn("ttf:Italic", remaining_keys)
         self.assertIn("variable", remaining_keys)
         self.assertIn("otf", remaining_keys)
+        self.assertEqual(Outputs(normal_cfg, Cache(normal_cfg)).stale(), [])
 
     def test_googlefonts_does_not_prune_other_family_fonts(self) -> None:
         other_font = touch(
