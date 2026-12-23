@@ -114,7 +114,7 @@ class CacheTest(unittest.TestCase):
 
     def test_compile_output_round_trips(self) -> None:
         cache = CompileCache(self.cfg)
-        raw = touch(Path("fonts/temp/fontmake/ttf/a.ttf"), self.future, b"font")
+        raw = touch(Path("fonts/.cache/temp/fontmake/ttf/a.ttf"), self.future, b"font")
         products = {"ttf": [raw]}
         self.assertFalse(cache.restore("key", products, []))
         cache.save("key", products)
@@ -178,7 +178,7 @@ class CacheTest(unittest.TestCase):
 
     def test_compile_output_overwrite_replaces_previous_entry(self) -> None:
         cache = CompileCache(self.cfg)
-        raw = touch(Path("fonts/temp/fontmake/ttf/a.ttf"), self.future, b"v1")
+        raw = touch(Path("fonts/.cache/temp/fontmake/ttf/a.ttf"), self.future, b"v1")
         cache.save("key", {"ttf": [raw]})
         touch(raw, self.future + 1, b"v2")
         cache.save("key", {"ttf": [raw]})

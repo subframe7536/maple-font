@@ -13,7 +13,7 @@ from os import getpid
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from scripts.pipeline.outputs import OUT
+from scripts.pipeline.outputs import CACHE, OUT
 from scripts.utils.files import is_fresh, newest_mtime, write_json
 
 if TYPE_CHECKING:
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from scripts.config.base import ResolvedConfig
 
 CACHE_FILE = OUT / "build-cache.json"
-COMPILE_CACHE = OUT / ".cache" / "gftools"
+COMPILE_CACHE = CACHE / "gftools"
 
 _SCRIPTS = Path(__file__).resolve().parents[1]
 # Code that decides what gftools produces. Changing the rest only needs the

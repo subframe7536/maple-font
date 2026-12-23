@@ -83,14 +83,14 @@ Outputs of the same `group` are built by one call to `build_all`; only the CJK o
 
 Only modification times are compared; file contents are never hashed. This assumes one person rebuilding on one machine. After copying fonts in from elsewhere with different timestamps, use `--no-cache`.
 
-- Outputs that nobody asked for but others need (for example `ttf` under `--format woff2`) are built under `fonts/temp/internal/` and deleted afterwards, unless a valid copy already sits in `fonts/`.
+- Outputs that nobody asked for but others need (for example `ttf` under `--format woff2`) are built under `fonts/.cache/temp/internal/` and deleted afterwards, unless a valid copy already sits in `fonts/`.
 - `CompileCache` keeps raw gftools output in `fonts/.cache/gftools/<key>/`, so changing only post-processing configuration/code does not recompile. TTF raw keys are per style; other formats keep their existing grouped keys. `_COMPILE_CODE` in `cache.py` tracks the compile-time modules, including `compile.py` and `builder.py`. Ordinary builds apply the family name and line height after compilation, so changing them reuses raw fonts while regenerating the affected final outputs. The Google Fonts delivery still uses its fixed recipe.
 - `--no-cache` deletes `fonts/` first and disables reuse of both finished outputs and raw compiler products.
 
 ## Layout of one run
 
-`layout` maps each output name to the directory it uses in this run: `fonts/<Dir>` for requested or reusable outputs, `fonts/temp/internal/<Dir>` for private ones. Builders read their inputs from `layout[dep]` and write to `layout[self.name]`, so they never need to know which case applies.
+`layout` maps each output name to the directory it uses in this run: `fonts/<Dir>` for requested or reusable outputs, `fonts/.cache/temp/internal/<Dir>` for private ones. Builders read their inputs from `layout[dep]` and write to `layout[self.name]`, so they never need to know which case applies.
 
 ## Failure behavior
 
-`fonts/temp/` is removed in a `finally` block. Cache records for files about to be overwritten are invalidated before building; a failed build therefore preserves unaffected per-style records and retries missing or overwritten styles on the next run.
+`fonts/.cache/temp/` is removed in a `finally` block. Cache records for files about to be overwritten are invalidated before building; a failed build therefore preserves unaffected per-style records and retries missing or overwritten styles on the next run.

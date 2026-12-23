@@ -46,7 +46,7 @@ For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For exa
 1. **Resolve inputs.** `config.json` and CLI flags become `ResolvedConfig`, and normalization happens here rather than inside builders. `--googlefonts` ignores local font settings and builds only the checked-in `sources/config.yaml` recipe. `--dry` prints the config and exits.
 2. **Choose outputs.** `Outputs.wanted()` lists what the config asks for. Anything that is already up to date is skipped; anything missing pulls in the outputs it is made from.
 3. **Build.** Variable, TTF and OTF come from one gftools run, then each is named and tidied. AutoHint, WOFF2 and Nerd Font follow in dependency order, then CJK per locale.
-4. **Finish.** Remove `fonts/temp/`, prune stale files from the requested directories, write `fonts/build-config.json` and `fonts/build-cache.json`, then archive (`--archive`) and run FontBakery (`--qa`).
+4. **Finish.** Remove `fonts/.cache/temp/`, prune stale files from the requested directories, write `fonts/build-config.json` and `fonts/build-cache.json`, then archive (`--archive`) and run FontBakery (`--qa`).
 
 ## Output layout
 
@@ -65,7 +65,7 @@ For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For exa
 | `fonts/report.md`             | `pipeline/finish.py` (`--qa`)               | FontBakery Google Fonts validation report.                   |
 | `fonts/build-config.json`     | `pipeline/main.py`                      | Reproducing the resolved build inputs.                       |
 | `fonts/build-cache.json`      | `pipeline/cache.py`                     | Config keys that decide reuse on the next cached build.      |
-| `fonts/.cache/`               | `pipeline/cache.py`                     | Raw gftools output, so post-processing changes do not recompile. |
+| `fonts/.cache/`               | `pipeline/cache.py`, `pipeline/outputs.py` | Raw gftools output (`gftools/`), build temp files (`temp/`), and test scratch space (`tests/`). |
 
 Everything under `fonts/` is generated output. Change sources, configuration, or generators instead of editing generated files by hand.
 

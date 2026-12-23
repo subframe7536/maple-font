@@ -24,7 +24,8 @@ if TYPE_CHECKING:
 
 SRC = Path("sources")
 OUT = Path("fonts")
-TEMP = OUT / "temp"
+CACHE = OUT / ".cache"
+TEMP = CACHE / "temp"
 # Upstream outputs nobody asked for are built here and removed afterwards.
 INTERNAL = TEMP / "internal"
 

@@ -193,7 +193,7 @@ class StaleOrderTest(unittest.TestCase):
         outputs = outputs_for("--format", "woff2", "--no-nf")
         layout = outputs.layout(outputs.stale())
         self.assertEqual(layout["woff2"], Path("fonts/Woff2"))
-        self.assertEqual(layout["ttf"], Path("fonts/temp/internal/TTF"))
+        self.assertEqual(layout["ttf"], Path("fonts/.cache/temp/internal/TTF"))
 
 
 if __name__ == "__main__":

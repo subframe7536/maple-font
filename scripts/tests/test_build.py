@@ -60,7 +60,7 @@ class BuildTest(unittest.TestCase):
                         (hhea.caretSlopeRise, hhea.caretSlopeRun),
                         (1000, 176) if italic else (1, 0),
                     )
-            self.assertFalse((work / "fonts/temp").exists())
+            self.assertFalse((work / "fonts/.cache/temp").exists())
 
             second = run_build(work, *args)
             self.assertIn("Reuse cached ttf outputs", second)
