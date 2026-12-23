@@ -55,7 +55,12 @@ def newest_mtime(paths: Iterable[Path]) -> int:
     return latest
 
 
-def is_fresh(files: Iterable[Path], inputs: Iterable[Path], since: int = 0) -> bool:
+def is_fresh(
+    files: Iterable[Path],
+    inputs: Iterable[Path],
+    since: int = 0,
+    inputs_mtime: int | None = None,
+) -> bool:
     """True when every file exists, has content and is newer than all inputs.
 
     ``since`` is an extra modification time (ns) the files must not predate.
@@ -72,7 +77,10 @@ def is_fresh(files: Iterable[Path], inputs: Iterable[Path], since: int = 0) -> b
     input_paths = list(inputs)
     if any(not path.exists() for path in input_paths):
         return False
-    return oldest is not None and oldest >= max(newest_mtime(input_paths), since)
+    latest_input = (
+        newest_mtime(input_paths) if inputs_mtime is None else inputs_mtime
+    )
+    return oldest is not None and oldest >= max(latest_input, since)
 
 
 @contextmanager
@@ -208,6 +216,7 @@ def archive_fonts(
     suffix: str,
     build_config_path: str,
     files: list[Path] | None = None,
+    compute_hash: bool = True,
 ) -> tuple[str, str]:
     source_path = Path(source_file_or_dir_path)
     if not source_path.is_dir():
@@ -267,7 +276,7 @@ def archive_fonts(
         temporary_zip.unlink(missing_ok=True)
         raise
 
-    return hash_file(zip_target), zip_name_without_ext
+    return (hash_file(zip_target) if compute_hash else ""), zip_name_without_ext
 
 
 def archive_output_label(source_folder_name: str) -> str:
