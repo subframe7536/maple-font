@@ -77,9 +77,7 @@ def is_fresh(
     input_paths = list(inputs)
     if any(not path.exists() for path in input_paths):
         return False
-    latest_input = (
-        newest_mtime(input_paths) if inputs_mtime is None else inputs_mtime
-    )
+    latest_input = newest_mtime(input_paths) if inputs_mtime is None else inputs_mtime
     return oldest is not None and oldest >= max(latest_input, since)
 
 

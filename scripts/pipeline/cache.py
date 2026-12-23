@@ -132,9 +132,7 @@ class Cache:
         recorded = self.files.get(name)
         if not recorded:
             return False
-        expected = {
-            normalize_cache_path(relative_output_path(path)) for path in files
-        }
+        expected = {normalize_cache_path(relative_output_path(path)) for path in files}
         if expected != {normalize_cache_path(path) for path in recorded}:
             return False
         return is_fresh(files, inputs, self._code_mtime, inputs_mtime=inputs_mtime)
