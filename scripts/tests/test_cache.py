@@ -1,4 +1,6 @@
+import json
 import os
+import sys
 import time
 import unittest
 from dataclasses import replace
@@ -72,11 +74,27 @@ class CacheTest(unittest.TestCase):
         # Newer than anything in scripts/, so only the key and the inputs matter.
         self.future = time.time_ns() + 3_600 * 10**9
 
+    def _ttf_style_files(self, ttf: Ttf) -> dict[str, list[Path]]:
+        directory = Path("fonts") / ttf.dirname()
+        return {
+            ttf.style_cache_name(style): [ttf.style_file(directory, style)]
+            for style in ttf.configured_styles()
+        }
+
+    def _record_ttf(self, cache: Cache, ttf: Ttf) -> None:
+        cache.replace_group(ttf.name, ttf.cache_records(), self._ttf_style_files(ttf))
+
+    def _record_output(self, cache: Cache, outputs: Outputs, output) -> None:
+        if isinstance(output, Ttf) and output.name == "ttf":
+            self._record_ttf(cache, output)
+        else:
+            cache.record(output.name, outputs.key(output), outputs.public_files(output))
+
     def test_valid_needs_matching_key_and_fresh_files(self) -> None:
         cache = Cache(self.cfg)
         font = touch(Path("fonts/TTF/a.ttf"), self.future)
         self.assertFalse(cache.valid("ttf", "k1", [font], []))
-        cache.record("ttf", "k1")
+        cache.record("ttf", "k1", [font])
         cache.save()
         reloaded = Cache(self.cfg)
         self.assertTrue(reloaded.valid("ttf", "k1", [font], []))
@@ -86,13 +104,13 @@ class CacheTest(unittest.TestCase):
         cache = Cache(self.cfg)
         font = touch(Path("fonts/TTF/a.ttf"), self.future)
         source = touch(Path("sources/a.ufo"), self.future + 10**9)
-        cache.record("ttf", "k")
+        cache.record("ttf", "k", [font])
         self.assertFalse(cache.valid("ttf", "k", [font], [source]))
 
     def test_disabled_cache_never_hits(self) -> None:
         cache = Cache(resolve("--format", "ttf", "--no-cache"))
         font = touch(Path("fonts/TTF/a.ttf"), self.future)
-        cache.record("ttf", "k")
+        cache.record("ttf", "k", [font])
         self.assertFalse(cache.valid("ttf", "k", [font], []))
 
     def test_compile_output_round_trips(self) -> None:
