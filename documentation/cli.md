@@ -65,7 +65,7 @@ Build Options:
                         config and license
   --googlefonts         Build the fixed Google Fonts recipe; ignore
                         config.json and reject font customization options
-  --qa                  Run FontBakery Google Fonts QA on the built variable
+  --qa                  Run Fontspector Google Fonts QA on the built variable
                         fonts and write fonts/report.md
 
 Nerd Font Options:

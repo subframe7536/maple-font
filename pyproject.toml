@@ -6,13 +6,12 @@ readme = "README.md"
 requires-python = "==3.13.*"
 dependencies = [
     "fonttools[woff]~=4.63",
-    "gftools==0.9.97",
+    "gftools==0.10.11",
     "py7zr~=1.1",
 ]
 
 [dependency-groups]
 dev = [
-    "fontbakery[googlefonts]==1.1.0",
     "questionary~=2.1",
     "ruff~=0.15",
     "ty>=1.5.0",

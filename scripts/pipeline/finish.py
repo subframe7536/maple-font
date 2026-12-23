@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import logging
-import sys
+import shutil
+import subprocess
 from os import makedirs
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -18,15 +18,14 @@ if TYPE_CHECKING:
     from scripts.config.base import ResolvedConfig
     from scripts.pipeline.output import Layout, Output
 
-FONTBAKERY_EXCLUDED_CHECKS: tuple[str, ...] = ("family/win_ascent_and_descent",)
-INTERPOLATABLE_LOGGER_NAME = "fontTools.varLib.interpolatable"
+FONTSPECTOR_EXCLUDED_CHECKS: tuple[str, ...] = ("family/win_ascent_and_descent",)
 
 
 def run_googlefonts_qa(
     cfg: ResolvedConfig, *, report_path: str | Path | None = None
 ) -> Path:
-    """Run FontBakery Google Fonts checks on built variable fonts and write report."""
-    started_at = log_task(TaskName.BUILD, "Run FontBakery Google Fonts QA")
+    """Run Fontspector Google Fonts checks on built variable fonts and write report."""
+    started_at = log_task(TaskName.BUILD, "Run Fontspector Google Fonts QA")
     variable = Variable(cfg)
     variable_paths = variable.files(OUT / variable.dirname())
     missing = [path for path in variable_paths if not path.is_file()]
@@ -34,43 +33,33 @@ def run_googlefonts_qa(
         formatted = ", ".join(str(path) for path in missing)
         raise FileNotFoundError(f"Missing variable font outputs for --qa: {formatted}")
 
-    # FontBakery is a development dependency, so it is only imported when --qa runs.
-    try:
-        from fontbakery.cli import main as fontbakery_main
-    except ImportError as error:
+    fontspector = shutil.which("fontspector")
+    if fontspector is None:
         raise BuildDependencyError(
-            "FontBakery is required for --qa; install dev dependencies (for example `uv sync`)."
-        ) from error
+            "Fontspector is required for --qa; install the `fontspector` binary from "
+            "https://github.com/fonttools/fontspector/releases."
+        )
 
     target_report = Path(report_path) if report_path is not None else OUT / "report.md"
     target_report.parent.mkdir(parents=True, exist_ok=True)
-    argv = [
-        "fontbakery",
-        "check-googlefonts",
-        *[
+    command = [
+        fontspector,
+        "--profile",
+        "googlefonts",
+        *(
             arg
-            for check_id in FONTBAKERY_EXCLUDED_CHECKS
+            for check_id in FONTSPECTOR_EXCLUDED_CHECKS
             for arg in ("--exclude-checkid", check_id)
-        ],
+        ),
         "--ghmarkdown",
         str(target_report),
         *(str(path) for path in variable_paths),
     ]
+    result = subprocess.run(command, check=False)
 
-    interpolatable_logger = logging.getLogger(INTERPOLATABLE_LOGGER_NAME)
-    previous_log_level = interpolatable_logger.level
-    interpolatable_logger.setLevel(logging.WARNING)
-    original_argv = sys.argv
-    try:
-        sys.argv = argv
-        result = fontbakery_main()
-    finally:
-        sys.argv = original_argv
-        interpolatable_logger.setLevel(previous_log_level)
-
-    logger.info("Saved FontBakery report to %s", target_report)
-    if result:
-        raise SystemExit(result)
+    logger.info("Saved Fontspector report to %s", target_report)
+    if result.returncode:
+        raise SystemExit(result.returncode)
     log_task_complete(started_at, target_report.name)
     return target_report
 

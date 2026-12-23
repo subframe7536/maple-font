@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from scripts.pipeline.cache import CompileCache
+from scripts.pipeline.cache import CompileCache, InstanceUfoCache
 from scripts.pipeline.compiler.gftools import (
     compile_formats,
     compile_googlefonts,
@@ -77,6 +77,16 @@ def compiled_paths(
     return products
 
 
+def _instance_ufo_key(cfg: ResolvedConfig) -> str:
+    return hash_json(
+        {
+            name: value
+            for name, value in base_key(cfg).items()
+            if name not in _POSTPROCESS_ONLY
+        }
+    )
+
+
 def _compile_key(
     cfg: ResolvedConfig,
     fmt: str,
@@ -111,6 +121,7 @@ def compile_fonts(
         _compile_googlefonts(cfg, fonts)
         return
     cache = CompileCache(cfg)
+    instance_cache = InstanceUfoCache(cfg, code_mtime=cache.code_mtime)
     inputs = base_inputs()
     inputs_mtime = newest_mtime(inputs) if cache.enabled else None
     ttf = next((font for font in fonts if font.name == "ttf"), None)
@@ -128,7 +139,15 @@ def compile_fonts(
         missing_ttf_styles and missing_ttf_styles == all_ttf_styles and other_fonts
     )
     if missing_ttf_styles and not batch_ttf:
-        _compile_ttf_styles(cfg, missing_ttf_styles, executor, cache=cache)
+        _compile_ttf_styles(
+            cfg,
+            missing_ttf_styles,
+            executor,
+            cache=cache,
+            instance_cache=instance_cache,
+            inputs=inputs,
+            inputs_mtime=inputs_mtime,
+        )
     if not other_fonts and not batch_ttf:
         return
     names = (["ttf"] if batch_ttf else []) + [font.name for font in other_fonts]
@@ -172,6 +191,10 @@ def compile_fonts(
             if cfg.get_width_name()
             else None,
             target_styles=target_styles(cfg),
+            instance_cache=instance_cache,
+            instance_cache_key=_instance_ufo_key(cfg),
+            instance_inputs=inputs,
+            instance_inputs_mtime=inputs_mtime,
         )
         for fmt in missing_formats:
             require_files(products[fmt], f"gftools {fmt}")
@@ -235,6 +258,9 @@ def _compile_ttf_styles(
     executor: Executor,
     *,
     cache: CompileCache,
+    instance_cache: InstanceUfoCache,
+    inputs: list[Path],
+    inputs_mtime: int | None,
 ) -> None:
     started_at = log_task(TaskName.GFTOOLS, "Build TTF styles: %s", ", ".join(styles))
     products = compiled_paths(cfg, ["ttf"], styles_by_format={"ttf": styles})["ttf"]
@@ -249,6 +275,10 @@ def _compile_ttf_styles(
         if cfg.get_width_name()
         else None,
         target_styles=styles,
+        instance_cache=instance_cache,
+        instance_cache_key=_instance_ufo_key(cfg),
+        instance_inputs=inputs,
+        instance_inputs_mtime=inputs_mtime,
     )
     for style, product in product_by_style.items():
         require_files([product], f"gftools TTF {style}")

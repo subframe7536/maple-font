@@ -8,13 +8,15 @@ times are trusted and file contents are never hashed.
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import time
 from os import getpid
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from scripts.pipeline.paths import CACHE, OUT
-from scripts.utils.files import is_fresh, newest_mtime, write_json
+from scripts.utils.files import atomic_output, is_fresh, newest_mtime, write_json
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -23,6 +25,7 @@ if TYPE_CHECKING:
 
 CACHE_FILE = OUT / "build-cache.json"
 COMPILE_CACHE = CACHE / "gftools"
+INSTANCE_UFO_CACHE = CACHE / "instance-ufos"
 
 _SCRIPTS = Path(__file__).resolve().parents[1]
 # Code that decides what gftools produces. Changing the rest only needs the
@@ -184,7 +187,7 @@ class CompileCache:
 
     def __init__(self, cfg: ResolvedConfig) -> None:
         self.enabled = cfg.cache
-        self._code_mtime = (
+        self.code_mtime = (
             newest_mtime(_SCRIPTS / name for name in _COMPILE_CODE)
             if self.enabled
             else 0
@@ -209,7 +212,7 @@ class CompileCache:
         if not is_fresh(
             [cached for cached, _ in pairs],
             inputs,
-            self._code_mtime,
+            self.code_mtime,
             inputs_mtime=inputs_mtime,
         ):
             return False
@@ -240,3 +243,150 @@ class CompileCache:
             raise
         finally:
             shutil.rmtree(backup, ignore_errors=True)
+
+
+def _parse_ninja_log(path: Path) -> tuple[str, dict[str, str]] | None:
+    """Return ``(header, {output_path: command_hash})`` from a ninja log file."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    if not lines or not lines[0].startswith("# ninja log "):
+        return None
+    hashes: dict[str, str] = {}
+    for line in lines[1:]:
+        parts = line.split("\t")
+        if len(parts) == 5 and parts[4]:
+            hashes[parts[3].replace("\\", "/")] = parts[4]
+    return lines[0], hashes
+
+
+def _read_instance_meta(path: Path) -> tuple[str, str, str] | None:
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(record, dict):
+        return None
+    header = record.get("header")
+    inst_key = record.get("key")
+    command_hash = record.get("command_hash")
+    if (
+        isinstance(header, str)
+        and header.startswith("# ninja log ")
+        and isinstance(inst_key, str)
+        and isinstance(command_hash, str)
+        and command_hash
+    ):
+        return header, inst_key, command_hash
+    return None
+
+
+class InstanceUfoCache:
+    """Instantiated UFO JSON files reused across gftools runs for unchanged sources."""
+
+    def __init__(self, cfg: ResolvedConfig, *, code_mtime: int | None = None) -> None:
+        self.enabled = cfg.cache
+        if not self.enabled:
+            self.code_mtime = 0
+        elif code_mtime is not None:
+            self.code_mtime = code_mtime
+        else:
+            self.code_mtime = newest_mtime(_SCRIPTS / name for name in _COMPILE_CODE)
+
+    def restore(
+        self,
+        key: str,
+        target_dir: Path,
+        static_names: Mapping[str, str],
+        inputs: list[Path],
+        *,
+        min_mtime_ns: int,
+        ninja_log_path: Path,
+        inputs_mtime: int | None = None,
+    ) -> set[str]:
+        """Restore fresh cached instance UFO JSONs and matching ninja log entries.
+
+        Returns the set of ``static_names`` keys restored.
+        """
+        if not self.enabled or not static_names:
+            return set()
+        resolved_inputs_mtime = (
+            newest_mtime(inputs) if inputs_mtime is None else inputs_mtime
+        )
+        cache_dir = INSTANCE_UFO_CACHE / key
+        restored: set[str] = set()
+        log_header: str | None = None
+        log_lines: list[str] = []
+        # Strictly newer than the freshly staged designspaces without altering the
+        # cached file's own mtime (so copy2 + utime preserves honest freshness checks).
+        touch_ns = max(time.time_ns(), min_mtime_ns + 1_000_000)
+
+        for inst_key, basename in static_names.items():
+            cached_ufo = cache_dir / f"{basename}.ufo.json"
+            meta_path = cache_dir / f"{basename}.ninja.json"
+            if not is_fresh(
+                [cached_ufo, meta_path],
+                inputs,
+                self.code_mtime,
+                inputs_mtime=resolved_inputs_mtime,
+            ):
+                continue
+            meta = _read_instance_meta(meta_path)
+            if meta is None:
+                continue
+            header, recorded_key, command_hash = meta
+            if recorded_key != inst_key:
+                continue
+            if log_header is None:
+                log_header = header
+            elif header != log_header:
+                continue
+
+            target_dir.mkdir(parents=True, exist_ok=True)
+            target = target_dir / f"{inst_key}.ufo.json"
+            shutil.copy2(cached_ufo, target)
+            os.utime(target, ns=(touch_ns, touch_ns))
+            mtime_ns = target.stat().st_mtime_ns
+            log_lines.append(
+                f"0\t0\t{mtime_ns}\tinstance_ufos/{inst_key}.ufo.json\t{command_hash}"
+            )
+            restored.add(inst_key)
+
+        if log_header is not None and log_lines:
+            with atomic_output(ninja_log_path) as temporary:
+                temporary.write_text(
+                    "\n".join([log_header, *log_lines]) + "\n", encoding="utf-8"
+                )
+        return restored
+
+    def save(
+        self,
+        key: str,
+        source_dir: Path,
+        static_names: Mapping[str, str],
+        *,
+        ninja_log_path: Path,
+    ) -> None:
+        """Persist newly instantiated UFO JSONs and their ninja log command hashes."""
+        if not self.enabled or not static_names:
+            return
+        parsed = _parse_ninja_log(ninja_log_path)
+        if parsed is None:
+            return
+        header, hashes = parsed
+        cache_dir = INSTANCE_UFO_CACHE / key
+        for inst_key, basename in static_names.items():
+            source = source_dir / f"{inst_key}.ufo.json"
+            command_hash = hashes.get(f"instance_ufos/{inst_key}.ufo.json")
+            if not source.is_file() or source.stat().st_size == 0 or not command_hash:
+                continue
+            cached_ufo = cache_dir / f"{basename}.ufo.json"
+            with atomic_output(cached_ufo) as temporary:
+                shutil.copy2(source, temporary)
+            write_json(
+                cache_dir / f"{basename}.ninja.json",
+                {"header": header, "key": inst_key, "command_hash": command_hash},
+                indent=2,
+                atomic=True,
+            )

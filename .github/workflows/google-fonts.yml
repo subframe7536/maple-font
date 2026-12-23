@@ -74,6 +74,11 @@ jobs:
         with:
           enable-cache: true
           python-version: "3.13"
+      - uses: fonttools/setup-fontspector@d53404291dc78a5a41cf76ea48e1d13a731fb812 # main
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          version: 1.9.3
       - run: uv sync --locked
       - name: Build and run Google Fonts QA
         run: |

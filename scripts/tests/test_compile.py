@@ -18,6 +18,7 @@ from scripts.font_ops.fonttools import TTFont, load_font, newTable
 from scripts.pipeline.cache import CompileCache
 from scripts.pipeline.compiler import (
     _compile_key,
+    _instance_ufo_key,
     compile_fonts,
     compiled_paths,
 )
@@ -196,6 +197,13 @@ class CompileCacheStrategyTest(unittest.TestCase):
             _compile_key(least, "ttf", ["Regular"]),
         )
 
+    def test_instance_ufo_key_shares_across_formats_and_styles(self) -> None:
+        ttf = resolve("--format", "ttf")
+        otf = resolve("--format", "otf", "--least-styles", "--line-height", "1.2")
+        slim = resolve("--format", "ttf", "--width", "slim")
+        self.assertEqual(_instance_ufo_key(ttf), _instance_ufo_key(otf))
+        self.assertNotEqual(_instance_ufo_key(ttf), _instance_ufo_key(slim))
+
     def test_compile_cache_survives_rename_and_line_height_change(self) -> None:
         original = resolve("--format", "variable,ttf,otf", "--least-styles")
         changed = resolve(
@@ -332,6 +340,7 @@ class CompileCacheStrategyTest(unittest.TestCase):
                     output_dir: Path,
                     width_transform: tuple[int, int] | None,
                     target_styles: list[str] | None = None,
+                    **_kwargs: object,
                 ) -> None:
                     del output_dir, width_transform
                     compiled_styles.append(target_styles)

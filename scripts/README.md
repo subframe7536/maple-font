@@ -30,9 +30,9 @@ For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For exa
 | CJK configuration      | `cjk/config/`, `cjk/cli.py`, `cjk/masters.py`, `cjk/paths.py` | Parse a CJK base definition, validate source masters and derive locale-specific paths. |
 | CJK base resolution    | `cjk/resolver.py`, `cjk/assets.py`, `cjk/cache.py`                 | Resolve reusable bases with validated archive installation and static/variable/source fallback.                                              |
 | Build flow             | [`pipeline/main.py`](pipeline/main.py), `pipeline/selection.py`, `pipeline/command.py` | `run_build()` lists the steps; `OutputPlanner` chooses what to build; `run_command()` handles arguments, logging and failures. |
-| Cache                  | `pipeline/cache.py`, `utils/files.py`                              | `BuildCache` and `CompileCache`: make-style freshness from config keys and modification times. |
+| Cache                  | `pipeline/cache.py`, `utils/files.py`                              | `BuildCache`, `CompileCache`, and `InstanceUfoCache`: make-style freshness from config keys and modification times. |
 | Output types           | `pipeline/output.py`, `pipeline/paths.py`, `pipeline/format/` | One `Output` subclass per type, grouped by shared inputs. |
-| Google Fonts QA        | `pipeline/finish.py`                                                   | Run FontBakery Google Fonts checks on validated Variable artifacts and emit `fonts/report.md`.                                               |
+| Google Fonts QA        | `pipeline/finish.py`                                                   | Run Fontspector Google Fonts checks on validated Variable artifacts and emit `fonts/report.md`.                                               |
 | gftools and post-processing | `pipeline/compiler/`, `pipeline/format/compiled_base.py` | Preprocess sources (`sources.py`), compile with gftools once (`gftools.py`) for Variable, TTF and OTF, then postprocess with Maple metadata. |
 | Nerd Font glyphs       | `pipeline/format/nerd_font/`, `font_ops/nerd_font.py`              | `source.py` gets glyphs from a prebuilt base or FontPatcher. |
 | CJK integration        | `pipeline/format/cjk/`, `cjk/`                                     | `pipeline/format/cjk/` supports merging bases into Maple or NF fonts; `cjk/` builds and resolves the bases. |
@@ -46,7 +46,7 @@ For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For exa
 1. **Resolve inputs.** `config.json` and CLI flags become `ResolvedConfig`, and normalization happens here rather than inside builders. `--googlefonts` ignores local font settings and builds only the checked-in `sources/config.yaml` recipe. `--dry` prints the config and exits.
 2. **Choose outputs.** `OutputPlanner.wanted()` lists what the config asks for. Anything that is already up to date is skipped; anything missing pulls in the outputs it is made from.
 3. **Compile and postprocess.** Variable, TTF and OTF come from one gftools run, then each is named and tidied. AutoHint, WOFF2 and Nerd Font follow in dependency order, then CJK per locale.
-4. **Finish.** Remove `fonts/.cache/temp/`, prune stale files from the requested directories, write `fonts/build-config.json` and `fonts/build-cache.json`, then archive (`--archive`) and run FontBakery (`--qa`).
+4. **Finish.** Remove `fonts/.cache/temp/`, prune stale files from the requested directories, write `fonts/build-config.json` and `fonts/build-cache.json`, then archive (`--archive`) and run Fontspector (`--qa`).
 
 ## Output layout
 
@@ -62,10 +62,10 @@ For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For exa
 | `fonts/NFMono-<LOCALE>/`, `fonts/NFPropo-<LOCALE>/` | `pipeline/format/cjk/static.py` | Local Mono/Propo CJK builds; these variants are not published. |
 | `fonts/Variable-<LOCALE>/`, `fonts/Variable-NF-<LOCALE>/` | `pipeline/format/cjk/variable.py` | Release archives and downstream consumers. |
 | `fonts/Variable-NFMono-<LOCALE>/`, `fonts/Variable-NFPropo-<LOCALE>/` | `pipeline/format/cjk/variable.py` | Local Mono/Propo CJK variable builds; these variants are not published. |
-| `fonts/report.md`             | `pipeline/finish.py` (`--qa`)               | FontBakery Google Fonts validation report.                   |
+| `fonts/report.md`             | `pipeline/finish.py` (`--qa`)               | Fontspector Google Fonts validation report.                  |
 | `fonts/build-config.json`     | `pipeline/main.py`                      | Reproducing the resolved build inputs.                       |
 | `fonts/build-cache.json`      | `pipeline/cache.py`                     | Config keys that decide reuse on the next cached build.      |
-| `fonts/.cache/`               | `pipeline/cache.py`, `pipeline/paths.py` | Raw gftools output (`gftools/`), build temp files (`temp/`), and test scratch space (`tests/`). |
+| `fonts/.cache/`               | `pipeline/cache.py`, `pipeline/paths.py` | Raw gftools output (`gftools/`), instantiated UFO JSONs (`instance-ufos/`), build temp files (`temp/`), and test scratch space (`tests/`). |
 
 Everything under `fonts/` is generated output. Change sources, configuration, or generators instead of editing generated files by hand.
 

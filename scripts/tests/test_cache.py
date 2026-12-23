@@ -8,7 +8,7 @@ from typing import cast
 from unittest.mock import patch
 
 from scripts.pipeline import main as build_pipeline
-from scripts.pipeline.cache import BuildCache, CompileCache
+from scripts.pipeline.cache import BuildCache, CompileCache, InstanceUfoCache
 from scripts.pipeline.compiler import _compile_key
 from scripts.pipeline.format.ttf import Ttf
 from scripts.pipeline.selection import OutputPlanner
@@ -122,6 +122,77 @@ class CacheTest(unittest.TestCase):
         self.assertTrue(cache.restore("key", products, []))
         self.assertEqual(raw.read_bytes(), b"font")
         self.assertFalse(cache.restore("other-key", products, []))
+
+    def test_instance_ufo_cache_round_trips_with_ninja_log(self) -> None:
+        cache = InstanceUfoCache(self.cfg)
+        source_dir = Path("stage/instance_ufos")
+        ufo_path = touch(source_dir / "regular3.ufo.json", self.future, b'{"ufo":1}')
+        ninja_log = Path("stage/.ninja_log")
+        ninja_log.write_text(
+            "# ninja log v7\n"
+            f"0\t100\t{ufo_path.stat().st_mtime_ns}\tinstance_ufos/regular3.ufo.json\tabc123\n",
+            encoding="utf-8",
+        )
+        mapping = {"regular3": "MapleMono-Regular"}
+        cache.save("inst-key", source_dir, mapping, ninja_log_path=ninja_log)
+
+        restore_dir = Path("stage2/instance_ufos")
+        restored_log = Path("stage2/.ninja_log")
+        staged_ds_mtime = self.future + 10_000_000_000
+        restored = cache.restore(
+            "inst-key",
+            restore_dir,
+            mapping,
+            [],
+            min_mtime_ns=staged_ds_mtime,
+            ninja_log_path=restored_log,
+        )
+        self.assertEqual(restored, {"regular3"})
+        restored_ufo = restore_dir / "regular3.ufo.json"
+        self.assertEqual(restored_ufo.read_bytes(), b'{"ufo":1}')
+        self.assertGreater(restored_ufo.stat().st_mtime_ns, staged_ds_mtime)
+        log_lines = restored_log.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(log_lines[0], "# ninja log v7")
+        self.assertEqual(
+            log_lines[1].split("\t"),
+            [
+                "0",
+                "0",
+                str(restored_ufo.stat().st_mtime_ns),
+                "instance_ufos/regular3.ufo.json",
+                "abc123",
+            ],
+        )
+
+        # Cached file keeps its original mtime so newer source inputs still invalidate it.
+        cached_ufo = Path(
+            "fonts/.cache/instance-ufos/inst-key/MapleMono-Regular.ufo.json"
+        )
+        self.assertEqual(cached_ufo.stat().st_mtime_ns, self.future)
+        newer_input = touch(Path("sources/newer.ufo"), self.future + 1_000_000)
+        self.assertEqual(
+            cache.restore(
+                "inst-key",
+                Path("stage3/instance_ufos"),
+                mapping,
+                [newer_input],
+                min_mtime_ns=staged_ds_mtime,
+                ninja_log_path=Path("stage3/.ninja_log"),
+            ),
+            set(),
+        )
+        # Mismatched instance selector key must not replay an unrelated command hash.
+        self.assertEqual(
+            cache.restore(
+                "inst-key",
+                Path("stage4/instance_ufos"),
+                {"regular9": "MapleMono-Regular"},
+                [],
+                min_mtime_ns=staged_ds_mtime,
+                ninja_log_path=Path("stage4/.ninja_log"),
+            ),
+            set(),
+        )
 
     def test_compiler_change_misses_public_and_raw_outputs(self) -> None:
         public = OutputPlanner(self.cfg, BuildCache(self.cfg))

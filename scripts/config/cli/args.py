@@ -169,7 +169,7 @@ def _add_build_arguments(parser: argparse.ArgumentParser) -> None:
     build_group.add_argument(
         "--qa",
         action="store_true",
-        help="Run FontBakery Google Fonts QA on the built variable fonts and write fonts/report.md",
+        help="Run Fontspector Google Fonts QA on the built variable fonts and write fonts/report.md",
     )
 
 

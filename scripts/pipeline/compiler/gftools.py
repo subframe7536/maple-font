@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from scripts.font_ops.designspace import SourceStyle
+    from scripts.pipeline.cache import InstanceUfoCache
 
 
 def _vf_filename(style: SourceStyle) -> str:
@@ -221,6 +222,10 @@ def compile_formats(
     output_dir: Path,
     width_transform: tuple[int, int] | None,
     target_styles: Sequence[str] | None = None,
+    instance_cache: InstanceUfoCache | None = None,
+    instance_cache_key: str | None = None,
+    instance_inputs: list[Path] | None = None,
+    instance_inputs_mtime: int | None = None,
 ) -> None:
     documents = {
         style: DesignSpaceDocument.fromfile(path.resolve())
@@ -231,6 +236,7 @@ def compile_formats(
     config: dict[str, Any] = {
         "sources": [f"{style}.designspace" for style in documents],
         "outputDir": "out",
+        "cleanUp": False,
         "reverseOutlineDirection": True,
         "buildVariable": variable,
         "buildStatic": static,
@@ -277,10 +283,56 @@ def compile_formats(
                 raise ValueError(
                     f"No exportable designspace instances for: {', '.join(sorted(missing))}"
                 )
+        restored_instances: set[str] = set()
+        instance_dir = root / "instance_ufos"
+        ninja_log_path = root / ".ninja_log"
+        can_use_instance_cache = (
+            static
+            and instance_cache is not None
+            and instance_cache.enabled
+            and instance_cache_key is not None
+            and instance_inputs is not None
+        )
+        if (
+            can_use_instance_cache
+            and instance_cache is not None
+            and instance_cache_key is not None
+            and instance_inputs is not None
+        ):
+            newest_ds = max(
+                (root / f"{style}.designspace").stat().st_mtime_ns
+                for style in documents
+            )
+            restored_instances = instance_cache.restore(
+                instance_cache_key,
+                instance_dir,
+                static_names,
+                instance_inputs,
+                min_mtime_ns=newest_ds,
+                ninja_log_path=ninja_log_path,
+                inputs_mtime=instance_inputs_mtime,
+            )
+            if restored_instances:
+                logger.info("Reuse %d cached instance UFO(s)", len(restored_instances))
         logger.info("Compile %s with gftools", ", ".join(build_formats))
         recipe = root / "gftools.yaml"
         recipe.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
         _run_gftools(root, recipe)
+        if (
+            can_use_instance_cache
+            and instance_cache is not None
+            and instance_cache_key is not None
+        ):
+            instance_cache.save(
+                instance_cache_key,
+                instance_dir,
+                {
+                    inst_key: basename
+                    for inst_key, basename in static_names.items()
+                    if inst_key not in restored_instances
+                },
+                ninja_log_path=ninja_log_path,
+            )
 
         if variable:
             directory = output_dir / "variable"
