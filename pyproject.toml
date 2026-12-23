@@ -46,6 +46,11 @@ extend-select = [
 ignore = [
     "E501",
     "RET504",
+    # New Ruff 0.17 defaults deferred to avoid changing exception types or file modes.
+    "BLE001",
+    "EXE001",
+    "TRY002",
+    "TRY004",
 ]
 unfixable = ["B028"]
 fixable = ["ALL"]

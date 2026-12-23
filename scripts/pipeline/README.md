@@ -10,9 +10,9 @@ def run_build(cfg):
 
     cache = BuildCache(cfg)
     outputs = OutputPlanner(cfg, cache)
-    wanted = outputs.wanted()             # what the config asks for
-    stale = outputs.stale()               # what is missing or out of date, plus what it needs
-    layout = outputs.layout(stale)        # where each of them lives in this run
+    wanted = outputs.wanted()  # what the config asks for
+    stale = outputs.stale()  # what is missing or out of date, plus what it needs
+    layout = outputs.layout(stale)  # where each of them lives in this run
 
     invalidate_overwritten_outputs(cache, stale, wanted)
     try:

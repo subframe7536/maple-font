@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from os import path, remove
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -75,7 +76,7 @@ def check_update(config_path: str = "config.json") -> None:
         logger.info("Nerd Font version is current: version=%s", current_version)
         if not check_font_patcher(latest_version, github_mirror):
             logger.error("FontPatcher is unavailable after download attempt")
-            exit(1)
+            sys.exit(1)
         return
 
     logger.info(
@@ -85,7 +86,7 @@ def check_update(config_path: str = "config.json") -> None:
     )
     if not check_font_patcher(latest_version, github_mirror):
         logger.error("Failed to update FontPatcher")
-        exit(1)
+        sys.exit(1)
     update_config_json(config_path, latest_version)
 
 
@@ -165,7 +166,7 @@ class NFTask(Task):
             logger.error(
                 "Base font is missing; run: python build.py --format ttf --no-nerd-font --least-styles"
             )
-            exit(1)
+            sys.exit(1)
 
         if not args.no_update:
             check_update()

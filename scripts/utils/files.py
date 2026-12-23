@@ -46,8 +46,7 @@ def newest_mtime(paths: Iterable[Path]) -> int:
             info = os_stat(path)
         except FileNotFoundError:
             continue
-        if info.st_mtime_ns > latest:
-            latest = info.st_mtime_ns
+        latest = max(latest, info.st_mtime_ns)
         if stat.S_ISDIR(info.st_mode):
             pending_dirs.append(str(path))
     while pending_dirs:
@@ -59,8 +58,7 @@ def newest_mtime(paths: Iterable[Path]) -> int:
                     info = entry.stat()
                 except FileNotFoundError:
                     continue
-                if info.st_mtime_ns > latest:
-                    latest = info.st_mtime_ns
+                latest = max(latest, info.st_mtime_ns)
                 if stat.S_ISDIR(info.st_mode):
                     pending_dirs.append(entry.path)
     return latest

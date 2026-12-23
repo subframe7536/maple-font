@@ -67,7 +67,7 @@ def _glyph_compatibility_issues(masters: list[tuple[UFOFont, Glyph]]) -> list[st
     return sorted(issues)
 
 
-def _as_decimal(value: float | int) -> Decimal:
+def _as_decimal(value: float) -> Decimal:
     return Decimal(str(value))
 
 
