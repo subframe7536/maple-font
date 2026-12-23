@@ -28,6 +28,12 @@ class Ttf(Compiled):
     def key(self) -> dict[str, Any]:
         return {"base": base_key(self.cfg), "styles": target_styles(self.cfg)}
 
+    def output_name(self, raw: Path) -> str:
+        if self.cfg.googlefonts:
+            return raw.name
+        style = raw.stem.rsplit("-", 1)[-1]
+        return f"{self.cfg.family_name_compact}-{style}{raw.suffix}"
+
     def update_metadata(self, font: TTFont, raw: Path) -> None:
         cfg = self.cfg
         style = raw.stem.rsplit("-", 1)[-1]

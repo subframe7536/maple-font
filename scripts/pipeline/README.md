@@ -86,7 +86,7 @@ Outputs of the same `group` are built by one call to `build_all`; only the CJK o
 Only modification times are compared; file contents are never hashed. This assumes one person rebuilding on one machine. After copying fonts in from elsewhere with different timestamps, use `--no-cache`.
 
 - Outputs that nobody asked for but others need (for example `ttf` under `--format woff2`) are built under `fonts/temp/internal/` and deleted afterwards, unless a valid copy already sits in `fonts/`.
-- `CompileCache` keeps raw gftools output in `fonts/.cache/gftools/<key>/`, so changing only post-processing code does not recompile. `_COMPILE_CODE` in `cache.py` tracks the compile-time modules, including `compile.py` and `builder.py`.
+- `CompileCache` keeps raw gftools output in `fonts/.cache/gftools/<key>/`, so changing only post-processing code does not recompile. `_COMPILE_CODE` in `cache.py` tracks the compile-time modules, including `compile.py` and `builder.py`. Ordinary builds apply the family name and line height after compilation, so changing them reuses raw fonts while regenerating the affected final outputs. The Google Fonts delivery still uses its fixed recipe.
 - `--no-cache` deletes `fonts/` first. `--cleanup` removes `fonts/.cache` after the build.
 
 ## Layout of one run

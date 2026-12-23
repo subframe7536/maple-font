@@ -158,11 +158,12 @@ def glyph_aliases(is_italic: bool) -> dict[str, str]:
 
 
 @cache
-def vertical_metric() -> tuple[int, int]:
+def vertical_metric(italic: bool = False) -> tuple[int, int]:
     """Ascender and descender of the committed sources, before any line-height scaling."""
-    metric = read_default_source_vertical_metric(SRC / "MapleMono.designspace")
+    path = SRC / ("MapleMono-Italic.designspace" if italic else "MapleMono.designspace")
+    metric = read_default_source_vertical_metric(path)
     if metric is None:
-        raise FileNotFoundError("sources/MapleMono.designspace has no default source")
+        raise FileNotFoundError(f"{path} has no default source")
     return metric
 
 

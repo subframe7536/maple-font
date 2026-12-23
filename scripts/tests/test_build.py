@@ -1,5 +1,6 @@
 """End to end: build two real fonts in a scratch directory and rebuild from the cache."""
 
+import json
 import os
 import subprocess
 import sys
@@ -32,7 +33,8 @@ class BuildTest(unittest.TestCase):
             work = Path(tmp)
             # Read the committed sources, write only into the scratch directory.
             (work / "sources").symlink_to(ROOT / "sources")
-            (work / "config.json").symlink_to(ROOT / "config.json")
+            config_path = work / "config.json"
+            config_path.write_bytes((ROOT / "config.json").read_bytes())
             args = ("--debug", "--format", "ttf")
             fonts = [
                 work / "fonts/TTF" / f"MapleMonoDebug-{s}.ttf"
@@ -77,6 +79,18 @@ class BuildTest(unittest.TestCase):
                 (work / "fonts/TTF-AutoHint/MapleMonoDebug-Regular.ttf").is_file()
             )
             self.assertEqual(fonts[0].stat().st_mtime_ns, before)
+
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+            config["family_name"] = "Cache Probe"
+            config_path.write_text(json.dumps(config), encoding="utf-8")
+            changed = run_build(work, *args, "--line-height", "1.2")
+            self.assertIn("Reuse compiled gftools outputs: ttf", changed)
+            self.assertNotIn("Compile ttf with gftools", changed)
+            self.assertFalse(fonts[0].exists())
+            with load_font(work / "fonts/TTF/CacheProbeDebug-Regular.ttf") as font:
+                self.assertEqual(font["name"].getDebugName(1), "Cache Probe Debug")
+                self.assertEqual(font.table("hhea").ascent, 1224)
+                self.assertEqual(font.table("OS/2").sTypoAscender, 1224)
 
 
 if __name__ == "__main__":

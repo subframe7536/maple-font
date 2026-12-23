@@ -57,7 +57,6 @@ def _can_reuse_sources(cfg: ResolvedConfig) -> bool:
     freeze = normalize_feature_freeze(cfg.feature_freeze, cfg.enable_ligature)
     return (
         not cfg.get_width_name()
-        and cfg.line_height == 1
         and not cfg.apply_fea_file
         and not cfg.feature.standard_zero
         and freeze.get("calt") == "1"
@@ -74,7 +73,7 @@ def _prepare_source(cfg: ResolvedConfig, style: SourceStyle) -> Path:
     italic = style == "italic"
     path = SRC / ("MapleMono-Italic.designspace" if italic else "MapleMono.designspace")
     if _can_reuse_sources(cfg) and matches_canonical_designspace(
-        path, generate_fea_string(is_italic=italic), cfg.weight_mapping, cfg.family_name
+        path, generate_fea_string(is_italic=italic), cfg.weight_mapping
     ):
         logger.debug("Reuse canonical source: %s", path.name)
         return path
@@ -86,8 +85,6 @@ def _prepare_source(cfg: ResolvedConfig, style: SourceStyle) -> Path:
         target_width=cfg.get_target_width() if cfg.get_width_name() else None,
         original_ref_width=cfg.glyph_width,
         weight_mapping=cfg.weight_mapping,
-        line_height=cfg.line_height,
-        family_name=cfg.family_name,
     )
     prepare_designspace_features(
         cfg,
@@ -114,6 +111,8 @@ def prepare_fontmake_sources(
 # Config that only changes how compiled fonts are post-processed.
 _POSTPROCESS_ONLY = frozenset(
     {
+        "family_name",
+        "line_height",
         "font_version",
         "codepoint_alias",
         "legacy_thin",
@@ -129,7 +128,7 @@ def raw_products(cfg: ResolvedConfig, names: Sequence[str]) -> dict[str, list[Pa
         name: (
             [RAW / name / "regular.ttf", RAW / name / "italic.ttf"]
             if name == "variable"
-            else static_files(RAW / name, cfg.family_name_compact, cfg, f".{name}")
+            else static_files(RAW / name, "MapleMono", cfg, f".{name}")
         )
         for name in names
     }

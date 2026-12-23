@@ -37,6 +37,17 @@ class Variable(Compiled):
         cfg = self.cfg
         italic = raw.stem == "italic"
         style = "Italic" if italic else "Regular"
+        # Keep the compiler's name IDs when rewriting instance PostScript names.
+        # Otherwise the naming helper would add new IDs and leave the old names.
+        if "fvar" in font:
+            instance_ps_ids = {
+                instance.postscriptNameID for instance in font["fvar"].instances
+            }
+            for record in font["name"].names:
+                if record.nameID in instance_ps_ids and record.nameID >= 256:
+                    value = record.toUnicode()
+                    if value.startswith("MapleMono-"):
+                        record.string = f"{cfg.family_name_compact}-{value.removeprefix('MapleMono-')}"
         update_font_names(
             font,
             cfg,

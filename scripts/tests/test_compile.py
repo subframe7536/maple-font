@@ -187,6 +187,58 @@ class CompileCacheStrategyTest(unittest.TestCase):
         )
         self.assertNotEqual(_compile_key(full, "ttf"), _compile_key(least, "ttf"))
 
+    def test_compile_cache_survives_rename_and_line_height_change(self) -> None:
+        original = resolve("--format", "variable,ttf,otf", "--least-styles")
+        changed = resolve(
+            "--format", "variable,ttf,otf", "--least-styles", "--line-height", "1.2"
+        )
+        changed.identity.family_name = "Cache Probe"
+        changed.identity.family_name_compact = "CacheProbe"
+        formats = ["variable", "ttf", "otf"]
+        self.assertEqual(
+            raw_products(original, formats), raw_products(changed, formats)
+        )
+        self.assertNotEqual(base_key(original), base_key(changed))
+        with scratch() as tmp:
+            previous = Path.cwd()
+            os.chdir(tmp)
+            try:
+                products = raw_products(original, formats)
+                cache = CompileCache(original)
+                for fmt in formats:
+                    for path in products[fmt]:
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        path.write_bytes(b"cached")
+                    cache.save(_compile_key(original, fmt), {fmt: products[fmt]})
+                    for path in products[fmt]:
+                        path.unlink()
+
+                with (
+                    patch("scripts.pipeline.compile.base_inputs", return_value=[]),
+                    patch(
+                        "scripts.pipeline.compile.prepare_fontmake_sources"
+                    ) as prepare,
+                    patch(
+                        "scripts.pipeline.compile.compile_fontmake_formats"
+                    ) as builder,
+                ):
+                    compile_fonts(
+                        changed,
+                        [Variable(changed), Ttf(changed), Otf(changed)],
+                        SynchronousExecutor(),
+                    )
+                prepare.assert_not_called()
+                builder.assert_not_called()
+                self.assertTrue(
+                    all(
+                        p.read_bytes() == b"cached"
+                        for group in products.values()
+                        for p in group
+                    )
+                )
+            finally:
+                os.chdir(previous)
+
     def test_compile_fonts_restores_cached_format_and_compiles_only_missing(
         self,
     ) -> None:

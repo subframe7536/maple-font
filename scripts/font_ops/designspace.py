@@ -13,7 +13,6 @@ from fontTools.designspaceLib import (
 )
 from ufoLib2 import Font as UFOFont
 
-from scripts.font_ops.metrics import calculate_line_height_metrics
 from scripts.font_ops.transform import scale_ufo_width
 
 if TYPE_CHECKING:
@@ -48,35 +47,6 @@ def _resolve_default_source_vertical_metric(
     if ascender is None or descender is None:
         raise ValueError("UFO source is missing vertical metrics")
     return round(ascender), round(descender)
-
-
-def _apply_metrics_and_width_to_sources(
-    sources: list[SourceDescriptor],
-    target_vertical_metric: tuple[int, int] | None,
-    target_width: int | None,
-    original_ref_width: int,
-    path: Path,
-) -> None:
-    for source in sources:
-        if source.font is None:
-            raise ValueError(f"Designspace source master has no UFO font: {path}")
-        if target_vertical_metric is not None:
-            target_ascender, target_descender = target_vertical_metric
-            info = source.font.info
-            info.ascender = target_ascender
-            info.descender = target_descender
-            info.openTypeHheaAscender = target_ascender
-            info.openTypeHheaDescender = target_descender
-            info.openTypeOS2TypoAscender = target_ascender
-            info.openTypeOS2TypoDescender = target_descender
-            info.openTypeOS2WinAscent = target_ascender
-            info.openTypeOS2WinDescent = -target_descender
-        if target_width is not None:
-            scale_ufo_width(
-                source.font,
-                target_width=target_width,
-                original_ref_width=original_ref_width,
-            )
 
 
 def _extract_weight_axis_mapping(
@@ -154,51 +124,16 @@ def _apply_designspace_weight_mapping(
         weight_axis.default = weight_mapping["regular"]
 
 
-def _set_designspace_family(designspace: DesignSpaceDocument, family_name: str) -> None:
-    """Rename masters and instances together before gftools chooses output names."""
-    if not family_name.strip() or any(c in family_name for c in "/\\:"):
-        raise ValueError(f"Invalid font family name for filenames: {family_name!r}")
-    for source in designspace.sources:
-        if source.font is None:
-            raise ValueError(f"Designspace source has no UFO font: {source.name}")
-        info = source.font.info
-        source.name = f"{family_name} {source.styleName}"
-        source.familyName = family_name
-        if info.styleMapFamilyName and info.familyName:
-            info.styleMapFamilyName = (
-                family_name + info.styleMapFamilyName.removeprefix(info.familyName)
-            )
-        info.familyName = family_name
-
-    for instance in designspace.instances:
-        if instance.styleMapFamilyName and instance.familyName:
-            instance.styleMapFamilyName = (
-                family_name
-                + instance.styleMapFamilyName.removeprefix(instance.familyName)
-            )
-        instance.familyName = family_name
-        instance.name = f"{family_name} {instance.styleName}"
-        if instance.filename:
-            base = f"{family_name}-{instance.styleName}".replace(" ", "")
-            instance.filename = f"instance_ufos/{base}.ufo"
-
-
 def matches_canonical_designspace(
     source_path: str | Path,
     expected_fea_text: str,
     weight_mapping: dict[str, int] | None = None,
-    family_name: str | None = None,
 ) -> bool:
     """Check whether the committed Designspace and UFOs can be used directly."""
     path = Path(source_path)
     if not path.is_file():
         return False
     designspace = DesignSpaceDocument.fromfile(path)
-    if family_name is not None and any(
-        entry.familyName != family_name
-        for entry in (*designspace.sources, *designspace.instances)
-    ):
-        return False
     if not designspace.sources:
         return False
     for source in designspace.sources:
@@ -261,8 +196,6 @@ def prepare_designspace_source(
     target_width: int | None = None,
     original_ref_width: int = 600,
     weight_mapping: dict[str, int] | None = None,
-    line_height: float = 1,
-    family_name: str | None = None,
 ) -> PreparedDesignspaceSource:
     """Load committed Designspace/UFO sources and apply current build settings."""
     path = Path(source_path)
@@ -287,8 +220,6 @@ def prepare_designspace_source(
             opened_fonts.append(source.font)
 
         _apply_designspace_weight_mapping(designspace, weight_mapping)
-        if family_name is not None:
-            _set_designspace_family(designspace, family_name)
         weight_axis = next(
             (axis for axis in designspace.axes if axis.tag == "wght"),
             None,
@@ -307,20 +238,17 @@ def prepare_designspace_source(
                 f"{path}"
             )
 
-        target_vertical_metric = (
-            calculate_line_height_metrics(
-                line_height, _resolve_default_source_vertical_metric(default_source)
-            )
-            if line_height != 1
-            else None
-        )
-        _apply_metrics_and_width_to_sources(
-            sources,
-            target_vertical_metric,
-            target_width,
-            original_ref_width,
-            path,
-        )
+        if target_width is not None:
+            for source in sources:
+                if source.font is None:
+                    raise ValueError(
+                        f"Designspace source master has no UFO font: {path}"
+                    )
+                scale_ufo_width(
+                    source.font,
+                    target_width=target_width,
+                    original_ref_width=original_ref_width,
+                )
 
         return PreparedDesignspaceSource(
             source_path=path,

@@ -8,11 +8,11 @@ from typing import TYPE_CHECKING
 
 from scripts.font_ops.fonttools import load_font, save_font_atomic
 from scripts.font_ops.metadata import set_meta_table
-from scripts.font_ops.metrics import verify_glyph_width
+from scripts.font_ops.metrics import adjust_line_height, verify_glyph_width
 from scripts.font_ops.names import sync_head_font_revision
 from scripts.font_ops.opentype import alias_codepoints
 from scripts.pipeline.compile import raw_products
-from scripts.pipeline.outputs import Output
+from scripts.pipeline.outputs import Output, vertical_metric
 from scripts.utils.logging import logger, set_log_task
 from scripts.utils.process import run_jobs
 
@@ -46,6 +46,14 @@ class Compiled(Output):
         with load_font(raw) as font:
             if not cfg.googlefonts:
                 self.update_metadata(font, raw)
+                if cfg.line_height != 1:
+                    adjust_line_height(
+                        font,
+                        cfg.line_height,
+                        vertical_metric(
+                            raw.stem == "italic" or raw.stem.endswith("Italic")
+                        ),
+                    )
                 if cfg.codepoint_alias:
                     alias_codepoints(font, cfg.codepoint_alias)
                 # gftools 0.9.97 already emits fixed pitch, PANOSE 2/9, fsType 0

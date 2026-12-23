@@ -237,6 +237,8 @@ class BuildConfigResolver:
     def _apply_identity(self, config: ResolvedConfig) -> None:
         version_tag = self.version_tag
         base_name = config.identity.base_family_name
+        if not base_name.strip() or any(c in base_name for c in "/\\:"):
+            raise ValueError(f"Invalid font family name for filenames: {base_name!r}")
         name_parts = [word.capitalize() for word in base_name.split(" ")]
         if config.feature.normal:
             name_parts.append("Normal")
