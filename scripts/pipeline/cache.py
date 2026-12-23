@@ -62,12 +62,61 @@ class Cache:
 
     @staticmethod
     def load_keys() -> dict[str, str]:
+        return Cache.load_state()[0]
+
+    @staticmethod
+    def load_state() -> tuple[dict[str, str], dict[str, list[str]]]:
         try:
             record = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            return {}
-        keys = record.get("keys") if isinstance(record, dict) else None
-        return keys if isinstance(keys, dict) else {}
+            return {}, {}
+        if not isinstance(record, dict):
+            return {}, {}
+        raw_keys = record.get("keys")
+        keys = (
+            {str(k): str(v) for k, v in raw_keys.items()}
+            if isinstance(raw_keys, dict)
+            else {}
+        )
+        raw_files = record.get("files")
+        files = (
+            {
+                str(k): [str(p) for p in v]
+                for k, v in raw_files.items()
+                if isinstance(v, list)
+            }
+            if isinstance(raw_files, dict)
+            else {}
+        )
+        return keys, files
+
+    @staticmethod
+    def save_state(keys: Mapping[str, str], files: Mapping[str, list[str]]) -> None:
+        write_json(
+            CACHE_FILE,
+            {"keys": dict(keys), "files": dict(files)},
+            indent=2,
+            atomic=True,
+        )
+
+    @staticmethod
+    def invalidate_paths(target_paths: Iterable[Path]) -> list[str]:
+        """Atomically drop cache records whose recorded files intersect ``target_paths``."""
+        targets = {
+            normalize_cache_path(relative_output_path(path)) for path in target_paths
+        }
+        if not targets:
+            return []
+        keys, files = Cache.load_state()
+        invalidated: list[str] = []
+        for name, recorded in list(files.items()):
+            if {normalize_cache_path(path) for path in recorded} & targets:
+                invalidated.append(name)
+                keys.pop(name, None)
+                files.pop(name, None)
+        if invalidated:
+            Cache.save_state(keys, files)
+        return invalidated
 
     def valid(self, name: str, key: str, files: list[Path], inputs: list[Path]) -> bool:
         """True when ``name`` was built with ``key`` and its files are newer than the inputs and the code."""
