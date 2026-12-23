@@ -163,7 +163,7 @@ def _run_gftools(root: Path, config_path: Path) -> None:
     env = os.environ.copy()
     env.update(dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(root)))
     for key, path in (
-        ("PYTHONPATH", Path(__file__).resolve().parents[2]),
+        ("PYTHONPATH", Path(__file__).resolve().parents[3]),
         ("PATH", Path(sys.executable).parent),
     ):
         env[key] = os.pathsep.join(filter(None, (str(path), env.get(key))))

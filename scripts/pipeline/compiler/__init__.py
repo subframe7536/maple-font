@@ -25,7 +25,13 @@ from scripts.pipeline.paths import (
 )
 from scripts.utils.files import newest_mtime
 from scripts.utils.hashing import hash_json
-from scripts.utils.logging import TaskName, log_task, log_task_complete, logger
+from scripts.utils.logging import (
+    TaskName,
+    log_task,
+    log_task_complete,
+    logger,
+    set_log_task,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -157,6 +163,7 @@ def compile_fonts(
         prepared = preprocess_sources(
             cfg, executor, preprocessed_dir=RAW / "preprocessed"
         )
+        set_log_task(TaskName.GFTOOLS)
         compile_formats(
             prepared,
             missing_formats,
@@ -233,6 +240,7 @@ def _compile_ttf_styles(
     products = compiled_paths(cfg, ["ttf"], styles_by_format={"ttf": styles})["ttf"]
     product_by_style = dict(zip(styles, products, strict=True))
     prepared = preprocess_sources(cfg, executor, preprocessed_dir=RAW / "preprocessed")
+    set_log_task(TaskName.GFTOOLS)
     compile_formats(
         prepared,
         ["ttf"],
