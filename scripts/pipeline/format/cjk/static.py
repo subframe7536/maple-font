@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from scripts.cjk.resolver import CJKBaseResolver
-from scripts.font_ops.fonttools import save_font_atomic
+from scripts.font_ops.fonttools import load_font, save_font_atomic
 from scripts.font_ops.hinting import AutoHintJob, hint_loaded_font
 from scripts.font_ops.merge import merge_ttfonts
 from scripts.pipeline.format.cjk.output import CJKOutput
@@ -47,14 +47,29 @@ def merge_job(job: CJKStaticMergeJob) -> Path:
         job.entry.display_name,
         job.style_compact,
     )
+    core_glyph_count = None
+    if job.style_compact.endswith("Italic"):
+        with load_font(job.core_path) as core_font:
+            core_glyph_count = len(core_font.getGlyphOrder())
     font = merge_ttfonts(
         base_font_path=job.core_path,
         extra_font_path=job.cjk_base_path,
         remove_extra_overlaps=True,
     )
     try:
+        # The merge appends imports, including glyphs renamed to avoid collisions.
+        added_glyphs = (
+            font.getGlyphOrder()[core_glyph_count:]
+            if core_glyph_count is not None
+            else ()
+        )
         postscript_name = postprocess_cjk_extended_static_font(
-            font, job.entry, job.font_config, job.style_compact, job.locale_suffix
+            font,
+            job.entry,
+            job.font_config,
+            job.style_compact,
+            job.locale_suffix,
+            added_glyphs=added_glyphs,
         )
         output_path = Path(job.output_dir) / f"{postscript_name}.ttf"
         if job.autohint_params is not None:

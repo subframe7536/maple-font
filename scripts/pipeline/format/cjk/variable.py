@@ -24,6 +24,7 @@ from scripts.font_ops.variable import (
     merge_vf,
     recalculate_font_metrics,
 )
+from scripts.pipeline.format.cjk.alignment import align_cjk_italic_glyphs
 from scripts.pipeline.format.cjk.feature_filter import CNFeatureFilter
 from scripts.pipeline.format.cjk.output import CJKOutput
 from scripts.pipeline.format.cjk.postprocess import (
@@ -389,6 +390,8 @@ def _merge_cjk_variable_font(
                 merged_font, extra
             )
         _reduce_cjk_variable_widths(merged_font, font_config, cjk_added_glyphs)
+        if is_italic:
+            align_cjk_italic_glyphs(merged_font, cjk_added_glyphs)
         _apply_cjk_variable_features(
             merged_font, entry, font_config, is_italic=is_italic
         )

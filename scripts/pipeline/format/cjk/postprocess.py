@@ -24,6 +24,7 @@ from scripts.font_ops.transform.glyph import (
     smart_change_width,
     update_advance_width_max,
 )
+from scripts.pipeline.format.cjk.alignment import align_cjk_italic_glyphs
 from scripts.pipeline.paths import (
     OUT,
     feature_path,
@@ -353,6 +354,8 @@ def postprocess_cjk_extended_static_font(
     font_config: ResolvedConfig,
     style_compact: str,
     locale_suffix: str | None = None,
+    *,
+    added_glyphs: Sequence[str],
 ) -> str:
     logger.debug(
         "Postprocess CJK static font: locale=%s, style=%s",
@@ -400,6 +403,8 @@ def postprocess_cjk_extended_static_font(
         glyph_target_widths=expected_custom_widths or None,
         finalize_metadata=False,
     )
+    if is_italic:
+        align_cjk_italic_glyphs(font, added_glyphs)
     apply_cjk_meta_table(font, *resolve_cjk_meta_params(entry))
     apply_cjk_metrics(font, font_config)
     outline_tags = {feature.tag for feature in CJK_FEATURES}
