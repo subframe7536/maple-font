@@ -3,11 +3,13 @@ import time
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from typing import cast
 from unittest.mock import patch
 
 from scripts.pipeline import main as build_pipeline
 from scripts.pipeline.cache import Cache, CompileCache
 from scripts.pipeline.compile import _compile_key
+from scripts.pipeline.format.ttf import Ttf
 from scripts.pipeline.selection import Outputs
 from scripts.tests.helpers import resolve, scratch
 from scripts.utils.files import is_fresh, newest_mtime
@@ -106,11 +108,11 @@ class CacheTest(unittest.TestCase):
 
     def test_compiler_change_misses_public_and_raw_outputs(self) -> None:
         public = Outputs(self.cfg, Cache(self.cfg))
-        ttf = public.get("ttf")
+        ttf = cast("Ttf", public.get("ttf"))
         products = {"ttf": public.public_files(ttf)}
         for path in products["ttf"]:
             touch(path, self.future)
-        public.cache.record("ttf", public.key(ttf))
+        public.cache.replace_group("ttf", ttf.cache_records())
         public.cache.save()
         raw = CompileCache(self.cfg)
         raw.save(_compile_key(self.cfg, "ttf"), products)
@@ -121,6 +123,41 @@ class CacheTest(unittest.TestCase):
         ):
             self.assertFalse(Outputs(self.cfg, Cache(self.cfg)).is_up_to_date(ttf))
             self.assertFalse(raw.restore(_compile_key(self.cfg, "ttf"), products, []))
+
+    def test_ttf_style_expansion_only_builds_new_styles(self) -> None:
+        original = resolve("--format", "ttf", "--debug")
+        original_cache = Cache(original)
+        original_outputs = Outputs(original, original_cache)
+        original_ttf = cast("Ttf", original_outputs.get("ttf"))
+        for style in original_ttf.configured_styles():
+            touch(
+                original_ttf.style_file(Path("fonts/TTF"), style),
+                self.future,
+            )
+        original_cache.replace_group("ttf", original_ttf.cache_records())
+        original_cache.save()
+
+        expanded = resolve("--format", "ttf", "--debug", "--least-styles")
+        expanded_outputs = Outputs(expanded, Cache(expanded))
+        self.assertEqual([out.name for out in expanded_outputs.stale()], ["ttf"])
+        self.assertEqual(
+            cast("Ttf", expanded_outputs.get("ttf")).styles_to_build,
+            ["Bold", "BoldItalic"],
+        )
+
+    def test_ttf_style_reduction_reuses_remaining_styles(self) -> None:
+        original = resolve("--format", "ttf", "--debug", "--least-styles")
+        original_cache = Cache(original)
+        original_outputs = Outputs(original, original_cache)
+        original_ttf = cast("Ttf", original_outputs.get("ttf"))
+        for style in original_ttf.configured_styles():
+            touch(original_ttf.style_file(Path("fonts/TTF"), style), self.future)
+        original_cache.replace_group("ttf", original_ttf.cache_records())
+        original_cache.save()
+
+        reduced = resolve("--format", "ttf", "--debug")
+        reduced_outputs = Outputs(reduced, Cache(reduced))
+        self.assertEqual(reduced_outputs.stale(), [])
 
     def test_compile_output_overwrite_replaces_previous_entry(self) -> None:
         cache = CompileCache(self.cfg)
@@ -136,10 +173,10 @@ class CacheTest(unittest.TestCase):
         cfg_a = resolve("--format", "ttf", "--debug")
         cache_a = Cache(cfg_a)
         outputs_a = Outputs(cfg_a, cache_a)
-        ttf_a = outputs_a.get("ttf")
+        ttf_a = cast("Ttf", outputs_a.get("ttf"))
         for path in outputs_a.public_files(ttf_a):
             touch(path, self.future)
-        cache_a.record("ttf", outputs_a.key(ttf_a))
+        cache_a.replace_group("ttf", ttf_a.cache_records())
         cache_a.save()
 
         cfg_b = resolve("--format", "ttf-autohint", "--debug", "--line-height", "1.2")
@@ -177,11 +214,11 @@ class CacheTest(unittest.TestCase):
         cfg_a = resolve("--format", "ttf", "--debug")
         cache_a = Cache(cfg_a)
         outputs_a = Outputs(cfg_a, cache_a)
-        ttf_a = outputs_a.get("ttf")
+        ttf_a = cast("Ttf", outputs_a.get("ttf"))
         regular, italic = outputs_a.public_files(ttf_a)
         touch(regular, self.future, b"config-a-regular")
         touch(italic, self.future, b"config-a-italic")
-        cache_a.record("ttf", outputs_a.key(ttf_a))
+        cache_a.replace_group("ttf", ttf_a.cache_records())
         cache_a.save()
 
         self.assertEqual(Outputs(cfg_a, Cache(cfg_a)).stale(), [])
@@ -225,7 +262,10 @@ class CacheTest(unittest.TestCase):
         for output in outputs.wanted():
             for path in outputs.public_files(output):
                 touch(path, self.future)
-            cache.record(output.name, outputs.key(output))
+            if isinstance(output, Ttf):
+                cache.replace_group(output.name, output.cache_records())
+            else:
+                cache.record(output.name, outputs.key(output))
         cache.save()
 
         self.assertEqual(Outputs(cfg, Cache(cfg)).stale(), [])

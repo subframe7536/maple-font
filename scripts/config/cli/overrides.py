@@ -59,7 +59,6 @@ def apply_deprecated_cli_overrides(
 
 def apply_behavior_cli(config: ResolvedConfig, args: argparse.Namespace) -> None:
     config.behavior.archive = bool(args.archive)
-    config.behavior.cleanup = bool(getattr(args, "cleanup", False))
     config.behavior.debug = bool(args.debug)
     config.behavior.cache = bool(args.cache)
     config.behavior.least_styles = bool(args.least_styles)

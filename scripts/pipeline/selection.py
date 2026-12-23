@@ -147,6 +147,14 @@ class Outputs:
                 elif dep.name in self._wanted_names:
                     self._up_to_date[output.name] = False
                     return False
+            if isinstance(output, Ttf):
+                output.styles_to_build = [
+                    style
+                    for style in output.configured_styles()
+                    if not output.public_style_is_fresh(self.cache, style, inputs)
+                ]
+                self._up_to_date[output.name] = not output.styles_to_build
+                return self._up_to_date[output.name]
             self._up_to_date[output.name] = self.cache.valid(
                 output.name, self.key(output), self.public_files(output), inputs
             )

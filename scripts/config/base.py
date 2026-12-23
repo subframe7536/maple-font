@@ -28,7 +28,6 @@ if TYPE_CHECKING:
 @dataclass(slots=True)
 class BuildBehaviorConfig:
     archive: bool = False
-    cleanup: bool = False
     debug: bool = False
     cache: bool = True
     least_styles: bool = False
@@ -214,10 +213,6 @@ class ResolvedConfig:
     @property
     def archive(self) -> bool:
         return self.behavior.archive
-
-    @property
-    def cleanup(self) -> bool:
-        return self.behavior.cleanup
 
     @property
     def debug(self) -> bool:
@@ -423,7 +418,6 @@ class ResolvedConfig:
                 **self.to_build_record(),
                 "archive": self.archive,
                 "cache": self.cache,
-                "cleanup": self.cleanup,
                 "qa": self.qa,
             }
         return {

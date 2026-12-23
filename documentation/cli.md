@@ -8,7 +8,7 @@ usage: build.py [-h] [-v] [-d] [--debug] [-n] [--standard-zero]
                 [--hinted | --no-hinted] [--liga | --no-liga]
                 [--infinite-arrow | --no-infinite-arrow] [--remove-tag-liga]
                 [--line-height LINE_HEIGHT] [--width {default,narrow,slim}]
-                [--format FORMATS] [--least-styles] [--no-cache] [--cleanup]
+                [--format FORMATS] [--least-styles] [--no-cache]
                 [--archive] [--googlefonts] [--qa] [--nf | --no-nf]
                 [--nf-mono] [--nf-propo] [--nf-variable] [--font-patcher]
                 [--cjk CJK] [--cjk-variable] [--cjk-narrow]
@@ -61,8 +61,6 @@ Build Options:
                         list: variable,ttf,ttf-autohint,otf,woff2
   --least-styles        Only build Regular / Bold / Italic / BoldItalic style
   --no-cache            Disable build cache and rebuild all requested outputs
-  --cleanup             Clean up cached intermediate outputs after the build
-                        finishes
   --archive             Archive each existing non-JSON output directory with
                         config and license
   --googlefonts         Build the fixed Google Fonts recipe; ignore

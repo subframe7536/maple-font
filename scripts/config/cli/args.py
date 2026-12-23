@@ -157,11 +157,6 @@ def _add_build_arguments(parser: argparse.ArgumentParser) -> None:
         help="Disable build cache and rebuild all requested outputs",
     )
     build_group.add_argument(
-        "--cleanup",
-        action="store_true",
-        help="Clean up cached intermediate outputs after the build finishes",
-    )
-    build_group.add_argument(
         "--archive",
         action="store_true",
         help="Archive each existing non-JSON output directory with config and license",
@@ -333,7 +328,7 @@ def parse_args(
     parser = build_parser(version=version)
     options = parser.parse_args(args)
     if options.googlefonts:
-        operational = {"googlefonts", "dry", "cache", "cleanup", "archive", "qa"}
+        operational = {"googlefonts", "dry", "cache", "archive", "qa"}
         if any(
             value != parser.get_default(key)
             for key, value in vars(options).items()
@@ -341,7 +336,7 @@ def parse_args(
         ):
             parser.error(
                 "--googlefonts builds the fixed sources/config.yaml recipe; "
-                "only --dry, --no-cache, --cleanup, --archive and --qa are supported"
+                "only --dry, --no-cache, --archive and --qa are supported"
             )
     return options
 

@@ -69,7 +69,7 @@ class BuildTest(unittest.TestCase):
             # A deleted output is rebuilt from the compiled-font cache, not recompiled.
             fonts[0].unlink()
             third = run_build(work, *args)
-            self.assertIn("Reuse compiled gftools outputs", third)
+            self.assertIn("Reuse compiled gftools TTF style", third)
             self.assertTrue(fonts[0].is_file())
 
             # Another format is built without touching the finished TTFs.
@@ -84,7 +84,7 @@ class BuildTest(unittest.TestCase):
             config["family_name"] = "Cache Probe"
             config_path.write_text(json.dumps(config), encoding="utf-8")
             changed = run_build(work, *args, "--line-height", "1.2")
-            self.assertIn("Reuse compiled gftools outputs: ttf", changed)
+            self.assertIn("Reuse compiled gftools TTF style", changed)
             self.assertNotIn("Compile ttf with gftools", changed)
             self.assertFalse(fonts[0].exists())
             with load_font(work / "fonts/TTF/CacheProbeDebug-Regular.ttf") as font:

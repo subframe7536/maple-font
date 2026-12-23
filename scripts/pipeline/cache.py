@@ -65,6 +65,15 @@ class Cache:
     def record(self, name: str, key: str) -> None:
         self.keys[name] = key
 
+    def replace_group(self, name: str, records: Mapping[str, str]) -> None:
+        """Replace one output's per-unit records, dropping obsolete units."""
+        prefix = f"{name}:"
+        self.keys.pop(name, None)
+        for key in tuple(self.keys):
+            if key.startswith(prefix):
+                del self.keys[key]
+        self.keys.update(records)
+
     def invalidate(self, names: Iterable[str]) -> None:
         """Drop recorded keys for outputs about to be overwritten, and persist."""
         if not self.enabled:
@@ -86,7 +95,6 @@ class CompileCache:
 
     def __init__(self, cfg: ResolvedConfig) -> None:
         self.enabled = cfg.cache
-        self.saving = cfg.cache and not cfg.cleanup
         self._code_mtime = newest_mtime(_SCRIPTS / name for name in _COMPILE_CODE)
 
     def restore(
@@ -108,7 +116,7 @@ class CompileCache:
         return True
 
     def save(self, key: str, products: Mapping[str, list[Path]]) -> None:
-        if not self.saving:
+        if not self.enabled:
             return
         staging = COMPILE_CACHE / f".{key}.{getpid()}.tmp"
         shutil.rmtree(staging, ignore_errors=True)

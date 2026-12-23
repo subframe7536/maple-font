@@ -54,9 +54,7 @@ class ConfigTest(unittest.TestCase):
                 self.assertIn("fixed sources/config.yaml recipe", error.getvalue())
 
     def test_googlefonts_never_reads_config_json(self) -> None:
-        args = parse_args(
-            ["--googlefonts", "--dry", "--qa", "--archive", "--no-cache", "--cleanup"]
-        )
+        args = parse_args(["--googlefonts", "--dry", "--qa", "--archive", "--no-cache"])
         with scratch() as tmp:
             Path(tmp, "config.json").write_text("invalid JSON")
             resolver = BuildConfigResolver(tmp, version_tag=version_tag())
@@ -70,7 +68,6 @@ class ConfigTest(unittest.TestCase):
                     "qa": True,
                     "archive": True,
                     "cache": False,
-                    "cleanup": True,
                 },
             )
             with self.assertRaisesRegex(ValueError, "Invalid JSON"):
@@ -83,6 +80,10 @@ class ConfigTest(unittest.TestCase):
     def test_unknown_format_is_a_usage_error(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             resolve("--format", "bogus")
+
+    def test_cleanup_flag_is_removed(self) -> None:
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            resolve("--cleanup")
 
 
 if __name__ == "__main__":

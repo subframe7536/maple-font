@@ -12,6 +12,7 @@ from scripts.pipeline.cache import Cache
 from scripts.pipeline.command import announce_build, announce_finish, run_command
 from scripts.pipeline.compile import compile_fonts
 from scripts.pipeline.finish import archive_outputs, run_googlefonts_qa
+from scripts.pipeline.format.ttf import Ttf
 from scripts.pipeline.outputs import OUT, TEMP, prune, require_files
 from scripts.pipeline.selection import Outputs
 from scripts.utils.files import write_json
@@ -41,9 +42,6 @@ def run_build(cfg: ResolvedConfig) -> None:
         build_outputs(cfg, stale, layout)
     finally:
         clear_temporary_build_files()
-    if cfg.cleanup:
-        clear_compile_cache()
-
     prune_unowned_output_files(wanted, layout)
     write_build_record(cfg, cache, outputs, wanted)
 
@@ -69,7 +67,17 @@ def invalidate_overwritten_outputs(
 ) -> None:
     """Drop cache keys for requested outputs that are about to be overwritten."""
     wanted_names = {output.name for output in wanted}
-    cache.invalidate(output.name for output in stale if output.name in wanted_names)
+    names: list[str] = []
+    for output in stale:
+        if output.name not in wanted_names:
+            continue
+        if isinstance(output, Ttf):
+            names.extend(
+                output.style_cache_name(style) for style in output.styles_to_build
+            )
+        else:
+            names.append(output.name)
+    cache.invalidate(names)
 
 
 def build_outputs(cfg: ResolvedConfig, stale: list[Output], layout: Layout) -> None:
@@ -96,11 +104,6 @@ def clear_temporary_build_files() -> None:
     shutil.rmtree(TEMP, ignore_errors=True)
 
 
-def clear_compile_cache() -> None:
-    """Remove cached raw gftools products after a cleanup-requested build."""
-    shutil.rmtree(OUT / ".cache", ignore_errors=True)
-
-
 def prune_unowned_output_files(wanted: list[Output], layout: Layout) -> None:
     """Drop files from earlier builds that the requested outputs no longer own."""
     for output in wanted:
@@ -113,6 +116,9 @@ def write_build_record(
 ) -> None:
     """Persist the resolved config and output keys for the next build."""
     for output in wanted:
-        cache.record(output.name, outputs.key(output))
+        if isinstance(output, Ttf):
+            cache.replace_group(output.name, output.cache_records())
+        else:
+            cache.record(output.name, outputs.key(output))
     write_json(OUT / "build-config.json", cfg.to_build_record(), indent=4, atomic=True)
     cache.save()

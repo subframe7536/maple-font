@@ -188,6 +188,10 @@ class CompileCacheStrategyTest(unittest.TestCase):
             _compile_key(full, "variable"), _compile_key(least, "variable")
         )
         self.assertNotEqual(_compile_key(full, "ttf"), _compile_key(least, "ttf"))
+        self.assertEqual(
+            _compile_key(full, "ttf", ["Regular"]),
+            _compile_key(least, "ttf", ["Regular"]),
+        )
 
     def test_compile_cache_survives_rename_and_line_height_change(self) -> None:
         original = resolve("--format", "variable,ttf,otf", "--least-styles")
@@ -211,7 +215,15 @@ class CompileCacheStrategyTest(unittest.TestCase):
                     for path in products[fmt]:
                         path.parent.mkdir(parents=True, exist_ok=True)
                         path.write_bytes(b"cached")
-                    cache.save(_compile_key(original, fmt), {fmt: products[fmt]})
+                    if fmt == "ttf":
+                        for style, path in zip(
+                            Ttf(original).styles_to_build, products[fmt], strict=True
+                        ):
+                            cache.save(
+                                _compile_key(original, fmt, [style]), {fmt: [path]}
+                            )
+                    else:
+                        cache.save(_compile_key(original, fmt), {fmt: products[fmt]})
                     for path in products[fmt]:
                         path.unlink()
 
@@ -288,6 +300,69 @@ class CompileCacheStrategyTest(unittest.TestCase):
                 )
                 self.assertTrue(
                     all(p.read_bytes() == b"fresh-ttf" for p in products["ttf"])
+                )
+            finally:
+                os.chdir(previous)
+
+    def test_ttf_raw_cache_compiles_only_missing_style(self) -> None:
+        cfg = resolve("--debug", "--format", "ttf")
+        ttf = Ttf(cfg)
+        ttf.styles_to_build = ["Regular", "Italic"]
+        with scratch() as tmp:
+            previous = Path.cwd()
+            os.chdir(tmp)
+            try:
+                regular = raw_products(
+                    cfg, ["ttf"], styles_by_format={"ttf": ["Regular"]}
+                )["ttf"][0]
+                regular.parent.mkdir(parents=True, exist_ok=True)
+                regular.write_bytes(b"cached-regular")
+                future = time.time_ns() + 3_600 * 10**9
+                os.utime(regular, ns=(future, future))
+                CompileCache(cfg).save(
+                    _compile_key(cfg, "ttf", ["Regular"]), {"ttf": [regular]}
+                )
+                regular.unlink()
+
+                compiled_styles: list[list[str] | None] = []
+
+                def fake_compile(
+                    _prepared: object,
+                    formats: list[str],
+                    *,
+                    output_dir: Path,
+                    width_transform: tuple[int, int] | None,
+                    target_styles: list[str] | None = None,
+                ) -> None:
+                    del output_dir, width_transform
+                    compiled_styles.append(target_styles)
+                    assert target_styles is not None
+                    for path in raw_products(
+                        cfg,
+                        formats,
+                        styles_by_format={"ttf": target_styles},
+                    )["ttf"]:
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        path.write_bytes(b"fresh-italic")
+
+                with (
+                    patch("scripts.pipeline.compile.base_inputs", return_value=[]),
+                    patch("scripts.pipeline.compile.prepare_fontmake_sources"),
+                    patch(
+                        "scripts.pipeline.compile.compile_fontmake_formats",
+                        side_effect=fake_compile,
+                    ),
+                ):
+                    compile_fonts(cfg, [ttf], SynchronousExecutor())
+
+                self.assertEqual(compiled_styles, [["Italic"]])
+                self.assertEqual(
+                    raw_products(
+                        cfg,
+                        ["ttf"],
+                        styles_by_format={"ttf": ["Regular", "Italic"]},
+                    )["ttf"][0].read_bytes(),
+                    b"cached-regular",
                 )
             finally:
                 os.chdir(previous)

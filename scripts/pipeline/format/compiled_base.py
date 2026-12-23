@@ -30,7 +30,14 @@ class Compiled(Output):
     def build(self, layout: Layout, executor: Executor) -> None:
         directory = layout[self.name]
         directory.mkdir(parents=True, exist_ok=True)
-        inputs = raw_products(self.cfg, [self.name])[self.name]
+        styles_to_build = getattr(self, "styles_to_build", None)
+        inputs = raw_products(
+            self.cfg,
+            [self.name],
+            styles_by_format=(
+                {self.name: styles_to_build} if styles_to_build is not None else None
+            ),
+        )[self.name]
         run_jobs(executor, partial(self.postprocess, directory=directory), inputs)
 
     def output_name(self, raw: Path) -> str:

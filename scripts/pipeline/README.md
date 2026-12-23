@@ -19,8 +19,6 @@ def run_build(cfg):
         build_outputs(cfg, stale, layout)
     finally:
         clear_temporary_build_files()
-    if cfg.cleanup:
-        clear_compile_cache()
 
     prune_unowned_output_files(wanted, layout)
     write_build_record(cfg, cache, outputs, wanted)
@@ -68,7 +66,7 @@ Outputs of the same `group` are built by one call to `build_all`; only the CJK o
 ## Build stages
 
 - [`command.py`](command.py) handles the CLI and reports build settings and results. [`main.py`](main.py) owns the build sequence and temporary directories.
-- [`compile.py`](compile.py) restores cached formats and prepares the two Designspaces for any remaining formats. [`builder.py`](builder.py) stages them, runs gftools once and collects the raw files. gftools owns compiler parallelism; Maple's worker pool only controls its own tasks. It preserves the builder's named instances and adjusts `fvar` weights only when they differ from Designspace user coordinates.
+- [`compile.py`](compile.py) restores cached formats/styles and prepares the two Designspaces for any remaining work. [`builder.py`](builder.py) stages them, runs gftools and collects the raw files. Formats with the same required style set can share a gftools run; a partial TTF style update compiles only its missing styles. gftools owns compiler parallelism; Maple's worker pool only controls its own tasks. It preserves the builder's named instances and adjusts `fvar` weights only when they differ from Designspace user coordinates.
 - `task.py designspace` sets style links, italic angles and caret slopes in the sources. [`format/compiled_base.py`](format/compiled_base.py) with [`format/variable.py`](format/variable.py), [`format/ttf.py`](format/ttf.py) and [`format/otf.py`](format/otf.py) applies the configured family and instance names, weight classes, version, language metadata and CFF fixes. `--googlefonts` uses the committed gftools recipe and sources unchanged, then adds only fixed language metadata. It has an independent raw-cache key. [`format/ttf_autohint.py`](format/ttf_autohint.py) and [`format/woff2.py`](format/woff2.py) consume unhinted TTFs.
 - [`finish.py`](finish.py) runs optional archiving and FontBakery checks.
 - [`format/nerd_font/source.py`](format/nerd_font/source.py) gets the Nerd Font glyphs from a prebuilt base or FontPatcher.
@@ -77,17 +75,17 @@ Outputs of the same `group` are built by one call to `build_all`; only the CJK o
 
 ## Up to date
 
-[`cache.py`](cache.py) works like `make`. An output is up to date when all of this holds:
+[`cache.py`](cache.py) works like `make`. An output is up to date when its resolved configuration key matches and its files are fresh against the inputs and code. For ordinary outputs, that check is grouped by output; TTF uses one record per style:
 
-1. Its key matches the one recorded in `fonts/build-cache.json`. The key hashes the installed compiler versions, the output's own config (`key()`) and the keys of everything it is made from.
-2. Every file it owns exists and has content.
+1. Each required file has a matching key recorded in `fonts/build-cache.json`. TTF keys combine the resolved base-font configuration with one style; changing the requested style set does not invalidate shared styles.
+2. Every required file exists and has content.
 3. Every file is newer than its inputs: `inputs()`, the outputs it is made from that already exist in `fonts/`, and the code under `scripts/`.
 
 Only modification times are compared; file contents are never hashed. This assumes one person rebuilding on one machine. After copying fonts in from elsewhere with different timestamps, use `--no-cache`.
 
 - Outputs that nobody asked for but others need (for example `ttf` under `--format woff2`) are built under `fonts/temp/internal/` and deleted afterwards, unless a valid copy already sits in `fonts/`.
-- `CompileCache` keeps raw gftools output in `fonts/.cache/gftools/<key>/`, so changing only post-processing code does not recompile. `_COMPILE_CODE` in `cache.py` tracks the compile-time modules, including `compile.py` and `builder.py`. Ordinary builds apply the family name and line height after compilation, so changing them reuses raw fonts while regenerating the affected final outputs. The Google Fonts delivery still uses its fixed recipe.
-- `--no-cache` deletes `fonts/` first. `--cleanup` removes `fonts/.cache` after the build.
+- `CompileCache` keeps raw gftools output in `fonts/.cache/gftools/<key>/`, so changing only post-processing configuration/code does not recompile. TTF raw keys are per style; other formats keep their existing grouped keys. `_COMPILE_CODE` in `cache.py` tracks the compile-time modules, including `compile.py` and `builder.py`. Ordinary builds apply the family name and line height after compilation, so changing them reuses raw fonts while regenerating the affected final outputs. The Google Fonts delivery still uses its fixed recipe.
+- `--no-cache` deletes `fonts/` first and disables reuse of both finished outputs and raw compiler products.
 
 ## Layout of one run
 
@@ -95,4 +93,4 @@ Only modification times are compared; file contents are never hashed. This assum
 
 ## Failure behavior
 
-`fonts/temp/` is removed in a `finally` block. The cache record is written only after every output was built, so a failed build leaves no record and the next run rebuilds what is missing.
+`fonts/temp/` is removed in a `finally` block. Cache records for files about to be overwritten are invalidated before building; a failed build therefore preserves unaffected per-style records and retries missing or overwritten styles on the next run.
