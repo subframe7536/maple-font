@@ -269,6 +269,8 @@ def _normalize_source_master_infos(
         info = source.font.info
         info.postscriptIsFixedPitch = True
         info.openTypeOS2Type = []
+        if not (info.openTypeOS2VendorID or "").strip():
+            info.openTypeOS2VendorID = "SUBF"
         panose: list[int] = list(info.openTypeOS2Panose or (0,) * 10)
         panose[0] = 2
         panose[3] = 9

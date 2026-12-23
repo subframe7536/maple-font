@@ -100,6 +100,8 @@
     <integer>-300</integer>
     <key>openTypeOS2TypoLineGap</key>
     <integer>0</integer>
+    <key>openTypeOS2VendorID</key>
+    <string>SUBF</string>
     <key>openTypeOS2WinAscent</key>
     <integer>1020</integer>
     <key>openTypeOS2WinDescent</key>
