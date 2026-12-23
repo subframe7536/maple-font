@@ -316,7 +316,7 @@ def release_build_steps(
         return (*base_steps, cjk_unhinted_step)
 
     return (
-        *base_steps,
+        base_steps[0],
         ReleaseBuildStep(
             (
                 *cjk,
@@ -324,7 +324,9 @@ def release_build_steps(
             ),
             tuple(ReleaseArchiveSpec(directory) for directory in cjk_directories),
         ),
+        base_steps[1],
         cjk_unhinted_step,
+        *base_steps[2:],
         ReleaseBuildStep(
             (
                 *extra_args,
