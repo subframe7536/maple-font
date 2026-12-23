@@ -139,14 +139,28 @@ class Cache:
         else:
             self.files.pop(name, None)
 
-    def replace_group(self, name: str, records: Mapping[str, str]) -> None:
+    def replace_group(
+        self,
+        name: str,
+        records: Mapping[str, str],
+        files: Mapping[str, Iterable[Path]] | None = None,
+    ) -> None:
         """Replace one output's per-unit records, dropping obsolete units."""
         prefix = f"{name}:"
         self.keys.pop(name, None)
+        self.files.pop(name, None)
         for key in tuple(self.keys):
             if key.startswith(prefix):
                 del self.keys[key]
+        for key in tuple(self.files):
+            if key.startswith(prefix):
+                del self.files[key]
         self.keys.update(records)
+        if files is not None:
+            for record_name, paths in files.items():
+                self.files[record_name] = [
+                    relative_output_path(path) for path in paths
+                ]
 
     def invalidate(self, names: Iterable[str]) -> None:
         """Drop recorded keys for outputs about to be overwritten, and persist."""
@@ -157,11 +171,14 @@ class Cache:
             if name in self.keys:
                 del self.keys[name]
                 removed = True
+            if name in self.files:
+                del self.files[name]
+                removed = True
         if removed:
             self.save()
 
     def save(self) -> None:
-        write_json(CACHE_FILE, {"keys": self.keys}, indent=2, atomic=True)
+        self.save_state(self.keys, self.files)
 
 
 class CompileCache:
