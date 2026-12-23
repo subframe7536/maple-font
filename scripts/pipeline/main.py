@@ -42,14 +42,18 @@ def run_build(cfg: ResolvedConfig) -> None:
     layout = outputs.layout(stale)
 
     invalidate_overwritten_outputs(cache, stale, wanted)
-    gf_snapshot = (
-        _snapshot_googlefonts_targets(stale, layout) if cfg.googlefonts else {}
+    build_layout = (
+        {output.name: GOOGLEFONTS_STAGING / output.dirname() for output in stale}
+        if cfg.googlefonts
+        else layout
     )
     try:
-        build_outputs(cfg, stale, layout)
+        if cfg.googlefonts:
+            shutil.rmtree(GOOGLEFONTS_STAGING, ignore_errors=True)
+        build_outputs(cfg, stale, build_layout)
+        if cfg.googlefonts:
+            _publish_googlefonts_outputs(stale, build_layout, layout)
     finally:
-        if gf_snapshot:
-            _invalidate_changed_googlefonts_targets(gf_snapshot)
         clear_temporary_build_files()
     if not cfg.googlefonts:
         prune_unowned_output_files(wanted, layout)
