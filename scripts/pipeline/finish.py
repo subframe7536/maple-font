@@ -107,6 +107,7 @@ def archive_outputs(cfg: ResolvedConfig, wanted: list[Output], layout: Layout) -
             files=files,
             build_config_path=join_path(OUT, "build-config.json"),
             target_parent_dir_path=archive_dir,
+            compute_hash=False,
         )
         logger.info("Saved archive to %s", join_path(archive_dir, f"{zip_name}.zip"))
     log_task_complete(started_at, f"{len(groups)} archives")
