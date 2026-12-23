@@ -165,7 +165,12 @@ def write_build_record(
         return
     for output in wanted:
         if isinstance(output, Ttf) and output.name == "ttf":
-            cache.replace_group(output.name, output.cache_records())
+            ttf_dir = OUT / output.dirname()
+            style_files = {
+                output.style_cache_name(style): [output.style_file(ttf_dir, style)]
+                for style in output.configured_styles()
+            }
+            cache.replace_group(output.name, output.cache_records(), style_files)
         else:
-            cache.record(output.name, outputs.key(output))
+            cache.record(output.name, outputs.key(output), outputs.public_files(output))
     cache.save()
