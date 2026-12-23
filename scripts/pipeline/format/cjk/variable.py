@@ -36,7 +36,7 @@ from scripts.pipeline.format.nerd_font.source import (
     asset_inputs,
     load_nerd_font_variable_source,
 )
-from scripts.pipeline.outputs import OUT, feature_file, glyph_aliases, variable_files
+from scripts.pipeline.paths import OUT, feature_path, read_glyph_aliases, variable_paths
 from scripts.utils.logging import (
     logger,
     set_log_task,
@@ -47,7 +47,7 @@ if TYPE_CHECKING:
     from concurrent.futures import Executor
 
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
-    from scripts.pipeline.outputs import Layout
+    from scripts.pipeline.output import Layout
 
 
 @dataclass(frozen=True)
@@ -243,9 +243,9 @@ def _apply_cjk_variable_features(
             issue_fea_dir=OUT,
             is_italic=is_italic,
             is_cn=True,
-            fea_path=str(feature_file(is_italic, True)),
+            fea_path=str(feature_path(is_italic, True)),
             outline_tags=frozenset(outline_tags),
-            glyph_aliases=glyph_aliases(is_italic),
+            glyph_aliases=read_glyph_aliases(is_italic),
         )
         return
 
@@ -328,7 +328,7 @@ def _profile_jobs(
     prefix = cfg.family_name_compact
     if reuse_nf_variable:
         prefix += f"-{nf_variant.symbol}"
-    core_paths = variable_files(core_dir, prefix)
+    core_paths = variable_paths(core_dir, prefix)
     return [
         CJKVariableMergeJob(
             entry=out.entry,
@@ -509,7 +509,7 @@ class CJKVariable(CJKOutput):
         return ("variable",)
 
     def files(self, directory: Path) -> list[Path]:
-        return variable_files(directory, self.prefix())
+        return variable_paths(directory, self.prefix())
 
     def inputs(self) -> list[Path]:
         paths = super().inputs()

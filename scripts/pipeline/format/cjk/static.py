@@ -17,7 +17,7 @@ from scripts.pipeline.format.cjk.postprocess import (
     get_static_style_name,
     postprocess_cjk_extended_static_font,
 )
-from scripts.pipeline.outputs import static_base, target_styles
+from scripts.pipeline.paths import static_base_name, target_styles
 from scripts.utils.logging import logger, set_log_task
 from scripts.utils.process import run_process_jobs
 
@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from concurrent.futures import Executor
 
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
-    from scripts.pipeline.outputs import Layout
+    from scripts.pipeline.output import Layout
 
 
 @dataclass(frozen=True)
@@ -88,10 +88,10 @@ class CJKStatic(CJKOutput):
         return self.locale
 
     def deps(self) -> tuple[str, ...]:
-        return ("nf",) if self.nf else (static_base(self.cfg),)
+        return ("nf",) if self.nf else (static_base_name(self.cfg),)
 
     def files(self, directory: Path) -> list[Path]:
-        return self.static_files(directory, self.prefix())
+        return self.static_paths(directory, self.prefix())
 
     def key(self) -> dict[str, Any]:
         options = self.entry.common_options
@@ -125,7 +125,7 @@ class CJKStatic(CJKOutput):
                 profile_cfg.identity.family_name_compact = (
                     f"{cfg.family_name_compact}-{symbol}"
                 )
-            base_dir = layout["nf"] if out.nf else layout[static_base(cfg)]
+            base_dir = layout["nf"] if out.nf else layout[static_base_name(cfg)]
             core_fonts = get_core_static_font_styles(
                 base_dir, profile_cfg.family_name_compact, styles
             )

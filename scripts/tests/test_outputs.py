@@ -2,22 +2,22 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-from scripts.pipeline.cache import Cache
+from scripts.pipeline.cache import BuildCache
 from scripts.pipeline.format.nerd_font.source import asset_inputs
-from scripts.pipeline.selection import Outputs
+from scripts.pipeline.selection import OutputPlanner
 from scripts.tests.helpers import resolve
 
 
-def outputs_for(*args: str) -> Outputs:
+def outputs_for(*args: str) -> OutputPlanner:
     cfg = resolve(*args)
-    return Outputs(cfg, Cache(resolve("--no-cache")))
+    return OutputPlanner(cfg, BuildCache(resolve("--no-cache")))
 
 
-def wanted_names(outputs: Outputs) -> list[str]:
+def wanted_names(outputs: OutputPlanner) -> list[str]:
     return [output.name for output in outputs.wanted()]
 
 
-def closure(outputs: Outputs, names: list[str]) -> set[str]:
+def closure(outputs: OutputPlanner, names: list[str]) -> set[str]:
     """Every output reachable from ``names`` through deps."""
     seen: set[str] = set()
     pending = list(names)
@@ -82,7 +82,7 @@ class WantedOutputsTest(unittest.TestCase):
                     base_cfg, cjk=replace(base_cfg.cjk, entries=[custom_entry])
                 )
                 with self.assertRaisesRegex(ValueError, "share output directory"):
-                    Outputs(cfg, Cache(resolve("--no-cache")))
+                    OutputPlanner(cfg, BuildCache(resolve("--no-cache")))
 
 
 class DependencyTest(unittest.TestCase):
@@ -112,14 +112,14 @@ class DependencyTest(unittest.TestCase):
 
     def test_cjk_variable_inline_nerd_font_tracks_asset_inputs(self) -> None:
         inline_cfg = resolve("--nf", "--cjk", "jp", "--cjk-variable")
-        inline_outputs = Outputs(inline_cfg, Cache(resolve("--no-cache")))
+        inline_outputs = OutputPlanner(inline_cfg, BuildCache(resolve("--no-cache")))
         self.assertTrue(
             set(asset_inputs(inline_cfg)).issubset(
                 set(inline_outputs.get("nf-jp-variable").inputs())
             )
         )
         vf_nf_cfg = resolve("--nf", "--nf-variable", "--cjk", "jp", "--cjk-variable")
-        vf_nf_outputs = Outputs(vf_nf_cfg, Cache(resolve("--no-cache")))
+        vf_nf_outputs = OutputPlanner(vf_nf_cfg, BuildCache(resolve("--no-cache")))
         self.assertTrue(
             set(asset_inputs(vf_nf_cfg)).isdisjoint(
                 set(vf_nf_outputs.get("nf-jp-variable").inputs())

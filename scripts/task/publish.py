@@ -31,24 +31,6 @@ RELEASE_TASK_DIR = Path("release-task")
 BUILD_ARCHIVE_DIR = Path("fonts/archive")
 
 
-def collect_release_task_archives(
-    task: ReleaseTask,
-    archive_dir: Path = BUILD_ARCHIVE_DIR,
-    output_dir: Path = RELEASE_TASK_DIR,
-) -> None:
-    shutil.rmtree(output_dir, ignore_errors=True)
-    output_dir.mkdir(parents=True)
-    missing = [
-        name for name in task.archive_names() if not (archive_dir / name).is_file()
-    ]
-    if missing:
-        raise FileNotFoundError(
-            f"Release task {task.id} did not produce: {', '.join(missing)}"
-        )
-    for archive_name in task.archive_names():
-        shutil.copy2(archive_dir / archive_name, output_dir / archive_name)
-
-
 def archive_release_step(
     task: ReleaseTask,
     step: ReleaseBuildStep,
@@ -311,7 +293,6 @@ __all__ = [
     "PublishTask",
     "archive_release_step",
     "build_release_task",
-    "collect_release_task_archives",
     "get_output",
     "prepare_release_assets",
     "publish",

@@ -9,7 +9,8 @@ from scripts.font_ops.names import (
     update_font_names,
 )
 from scripts.pipeline.format.compiled_base import Compiled
-from scripts.pipeline.outputs import base_key, variable_files
+from scripts.pipeline.output import base_key
+from scripts.pipeline.paths import variable_paths
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -24,7 +25,7 @@ class Variable(Compiled):
         return "Variable"
 
     def files(self, directory: Path) -> list[Path]:
-        return variable_files(directory, self.cfg.family_name_compact)
+        return variable_paths(directory, self.cfg.family_name_compact)
 
     def key(self) -> dict[str, Any]:
         return {"base": base_key(self.cfg)}

@@ -8,20 +8,20 @@ def run_build(cfg):
     if not cfg.cache:
         clear_build_outputs()
 
-    cache = Cache(cfg)
-    outputs = Outputs(cfg, cache)
+    cache = BuildCache(cfg)
+    outputs = OutputPlanner(cfg, cache)
     wanted = outputs.wanted()             # what the config asks for
     stale = outputs.stale()               # what is missing or out of date, plus what it needs
     layout = outputs.layout(stale)        # where each of them lives in this run
 
     invalidate_overwritten_outputs(cache, stale, wanted)
     try:
-        build_outputs(cfg, stale, layout)
+        compile_and_postprocess(cfg, stale, layout)
     finally:
         clear_temporary_build_files()
 
     prune_unowned_output_files(wanted, layout)
-    write_build_record(cfg, cache, outputs, wanted)
+    save_build_state(cfg, cache, outputs, wanted)
 
     if cfg.archive:
         archive_outputs(cfg, wanted, layout)
@@ -36,7 +36,7 @@ Read this together with [`scripts/README.md`](../README.md) for package ownershi
 
 ## One class per output type
 
-An output type is a subclass of `Output` ([`outputs.py`](outputs.py)). It says where it lives, what it is made from, which files it owns, what rebuilds it and how to build it, so `main.py` never special-cases a type, apart from the gftools compile step for `compiled` outputs.
+An output type is a subclass of `Output` ([`output.py`](output.py)). It says where it lives, what it is made from, which files it owns, what rebuilds it and how to build it, so `main.py` never special-cases a type, apart from the gftools compile step for `compiled` outputs.
 
 | Method                  | Question                                   | Example (`Woff2`)                          |
 | ----------------------- | ------------------------------------------ | ------------------------------------------ |
@@ -45,9 +45,9 @@ An output type is a subclass of `Output` ([`outputs.py`](outputs.py)). It says w
 | `deps()`                | What is it made from?                      | `("ttf",)`                                 |
 | `files(directory)`      | Which files does it own?                   | `MapleMono-<Style>.woff2` for each style   |
 | `key()`, `inputs()`     | What rebuilds it?                          | styles changed / sources or code are newer |
-| `build(layout, executor)` | How is it built?                         | convert the TTFs                           |
+| `postprocess(layout, executor)` | How is it built?                         | convert the TTFs                           |
 
-Outputs of the same `group` are built by one call to `build_all`; only the CJK outputs use it, to share one CJK base per locale.
+Outputs of the same `group` are built by one call to `postprocess_all`; only the CJK outputs use it, to share one CJK base per locale.
 
 [`format/`](format/) groups outputs by the inputs and processing they share.
 
@@ -66,12 +66,12 @@ Outputs of the same `group` are built by one call to `build_all`; only the CJK o
 ## Build stages
 
 - [`command.py`](command.py) handles the CLI and reports build settings and results. [`main.py`](main.py) owns the build sequence and temporary directories.
-- [`compile.py`](compile.py) restores cached formats/styles and prepares the two Designspaces for any remaining work. [`builder.py`](builder.py) stages them, runs gftools and collects the raw files. Formats with the same required style set can share a gftools run; a partial TTF style update compiles only its missing styles. gftools owns compiler parallelism; Maple's worker pool only controls its own tasks. It preserves the builder's named instances and adjusts `fvar` weights only when they differ from Designspace user coordinates.
+- [`compiler/`](compiler/__init__.py) restores cached formats/styles, prepares the two Designspaces in [`compiler/sources.py`](compiler/sources.py), and uses [`compiler/gftools.py`](compiler/gftools.py) to stage them, run gftools and collect the raw files. Formats with the same required style set can share a gftools run; a partial TTF style update compiles only its missing styles. gftools owns compiler parallelism; Maple's worker pool only controls its own tasks. It preserves the builder's named instances and adjusts `fvar` weights only when they differ from Designspace user coordinates.
 - `task.py designspace` sets style links, italic angles and caret slopes in the sources. [`format/compiled_base.py`](format/compiled_base.py) with [`format/variable.py`](format/variable.py), [`format/ttf.py`](format/ttf.py) and [`format/otf.py`](format/otf.py) applies the configured family and instance names, weight classes, version, language metadata and CFF fixes. `--googlefonts` uses the committed gftools recipe and sources unchanged, then adds only fixed language metadata. It ignores both the build cache and compiler cache. [`format/ttf_autohint.py`](format/ttf_autohint.py) and [`format/woff2.py`](format/woff2.py) consume unhinted TTFs.
 - [`finish.py`](finish.py) runs optional archiving and FontBakery checks.
 - [`format/nerd_font/source.py`](format/nerd_font/source.py) gets the Nerd Font glyphs from a prebuilt base or FontPatcher.
-- `CJKStatic` and `CJKVariable` are `CJKOutput`s ([`format/cjk/output.py`](format/cjk/output.py)). `CJKOutput.build_all` merges the outputs of one locale together so they share one CJK base. [`format/cjk/postprocess.py`](format/cjk/postprocess.py) and [`format/cjk/feature_filter.py`](format/cjk/feature_filter.py) support the merge.
-- [`selection.py`](selection.py) (`Outputs`) holds one object per output type, answers `wanted()`, `stale()` and `layout()`, and computes keys.
+- `CJKStatic` and `CJKVariable` are `CJKOutput`s ([`format/cjk/output.py`](format/cjk/output.py)). `CJKOutput.postprocess_all` merges the outputs of one locale together so they share one CJK base. [`format/cjk/postprocess.py`](format/cjk/postprocess.py) and [`format/cjk/feature_filter.py`](format/cjk/feature_filter.py) support the merge.
+- [`selection.py`](selection.py) (`OutputPlanner`) holds one object per output type, answers `wanted()`, `stale()` and `layout()`, and computes keys.
 
 ## Up to date
 
@@ -84,7 +84,7 @@ Outputs of the same `group` are built by one call to `build_all`; only the CJK o
 Only modification times are compared; file contents are never hashed. This assumes one person rebuilding on one machine. After copying fonts in from elsewhere with different timestamps, use `--no-cache`.
 
 - Outputs that nobody asked for but others need (for example `ttf` under `--format woff2`) are built under `fonts/.cache/temp/internal/` and deleted afterwards, unless a valid copy already sits in `fonts/`.
-- `CompileCache` keeps raw gftools output in `fonts/.cache/gftools/<key>/`, so changing only post-processing configuration/code does not recompile. TTF raw keys are per style; other formats keep their existing grouped keys. `_COMPILE_CODE` in `cache.py` tracks the compile-time modules, including `compile.py` and `builder.py`. Ordinary builds apply the family name and line height after compilation, so changing them reuses raw fonts while regenerating the affected final outputs. The Google Fonts delivery still uses its fixed recipe.
+- `CompileCache` keeps raw gftools output in `fonts/.cache/gftools/<key>/`, so changing only post-processing configuration/code does not recompile. TTF raw keys are per style; other formats keep their existing grouped keys. `_COMPILE_CODE` in `cache.py` tracks the compile-time modules, including `compiler/`. Ordinary builds apply the family name and line height after compilation, so changing them reuses raw fonts while regenerating the affected final outputs. The Google Fonts delivery still uses its fixed recipe.
 - `--no-cache` deletes `fonts/` first and disables reuse of both finished outputs and raw compiler products.
 
 ## Layout of one run

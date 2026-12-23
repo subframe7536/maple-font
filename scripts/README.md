@@ -29,11 +29,11 @@ For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For exa
 | CLI and selection      | `config/cli/args.py`, `config/cli/overrides.py`, `config/cjk.py` | Parse flags, apply CLI overrides, check conflicts and resolve built-in or custom CJK entries. |
 | CJK configuration      | `cjk/config/`, `cjk/cli.py`, `cjk/masters.py`, `cjk/paths.py` | Parse a CJK base definition, validate source masters and derive locale-specific paths. |
 | CJK base resolution    | `cjk/resolver.py`, `cjk/assets.py`, `cjk/cache.py`                 | Resolve reusable bases with validated archive installation and static/variable/source fallback.                                              |
-| Build flow             | [`pipeline/main.py`](pipeline/main.py), `pipeline/selection.py`, `pipeline/command.py` | `run_build()` lists the steps; `Outputs` chooses what to build; `run_command()` handles arguments, logging and failures. |
-| Cache                  | `pipeline/cache.py`, `utils/files.py`                              | `Cache` and `CompileCache`: make-style freshness from config keys and modification times. |
-| Output types           | `pipeline/outputs.py`, `pipeline/format/` | One `Output` subclass per type, grouped by shared inputs. |
+| Build flow             | [`pipeline/main.py`](pipeline/main.py), `pipeline/selection.py`, `pipeline/command.py` | `run_build()` lists the steps; `OutputPlanner` chooses what to build; `run_command()` handles arguments, logging and failures. |
+| Cache                  | `pipeline/cache.py`, `utils/files.py`                              | `BuildCache` and `CompileCache`: make-style freshness from config keys and modification times. |
+| Output types           | `pipeline/output.py`, `pipeline/paths.py`, `pipeline/format/` | One `Output` subclass per type, grouped by shared inputs. |
 | Google Fonts QA        | `pipeline/finish.py`                                                   | Run FontBakery Google Fonts checks on validated Variable artifacts and emit `fonts/report.md`.                                               |
-| gftools and post-processing | `pipeline/compile.py`, `pipeline/builder.py`, `pipeline/format/compiled_base.py` | Prepare sources, run gftools once for Variable, TTF and OTF, then apply Maple metadata. |
+| gftools and post-processing | `pipeline/compiler/`, `pipeline/format/compiled_base.py` | Preprocess sources (`sources.py`), compile with gftools once (`gftools.py`) for Variable, TTF and OTF, then postprocess with Maple metadata. |
 | Nerd Font glyphs       | `pipeline/format/nerd_font/`, `font_ops/nerd_font.py`              | `source.py` gets glyphs from a prebuilt base or FontPatcher. |
 | CJK integration        | `pipeline/format/cjk/`, `cjk/`                                     | `pipeline/format/cjk/` supports merging bases into Maple or NF fonts; `cjk/` builds and resolves the bases. |
 | Shared font operations | `font_ops/` (`designspace.py`, `variable.py`, etc.)                               | Keep Designspace prep, naming, hinting, metrics, glyph transforms, OpenType edits, merging, subsetting, and FontTools boundaries reusable.   |
@@ -44,8 +44,8 @@ For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For exa
 ## Build lifecycle
 
 1. **Resolve inputs.** `config.json` and CLI flags become `ResolvedConfig`, and normalization happens here rather than inside builders. `--googlefonts` ignores local font settings and builds only the checked-in `sources/config.yaml` recipe. `--dry` prints the config and exits.
-2. **Choose outputs.** `Outputs.wanted()` lists what the config asks for. Anything that is already up to date is skipped; anything missing pulls in the outputs it is made from.
-3. **Build.** Variable, TTF and OTF come from one gftools run, then each is named and tidied. AutoHint, WOFF2 and Nerd Font follow in dependency order, then CJK per locale.
+2. **Choose outputs.** `OutputPlanner.wanted()` lists what the config asks for. Anything that is already up to date is skipped; anything missing pulls in the outputs it is made from.
+3. **Compile and postprocess.** Variable, TTF and OTF come from one gftools run, then each is named and tidied. AutoHint, WOFF2 and Nerd Font follow in dependency order, then CJK per locale.
 4. **Finish.** Remove `fonts/.cache/temp/`, prune stale files from the requested directories, write `fonts/build-config.json` and `fonts/build-cache.json`, then archive (`--archive`) and run FontBakery (`--qa`).
 
 ## Output layout
@@ -65,7 +65,7 @@ For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For exa
 | `fonts/report.md`             | `pipeline/finish.py` (`--qa`)               | FontBakery Google Fonts validation report.                   |
 | `fonts/build-config.json`     | `pipeline/main.py`                      | Reproducing the resolved build inputs.                       |
 | `fonts/build-cache.json`      | `pipeline/cache.py`                     | Config keys that decide reuse on the next cached build.      |
-| `fonts/.cache/`               | `pipeline/cache.py`, `pipeline/outputs.py` | Raw gftools output (`gftools/`), build temp files (`temp/`), and test scratch space (`tests/`). |
+| `fonts/.cache/`               | `pipeline/cache.py`, `pipeline/paths.py` | Raw gftools output (`gftools/`), build temp files (`temp/`), and test scratch space (`tests/`). |
 
 Everything under `fonts/` is generated output. Change sources, configuration, or generators instead of editing generated files by hand.
 

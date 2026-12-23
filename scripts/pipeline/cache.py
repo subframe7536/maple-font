@@ -13,7 +13,7 @@ from os import getpid
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from scripts.pipeline.outputs import CACHE, OUT
+from scripts.pipeline.paths import CACHE, OUT
 from scripts.utils.files import is_fresh, newest_mtime, write_json
 
 if TYPE_CHECKING:
@@ -33,8 +33,7 @@ _COMPILE_CODE = (
     "font_ops/fonttools.py",
     "font_ops/metrics.py",
     "font_ops/transform",
-    "pipeline/compile.py",
-    "pipeline/builder.py",
+    "pipeline/compiler",
     "config/normalize.py",
 )
 
@@ -52,17 +51,13 @@ def relative_output_path(path: Path) -> str:
         return path.as_posix()
 
 
-class Cache:
+class BuildCache:
     """Which outputs were built with which config, remembered between runs."""
 
     def __init__(self, cfg: ResolvedConfig) -> None:
         self.enabled = cfg.cache
         self.keys, self.files = self.load_state() if self.enabled else ({}, {})
         self._code_mtime = newest_mtime([_SCRIPTS]) if self.enabled else 0
-
-    @staticmethod
-    def load_keys() -> dict[str, str]:
-        return Cache.load_state()[0]
 
     @staticmethod
     def load_state() -> tuple[dict[str, str], dict[str, list[str]]]:
@@ -107,7 +102,7 @@ class Cache:
         }
         if not targets:
             return []
-        keys, files = Cache.load_state()
+        keys, files = BuildCache.load_state()
         invalidated: list[str] = []
         for name, recorded in list(files.items()):
             if {normalize_cache_path(path) for path in recorded} & targets:
@@ -115,10 +110,10 @@ class Cache:
                 keys.pop(name, None)
                 files.pop(name, None)
         if invalidated:
-            Cache.save_state(keys, files)
+            BuildCache.save_state(keys, files)
         return invalidated
 
-    def valid(
+    def is_valid(
         self,
         name: str,
         key: str,

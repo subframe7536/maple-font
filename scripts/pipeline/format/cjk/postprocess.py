@@ -24,7 +24,12 @@ from scripts.font_ops.transform.glyph import (
     smart_change_width,
     update_advance_width_max,
 )
-from scripts.pipeline.outputs import OUT, feature_file, glyph_aliases, vertical_metric
+from scripts.pipeline.paths import (
+    OUT,
+    feature_path,
+    read_glyph_aliases,
+    read_vertical_metric,
+)
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
@@ -113,7 +118,7 @@ def apply_cjk_names(
 
 def apply_cjk_metrics(font: TTFont, font_config: ResolvedConfig) -> None:
     font.table("OS/2").xAvgCharWidth = font_config.get_target_width()
-    adjust_line_height(font, font_config.line_height, vertical_metric())
+    adjust_line_height(font, font_config.line_height, read_vertical_metric())
 
 
 def _collect_single_substitutions(
@@ -377,8 +382,8 @@ def postprocess_cjk_extended_static_font(
         issue_fea_dir=OUT,
         is_italic=is_italic,
         is_cn=True,
-        fea_path=str(feature_file(is_italic, True)),
-        glyph_aliases=glyph_aliases(is_italic),
+        fea_path=str(feature_path(is_italic, True)),
+        glyph_aliases=read_glyph_aliases(is_italic),
         outline_tags=frozenset(),
     )
     expected_custom_widths = resolve_narrowed_glyph_widths(

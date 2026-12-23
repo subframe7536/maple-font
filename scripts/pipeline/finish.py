@@ -9,14 +9,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from scripts.pipeline.format.variable import Variable
-from scripts.pipeline.outputs import OUT
+from scripts.pipeline.paths import OUT
 from scripts.utils.errors import BuildDependencyError
 from scripts.utils.files import archive_fonts, join_path
 from scripts.utils.logging import TaskName, log_task, log_task_complete, logger
 
 if TYPE_CHECKING:
     from scripts.config.base import ResolvedConfig
-    from scripts.pipeline.outputs import Layout, Output
+    from scripts.pipeline.output import Layout, Output
 
 FONTBAKERY_EXCLUDED_CHECKS: tuple[str, ...] = ("family/win_ascent_and_descent",)
 INTERPOLATABLE_LOGGER_NAME = "fontTools.varLib.interpolatable"

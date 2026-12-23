@@ -20,13 +20,13 @@ from scripts.pipeline.format.nerd_font.source import (
     ensure_font_patcher_available,
     load_nerd_font_variable_source,
 )
-from scripts.pipeline.outputs import (
-    Output,
+from scripts.pipeline.output import Output
+from scripts.pipeline.paths import (
     require_files,
     require_unique,
-    static_base,
-    static_files,
-    variable_files,
+    static_base_name,
+    static_paths,
+    variable_paths,
 )
 from scripts.utils.logging import (
     TaskName,
@@ -42,7 +42,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from scripts.config.base import ResolvedConfig
-    from scripts.pipeline.outputs import Layout
+    from scripts.pipeline.output import Layout
 
 
 @dataclass(frozen=True)
@@ -113,12 +113,12 @@ class NerdFontVariable(Output):
     def deps(self) -> tuple[str, ...]:
         # FontPatcher patches a static Regular and Italic, then merges them in.
         if self.cfg.nerd_font.uses_font_patcher():
-            return ("variable", static_base(self.cfg))
+            return ("variable", static_base_name(self.cfg))
         return ("variable",)
 
     def files(self, directory: Path) -> list[Path]:
         cfg = self.cfg
-        return variable_files(
+        return variable_paths(
             directory, f"{cfg.family_name_compact}-{cfg.get_nf_variant().symbol}"
         )
 
@@ -128,17 +128,17 @@ class NerdFontVariable(Output):
     def inputs(self) -> list[Path]:
         return asset_inputs(self.cfg)
 
-    def build(self, layout: Layout, executor: Executor) -> None:
+    def postprocess(self, layout: Layout, executor: Executor) -> None:
         cfg = self.cfg
         started_at = log_task(TaskName.NERD_FONT, "Build variable Nerd Font outputs")
-        variable_paths = variable_files(layout["variable"], cfg.family_name_compact)
-        require_files(variable_paths, "variable Nerd Font input")
+        vf_paths = variable_paths(layout["variable"], cfg.family_name_compact)
+        require_files(vf_paths, "variable Nerd Font input")
 
         # Regular and Italic FontPatcher sources, in the same order as the variable fonts.
-        static_sources: list[Path | None] = [None] * len(variable_paths)
+        static_sources: list[Path | None] = [None] * len(vf_paths)
         if cfg.nerd_font.uses_font_patcher():
-            static_dir = layout[static_base(cfg)]
-            statics = static_files(static_dir, cfg.family_name_compact, cfg)
+            static_dir = layout[static_base_name(cfg)]
+            statics = static_paths(static_dir, cfg.family_name_compact, cfg)
             static_sources = [
                 next(path for path in statics if path.stem.endswith(f"-{style}"))
                 for style in ("Regular", "Italic")
@@ -149,9 +149,7 @@ class NerdFontVariable(Output):
 
         symbol = cfg.get_nf_variant().symbol
         jobs = []
-        for variable_path, static_source in zip(
-            variable_paths, static_sources, strict=True
-        ):
+        for variable_path, static_source in zip(vf_paths, static_sources, strict=True):
             is_italic = variable_path.name.endswith("-Italic[wght].ttf")
             suffix = "-Italic" if is_italic else ""
             jobs.append(

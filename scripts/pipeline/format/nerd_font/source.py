@@ -12,7 +12,7 @@ from scripts.font_ops.merge import merge_ttfonts
 from scripts.font_ops.nerd_font import parse_codes_from_json
 from scripts.font_ops.subset import subset_to_codepoints
 from scripts.font_ops.transform.glyph import smart_change_width
-from scripts.pipeline.outputs import SRC, TEMP, static_base
+from scripts.pipeline.paths import SRC, TEMP, static_base_name
 from scripts.utils.downloads import check_font_patcher, github_host
 from scripts.utils.errors import BuildDependencyError
 from scripts.utils.process import get_font_forge_bin
@@ -20,7 +20,7 @@ from scripts.utils.process import run as run_command
 
 if TYPE_CHECKING:
     from scripts.config.base import ResolvedConfig
-    from scripts.pipeline.outputs import Layout
+    from scripts.pipeline.output import Layout
 
 
 def font_forge_bin(cfg: ResolvedConfig) -> str | None:
@@ -152,7 +152,7 @@ def load_nerd_font_variable_source(
         else:
             if source_font_path is None:
                 source_font_path = (
-                    layout[static_base(font_config)]
+                    layout[static_base_name(font_config)]
                     / f"{font_config.family_name_compact}-Regular.ttf"
                 )
             font = build_nf_by_font_patcher(

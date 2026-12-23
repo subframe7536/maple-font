@@ -8,13 +8,13 @@ from itertools import groupby
 from operator import attrgetter
 from typing import TYPE_CHECKING
 
-from scripts.pipeline.cache import Cache
+from scripts.pipeline.cache import BuildCache
 from scripts.pipeline.command import announce_build, announce_finish, run_command
-from scripts.pipeline.compile import compile_fonts
+from scripts.pipeline.compiler import compile_fonts
 from scripts.pipeline.finish import archive_outputs, run_googlefonts_qa
 from scripts.pipeline.format.ttf import Ttf
-from scripts.pipeline.outputs import OUT, TEMP, prune, require_files
-from scripts.pipeline.selection import Outputs
+from scripts.pipeline.paths import OUT, TEMP, prune_files, require_files
+from scripts.pipeline.selection import OutputPlanner
 from scripts.utils.files import atomic_output, write_json
 from scripts.utils.hashing import hash_file
 from scripts.utils.process import SynchronousExecutor, create_process_executor
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from scripts.config.base import ResolvedConfig
-    from scripts.pipeline.outputs import Layout, Output
+    from scripts.pipeline.output import Layout, Output
 
 GOOGLEFONTS_STAGING = TEMP / "googlefonts"
 
@@ -35,8 +35,8 @@ def run_build(cfg: ResolvedConfig) -> None:
     if not cfg.cache and not cfg.googlefonts:
         clear_build_outputs()
 
-    cache = Cache(cfg)
-    outputs = Outputs(cfg, cache)
+    cache = BuildCache(cfg)
+    outputs = OutputPlanner(cfg, cache)
     wanted = outputs.wanted()
     stale = outputs.stale()
     layout = outputs.layout(stale)
@@ -50,14 +50,14 @@ def run_build(cfg: ResolvedConfig) -> None:
     try:
         if cfg.googlefonts:
             shutil.rmtree(GOOGLEFONTS_STAGING, ignore_errors=True)
-        build_outputs(cfg, stale, build_layout)
+        compile_and_postprocess(cfg, stale, build_layout)
         if cfg.googlefonts:
-            _publish_googlefonts_outputs(stale, build_layout, layout)
+            _install_googlefonts_outputs(stale, build_layout, layout)
     finally:
         clear_temporary_build_files()
     if not cfg.googlefonts:
         prune_unowned_output_files(wanted, layout)
-    write_build_record(cfg, cache, outputs, wanted)
+    save_build_state(cfg, cache, outputs, wanted)
 
     if cfg.archive:
         archive_outputs(cfg, wanted, layout)
@@ -77,7 +77,7 @@ def clear_build_outputs() -> None:
 
 
 def invalidate_overwritten_outputs(
-    cache: Cache, stale: list[Output], wanted: list[Output]
+    cache: BuildCache, stale: list[Output], wanted: list[Output]
 ) -> None:
     """Drop cache keys for requested outputs that are about to be overwritten."""
     wanted_names = {output.name for output in wanted}
@@ -101,7 +101,7 @@ def _file_digest(path: Path) -> str | None:
         return None
 
 
-def _publish_googlefonts_outputs(
+def _install_googlefonts_outputs(
     stale: list[Output], staging_layout: Layout, layout: Layout
 ) -> None:
     """Atomically invalidate affected cache records, then publish staged files."""
@@ -119,18 +119,20 @@ def _publish_googlefonts_outputs(
                 to_publish.append((staged, target))
     if not to_publish:
         return
-    Cache.invalidate_paths(target for _, target in to_publish)
+    BuildCache.invalidate_paths(target for _, target in to_publish)
     for staged, target in to_publish:
         with atomic_output(target) as temporary:
             shutil.copy2(staged, temporary)
 
 
-def build_outputs(cfg: ResolvedConfig, stale: list[Output], layout: Layout) -> None:
+def compile_and_postprocess(
+    cfg: ResolvedConfig, stale: list[Output], layout: Layout
+) -> None:
     """Compile and build stale outputs in dependency order, then verify their files."""
     with create_build_executor(cfg, has_work=bool(stale)) as executor:
         compile_fonts(cfg, stale, executor)
         for group, outputs in groupby(stale, key=attrgetter("group")):
-            group.build_all(list(outputs), layout, executor)
+            group.postprocess_all(list(outputs), layout, executor)
     for output in stale:
         require_files(output.files(layout[output.name]), output.name)
 
@@ -153,11 +155,11 @@ def prune_unowned_output_files(wanted: list[Output], layout: Layout) -> None:
     """Drop files from earlier builds that the requested outputs no longer own."""
     for output in wanted:
         directory = layout[output.name]
-        prune(directory, output.files(directory), output.prune_pattern)
+        prune_files(directory, output.files(directory), output.prune_pattern)
 
 
-def write_build_record(
-    cfg: ResolvedConfig, cache: Cache, outputs: Outputs, wanted: list[Output]
+def save_build_state(
+    cfg: ResolvedConfig, cache: BuildCache, outputs: OutputPlanner, wanted: list[Output]
 ) -> None:
     """Persist the resolved config and output keys for the next build."""
     write_json(OUT / "build-config.json", cfg.to_build_record(), indent=4, atomic=True)

@@ -11,12 +11,8 @@ from ttfautohint import ttfautohint
 from scripts.font_ops.fonttools import load_font
 from scripts.font_ops.hinting import get_ttfautohint_options
 from scripts.pipeline.format.ttf import Ttf
-from scripts.pipeline.outputs import (
-    Output,
-    require_files,
-    require_unique,
-    target_styles,
-)
+from scripts.pipeline.output import Output
+from scripts.pipeline.paths import require_files, require_unique, target_styles
 from scripts.utils.files import atomic_output
 from scripts.utils.logging import (
     TaskName,
@@ -32,7 +28,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from scripts.config.base import ResolvedConfig
-    from scripts.pipeline.outputs import Layout
+    from scripts.pipeline.output import Layout
 
 
 @dataclass(frozen=True)
@@ -84,7 +80,7 @@ class TtfAutohint(Output):
         return ("ttf",)
 
     def files(self, directory: Path) -> list[Path]:
-        return self.static_files(directory, self.cfg.family_name_compact)
+        return self.static_paths(directory, self.cfg.family_name_compact)
 
     def key(self) -> dict[str, Any]:
         return {
@@ -92,7 +88,7 @@ class TtfAutohint(Output):
             "styles": target_styles(self.cfg),
         }
 
-    def build(self, layout: Layout, executor: Executor) -> None:
+    def postprocess(self, layout: Layout, executor: Executor) -> None:
         cfg = self.cfg
         started_at = log_task(TaskName.TTF_AUTOHINT, "Hint static TTF")
         fonts = Ttf(cfg).files(layout["ttf"])

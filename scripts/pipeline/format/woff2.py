@@ -6,14 +6,15 @@ from typing import TYPE_CHECKING, Any
 
 from scripts.font_ops.conversion import convert_to_web
 from scripts.pipeline.format.ttf import Ttf
-from scripts.pipeline.outputs import Output, require_files, target_styles
+from scripts.pipeline.output import Output
+from scripts.pipeline.paths import require_files, target_styles
 from scripts.utils.logging import TaskName, log_task, log_task_complete
 
 if TYPE_CHECKING:
     from concurrent.futures import Executor
     from pathlib import Path
 
-    from scripts.pipeline.outputs import Layout
+    from scripts.pipeline.output import Layout
 
 
 class Woff2(Output):
@@ -26,12 +27,12 @@ class Woff2(Output):
         return ("ttf",)
 
     def files(self, directory: Path) -> list[Path]:
-        return self.static_files(directory, self.cfg.family_name_compact, ".woff2")
+        return self.static_paths(directory, self.cfg.family_name_compact, ".woff2")
 
     def key(self) -> dict[str, Any]:
         return {"styles": target_styles(self.cfg)}
 
-    def build(self, layout: Layout, executor: Executor) -> None:
+    def postprocess(self, layout: Layout, executor: Executor) -> None:
         started_at = log_task(TaskName.WOFF2, "Convert static TTF to WOFF2")
         fonts = Ttf(self.cfg).files(layout["ttf"])
         require_files(fonts, "WOFF2 input")

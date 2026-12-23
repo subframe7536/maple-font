@@ -19,16 +19,16 @@ from scripts.pipeline.format.nerd_font.source import (
     build_nf_by_prebuild_nerd_font,
     ensure_font_patcher_available,
 )
-from scripts.pipeline.outputs import (
+from scripts.pipeline.output import Output
+from scripts.pipeline.paths import (
     SRC,
     TEMP,
-    Output,
+    read_vertical_metric,
     require_files,
     require_unique,
-    static_base,
-    static_files,
+    static_base_name,
+    static_paths,
     target_styles,
-    vertical_metric,
 )
 from scripts.utils.logging import (
     TaskName,
@@ -45,7 +45,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from scripts.config.base import ResolvedConfig
-    from scripts.pipeline.outputs import Layout
+    from scripts.pipeline.output import Layout
 
 
 @dataclass(frozen=True)
@@ -98,7 +98,7 @@ def build_nf(
             preferred_style_name=preferred_style,
         )
         if font_config.line_height != 1:
-            adjust_line_height(font, font_config.line_height, vertical_metric())
+            adjust_line_height(font, font_config.line_height, read_vertical_metric())
         if font_config.get_nf_suffix() == "Propo":
             if "post" in font:
                 font.table("post").isFixedPitch = False
@@ -146,11 +146,11 @@ class NerdFont(Output):
         return self.cfg.get_nf_variant().directory_name
 
     def deps(self) -> tuple[str, ...]:
-        return (static_base(self.cfg),)
+        return (static_base_name(self.cfg),)
 
     def files(self, directory: Path) -> list[Path]:
         cfg = self.cfg
-        return self.static_files(
+        return self.static_paths(
             directory, f"{cfg.family_name_compact}-{cfg.get_nf_variant().symbol}"
         )
 
@@ -163,11 +163,11 @@ class NerdFont(Output):
     def inputs(self) -> list[Path]:
         return asset_inputs(self.cfg)
 
-    def build(self, layout: Layout, executor: Executor) -> None:
+    def postprocess(self, layout: Layout, executor: Executor) -> None:
         cfg = self.cfg
         started_at = log_task(TaskName.NERD_FONT, "Build Nerd Font outputs")
-        base_dir = layout[static_base(cfg)]
-        font_paths = static_files(base_dir, cfg.family_name_compact, cfg)
+        base_dir = layout[static_base_name(cfg)]
+        font_paths = static_paths(base_dir, cfg.family_name_compact, cfg)
         require_files(font_paths, "Nerd Font input")
         symbol = cfg.get_nf_variant().symbol
         use_font_patcher = cfg.nerd_font.uses_font_patcher()

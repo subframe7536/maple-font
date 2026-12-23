@@ -13,7 +13,7 @@ from scripts.pipeline.format.ttf import Ttf
 from scripts.pipeline.format.ttf_autohint import TtfAutohint
 from scripts.pipeline.format.variable import Variable
 from scripts.pipeline.format.woff2 import Woff2
-from scripts.pipeline.outputs import INTERNAL, OUT, Layout, Output
+from scripts.pipeline.paths import INTERNAL, OUT
 from scripts.utils.files import newest_mtime
 from scripts.utils.hashing import hash_json
 from scripts.utils.logging import logger
@@ -22,8 +22,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from scripts.config.base import ResolvedConfig
-    from scripts.pipeline.cache import Cache
+    from scripts.pipeline.cache import BuildCache
     from scripts.pipeline.format.cjk.output import CJKOutput
+    from scripts.pipeline.output import Layout, Output
 
 
 def cjk_outputs(cfg: ResolvedConfig) -> list[CJKOutput]:
@@ -43,10 +44,10 @@ def cjk_outputs(cfg: ResolvedConfig) -> list[CJKOutput]:
     return outputs
 
 
-class Outputs:
+class OutputPlanner:
     """Every output type that can take part in this build, looked up by name."""
 
-    def __init__(self, cfg: ResolvedConfig, cache: Cache) -> None:
+    def __init__(self, cfg: ResolvedConfig, cache: BuildCache) -> None:
         self.cfg = cfg
         self.cache = cache
         self._cjk = cjk_outputs(cfg)
@@ -86,7 +87,7 @@ class Outputs:
             previous = directories.get(key)
             if previous is not None:
                 raise ValueError(
-                    f"Outputs {previous!r} and {output.name!r} share output directory "
+                    f"OutputPlanner {previous!r} and {output.name!r} share output directory "
                     f"{dirname!r}"
                 )
             directories[key] = output.name
@@ -176,7 +177,7 @@ class Outputs:
                 ]
                 self._up_to_date[output.name] = not output.styles_to_build
                 return self._up_to_date[output.name]
-            self._up_to_date[output.name] = self.cache.valid(
+            self._up_to_date[output.name] = self.cache.is_valid(
                 output.name,
                 self.key(output),
                 self.public_files(output),
@@ -204,7 +205,7 @@ class Outputs:
     def layout(self, stale: list[Output]) -> Layout:
         """Directory of every output used in this run.
 
-        Outputs that nobody asked for but others need are built in a private
+        OutputPlanner that nobody asked for but others need are built in a private
         directory, and finished ones are read from where they already are.
         """
         wanted = self.wanted()

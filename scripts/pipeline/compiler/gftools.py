@@ -139,7 +139,7 @@ def _move_file(source: Path, target: Path) -> None:
         source.unlink()
 
 
-def _collect_variable(source: Path, output: Path, weights: dict[str, float]) -> None:
+def _finalize_variable(source: Path, output: Path, weights: dict[str, float]) -> None:
     # gftools 0.9.97 supplies all eight names and PostScript IDs, even with
     # --least-styles. Rebuilding fvar with gen_fvar_instances discards those IDs.
     # Its standard 400/700 coordinates can still disagree with a custom mapping.
@@ -159,7 +159,7 @@ def _collect_variable(source: Path, output: Path, weights: dict[str, float]) -> 
     _move_file(source, output)
 
 
-def _run_builder(root: Path, config_path: Path) -> None:
+def _run_gftools(root: Path, config_path: Path) -> None:
     env = os.environ.copy()
     env.update(dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(root)))
     for key, path in (
@@ -202,7 +202,7 @@ def compile_googlefonts(
                 if inst.filename is not None:
                     inst.path = None
             document.write(source / path.name)
-        _run_builder(root, source / "config.yaml")
+        _run_gftools(root, source / "config.yaml")
         for fmt, paths in products.items():
             for target in paths:
                 name = target.name
@@ -214,7 +214,7 @@ def compile_googlefonts(
                 _move_file(root / "fonts" / fmt / name, target)
 
 
-def compile_fontmake_formats(
+def compile_formats(
     sources: dict[SourceStyle, Path],
     build_formats: Sequence[str],
     *,
@@ -280,14 +280,14 @@ def compile_fontmake_formats(
         logger.info("Compile %s with gftools", ", ".join(build_formats))
         recipe = root / "gftools.yaml"
         recipe.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
-        _run_builder(root, recipe)
+        _run_gftools(root, recipe)
 
         if variable:
             directory = output_dir / "variable"
             directory.mkdir(parents=True, exist_ok=True)
             for style in documents:
                 name = _vf_filename(style)
-                _collect_variable(
+                _finalize_variable(
                     root / "out/variable" / name, directory / f"{style}.ttf", fvar[name]
                 )
         for fmt in ("ttf", "otf"):

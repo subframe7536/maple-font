@@ -8,7 +8,8 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 from scripts.cjk.cache import has_matching_local_base_config, local_base_config_path
 from scripts.cjk.config.parser import serialize_cjk_build_config
-from scripts.pipeline.outputs import SRC, Output
+from scripts.pipeline.output import Output
+from scripts.pipeline.paths import SRC
 from scripts.utils.logging import TaskName, log_task, log_task_complete
 
 if TYPE_CHECKING:
@@ -16,7 +17,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
-    from scripts.pipeline.outputs import Layout
+    from scripts.pipeline.output import Layout
 
 
 class CJKOutput(Output):
@@ -92,11 +93,11 @@ class CJKOutput(Output):
     def group(self) -> type[Output]:
         return CJKOutput
 
-    def build(self, layout: Layout, executor: Executor) -> None:
-        CJKOutput.build_all([self], layout, executor)
+    def postprocess(self, layout: Layout, executor: Executor) -> None:
+        CJKOutput.postprocess_all([self], layout, executor)
 
     @classmethod
-    def build_all(
+    def postprocess_all(
         cls, outputs: list[Output], layout: Layout, executor: Executor
     ) -> None:
         """Build the outputs of each locale together, so they share one CJK base."""

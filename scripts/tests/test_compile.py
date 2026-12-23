@@ -15,21 +15,21 @@ from fontTools.designspaceLib import (
 from fontTools.fontBuilder import FontBuilder
 
 from scripts.font_ops.fonttools import TTFont, load_font, newTable
-from scripts.pipeline.builder import (
-    _collect_variable,
-    _stage_designspace,
-    _variable_metadata,
-)
 from scripts.pipeline.cache import CompileCache
-from scripts.pipeline.compile import (
+from scripts.pipeline.compiler import (
     _compile_key,
     compile_fonts,
-    raw_products,
+    compiled_paths,
+)
+from scripts.pipeline.compiler.gftools import (
+    _finalize_variable,
+    _stage_designspace,
+    _variable_metadata,
 )
 from scripts.pipeline.format.otf import Otf
 from scripts.pipeline.format.ttf import Ttf
 from scripts.pipeline.format.variable import Variable
-from scripts.pipeline.outputs import base_key
+from scripts.pipeline.output import base_key
 from scripts.tests.helpers import resolve, scratch
 from scripts.utils.process import SynchronousExecutor
 
@@ -133,12 +133,12 @@ class CompileMetadataTest(unittest.TestCase):
             )
             builder.save(source)
             expected = source.read_bytes()
-            _collect_variable(source, output, {"Regular": 400})
+            _finalize_variable(source, output, {"Regular": 400})
             self.assertEqual(output.read_bytes(), expected)
             self.assertFalse(source.exists())
 
             source.write_bytes(expected)
-            _collect_variable(source, output, {"Regular": 350})
+            _finalize_variable(source, output, {"Regular": 350})
             with load_font(output) as font:
                 instance = font["fvar"].instances[0]
                 self.assertEqual(instance.coordinates, {"wght": 350})
@@ -147,7 +147,7 @@ class CompileMetadataTest(unittest.TestCase):
                     "Example-Regular",
                 )
             with self.assertRaisesRegex(ValueError, "Unexpected gftools instances"):
-                _collect_variable(source, output, {"Bold": 650})
+                _finalize_variable(source, output, {"Bold": 650})
 
     def test_variable_metadata_uses_mapped_user_coordinates(self) -> None:
         with scratch() as tmp:
@@ -205,14 +205,14 @@ class CompileCacheStrategyTest(unittest.TestCase):
         changed.identity.family_name_compact = "CacheProbe"
         formats = ["variable", "ttf", "otf"]
         self.assertEqual(
-            raw_products(original, formats), raw_products(changed, formats)
+            compiled_paths(original, formats), compiled_paths(changed, formats)
         )
         self.assertNotEqual(base_key(original), base_key(changed))
         with scratch() as tmp:
             previous = Path.cwd()
             os.chdir(tmp)
             try:
-                products = raw_products(original, formats)
+                products = compiled_paths(original, formats)
                 cache = CompileCache(original)
                 for fmt in formats:
                     for path in products[fmt]:
@@ -231,13 +231,9 @@ class CompileCacheStrategyTest(unittest.TestCase):
                         path.unlink()
 
                 with (
-                    patch("scripts.pipeline.compile.base_inputs", return_value=[]),
-                    patch(
-                        "scripts.pipeline.compile.prepare_fontmake_sources"
-                    ) as prepare,
-                    patch(
-                        "scripts.pipeline.compile.compile_fontmake_formats"
-                    ) as builder,
+                    patch("scripts.pipeline.compiler.base_inputs", return_value=[]),
+                    patch("scripts.pipeline.compiler.preprocess_sources") as prepare,
+                    patch("scripts.pipeline.compiler.compile_formats") as builder,
                 ):
                     compile_fonts(
                         changed,
@@ -265,7 +261,7 @@ class CompileCacheStrategyTest(unittest.TestCase):
             try:
                 cfg = resolve("--debug", "--format", "variable,ttf")
                 future = time.time_ns() + 3_600 * 10**9
-                products = raw_products(cfg, ["variable", "ttf"])
+                products = compiled_paths(cfg, ["variable", "ttf"])
                 for path in products["variable"]:
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_bytes(b"cached-vf")
@@ -288,10 +284,10 @@ class CompileCacheStrategyTest(unittest.TestCase):
                             path.write_bytes(b"fresh-ttf")
 
                 with (
-                    patch("scripts.pipeline.compile.base_inputs", return_value=[]),
-                    patch("scripts.pipeline.compile.prepare_fontmake_sources"),
+                    patch("scripts.pipeline.compiler.base_inputs", return_value=[]),
+                    patch("scripts.pipeline.compiler.preprocess_sources"),
                     patch(
-                        "scripts.pipeline.compile.compile_fontmake_formats",
+                        "scripts.pipeline.compiler.compile_formats",
                         side_effect=fake_compile,
                     ),
                 ):
@@ -315,7 +311,7 @@ class CompileCacheStrategyTest(unittest.TestCase):
             previous = Path.cwd()
             os.chdir(tmp)
             try:
-                regular = raw_products(
+                regular = compiled_paths(
                     cfg, ["ttf"], styles_by_format={"ttf": ["Regular"]}
                 )["ttf"][0]
                 regular.parent.mkdir(parents=True, exist_ok=True)
@@ -340,7 +336,7 @@ class CompileCacheStrategyTest(unittest.TestCase):
                     del output_dir, width_transform
                     compiled_styles.append(target_styles)
                     assert target_styles is not None
-                    for path in raw_products(
+                    for path in compiled_paths(
                         cfg,
                         formats,
                         styles_by_format={"ttf": target_styles},
@@ -349,10 +345,10 @@ class CompileCacheStrategyTest(unittest.TestCase):
                         path.write_bytes(b"fresh-italic")
 
                 with (
-                    patch("scripts.pipeline.compile.base_inputs", return_value=[]),
-                    patch("scripts.pipeline.compile.prepare_fontmake_sources"),
+                    patch("scripts.pipeline.compiler.base_inputs", return_value=[]),
+                    patch("scripts.pipeline.compiler.preprocess_sources"),
                     patch(
-                        "scripts.pipeline.compile.compile_fontmake_formats",
+                        "scripts.pipeline.compiler.compile_formats",
                         side_effect=fake_compile,
                     ),
                 ):
@@ -360,7 +356,7 @@ class CompileCacheStrategyTest(unittest.TestCase):
 
                 self.assertEqual(compiled_styles, [["Italic"]])
                 self.assertEqual(
-                    raw_products(
+                    compiled_paths(
                         cfg,
                         ["ttf"],
                         styles_by_format={"ttf": ["Regular", "Italic"]},
@@ -399,11 +395,11 @@ class CompileCacheStrategyTest(unittest.TestCase):
 
                 with (
                     patch(
-                        "scripts.pipeline.compile.compile_googlefonts",
+                        "scripts.pipeline.compiler.compile_googlefonts",
                         side_effect=fake_googlefonts,
                     ),
                     patch(
-                        "scripts.pipeline.compile.CompileCache",
+                        "scripts.pipeline.compiler.CompileCache",
                         side_effect=AssertionError(
                             "CompileCache should not be used for --googlefonts"
                         ),
@@ -435,7 +431,7 @@ class CompileCacheStrategyTest(unittest.TestCase):
                     builder.setupGlyphOrder([".notdef"])
                     builder.setupNameTable({"version": "Version 7.000"})
                     builder.save(raw)
-                    output = stage.postprocess(raw, out_dir)
+                    output = stage.postprocess_file(raw, out_dir)
                     with load_font(output) as font:
                         self.assertEqual(
                             font["meta"].data,

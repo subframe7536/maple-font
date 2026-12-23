@@ -8,10 +8,10 @@ from typing import cast
 from unittest.mock import patch
 
 from scripts.pipeline import main as build_pipeline
-from scripts.pipeline.cache import Cache, CompileCache
-from scripts.pipeline.compile import _compile_key
+from scripts.pipeline.cache import BuildCache, CompileCache
+from scripts.pipeline.compiler import _compile_key
 from scripts.pipeline.format.ttf import Ttf
-from scripts.pipeline.selection import Outputs
+from scripts.pipeline.selection import OutputPlanner
 from scripts.tests.helpers import resolve, scratch
 from scripts.utils.files import is_fresh, newest_mtime
 
@@ -80,41 +80,41 @@ class CacheTest(unittest.TestCase):
             for style in ttf.configured_styles()
         }
 
-    def _record_ttf(self, cache: Cache, ttf: Ttf) -> None:
+    def _record_ttf(self, cache: BuildCache, ttf: Ttf) -> None:
         cache.replace_group(ttf.name, ttf.cache_records(), self._ttf_style_files(ttf))
 
-    def _record_output(self, cache: Cache, outputs: Outputs, output) -> None:
+    def _record_output(self, cache: BuildCache, outputs: OutputPlanner, output) -> None:
         if isinstance(output, Ttf) and output.name == "ttf":
             self._record_ttf(cache, output)
         else:
             cache.record(output.name, outputs.key(output), outputs.public_files(output))
 
     def test_valid_needs_matching_key_and_fresh_files(self) -> None:
-        cache = Cache(self.cfg)
+        cache = BuildCache(self.cfg)
         font = touch(Path("fonts/TTF/a.ttf"), self.future)
-        self.assertFalse(cache.valid("ttf", "k1", [font], []))
+        self.assertFalse(cache.is_valid("ttf", "k1", [font], []))
         cache.record("ttf", "k1", [font])
         cache.save()
-        reloaded = Cache(self.cfg)
-        self.assertTrue(reloaded.valid("ttf", "k1", [font], []))
-        self.assertFalse(reloaded.valid("ttf", "k2", [font], []))
+        reloaded = BuildCache(self.cfg)
+        self.assertTrue(reloaded.is_valid("ttf", "k1", [font], []))
+        self.assertFalse(reloaded.is_valid("ttf", "k2", [font], []))
 
     def test_newer_input_makes_an_output_stale(self) -> None:
-        cache = Cache(self.cfg)
+        cache = BuildCache(self.cfg)
         font = touch(Path("fonts/TTF/a.ttf"), self.future)
         source = touch(Path("sources/a.ufo"), self.future + 10**9)
         cache.record("ttf", "k", [font])
-        self.assertFalse(cache.valid("ttf", "k", [font], [source]))
+        self.assertFalse(cache.is_valid("ttf", "k", [font], [source]))
 
     def test_disabled_cache_never_hits(self) -> None:
-        cache = Cache(resolve("--format", "ttf", "--no-cache"))
+        cache = BuildCache(resolve("--format", "ttf", "--no-cache"))
         font = touch(Path("fonts/TTF/a.ttf"), self.future)
         cache.record("ttf", "k", [font])
-        self.assertFalse(cache.valid("ttf", "k", [font], []))
+        self.assertFalse(cache.is_valid("ttf", "k", [font], []))
 
     def test_compile_output_round_trips(self) -> None:
         cache = CompileCache(self.cfg)
-        raw = touch(Path("fonts/.cache/temp/fontmake/ttf/a.ttf"), self.future, b"font")
+        raw = touch(Path("fonts/.cache/temp/gftools/ttf/a.ttf"), self.future, b"font")
         products = {"ttf": [raw]}
         self.assertFalse(cache.restore("key", products, []))
         cache.save("key", products)
@@ -124,7 +124,7 @@ class CacheTest(unittest.TestCase):
         self.assertFalse(cache.restore("other-key", products, []))
 
     def test_compiler_change_misses_public_and_raw_outputs(self) -> None:
-        public = Outputs(self.cfg, Cache(self.cfg))
+        public = OutputPlanner(self.cfg, BuildCache(self.cfg))
         ttf = cast("Ttf", public.get("ttf"))
         products = {"ttf": public.public_files(ttf)}
         for path in products["ttf"]:
@@ -133,18 +133,22 @@ class CacheTest(unittest.TestCase):
         public.cache.save()
         raw = CompileCache(self.cfg)
         raw.save(_compile_key(self.cfg, "ttf"), products)
-        self.assertTrue(Outputs(self.cfg, Cache(self.cfg)).is_up_to_date(ttf))
+        self.assertTrue(
+            OutputPlanner(self.cfg, BuildCache(self.cfg)).is_up_to_date(ttf)
+        )
         self.assertTrue(raw.restore(_compile_key(self.cfg, "ttf"), products, []))
         with patch(
-            "scripts.pipeline.outputs.tool_versions", return_value={"fontmake": "next"}
+            "scripts.pipeline.output.tool_versions", return_value={"fontmake": "next"}
         ):
-            self.assertFalse(Outputs(self.cfg, Cache(self.cfg)).is_up_to_date(ttf))
+            self.assertFalse(
+                OutputPlanner(self.cfg, BuildCache(self.cfg)).is_up_to_date(ttf)
+            )
             self.assertFalse(raw.restore(_compile_key(self.cfg, "ttf"), products, []))
 
     def test_ttf_style_expansion_only_builds_new_styles(self) -> None:
         original = resolve("--format", "ttf", "--debug")
-        original_cache = Cache(original)
-        original_outputs = Outputs(original, original_cache)
+        original_cache = BuildCache(original)
+        original_outputs = OutputPlanner(original, original_cache)
         original_ttf = cast("Ttf", original_outputs.get("ttf"))
         for style in original_ttf.configured_styles():
             touch(
@@ -155,7 +159,7 @@ class CacheTest(unittest.TestCase):
         original_cache.save()
 
         expanded = resolve("--format", "ttf", "--debug", "--least-styles")
-        expanded_outputs = Outputs(expanded, Cache(expanded))
+        expanded_outputs = OutputPlanner(expanded, BuildCache(expanded))
         self.assertEqual([out.name for out in expanded_outputs.stale()], ["ttf"])
         self.assertEqual(
             cast("Ttf", expanded_outputs.get("ttf")).styles_to_build,
@@ -164,8 +168,8 @@ class CacheTest(unittest.TestCase):
 
     def test_ttf_style_reduction_reuses_remaining_styles(self) -> None:
         original = resolve("--format", "ttf", "--debug", "--least-styles")
-        original_cache = Cache(original)
-        original_outputs = Outputs(original, original_cache)
+        original_cache = BuildCache(original)
+        original_outputs = OutputPlanner(original, original_cache)
         original_ttf = cast("Ttf", original_outputs.get("ttf"))
         for style in original_ttf.configured_styles():
             touch(original_ttf.style_file(Path("fonts/TTF"), style), self.future)
@@ -173,12 +177,12 @@ class CacheTest(unittest.TestCase):
         original_cache.save()
 
         reduced = resolve("--format", "ttf", "--debug")
-        reduced_outputs = Outputs(reduced, Cache(reduced))
+        reduced_outputs = OutputPlanner(reduced, BuildCache(reduced))
         self.assertEqual(reduced_outputs.stale(), [])
 
     def test_compile_output_overwrite_replaces_previous_entry(self) -> None:
         cache = CompileCache(self.cfg)
-        raw = touch(Path("fonts/.cache/temp/fontmake/ttf/a.ttf"), self.future, b"v1")
+        raw = touch(Path("fonts/.cache/temp/gftools/ttf/a.ttf"), self.future, b"v1")
         cache.save("key", {"ttf": [raw]})
         touch(raw, self.future + 1, b"v2")
         cache.save("key", {"ttf": [raw]})
@@ -188,8 +192,8 @@ class CacheTest(unittest.TestCase):
 
     def test_stale_unrequested_upstream_does_not_invalidate_downstream(self) -> None:
         cfg_a = resolve("--format", "ttf", "--debug")
-        cache_a = Cache(cfg_a)
-        outputs_a = Outputs(cfg_a, cache_a)
+        cache_a = BuildCache(cfg_a)
+        outputs_a = OutputPlanner(cfg_a, cache_a)
         ttf_a = cast("Ttf", outputs_a.get("ttf"))
         for path in outputs_a.public_files(ttf_a):
             touch(path, self.future)
@@ -197,40 +201,40 @@ class CacheTest(unittest.TestCase):
         cache_a.save()
 
         cfg_b = resolve("--format", "ttf-autohint", "--debug", "--line-height", "1.2")
-        cache_b = Cache(cfg_b)
-        outputs_b = Outputs(cfg_b, cache_b)
+        cache_b = BuildCache(cfg_b)
+        outputs_b = OutputPlanner(cfg_b, cache_b)
         hinted_b = outputs_b.get("ttf-autohint")
         for path in outputs_b.public_files(hinted_b):
             touch(path, self.future + 10**9)
         self._record_output(cache_b, outputs_b, hinted_b)
         cache_b.save()
 
-        reloaded = Outputs(cfg_b, Cache(cfg_b))
+        reloaded = OutputPlanner(cfg_b, BuildCache(cfg_b))
         self.assertEqual(reloaded.stale(), [])
 
     def test_upstream_source_change_invalidates_downstream_when_upstream_missing(
         self,
     ) -> None:
         cfg = resolve("--format", "ttf-autohint", "--debug")
-        cache = Cache(cfg)
-        outputs = Outputs(cfg, cache)
+        cache = BuildCache(cfg)
+        outputs = OutputPlanner(cfg, cache)
         hinted = outputs.get("ttf-autohint")
         for path in outputs.public_files(hinted):
             touch(path, self.future)
         self._record_output(cache, outputs, hinted)
         cache.save()
 
-        self.assertEqual(Outputs(cfg, Cache(cfg)).stale(), [])
+        self.assertEqual(OutputPlanner(cfg, BuildCache(cfg)).stale(), [])
         touch(Path("sources/MapleMono.designspace"), self.future + 10**9)
         self.assertEqual(
-            [output.name for output in Outputs(cfg, Cache(cfg)).stale()],
+            [output.name for output in OutputPlanner(cfg, BuildCache(cfg)).stale()],
             ["ttf", "ttf-autohint"],
         )
 
     def test_failed_rebuild_invalidates_previous_cache_key(self) -> None:
         cfg_a = resolve("--format", "ttf", "--debug")
-        cache_a = Cache(cfg_a)
-        outputs_a = Outputs(cfg_a, cache_a)
+        cache_a = BuildCache(cfg_a)
+        outputs_a = OutputPlanner(cfg_a, cache_a)
         ttf_a = cast("Ttf", outputs_a.get("ttf"))
         regular, italic = outputs_a.public_files(ttf_a)
         touch(regular, self.future, b"config-a-regular")
@@ -238,7 +242,7 @@ class CacheTest(unittest.TestCase):
         self._record_ttf(cache_a, ttf_a)
         cache_a.save()
 
-        self.assertEqual(Outputs(cfg_a, Cache(cfg_a)).stale(), [])
+        self.assertEqual(OutputPlanner(cfg_a, BuildCache(cfg_a)).stale(), [])
 
         cfg_b = resolve("--format", "ttf", "--debug", "--line-height", "1.2")
 
@@ -250,7 +254,7 @@ class CacheTest(unittest.TestCase):
         with (
             patch.object(
                 build_pipeline,
-                "build_outputs",
+                "compile_and_postprocess",
                 side_effect=fail_after_partial_write,
             ),
             self.assertRaises(RuntimeError),
@@ -258,7 +262,7 @@ class CacheTest(unittest.TestCase):
             build_pipeline.run_build(cfg_b)
 
         self.assertEqual(
-            [output.name for output in Outputs(cfg_a, Cache(cfg_a)).stale()],
+            [output.name for output in OutputPlanner(cfg_a, BuildCache(cfg_a)).stale()],
             ["ttf"],
         )
 
@@ -274,15 +278,15 @@ class CacheTest(unittest.TestCase):
         cjk_config.output.dir.mkdir(parents=True, exist_ok=True)
         cjk_config.feature_font_path.parent.mkdir(parents=True, exist_ok=True)
         cjk_config.feature_font_path.touch()
-        cache = Cache(cfg)
-        outputs = Outputs(cfg, cache)
+        cache = BuildCache(cfg)
+        outputs = OutputPlanner(cfg, cache)
         for output in outputs.wanted():
             for path in outputs.public_files(output):
                 touch(path, self.future)
             self._record_output(cache, outputs, output)
         cache.save()
 
-        self.assertEqual(Outputs(cfg, Cache(cfg)).stale(), [])
+        self.assertEqual(OutputPlanner(cfg, BuildCache(cfg)).stale(), [])
 
         cleaned_entries = [
             replace(
@@ -296,14 +300,17 @@ class CacheTest(unittest.TestCase):
             cjk=replace(cfg.cjk, entries=cleaned_entries),
         )
         self.assertEqual(
-            [output.name for output in Outputs(cfg_clean, Cache(cfg_clean)).stale()],
+            [
+                output.name
+                for output in OutputPlanner(cfg_clean, BuildCache(cfg_clean)).stale()
+            ],
             ["jp-static"],
         )
 
     def _seed_normal_build(self) -> tuple[Path, Path, Path, Path, Path]:
         cfg = resolve("--format", "variable,ttf,otf")
-        cache = Cache(cfg)
-        outputs = Outputs(cfg, cache)
+        cache = BuildCache(cfg)
+        outputs = OutputPlanner(cfg, cache)
         for output in outputs.wanted():
             for path in outputs.public_files(output):
                 touch(path, self.future, b"normal-font")
@@ -333,7 +340,7 @@ class CacheTest(unittest.TestCase):
     ) -> None:
         normal_cfg = resolve("--format", "variable,ttf,otf")
         _reg, gftools_entry, cjk_file, nf_file, zip_file = self._seed_normal_build()
-        self.assertEqual(Outputs(normal_cfg, Cache(normal_cfg)).stale(), [])
+        self.assertEqual(OutputPlanner(normal_cfg, BuildCache(normal_cfg)).stale(), [])
 
         def fake_googlefonts(_cfg, stale, layout) -> None:
             for output in stale:
@@ -341,7 +348,7 @@ class CacheTest(unittest.TestCase):
                     touch(path, self.future + 10**9, b"googlefonts-official")
 
         with patch.object(
-            build_pipeline, "build_outputs", side_effect=fake_googlefonts
+            build_pipeline, "compile_and_postprocess", side_effect=fake_googlefonts
         ):
             build_pipeline.run_build(resolve("--googlefonts"))
 
@@ -350,7 +357,10 @@ class CacheTest(unittest.TestCase):
         self.assertEqual(nf_file.read_bytes(), b"nf")
         self.assertEqual(zip_file.read_bytes(), b"unrelated-zip")
         self.assertEqual(
-            [output.name for output in Outputs(normal_cfg, Cache(normal_cfg)).stale()],
+            [
+                output.name
+                for output in OutputPlanner(normal_cfg, BuildCache(normal_cfg)).stale()
+            ],
             ["variable", "ttf", "otf"],
         )
 
@@ -365,7 +375,9 @@ class CacheTest(unittest.TestCase):
 
         with (
             patch.object(
-                build_pipeline, "build_outputs", side_effect=fail_mid_googlefonts
+                build_pipeline,
+                "compile_and_postprocess",
+                side_effect=fail_mid_googlefonts,
             ),
             self.assertRaises(RuntimeError),
         ):
@@ -379,12 +391,12 @@ class CacheTest(unittest.TestCase):
         self.assertEqual(
             Path("fonts/TTF/MapleMono-Italic.ttf").read_bytes(), b"normal-font"
         )
-        remaining_keys = Cache.load_keys()
+        remaining_keys = BuildCache.load_state()[0]
         self.assertIn("ttf:Regular", remaining_keys)
         self.assertIn("ttf:Italic", remaining_keys)
         self.assertIn("variable", remaining_keys)
         self.assertIn("otf", remaining_keys)
-        self.assertEqual(Outputs(normal_cfg, Cache(normal_cfg)).stale(), [])
+        self.assertEqual(OutputPlanner(normal_cfg, BuildCache(normal_cfg)).stale(), [])
 
     def test_googlefonts_does_not_prune_other_family_fonts(self) -> None:
         other_font = touch(
@@ -397,7 +409,7 @@ class CacheTest(unittest.TestCase):
                     touch(path, self.future + 10**9, b"googlefonts-official")
 
         with patch.object(
-            build_pipeline, "build_outputs", side_effect=fake_googlefonts
+            build_pipeline, "compile_and_postprocess", side_effect=fake_googlefonts
         ):
             build_pipeline.run_build(resolve("--googlefonts"))
 
@@ -409,7 +421,7 @@ class CacheTest(unittest.TestCase):
     ) -> None:
         normal_cfg = resolve("--format", "variable,ttf,otf")
         self._seed_normal_build()
-        self.assertEqual(Outputs(normal_cfg, Cache(normal_cfg)).stale(), [])
+        self.assertEqual(OutputPlanner(normal_cfg, BuildCache(normal_cfg)).stale(), [])
 
         def fake_googlefonts(_cfg, stale, layout) -> None:
             for output in stale:
@@ -426,7 +438,9 @@ class CacheTest(unittest.TestCase):
         if pid == 0:
             with (
                 patch.object(
-                    build_pipeline, "build_outputs", side_effect=fake_googlefonts
+                    build_pipeline,
+                    "compile_and_postprocess",
+                    side_effect=fake_googlefonts,
                 ),
                 patch.object(
                     build_pipeline.shutil,
@@ -440,7 +454,10 @@ class CacheTest(unittest.TestCase):
         _, status = os.waitpid(pid, 0)
         self.assertEqual(os.waitstatus_to_exitcode(status), 137)
         self.assertEqual(
-            [output.name for output in Outputs(normal_cfg, Cache(normal_cfg)).stale()],
+            [
+                output.name
+                for output in OutputPlanner(normal_cfg, BuildCache(normal_cfg)).stale()
+            ],
             ["variable", "ttf", "otf"],
         )
 
@@ -449,14 +466,14 @@ class CacheTest(unittest.TestCase):
             json.dumps({"family_name": "Other Mono"}), encoding="utf-8"
         )
         other_cfg = resolve("--format", "ttf", "--debug")
-        other_cache = Cache(other_cfg)
-        other_outputs = Outputs(other_cfg, other_cache)
+        other_cache = BuildCache(other_cfg)
+        other_outputs = OutputPlanner(other_cfg, other_cache)
         other_ttf = cast("Ttf", other_outputs.get("ttf"))
         for path in other_outputs.public_files(other_ttf):
             touch(path, self.future, b"other-mono")
         self._record_ttf(other_cache, other_ttf)
         other_cache.save()
-        self.assertEqual(Outputs(other_cfg, Cache(other_cfg)).stale(), [])
+        self.assertEqual(OutputPlanner(other_cfg, BuildCache(other_cfg)).stale(), [])
 
         def fake_googlefonts(_cfg, stale, layout) -> None:
             for output in stale:
@@ -464,13 +481,13 @@ class CacheTest(unittest.TestCase):
                     touch(path, self.future + 10**9, b"googlefonts-official")
 
         with patch.object(
-            build_pipeline, "build_outputs", side_effect=fake_googlefonts
+            build_pipeline, "compile_and_postprocess", side_effect=fake_googlefonts
         ):
             build_pipeline.run_build(resolve("--googlefonts"))
 
-        self.assertEqual(Outputs(other_cfg, Cache(other_cfg)).stale(), [])
-        self.assertIn("ttf:Regular", Cache.load_keys())
-        self.assertIn("ttf:Italic", Cache.load_keys())
+        self.assertEqual(OutputPlanner(other_cfg, BuildCache(other_cfg)).stale(), [])
+        self.assertIn("ttf:Regular", BuildCache.load_state()[0])
+        self.assertIn("ttf:Italic", BuildCache.load_state()[0])
 
     def test_googlefonts_refilling_missing_normal_file_invalidates_cache_record(
         self,
@@ -484,11 +501,11 @@ class CacheTest(unittest.TestCase):
                     touch(path, self.future + 10**9, b"googlefonts-official")
 
         with patch.object(
-            build_pipeline, "build_outputs", side_effect=fake_googlefonts
+            build_pipeline, "compile_and_postprocess", side_effect=fake_googlefonts
         ):
             build_pipeline.run_build(resolve("--googlefonts"))
 
-        self.assertNotIn("ttf:Regular", Cache.load_keys())
+        self.assertNotIn("ttf:Regular", BuildCache.load_state()[0])
         self.assertTrue(regular.is_file())
         self.assertEqual(regular.read_bytes(), b"googlefonts-official")
 
@@ -498,15 +515,15 @@ class CacheTest(unittest.TestCase):
         cache_file.parent.mkdir(parents=True, exist_ok=True)
         cache_file.write_text(json.dumps({"keys": {"ttf": "k1"}}), encoding="utf-8")
 
-        reloaded = Cache(self.cfg)
-        self.assertFalse(reloaded.valid("ttf", "k1", [font], []))
+        reloaded = BuildCache(self.cfg)
+        self.assertFalse(reloaded.is_valid("ttf", "k1", [font], []))
         self.assertEqual(font.read_bytes(), b"legacy-font")
         self.assertTrue(cache_file.is_file())
 
     def test_warm_ttf_planning_scans_each_source_input_once(self) -> None:
         full_cfg = resolve("--format", "ttf")
-        cache = Cache(full_cfg)
-        outputs = Outputs(full_cfg, cache)
+        cache = BuildCache(full_cfg)
+        outputs = OutputPlanner(full_cfg, cache)
         ttf = cast("Ttf", outputs.get("ttf"))
         self.assertEqual(len(ttf.configured_styles()), 16)
         for path in outputs.public_files(ttf):
@@ -527,7 +544,7 @@ class CacheTest(unittest.TestCase):
         with patch.object(
             selection_module, "newest_mtime", side_effect=counting_newest_mtime
         ):
-            warm = Outputs(full_cfg, Cache(full_cfg))
+            warm = OutputPlanner(full_cfg, BuildCache(full_cfg))
             self.assertEqual(warm.stale(), [])
 
         self.assertEqual(len(seen_paths), len(set(seen_paths)))
@@ -536,14 +553,14 @@ class CacheTest(unittest.TestCase):
         # Deleting one font invalidates only that style.
         missing = Path("fonts/TTF/MapleMono-Bold.ttf")
         missing.unlink()
-        partial = Outputs(full_cfg, Cache(full_cfg))
+        partial = OutputPlanner(full_cfg, BuildCache(full_cfg))
         self.assertEqual([out.name for out in partial.stale()], ["ttf"])
         self.assertEqual(cast("Ttf", partial.get("ttf")).styles_to_build, ["Bold"])
 
         # Modifying one source file invalidates all remaining warm styles.
         touch(missing, self.future, b"normal-font")
         touch(Path("sources/MapleMono.designspace"), self.future + 10**9)
-        modified = Outputs(full_cfg, Cache(full_cfg))
+        modified = OutputPlanner(full_cfg, BuildCache(full_cfg))
         self.assertEqual([out.name for out in modified.stale()], ["ttf"])
         self.assertEqual(len(cast("Ttf", modified.get("ttf")).styles_to_build), 16)
 

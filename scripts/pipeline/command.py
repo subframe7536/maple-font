@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from scripts.config.cli.args import parse_args
 from scripts.config.resolver import BuildConfigResolver
-from scripts.pipeline.outputs import OUT, target_styles
+from scripts.pipeline.paths import OUT, target_styles
 from scripts.utils.errors import BuildDependencyError
 from scripts.utils.logging import (
     ENVIRONMENT_VARIABLE,

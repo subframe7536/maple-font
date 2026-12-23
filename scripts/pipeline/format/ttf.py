@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING, Any
 
 from scripts.font_ops.names import parse_style_name, update_font_names
 from scripts.pipeline.format.compiled_base import Compiled
-from scripts.pipeline.outputs import OUT, base_key, styles, target_styles
+from scripts.pipeline.output import base_key
+from scripts.pipeline.paths import OUT, styles, target_styles
 from scripts.utils.hashing import hash_json
 
 if TYPE_CHECKING:
@@ -16,8 +17,8 @@ if TYPE_CHECKING:
 
     from scripts.config.base import ResolvedConfig
     from scripts.font_ops.fonttools import TTFont
-    from scripts.pipeline.cache import Cache
-    from scripts.pipeline.outputs import Layout
+    from scripts.pipeline.cache import BuildCache
+    from scripts.pipeline.output import Layout
 
 
 class Ttf(Compiled):
@@ -31,7 +32,7 @@ class Ttf(Compiled):
         return self.name.upper()
 
     def files(self, directory: Path) -> list[Path]:
-        return self.static_files(
+        return self.static_paths(
             directory, self.cfg.family_name_compact, f".{self.name}"
         )
 
@@ -58,12 +59,12 @@ class Ttf(Compiled):
 
     def public_style_is_fresh(
         self,
-        cache: Cache,
+        cache: BuildCache,
         style: str,
         inputs: list[Path],
         inputs_mtime: int | None = None,
     ) -> bool:
-        return cache.valid(
+        return cache.is_valid(
             self.style_cache_name(style),
             self.style_cache_key(style),
             [self.style_file(OUT / self.dirname(), style)],
@@ -71,7 +72,7 @@ class Ttf(Compiled):
             inputs_mtime=inputs_mtime,
         )
 
-    def build(self, layout: Layout, executor: Executor) -> None:
+    def postprocess(self, layout: Layout, executor: Executor) -> None:
         directory = layout[self.name]
         public_directory = OUT / self.dirname()
         if directory != public_directory:
@@ -82,7 +83,7 @@ class Ttf(Compiled):
                         self.style_file(public_directory, style),
                         self.style_file(directory, style),
                     )
-        super().build(layout, executor)
+        super().postprocess(layout, executor)
 
     def output_name(self, raw: Path) -> str:
         if self.cfg.googlefonts:
