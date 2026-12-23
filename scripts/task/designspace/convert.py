@@ -22,6 +22,7 @@ from scripts.task.designspace.stabilize import (
     _backfill_missing_glyphs_from_default,
     _canonicalize_platform_sensitive_glyphs,
     _collect_master_compatibility_errors,
+    _strip_ligature_unicodes,
 )
 from scripts.utils.logging import logger
 
@@ -307,6 +308,7 @@ def prepare_static_source(converted: ConvertedGlyphsSource) -> PreparedGlyphsSou
     sources = list(designspace.sources)
 
     _canonicalize_platform_sensitive_glyphs(sources, default_source, axis_name)
+    _strip_ligature_unicodes(sources)
     _normalize_source_master_infos(sources, default_source, path)
     _set_instance_style_maps(designspace)
 

@@ -188,6 +188,16 @@ def _canonicalize_platform_sensitive_glyphs(
                 _quantize_stabilized_glyph(font[glyph_name])
 
 
+def _strip_ligature_unicodes(sources: list[SourceDescriptor]) -> None:
+    """Keep .liga glyphs out of cmap even if Glyphs auto-assigns unicodes."""
+    for source in sources:
+        if source.font is None:
+            continue
+        for glyph in source.font:
+            if (glyph.name or "").endswith(".liga") and glyph.unicodes:
+                glyph.unicodes = []
+
+
 def _backfill_missing_glyphs_from_default(
     sources: list[SourceDescriptor],
     default_source: SourceDescriptor,

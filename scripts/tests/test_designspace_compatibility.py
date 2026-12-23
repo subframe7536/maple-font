@@ -3,7 +3,10 @@ import unittest
 from fontTools.designspaceLib import SourceDescriptor
 from ufoLib2 import Font
 
-from scripts.task.designspace.stabilize import _collect_master_compatibility_errors
+from scripts.task.designspace.stabilize import (
+    _collect_master_compatibility_errors,
+    _strip_ligature_unicodes,
+)
 
 
 def master(name: str) -> SourceDescriptor:
@@ -53,3 +56,19 @@ class DesignspaceCompatibilityTests(unittest.TestCase):
                 "contour": ["contour 0 number of points"],
             },
         )
+
+    def test_strips_unicodes_from_liga_suffix_glyphs(self) -> None:
+        italic = master("Italic")
+        assert italic.font is not None
+        lig = italic.font.newGlyph("f_f.liga")
+        lig.unicodes = [0xFB00]
+        alt = italic.font.newGlyph("f_f.liga.ss06")
+        alt.unicodes = [0xE000]
+        regular = italic.font.newGlyph("f")
+        regular.unicodes = [0x0066]
+
+        _strip_ligature_unicodes([italic])
+
+        self.assertEqual(lig.unicodes, [])
+        self.assertEqual(alt.unicodes, [0xE000])
+        self.assertEqual(regular.unicodes, [0x0066])
