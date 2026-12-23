@@ -147,7 +147,7 @@ class Outputs:
                 elif dep.name in self._wanted_names:
                     self._up_to_date[output.name] = False
                     return False
-            if isinstance(output, Ttf):
+            if isinstance(output, Ttf) and output.name == "ttf":
                 output.styles_to_build = [
                     style
                     for style in output.configured_styles()

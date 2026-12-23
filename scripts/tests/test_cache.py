@@ -293,7 +293,7 @@ class CacheTest(unittest.TestCase):
         for output in outputs.wanted():
             for path in outputs.public_files(output):
                 touch(path, self.future, b"normal-font")
-            if isinstance(output, Ttf):
+            if isinstance(output, Ttf) and output.name == "ttf":
                 cache.replace_group(output.name, output.cache_records())
             else:
                 cache.record(output.name, outputs.key(output))
@@ -369,8 +369,7 @@ class CacheTest(unittest.TestCase):
         self.assertNotIn("ttf:Regular", remaining_keys)
         self.assertIn("ttf:Italic", remaining_keys)
         self.assertIn("variable", remaining_keys)
-        self.assertIn("otf:Regular", remaining_keys)
-        self.assertIn("otf:Italic", remaining_keys)
+        self.assertIn("otf", remaining_keys)
 
     def test_googlefonts_does_not_prune_other_family_fonts(self) -> None:
         other_font = touch(
