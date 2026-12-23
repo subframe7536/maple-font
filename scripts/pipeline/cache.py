@@ -122,6 +122,14 @@ class Cache:
         """True when ``name`` was built with ``key`` and its files are newer than the inputs and the code."""
         if not self.enabled or self.keys.get(name) != key:
             return False
+        recorded = self.files.get(name)
+        if not recorded:
+            return False
+        expected = {
+            normalize_cache_path(relative_output_path(path)) for path in files
+        }
+        if expected != {normalize_cache_path(path) for path in recorded}:
+            return False
         return is_fresh(files, inputs, self._code_mtime)
 
     def record(self, name: str, key: str) -> None:
