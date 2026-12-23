@@ -93,29 +93,62 @@ def collect_release_task_archives(
         shutil.copy2(archive_dir / archive_name, output_dir / archive_name)
 
 
-def archive_release_step(task: ReleaseTask, step: ReleaseBuildStep) -> None:
-    BUILD_ARCHIVE_DIR.mkdir(parents=True, exist_ok=True)
+def archive_release_step(
+    task: ReleaseTask,
+    step: ReleaseBuildStep,
+    target_dir: Path = BUILD_ARCHIVE_DIR,
+) -> list[str]:
+    target_dir.mkdir(parents=True, exist_ok=True)
+    produced: list[str] = []
     for archive in step.archives:
         source_dir = BUILD_ARCHIVE_DIR.parent / archive.directory
         if not source_dir.is_dir():
             raise FileNotFoundError(
                 f"Release task {task.id} output directory is missing: {source_dir}"
             )
-        archive_fonts(
+        _, zip_name = archive_fonts(
             source_dir,
-            str(BUILD_ARCHIVE_DIR),
+            str(target_dir),
             task.family_name,
             archive.suffix,
             str(BUILD_ARCHIVE_DIR.parent / "build-config.json"),
+            compute_hash=False,
         )
+        produced.append(f"{zip_name}.zip")
+    return produced
 
 
-def build_release_task(task_id: str, build_args: str = "") -> None:
+def build_release_task(
+    task_id: str,
+    build_args: str = "",
+    output_dir: Path = RELEASE_TASK_DIR,
+) -> None:
     task = resolve_release_task(task_id)
-    for build_step in release_build_steps(task, tuple(shlex.split(build_args))):
-        build_main(list(build_step.args))
-        archive_release_step(task, build_step)
-    collect_release_task_archives(task)
+    shutil.rmtree(output_dir, ignore_errors=True)
+    output_dir.mkdir(parents=True)
+    produced: list[str] = []
+    try:
+        for build_step in release_build_steps(task, tuple(shlex.split(build_args))):
+            build_main(list(build_step.args))
+            produced.extend(
+                archive_release_step(task, build_step, target_dir=output_dir)
+            )
+        expected = set(task.archive_names())
+        actual_files = {path.name for path in output_dir.glob("*.zip")}
+        if (
+            len(produced) != len(set(produced))
+            or set(produced) != expected
+            or actual_files != expected
+        ):
+            missing = ", ".join(sorted(expected - actual_files)) or "none"
+            unexpected = ", ".join(sorted(actual_files - expected)) or "none"
+            raise ValueError(
+                f"Release task {task.id} archive mismatch; "
+                f"missing: {missing}; unexpected: {unexpected}"
+            )
+    except BaseException:
+        shutil.rmtree(output_dir, ignore_errors=True)
+        raise
 
 
 def prepare_release_assets(release_dir: Path = RELEASE_ASSET_DIR) -> None:
