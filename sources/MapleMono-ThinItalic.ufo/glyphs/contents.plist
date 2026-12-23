@@ -2862,8 +2862,6 @@
     <string>lacute.cv46.glif</string>
     <key>lambda</key>
     <string>lambda.glif</string>
-    <key>lambdastroke</key>
-    <string>lambdastroke.glif</string>
     <key>lambdastroke.decorator</key>
     <string>lambdastroke.decorator.glif</string>
     <key>largeCircle</key>

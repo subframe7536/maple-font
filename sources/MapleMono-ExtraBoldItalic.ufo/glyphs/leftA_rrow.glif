@@ -2,6 +2,7 @@
 <glyph name="leftArrow" format="2">
   <advance width="600"/>
   <unicode hex="2190"/>
+  <unicode hex="1F850"/>
   <outline>
     <contour>
       <point x="-5" y="371" type="line"/>

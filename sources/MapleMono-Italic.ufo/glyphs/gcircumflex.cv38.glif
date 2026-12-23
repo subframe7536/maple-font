@@ -2,10 +2,10 @@
 <glyph name="gcircumflex.cv38" format="2">
   <advance width="600"/>
   <anchor x="172" y="-270" name="bottom"/>
-  <anchor x="275" y="785" name="top"/>
+  <anchor x="414.872204" y="785.0" name="top"/>
   <outline>
     <component base="g.cv38"/>
-    <component base="circumflexcomb" xOffset="517"/>
+    <component base="circumflexcomb" yxScale="0.17818115189228256" xOffset="517.0"/>
   </outline>
   <lib>
     <dict>

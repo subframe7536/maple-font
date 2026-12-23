@@ -2,7 +2,7 @@
 <glyph name="questiondown.cv62" format="2">
   <advance width="600"/>
   <outline>
-    <component base="question.cv62" xScale="-1.0" yScale="-1.0" xOffset="542" yOffset="550"/>
+    <component base="question.cv62" xScale="-1.0" yScale="-1.0" xOffset="542.0" yOffset="550.0"/>
   </outline>
   <lib>
     <dict>

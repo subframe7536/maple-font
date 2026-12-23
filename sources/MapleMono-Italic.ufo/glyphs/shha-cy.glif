@@ -5,7 +5,7 @@
   <anchor x="37.0" y="550.0" name="topleft"/>
   <anchor x="220.0" y="0.0" name="bottom"/>
   <outline>
-    <component base="che-cy" xScale="-1.0" yScale="-1.0" xOffset="537" yOffset="550"/>
+    <component base="che-cy" xScale="-1.0" yScale="-1.0" xOffset="537.0" yOffset="550.0"/>
   </outline>
   <lib>
     <dict>

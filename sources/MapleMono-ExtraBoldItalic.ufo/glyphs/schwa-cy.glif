@@ -6,7 +6,7 @@
   <anchor x="317.0" y="550.0" name="top"/>
   <anchor x="262.0" y="550.0" name="ogonek"/>
   <outline>
-    <component base="e" xScale="-1.0" yScale="-1.0" xOffset="537" yOffset="550"/>
+    <component base="e" xScale="-1.0" yScale="-1.0" xOffset="537.0" yOffset="550.0"/>
   </outline>
   <lib>
     <dict>

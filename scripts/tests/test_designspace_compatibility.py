@@ -1,8 +1,10 @@
 import unittest
+from pathlib import Path
 
 from fontTools.designspaceLib import SourceDescriptor
 from ufoLib2 import Font
 
+from scripts.task.designspace.convert import _normalize_source_master_infos
 from scripts.task.designspace.stabilize import (
     _collect_master_compatibility_errors,
     _strip_ligature_unicodes,
@@ -72,3 +74,26 @@ class DesignspaceCompatibilityTests(unittest.TestCase):
         self.assertEqual(lig.unicodes, [])
         self.assertEqual(alt.unicodes, [0xE000])
         self.assertEqual(regular.unicodes, [0x0066])
+
+    def test_backfills_vendor_id_when_missing_or_blank(self) -> None:
+        missing = master("Regular")
+        blank = master("Bold")
+        preset = master("Thin")
+        for source in (missing, blank, preset):
+            assert source.font is not None
+            source.font.info.unitsPerEm = 1000
+            outline(source.font, "H", 4)
+        assert missing.font is not None
+        assert blank.font is not None
+        assert preset.font is not None
+        missing.font.info.openTypeOS2VendorID = None
+        blank.font.info.openTypeOS2VendorID = "    "
+        preset.font.info.openTypeOS2VendorID = "TEST"
+
+        _normalize_source_master_infos(
+            [missing, blank, preset], missing, Path("MapleMono[wght].glyphs")
+        )
+
+        self.assertEqual(missing.font.info.openTypeOS2VendorID, "SUBF")
+        self.assertEqual(blank.font.info.openTypeOS2VendorID, "SUBF")
+        self.assertEqual(preset.font.info.openTypeOS2VendorID, "TEST")
