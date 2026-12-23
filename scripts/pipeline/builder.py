@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import re
 import shutil
@@ -127,6 +128,17 @@ def _stage_designspace(
     return outputs
 
 
+def _move_file(source: Path, target: Path) -> None:
+    """Move a temp output into place without copying on the same filesystem."""
+    try:
+        os.replace(source, target)
+    except OSError as error:
+        if error.errno != errno.EXDEV:
+            raise
+        shutil.copyfile(source, target)
+        source.unlink()
+
+
 def _collect_variable(source: Path, output: Path, weights: dict[str, float]) -> None:
     # gftools 0.9.97 supplies all eight names and PostScript IDs, even with
     # --least-styles. Rebuilding fvar with gen_fvar_instances discards those IDs.
@@ -144,7 +156,7 @@ def _collect_variable(source: Path, output: Path, weights: dict[str, float]) -> 
         if changed:
             font.save(output)
             return
-    shutil.copyfile(source, output)
+    _move_file(source, output)
 
 
 def _run_builder(root: Path, config_path: Path) -> None:
@@ -176,10 +188,20 @@ def compile_googlefonts(
         root = Path(tmp)
         source = root / "sources"
         source.mkdir()
-        for path in [source_dir / "config.yaml", *source_dir.glob("*.designspace")]:
-            shutil.copyfile(path, source / path.name)
-        for path in [*source_dir.glob("*.ufo"), source_dir / "features"]:
-            shutil.copytree(path, source / path.name)
+        shutil.copyfile(source_dir / "config.yaml", source / "config.yaml")
+        for path in source_dir.glob("*.designspace"):
+            document = DesignSpaceDocument.fromfile(path.resolve())
+            for src in document.sources:
+                if src.path is None:
+                    raise ValueError(
+                        f"Designspace source is missing its UFO path: {path}"
+                    )
+                src.filename = Path(src.path).resolve().as_posix()
+                src.path = None
+            for inst in document.instances:
+                if inst.filename is not None:
+                    inst.path = None
+            document.write(source / path.name)
         _run_builder(root, source / "config.yaml")
         for fmt, paths in products.items():
             for target in paths:
@@ -189,7 +211,7 @@ def compile_googlefonts(
                         "MapleMono-Italic" if target.stem == "italic" else "MapleMono"
                     ) + "[wght].ttf"
                 target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(root / "fonts" / fmt / name, target)
+                _move_file(root / "fonts" / fmt / name, target)
 
 
 def compile_fontmake_formats(
@@ -273,6 +295,6 @@ def compile_fontmake_formats(
                 directory = output_dir / fmt
                 directory.mkdir(parents=True, exist_ok=True)
                 for key, name in static_names.items():
-                    shutil.copyfile(
+                    _move_file(
                         root / "out" / fmt / f"{key}.{fmt}", directory / f"{name}.{fmt}"
                     )

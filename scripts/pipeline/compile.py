@@ -33,6 +33,7 @@ from scripts.pipeline.outputs import (
     styles,
     target_styles,
 )
+from scripts.utils.files import newest_mtime
 from scripts.utils.hashing import hash_json
 from scripts.utils.logging import (
     TaskName,
@@ -163,7 +164,9 @@ def _compile_key(
 
 
 def compile_fonts(
-    cfg: ResolvedConfig, stale: Sequence[Output], executor: Executor
+    cfg: ResolvedConfig,
+    stale: Sequence[Output],
+    executor: Executor,
 ) -> None:
     """Compile every stale variable, TTF and OTF output with one gftools run.
 
@@ -175,16 +178,25 @@ def compile_fonts(
     if cfg.googlefonts:
         _compile_googlefonts_formats(cfg, fonts)
         return
+    cache = CompileCache(cfg)
+    inputs = base_inputs()
+    inputs_mtime = newest_mtime(inputs) if cache.enabled else None
     ttf = next((font for font in fonts if font.name == "ttf"), None)
     other_fonts = [font for font in fonts if font.name != "ttf"]
     ttf_styles = list(getattr(ttf, "styles_to_build", [])) if ttf is not None else []
     all_ttf_styles = list(styles(cfg)) if ttf is not None else []
-    missing_ttf_styles = _restore_ttf_styles(cfg, ttf_styles) if ttf_styles else []
+    missing_ttf_styles = (
+        _restore_ttf_styles(
+            cfg, ttf_styles, cache=cache, inputs=inputs, inputs_mtime=inputs_mtime
+        )
+        if ttf_styles
+        else []
+    )
     batch_ttf = bool(
         missing_ttf_styles and missing_ttf_styles == all_ttf_styles and other_fonts
     )
     if missing_ttf_styles and not batch_ttf:
-        _compile_ttf_styles(cfg, missing_ttf_styles, executor)
+        _compile_ttf_styles(cfg, missing_ttf_styles, executor, cache=cache)
     if not other_fonts and not batch_ttf:
         return
     names = (["ttf"] if batch_ttf else []) + [font.name for font in other_fonts]
@@ -197,16 +209,16 @@ def compile_fonts(
         ", ".join(font.dirname() for font in compile_fonts_for_log),
     )
     products = raw_products(cfg, names)
-    cache = CompileCache(cfg)
     keys = {name: _compile_key(cfg, name) for name in names}
     reused: list[str] = []
     missing_formats: list[str] = []
-    inputs = base_inputs()
     for name in names:
         if name == "ttf":
             # TTF raw products are keyed and restored per style below.
             missing_formats.append(name)
-        elif cache.restore(keys[name], {name: products[name]}, inputs):
+        elif cache.restore(
+            keys[name], {name: products[name]}, inputs, inputs_mtime=inputs_mtime
+        ):
             reused.append(name)
         else:
             missing_formats.append(name)
@@ -262,14 +274,19 @@ def _compile_googlefonts_formats(cfg: ResolvedConfig, fonts: Sequence[Output]) -
     )
 
 
-def _restore_ttf_styles(cfg: ResolvedConfig, styles: Sequence[str]) -> list[str]:
+def _restore_ttf_styles(
+    cfg: ResolvedConfig,
+    styles: Sequence[str],
+    *,
+    cache: CompileCache,
+    inputs: list[Path],
+    inputs_mtime: int | None,
+) -> list[str]:
     products = raw_products(cfg, ["ttf"], styles_by_format={"ttf": styles})["ttf"]
-    cache = CompileCache(cfg)
-    inputs = base_inputs()
     missing_styles: list[str] = []
     for style, product in zip(styles, products, strict=True):
         key = _compile_key(cfg, "ttf", [style])
-        if cache.restore(key, {"ttf": [product]}, inputs):
+        if cache.restore(key, {"ttf": [product]}, inputs, inputs_mtime=inputs_mtime):
             logger.info("Reuse compiled gftools TTF style: %s", style)
         else:
             product.unlink(missing_ok=True)
@@ -278,11 +295,14 @@ def _restore_ttf_styles(cfg: ResolvedConfig, styles: Sequence[str]) -> list[str]
 
 
 def _compile_ttf_styles(
-    cfg: ResolvedConfig, styles: Sequence[str], executor: Executor
+    cfg: ResolvedConfig,
+    styles: Sequence[str],
+    executor: Executor,
+    *,
+    cache: CompileCache,
 ) -> None:
     started_at = log_task(TaskName.GFTOOLS, "Build TTF styles: %s", ", ".join(styles))
     products = raw_products(cfg, ["ttf"], styles_by_format={"ttf": styles})["ttf"]
-    cache = CompileCache(cfg)
     product_by_style = dict(zip(styles, products, strict=True))
     prepared = prepare_fontmake_sources(cfg, executor)
     compile_fontmake_formats(

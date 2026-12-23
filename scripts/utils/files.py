@@ -6,6 +6,7 @@ import stat
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from os import environ, getpid, scandir
+from os import stat as os_stat
 from pathlib import Path
 from threading import get_ident
 from typing import TYPE_CHECKING, Any
@@ -39,19 +40,29 @@ _SKIP_DIRS = frozenset({"__pycache__", "tests"})
 def newest_mtime(paths: Iterable[Path]) -> int:
     """Latest modification time (ns) under the given files and directories."""
     latest = 0
-    pending = [str(path) for path in paths]
-    while pending:
-        current = pending.pop()
+    pending_dirs: list[str] = []
+    for path in paths:
         try:
-            info = Path(current).stat()
+            info = os_stat(path)
         except FileNotFoundError:
             continue
-        latest = max(latest, info.st_mtime_ns)
+        if info.st_mtime_ns > latest:
+            latest = info.st_mtime_ns
         if stat.S_ISDIR(info.st_mode):
-            with scandir(current) as entries:
-                pending.extend(
-                    entry.path for entry in entries if entry.name not in _SKIP_DIRS
-                )
+            pending_dirs.append(str(path))
+    while pending_dirs:
+        with scandir(pending_dirs.pop()) as entries:
+            for entry in entries:
+                if entry.name in _SKIP_DIRS:
+                    continue
+                try:
+                    info = entry.stat()
+                except FileNotFoundError:
+                    continue
+                if info.st_mtime_ns > latest:
+                    latest = info.st_mtime_ns
+                if stat.S_ISDIR(info.st_mode):
+                    pending_dirs.append(entry.path)
     return latest
 
 

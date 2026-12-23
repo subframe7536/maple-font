@@ -132,9 +132,12 @@ class CompileMetadataTest(unittest.TestCase):
                 ],
             )
             builder.save(source)
+            expected = source.read_bytes()
             _collect_variable(source, output, {"Regular": 400})
-            self.assertEqual(output.read_bytes(), source.read_bytes())
+            self.assertEqual(output.read_bytes(), expected)
+            self.assertFalse(source.exists())
 
+            source.write_bytes(expected)
             _collect_variable(source, output, {"Regular": 350})
             with load_font(output) as font:
                 instance = font["fvar"].instances[0]

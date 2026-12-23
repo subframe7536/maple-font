@@ -58,7 +58,7 @@ class Cache:
     def __init__(self, cfg: ResolvedConfig) -> None:
         self.enabled = cfg.cache
         self.keys, self.files = self.load_state() if self.enabled else ({}, {})
-        self._code_mtime = newest_mtime([_SCRIPTS])
+        self._code_mtime = newest_mtime([_SCRIPTS]) if self.enabled else 0
 
     @staticmethod
     def load_keys() -> dict[str, str]:
@@ -189,10 +189,19 @@ class CompileCache:
 
     def __init__(self, cfg: ResolvedConfig) -> None:
         self.enabled = cfg.cache
-        self._code_mtime = newest_mtime(_SCRIPTS / name for name in _COMPILE_CODE)
+        self._code_mtime = (
+            newest_mtime(_SCRIPTS / name for name in _COMPILE_CODE)
+            if self.enabled
+            else 0
+        )
 
     def restore(
-        self, key: str, products: Mapping[str, list[Path]], inputs: list[Path]
+        self,
+        key: str,
+        products: Mapping[str, list[Path]],
+        inputs: list[Path],
+        *,
+        inputs_mtime: int | None = None,
     ) -> bool:
         """Copy the cached products back when they are newer than the inputs."""
         if not self.enabled:
@@ -202,7 +211,12 @@ class CompileCache:
             for fmt, paths in products.items()
             for path in paths
         ]
-        if not is_fresh([cached for cached, _ in pairs], inputs, self._code_mtime):
+        if not is_fresh(
+            [cached for cached, _ in pairs],
+            inputs,
+            self._code_mtime,
+            inputs_mtime=inputs_mtime,
+        ):
             return False
         for cached, target in pairs:
             target.parent.mkdir(parents=True, exist_ok=True)
