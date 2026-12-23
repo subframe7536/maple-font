@@ -99,9 +99,12 @@ def _output_cache_targets(
     output: Output, layout: Layout
 ) -> list[tuple[str, list[Path]]]:
     directory = layout[output.name]
-    if isinstance(output, Ttf) and output.name == "ttf":
+    if isinstance(output, Ttf):
         return [
-            (output.style_cache_name(style), [output.style_file(directory, style)])
+            (
+                output.style_cache_name(style),
+                [directory / f"{output.cfg.family_name_compact}-{style}.{output.name}"],
+            )
             for style in output.styles_to_build
         ]
     return [(output.name, output.files(directory))]
