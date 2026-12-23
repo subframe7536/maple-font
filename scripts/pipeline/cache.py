@@ -57,7 +57,7 @@ class Cache:
 
     def __init__(self, cfg: ResolvedConfig) -> None:
         self.enabled = cfg.cache
-        self.keys: dict[str, str] = self.load_keys() if self.enabled else {}
+        self.keys, self.files = self.load_state() if self.enabled else ({}, {})
         self._code_mtime = newest_mtime([_SCRIPTS])
 
     @staticmethod
