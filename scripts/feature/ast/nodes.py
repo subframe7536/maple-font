@@ -1,6 +1,5 @@
 import re
 from collections.abc import Sequence
-from typing import TypeAlias
 
 from scripts.feature.ast.glyphs import cls
 
@@ -62,7 +61,7 @@ class Lookup:
         return arr
 
 
-FeatureContent: TypeAlias = Clazz | Lookup | Line | Sequence["FeatureContent"] | None
+type FeatureContent = Clazz | Lookup | Line | Sequence[FeatureContent] | None
 
 
 class Feature:

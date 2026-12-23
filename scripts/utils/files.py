@@ -4,7 +4,7 @@ import json
 import shutil
 import stat
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from os import environ, getpid, scandir
 from pathlib import Path
 from threading import get_ident
@@ -125,7 +125,7 @@ def _archive_timestamp() -> tuple[int, int, int, int, int, int]:
         if epoch < 0:
             raise ValueError(f"{SOURCE_DATE_EPOCH} must not be negative")
         epoch = min(max(epoch, ZIP_MIN_EPOCH), ZIP_MAX_EPOCH)
-    value = datetime.fromtimestamp(epoch, timezone.utc)
+    value = datetime.fromtimestamp(epoch, UTC)
     return (value.year, value.month, value.day, value.hour, value.minute, value.second)
 
 

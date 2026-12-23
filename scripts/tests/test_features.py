@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from scripts.feature import regular
+from scripts.feature.ast.nodes import Line
 from scripts.feature.calt import get_calt
 from scripts.feature.compiler import generate_fea_string
 
@@ -15,7 +16,7 @@ class FeatureSourcesTest(unittest.TestCase):
         calt = get_calt(regular.cls_var, regular.cls_hex_letter, enabled=False)
         self.assertFalse(calt.has_lookup)
         self.assertEqual(
-            [line.text for line in calt.content],
+            [item.text if isinstance(item, Line) else item for item in calt.content],
             ["# Placeholder", "sub EMquad by space;"],
         )
 

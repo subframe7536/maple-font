@@ -133,7 +133,7 @@ Run the smallest checks that cover the change, and run the full baseline before 
 uv run build.py --dry
 uv run ruff format --check .
 uv run ruff check .
-uv run pyrefly check --min-severity warn
+uv run ty check
 uv run python -m unittest discover -s scripts/tests
 ```
 

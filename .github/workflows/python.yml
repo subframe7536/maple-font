@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.12"]
+        python-version: ["3.13"]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -47,7 +47,7 @@ jobs:
       - name: Lint
         run: uv run ruff check .
       - name: Type check
-        run: uv run pyrefly check --min-severity warn
+        run: uv run ty check
       - name: Run unit tests
         run: uv run python -m unittest discover -s scripts/tests
       - name: Validate CI dry-run JSON
@@ -69,7 +69,7 @@ jobs:
           path: maple font
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
-          python-version: "3.12"
+          python-version: "3.13"
       - run: uv sync --locked --no-dev
       - name: Build all three formats with custom source settings
         run: |

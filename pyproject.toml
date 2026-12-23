@@ -3,27 +3,23 @@ name = "maple-font"
 version = "8.0b4"
 description = "Add your description here"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = "==3.13.*"
 dependencies = [
     "fonttools[woff]~=4.63",
     "gftools==0.9.97",
-    "glyphsLib>=6.13",
     "py7zr~=1.1",
-    "skia-pathops>=0.9",
-    "ttfautohint-py>=0.6",
 ]
 
 [dependency-groups]
 dev = [
     "fontbakery[googlefonts]==1.1.0",
-    "pyrefly~=1.1",
     "questionary~=2.1",
     "ruff~=0.15",
-    "types-pyyaml>=6.0.12.20261220",
+    "ty>=1.5.0",
 ]
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py313"
 extend-exclude = ["FontPatcher"]
 
 [tool.ruff.lint]
@@ -72,7 +68,9 @@ fixable = ["ALL"]
 "scripts/feature/cv/cv99.py" = ["RUF001"]
 "scripts/feature/ss/ss13.py" = ["RUF001"]
 
-[tool.pyrefly]
-project-includes = ["scripts/**/*.py", "build.py", "task.py"]
-project-excludes = ["FontPatcher/**"]
-python-version = "3.10"
+[tool.ty.src]
+include = ["scripts/**/*.py", "build.py", "task.py"]
+exclude = ["FontPatcher/**"]
+
+[tool.ty.environment]
+python-version = "3.13"

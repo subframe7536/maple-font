@@ -20,7 +20,7 @@ jobs:
         with:
           enable-cache: true
           prune-cache: false
-          python-version: "3.12"
+          python-version: "3.13"
       - run: uv sync --locked --no-dev
       - id: matrix
         name: Generate release task matrix
@@ -41,7 +41,7 @@ jobs:
         with:
           enable-cache: true
           prune-cache: false
-          python-version: "3.12"
+          python-version: "3.13"
       - run: uv sync --locked --no-dev
       - name: Build release task
         run: uv run task.py publish build "${{ matrix.task }}"
@@ -66,7 +66,7 @@ jobs:
         with:
           enable-cache: true
           prune-cache: false
-          python-version: "3.12"
+          python-version: "3.13"
       - run: uv sync --locked --no-dev
       - uses: actions/download-artifact@v4
         with:

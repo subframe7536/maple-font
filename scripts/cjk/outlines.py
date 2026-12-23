@@ -4,7 +4,7 @@ import os
 import threading
 from array import array
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, TypeVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
 
 from fontTools.pens.cu2quPen import Cu2QuMultiPen
 from fontTools.pens.recordingPen import RecordingPen
@@ -25,7 +25,6 @@ if TYPE_CHECKING:
     from fontTools.ttLib.tables.DefaultTable import DefaultTable
 
 CFF_GLYPH_CHUNK_SIZE = 256
-_T = TypeVar("_T")
 
 
 @dataclass(frozen=True)
@@ -112,7 +111,7 @@ def as_fonttools_glyph_mapping(glyph_set: Any) -> dict[str, Any]:
     return cast("dict[str, Any]", glyph_set)
 
 
-def chunked(items: Sequence[_T], chunk_size: int) -> tuple[tuple[_T, ...], ...]:
+def chunked[T](items: Sequence[T], chunk_size: int) -> tuple[tuple[T, ...], ...]:
     """Split items into stable non-empty chunks."""
     if chunk_size <= 0:
         raise ValueError("chunk_size must be positive")

@@ -6,7 +6,7 @@ import logging
 import os
 import time
 from contextvars import ContextVar
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 ENVIRONMENT_VARIABLE = "MAPLE_LOG_LEVEL"
@@ -14,7 +14,7 @@ DEFAULT_LEVEL_NAME = "INFO"
 _HANDLER_NAME = "maple-font-stderr"
 
 
-class TaskName(str, Enum):
+class TaskName(StrEnum):
     """Known task categories used by the project logger."""
 
     SYSTEM = "system"

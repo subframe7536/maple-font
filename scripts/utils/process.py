@@ -30,7 +30,6 @@ CI_ENVIRONMENTS = (
     "GITLAB_CI",
     "TF_BUILD",
 )
-T = TypeVar("T")
 R = TypeVar("R")
 
 
@@ -128,7 +127,7 @@ def create_process_executor(
         return ThreadPoolExecutor(max_workers=max_workers)
 
 
-def run_jobs(
+def run_jobs[T, R](
     executor: Executor,
     worker: Callable[[T], R],
     jobs: Iterable[T],
@@ -151,7 +150,7 @@ def run_jobs(
     return [future.result() for future in futures]
 
 
-def run_process_jobs(
+def run_process_jobs[T, R](
     pool_size: int,
     worker: Callable[[T], R],
     jobs: Iterable[T],

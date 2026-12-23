@@ -43,7 +43,7 @@ See the [validation baseline](../scripts/maintenance.md#validation-baseline):
 ```sh
 uv run ruff format --check .
 uv run ruff check .
-uv run pyrefly check --min-severity warn
+uv run ty check
 uv run python -m unittest discover -s scripts/tests
 ```
 
