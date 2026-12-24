@@ -10,6 +10,6 @@ name = "maple_font_native"
 crate-type = ["cdylib"]
 
 [dependencies]
-maple-font-core = { path = "../maple-font-core" }
+maple-font-core = { path = "../maple-font-core", features = ["cjk"] }
 pyo3 = { workspace = true, features = ["abi3-py313", "extension-module"] }
 serde_json.workspace = true

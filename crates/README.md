@@ -20,20 +20,26 @@ CFF/CFF2 feature freezing from issue #896 using
   - `weight_mapping` (`OS/2.usWeightClass` on static fonts; `OS/2`, `fvar`,
     `avar`, and `STAT` on variable fonts).
   - `legacy_thin_weight_class` (`100 -> 250`, `200 -> 275`).
+  - Feature `cjk` (enabled only in `maple-font-py`, excluded from WASM):
+    - `merge_ttfonts` (with optional `remove_extra_overlaps` via pure-Rust
+      `linesweeper` and composite GID remapping).
+    - `remove_overlaps_font` (`fontoxide-ttlib/pathops`).
+    - `instantiate_variable_font` and parallel `instantiate_variable_font_batch`
+      (`fontoxide-varlib::instancer`, `scale_upem`, `rayon`).
 - `maple-font-wasm`: Thin `wasm-bindgen` wrapper targeting
   `wasm32-unknown-unknown` with minimal features (`fontoxide-ttlib` with
   `default-features = false`). Intended for browser-side patching of pre-built
   GitHub Release fonts.
 - `maple-font-py`: Thin PyO3 (`abi3-py313`) extension built via `maturin` as
-  `maple_font_native`. Designed to be distributed as precompiled wheels and
-  loaded on demand only for NF/CJK builds via `scripts/utils/native.py` (no Rust
-  required for end users).
+  `maple_font_native` (with `cjk` feature enabled). Designed to be distributed
+  as precompiled wheels and loaded on demand only for NF/CJK builds via
+  `scripts/utils/native.py` (no Rust required for end users).
 
 ## Local checks
 
 ```sh
 cargo check --workspace
-cargo test -p maple-font-core
+cargo test -p maple-font-core --features cjk
 cargo check -p maple-font-wasm --target wasm32-unknown-unknown
 ```
 

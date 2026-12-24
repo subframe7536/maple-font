@@ -7,12 +7,13 @@ rust-version.workspace = true
 
 [features]
 default = []
-# Future feature gates for Phase 3/4 expansion:
-# cjk = ["dep:fontoxide-cu2qu", "dep:fontoxide-varlib", "fontoxide-ttlib/pathops"]
-# woff = ["fontoxide-ttlib/woff"]
+# Feature-gated NF/CJK acceleration (compiled into maple-font-py, excluded from WASM).
+cjk = ["fontoxide-ttlib/pathops", "dep:fontoxide-varlib", "dep:rayon"]
 
 [dependencies]
 fontoxide-ttlib.workspace = true
 fontoxide-pens.workspace = true
+fontoxide-varlib = { workspace = true, optional = true }
+rayon = { workspace = true, optional = true }
 serde.workspace = true
 thiserror.workspace = true
