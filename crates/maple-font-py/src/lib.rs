@@ -1,9 +1,11 @@
 use std::collections::BTreeMap;
 
 use maple_font_core::cjk::{
-    InstanceSpec, instantiate_variable_font as core_instantiate,
-    instantiate_variable_font_batch as core_instantiate_batch, merge_ttfonts as core_merge_ttfonts,
-    remove_overlaps_font as core_remove_overlaps,
+    InstanceSpec, convert_cff_fonts_to_glyf as core_convert_cff,
+    instantiate_variable_font as core_instantiate,
+    instantiate_variable_font_batch as core_instantiate_batch,
+    merge_masters_into_vf as core_merge_masters_into_vf, merge_ttfonts as core_merge_ttfonts,
+    merge_vf as core_merge_vf, remove_overlaps_font as core_remove_overlaps,
 };
 use maple_font_core::{
     PatchConfig, VERSION, inspect_font as core_inspect, patch_font as core_patch,
@@ -117,12 +119,64 @@ fn instantiate_variable_font_batch<'py>(
     Ok(outputs.into_iter().map(|b| PyBytes::new(py, &b)).collect())
 }
 
+#[pyfunction]
+fn merge_vf<'py>(
+    py: Python<'py>,
+    base_bytes: &[u8],
+    extra_bytes: &[u8],
+) -> PyResult<(Bound<'py, PyBytes>, Vec<String>, usize)> {
+    let result = py
+        .detach(|| core_merge_vf(base_bytes, extra_bytes))
+        .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    Ok((
+        PyBytes::new(py, &result.bytes),
+        result.added_glyphs,
+        result.added_codepoints,
+    ))
+}
+
+#[pyfunction]
+#[pyo3(signature = (base_bytes, min_bytes, regular_bytes, max_bytes, axis_tag="wght"))]
+fn merge_masters_into_vf<'py>(
+    py: Python<'py>,
+    base_bytes: &[u8],
+    min_bytes: &[u8],
+    regular_bytes: &[u8],
+    max_bytes: &[u8],
+    axis_tag: &str,
+) -> PyResult<(Bound<'py, PyBytes>, Vec<String>, usize)> {
+    let result = py
+        .detach(|| {
+            core_merge_masters_into_vf(base_bytes, min_bytes, regular_bytes, max_bytes, axis_tag)
+        })
+        .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    Ok((
+        PyBytes::new(py, &result.bytes),
+        result.added_glyphs,
+        result.added_codepoints,
+    ))
+}
+
+#[pyfunction]
+fn convert_cff_fonts_to_glyf<'py>(
+    py: Python<'py>,
+    font_bytes_list: Vec<Vec<u8>>,
+) -> PyResult<Vec<Bound<'py, PyBytes>>> {
+    let outputs = py
+        .detach(|| core_convert_cff(&font_bytes_list))
+        .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    Ok(outputs.into_iter().map(|b| PyBytes::new(py, &b)).collect())
+}
+
 #[pymodule]
 fn maple_font_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(version, m)?)?;
     m.add_function(wrap_pyfunction!(inspect_font, m)?)?;
     m.add_function(wrap_pyfunction!(patch_font, m)?)?;
     m.add_function(wrap_pyfunction!(merge_ttfonts, m)?)?;
+    m.add_function(wrap_pyfunction!(merge_vf, m)?)?;
+    m.add_function(wrap_pyfunction!(merge_masters_into_vf, m)?)?;
+    m.add_function(wrap_pyfunction!(convert_cff_fonts_to_glyf, m)?)?;
     m.add_function(wrap_pyfunction!(remove_overlaps, m)?)?;
     m.add_function(wrap_pyfunction!(instantiate_variable_font, m)?)?;
     m.add_function(wrap_pyfunction!(instantiate_variable_font_batch, m)?)?;

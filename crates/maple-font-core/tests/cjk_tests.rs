@@ -6,7 +6,8 @@ use std::path::PathBuf;
 use fontoxide_ttlib::tables::{Cmap, Fvar, Head};
 use fontoxide_ttlib::{Font, ReadOptions};
 use maple_font_core::cjk::{
-    InstanceSpec, instantiate_variable_font, instantiate_variable_font_batch, merge_ttfonts,
+    InstanceSpec, convert_cff_fonts_to_glyf, instantiate_variable_font,
+    instantiate_variable_font_batch, merge_masters_into_vf, merge_ttfonts, merge_vf,
 };
 
 fn read_fixture(rel: &str) -> Vec<u8> {
@@ -116,4 +117,47 @@ fn merge_ttfonts_rejects_mismatched_upem() {
 
     let err = merge_ttfonts(&base, &extra, false).expect_err("should reject mismatched UPEM");
     assert!(err.to_string().contains("unitsPerEm"));
+}
+
+#[test]
+fn merge_vf_self_merge_is_valid_and_preserves_glyphs() {
+    let vf_bytes = read_fixture("sources/cjk/variable-source/MapleMono-CJK-Base-VF.ttf");
+    let before = Font::read(vf_bytes.clone(), ReadOptions::default())
+        .expect("read vf")
+        .glyph_count()
+        .expect("glyph count");
+    let res = merge_vf(&vf_bytes, &vf_bytes).expect("self merge vf");
+    assert_eq!(res.added_glyphs.len(), 0);
+    assert_eq!(res.added_codepoints, 0);
+    let after = Font::read(res.bytes, ReadOptions::default())
+        .expect("read merged vf")
+        .glyph_count()
+        .expect("glyph count");
+    assert_eq!(after, before);
+}
+
+#[test]
+fn merge_masters_into_vf_adds_static_nf_glyphs_to_vf() {
+    let vf_bytes = read_fixture("sources/cjk/variable-source/MapleMono-CJK-Base-VF.ttf");
+    let nf_base = read_fixture("sources/MapleMono-NF-Base.ttf");
+    let before = Font::read(vf_bytes.clone(), ReadOptions::default())
+        .expect("read vf")
+        .glyph_count()
+        .expect("glyph count");
+    let res = merge_masters_into_vf(&vf_bytes, &nf_base, &nf_base, &nf_base, "wght")
+        .expect("merge static nf into vf");
+    assert!(!res.added_glyphs.is_empty());
+    let after = Font::read(res.bytes, ReadOptions::default())
+        .expect("read merged vf")
+        .glyph_count()
+        .expect("glyph count");
+    assert_eq!(after, before + res.added_glyphs.len());
+}
+
+#[test]
+fn convert_cff_fonts_to_glyf_passes_through_ttf_unchanged() {
+    let nf_base = read_fixture("sources/MapleMono-NF-Base.ttf");
+    let out = convert_cff_fonts_to_glyf(std::slice::from_ref(&nf_base)).expect("passthrough ttf");
+    assert_eq!(out.len(), 1);
+    assert_eq!(out[0], nf_base);
 }

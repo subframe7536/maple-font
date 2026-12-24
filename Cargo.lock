@@ -115,6 +115,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "fontoxide-cu2qu"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "164bb46ff318d73d9a24b1db09339a3ca94ae74867f059a3c4c731a44d6e25e1"
+dependencies = [
+ "fontoxide-misc",
+ "fontoxide-pens",
+ "fontoxide-ufolib",
+ "log",
+ "thiserror",
+]
+
+[[package]]
 name = "fontoxide-designspacelib"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -311,6 +324,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 name = "maple-font-core"
 version = "0.1.0"
 dependencies = [
+ "fontoxide-cu2qu",
  "fontoxide-pens",
  "fontoxide-ttlib",
  "fontoxide-varlib",

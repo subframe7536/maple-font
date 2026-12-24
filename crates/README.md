@@ -23,6 +23,10 @@ CFF/CFF2 feature freezing from issue #896 using
   - Feature `cjk` (enabled only in `maple-font-py`, excluded from WASM):
     - `merge_ttfonts` (with optional `remove_extra_overlaps` via pure-Rust
       `linesweeper` and composite GID remapping).
+    - `merge_vf` and `merge_masters_into_vf` (variable-font merging with
+      private composite cloning and `gvar` weight deltas).
+    - `convert_cff_fonts_to_glyf` (parallel `Cu2QuMultiPen` conversion via
+      `fontoxide-cu2qu` and `rayon`).
     - `remove_overlaps_font` (`fontoxide-ttlib/pathops`).
     - `instantiate_variable_font` and parallel `instantiate_variable_font_batch`
       (`fontoxide-varlib::instancer`, `scale_upem`, `rayon`).

@@ -9,7 +9,7 @@ use fontoxide_ttlib::{Font, GlyphOrder, GlyphSet, ReadOptions, Tag, WriteOptions
 
 use crate::PatchError;
 
-const CMAP_PREFERENCES: [(u16, u16); 4] = [(3, 10), (3, 1), (0, 4), (0, 3)];
+pub(crate) const CMAP_PREFERENCES: [(u16, u16); 4] = [(3, 10), (3, 1), (0, 4), (0, 3)];
 const HINT_TABLES: [&[u8; 4]; 3] = [b"fpgm", b"cvt ", b"prep"];
 
 /// Result of merging glyphs missing from `base` out of `extra`.
@@ -210,7 +210,10 @@ pub fn merge_ttfonts(
     })
 }
 
-fn compatible_hint_programs(base: &mut Font, extra: &mut Font) -> Result<bool, PatchError> {
+pub(crate) fn compatible_hint_programs(
+    base: &mut Font,
+    extra: &mut Font,
+) -> Result<bool, PatchError> {
     for &raw_tag in &HINT_TABLES {
         let tag = Tag::new(raw_tag);
         let in_base = base.contains(tag);
@@ -225,7 +228,7 @@ fn compatible_hint_programs(base: &mut Font, extra: &mut Font) -> Result<bool, P
     Ok(true)
 }
 
-fn allocate_disambiguated_name(name: &str, used: &BTreeSet<String>) -> String {
+pub(crate) fn allocate_disambiguated_name(name: &str, used: &BTreeSet<String>) -> String {
     let mut candidate = format!("{name}.extra");
     let mut index = 1usize;
     while used.contains(&candidate) {
@@ -235,7 +238,7 @@ fn allocate_disambiguated_name(name: &str, used: &BTreeSet<String>) -> String {
     candidate
 }
 
-fn resolve_glyph_additions(
+pub(crate) fn resolve_glyph_additions(
     base: &mut Font,
     extra: &mut Font,
     base_order: &GlyphOrder,
@@ -337,7 +340,7 @@ fn find_conflicting_composites(
     Ok(conflicting)
 }
 
-fn merge_cmap_entries(
+pub(crate) fn merge_cmap_entries(
     base: &mut Font,
     extra: &mut Font,
     extra_order: &GlyphOrder,
@@ -395,6 +398,7 @@ fn merge_cmap_entries(
         let mut full = CmapSubtable::new(12);
         full.platform_id = 3;
         full.plat_enc_id = 10;
+        full.language = Some(0);
         *full.cmap_mut() = full_map;
         cmap.tables.push(full);
     }
