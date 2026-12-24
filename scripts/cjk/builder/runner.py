@@ -42,7 +42,7 @@ from scripts.utils.logging import logger, set_log_task
 from scripts.utils.process import SynchronousExecutor, create_process_executor, is_ci
 
 if TYPE_CHECKING:
-    from collections.abc import Collection
+    from collections.abc import Callable, Collection
     from concurrent.futures import Executor
 
     from scripts.cjk.config.models import CJKBuildConfig
@@ -84,12 +84,15 @@ class CJKBuilder:
         font_config: FontNameConfig,
         executor: Executor | None = None,
         github_mirror: str = "github.com",
+        *,
+        before_replace_variable: Callable[[], None] | None = None,
     ) -> None:
         self.config = config
         self.font_config = font_config
         self.process_pool = executor
         self._owns_process_pool = executor is None
         self.github_mirror = github_mirror
+        self.before_replace_variable = before_replace_variable
         self.regular_output = config.output.dir / config.output.regular_variable
         self.italic_output = config.output.dir / config.output.italic_variable
 
@@ -371,6 +374,8 @@ class CJKBuilder:
         with TemporaryDirectory(dir=self.config.output.dir) as tmp:
             save_font_atomic(regular_font, Path(tmp) / self.regular_output.name)
             save_font_atomic(italic_font, Path(tmp) / self.italic_output.name)
+            if self.before_replace_variable is not None:
+                self.before_replace_variable()
             install_files(Path(tmp), [self.regular_output, self.italic_output])
         logger.info("Saved CJK variable font to %s", self.regular_output)
         logger.info("Saved CJK variable font to %s", self.italic_output)
@@ -426,8 +431,13 @@ def build_cjk_fonts(
     github_mirror: str = "github.com",
     *,
     publish: bool = True,
+    before_replace_variable: Callable[[], None] | None = None,
 ) -> Path:
     """Build CJK fonts and return the source path used."""
-    return CJKBuilder(build_config, name_config, executor, github_mirror).build(
-        vf_only=vf_only, publish=publish
-    )
+    return CJKBuilder(
+        build_config,
+        name_config,
+        executor,
+        github_mirror,
+        before_replace_variable=before_replace_variable,
+    ).build(vf_only=vf_only, publish=publish)

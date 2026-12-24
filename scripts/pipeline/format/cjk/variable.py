@@ -525,7 +525,9 @@ class CJKVariable(CJKOutput):
         executor: Executor,
         outputs: list[CJKOutput],
     ) -> int:
-        bases = CJKBaseResolver(cfg, executor).resolve_variable_base(outputs[0].entry)
+        bases = CJKBaseResolver(
+            cfg, executor, cache=outputs[0].cache
+        ).resolve_variable_base(outputs[0].entry)
         jobs = [
             job for out in outputs for job in _profile_jobs(cfg, layout, out, bases)
         ]

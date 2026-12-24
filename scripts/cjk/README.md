@@ -30,7 +30,7 @@ The default NF profile uses `NF-*` and `Variable-NF-*` directories. `--nf-mono` 
 
 The global `use_hinted` setting, exposed by `--hinted` and `--no-hinted`, chooses the Latin static base and the NF static base used before a static CJK merge. It does not itself AutoHint the merged CJK files. The CJK-specific `cjk.use_hinted` setting controls a second step: after the final plain or NF CJK static fonts are instantiated or merged, it runs AutoHint on those files. These settings are independent; variable CJK outputs are not selected by either static AutoHint step.
 
-Only `task.py cjk` writes release hashes and ZIPs. `build.py` reuses a base shared by the plain and NF profiles when it matches the committed digest or matches the local source, generator, and tool versions that produced it. Managed sources are checked against their content-addressed digest; manual inputs use their size and modification time. A generated static font is stale when it is older than the variable pair it was instantiated from, so only those styles are instantiated again.
+Only `task.py cjk` writes release hashes and ZIPs. `build.py` reuses a base shared by the plain and NF profiles when it matches the committed digest or when its `local:` record in `fonts/build-cache.json` matches the current content identity (source bytes, master mapping and base-shaping config, feature font bytes, generator Python sources, and tool versions). Published archives are verified directly against their committed `.sha256` files and are never satisfied by `local:` records. Old base records are invalidated before replacing the variable pair or static instances, and new local records are written only after the files are committed.
 
 `--no-cache` bypasses prior build records but still accepts local preset assets verified against committed hashes. `cjk.clean_cache` forces a source rebuild for the selected entry, bypassing base files and archives. Profiles can share a base generated during the same invocation. Custom entries require matching build records to reuse generated files.
 
@@ -38,10 +38,10 @@ Only `task.py cjk` writes release hashes and ZIPs. `build.py` reuses a base shar
 
 For a main-pipeline static merge, the actual resolution order is:
 
-1. **Valid local static directory.** The requested styles must exist and be newer than the variable pair, or the complete preset directory must match its committed digest.
+1. **Valid local static directory.** The requested styles match their `fonts/build-cache.json` records for the current upstream variable base, or the complete preset directory matches its committed digest.
 2. **Valid local static archive.** If the directory cache is unavailable, check `<config.output.dir>/<config.output.archive_name>` and then the current working directory for the configured archive (CN: `sources/cjk/cn/cn-base-static.zip` or `./cn-base-static.zip`), validate it, and extract it.
 3. **Remote static archive.** Download `https://github.com/subframe7536/maple-font/releases/download/cjk-base/<locale>-base-static.zip`, validate the digest and required members, and replace the directory atomically.
-4. **Local variable bases.** The pair must be newer than the feature font and source font, or match its committed digest. Then instantiate the styles that are missing or older than the pair.
+4. **Local variable bases.** The pair matches its `local:` content-identity record in `fonts/build-cache.json` or matches its committed digest. Then instantiate the styles that lack a matching record for that variable base identity.
 5. **Valid local variable archive.** Check `<config.output.dir>/<config.output.variable_archive_name>` and then the current working directory for the configured archive, validate and install it, and instantiate the requested styles.
 6. **Remote variable archive.** If the locale has a matching `cjk-base` variable archive, download `https://github.com/subframe7536/maple-font/releases/download/cjk-base/<locale>-base-variable.zip`, validate its two exact members, `fvar` tables, ZIP integrity, and committed variable hash, then instantiate the requested static styles.
 7. **Source rebuild.** If the remote variable archive is unavailable or invalid, resolve the configured sources/download and rebuild the regular and italic variable bases with `vf_only=True`, then instantiate and validate the static styles.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from scripts.pipeline.format.cjk.output import CJKOutput
 from scripts.pipeline.format.cjk.static import CJKStatic
 from scripts.pipeline.format.cjk.variable import CJKVariable
 from scripts.pipeline.format.nerd_font.static import NerdFont
@@ -23,7 +24,6 @@ if TYPE_CHECKING:
 
     from scripts.config.base import ResolvedConfig
     from scripts.pipeline.cache import BuildCache
-    from scripts.pipeline.format.cjk.output import CJKOutput
     from scripts.pipeline.output import Layout, Output
 
 
@@ -51,6 +51,8 @@ class OutputPlanner:
         self.cfg = cfg
         self.cache = cache
         self._cjk = cjk_outputs(cfg)
+        for output in self._cjk:
+            output.cache = cache
         self._by_name = {
             output.name: output
             for output in [
@@ -124,6 +126,11 @@ class OutputPlanner:
             )
         return self._keys[output.name]
 
+    def refresh_key(self, output: Output) -> str:
+        """Recompute and cache ``output``'s key after upstream artifacts changed."""
+        self._keys.pop(output.name, None)
+        return self.key(output)
+
     def public_files(self, output: Output) -> list[Path]:
         return output.files(OUT / output.dirname())
 
@@ -153,6 +160,12 @@ class OutputPlanner:
         """True when the finished files in ``fonts/`` can be used as they are."""
         if output.name not in self._up_to_date:
             if output.force_rebuild():
+                self._up_to_date[output.name] = False
+                return False
+            if (
+                isinstance(output, CJKOutput)
+                and not output.base_state(self.cache).ready
+            ):
                 self._up_to_date[output.name] = False
                 return False
             deps = [self.get(dep) for dep in output.deps()]

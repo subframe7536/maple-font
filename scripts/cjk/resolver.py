@@ -10,14 +10,17 @@ from scripts.cjk.builder.runner import (
     instantiate_cjk_static_from_variable,
 )
 from scripts.cjk.cache import (
-    base_code_mtime,
-    has_valid_cjk_static_cache,
-    has_valid_variable_base,
+    CJKBaseCacheStore,
+    local_variable_base_key,
+    resolve_cjk_base_state,
+    static_base_cache_name,
+    static_base_cache_prefix,
+    static_base_style_key,
+    variable_base_cache_name,
     variable_paths,
 )
 from scripts.utils.downloads import github_host
 from scripts.utils.errors import CJKBaseUnavailable
-from scripts.utils.files import is_fresh
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
@@ -25,7 +28,6 @@ if TYPE_CHECKING:
     from concurrent.futures import Executor
     from pathlib import Path
 
-    from scripts.cjk.config.models import CJKBuildConfig
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
 
 CJKStaticBaseSource = Literal[
@@ -44,62 +46,70 @@ class CJKStaticBaseResolution:
     source_kind: CJKStaticBaseSource
 
 
-def _static_paths(config: CJKBuildConfig, styles: list[str]) -> list[Path]:
-    directory = static_base_dir(config)
-    prefix = config.naming.static_file_prefix
-    return [directory / f"{prefix}-{style}.ttf" for style in styles]
+def _all_exist_nonempty(paths: list[Path]) -> bool:
+    return bool(paths) and all(
+        path.is_file() and path.stat().st_size > 0 for path in paths
+    )
 
 
 class CJKBaseResolver:
     """Prefer verified local assets before downloading or generating bases.
 
-    A local base is usable when it matches the published digest, or when it is
-    newer than the files it was made from.
+    A local base is usable when it matches the published digest, or when its
+    content-based input identity matches the record in ``fonts/build-cache.json``.
     """
 
-    def __init__(self, cfg: ResolvedConfig, executor: Executor | None = None) -> None:
+    def __init__(
+        self,
+        cfg: ResolvedConfig,
+        executor: Executor | None = None,
+        cache: CJKBaseCacheStore | None = None,
+    ) -> None:
         self.font_config = cfg
         self.executor = executor
-        self._code_mtime = base_code_mtime()
-        self.archive_store = CJKBaseArchiveStore(github_host(cfg.github_mirror))
+        self.cache = cache
+        self.archive_store = CJKBaseArchiveStore(
+            github_host(cfg.github_mirror),
+            on_before_replace=self._invalidate_before_replace,
+        )
+
+    def _invalidate_before_replace(
+        self, names: list[str], prefixes: tuple[str, ...]
+    ) -> None:
+        if self.cache is not None:
+            self.cache.invalidate_records(names, prefixes=prefixes)
 
     def _local(
         self, entry: ResolvedCJKBuildEntry, styles: list[str] | None = None
     ) -> bool:
         if entry.common_options.clean_cache:
             return False
-        config = entry.build_config
-        variable = list(variable_paths(config))
-        if styles is None:
-            return (
-                self.font_config.cache
-                and is_fresh(variable, [config.feature_font_path], self._code_mtime)
-            ) or (bool(entry.download_locale) and has_valid_variable_base(config))
-        return (
-            self.font_config.cache
-            and self._local(entry)
-            and is_fresh(
-                _static_paths(config, styles),
-                [*variable, config.feature_font_path],
-                self._code_mtime,
-            )
-        ) or (
-            bool(entry.download_locale)
-            and has_valid_cjk_static_cache(config, static_base_dir(config), set(styles))
-        )
+        mode: Literal["static", "variable"] = "variable" if styles is None else "static"
+        return resolve_cjk_base_state(entry, mode, styles or (), self.cache).ready
 
     def _variable_archive(self, entry: ResolvedCJKBuildEntry, *, remote: bool) -> bool:
         return self.archive_store.ensure_variable_base(entry, remote=remote)
 
     def _build_variable(self, entry: ResolvedCJKBuildEntry) -> None:
-        build_cjk_fonts(
-            entry.build_config,
+        config = entry.build_config
+        vf_name = variable_base_cache_name(config)
+        self._invalidate_before_replace([vf_name], (static_base_cache_prefix(config),))
+        source_path = build_cjk_fonts(
+            config,
             self.font_config,
             vf_only=True,
             executor=self.executor,
             github_mirror=self.archive_store.github_mirror,
             publish=False,
         )
+        paths = list(variable_paths(config))
+        if self.cache is None or not _all_exist_nonempty(paths):
+            return
+        vf_key = local_variable_base_key(
+            config, memo=self.cache.memo, source_path=source_path, refresh=True
+        )
+        if vf_key is not None:
+            self.cache.persist_records({vf_name: vf_key}, {vf_name: paths})
 
     def resolve_variable_base(self, entry: ResolvedCJKBuildEntry) -> tuple[Path, Path]:
         paths = variable_paths(entry.build_config)
@@ -113,22 +123,37 @@ class CJKBaseResolver:
         return paths
 
     def _missing_static_styles(
-        self, entry: ResolvedCJKBuildEntry, styles: list[str], *, force: bool = False
+        self,
+        entry: ResolvedCJKBuildEntry,
+        styles: list[str],
+        *,
+        force: bool = False,
+        vf_identity: str | None = None,
     ) -> list[str]:
         """Styles that must be instantiated again from the variable pair."""
-        config = entry.build_config
-        if force or entry.common_options.clean_cache or not self.font_config.cache:
+        if (
+            force
+            or entry.common_options.clean_cache
+            or self.cache is None
+            or not self.cache.enabled
+            or vf_identity is None
+        ):
             return styles
-        variable = list(variable_paths(config))
-        return [
-            style
-            for style in styles
-            if not is_fresh(
-                _static_paths(config, [style]),
-                [*variable, config.feature_font_path],
-                self._code_mtime,
+        config = entry.build_config
+        static_dir = static_base_dir(config)
+        prefix = config.naming.static_file_prefix
+        missing: list[str] = []
+        for style in styles:
+            expected = static_base_style_key(
+                config, style, vf_identity, memo=self.cache.memo
             )
-        ]
+            if expected is None or not self.cache.has_valid(
+                static_base_cache_name(config, style),
+                expected,
+                [static_dir / f"{prefix}-{style}.ttf"],
+            ):
+                missing.append(style)
+        return missing
 
     def _instantiate(
         self,
@@ -140,14 +165,39 @@ class CJKBaseResolver:
     ) -> CJKStaticBaseResolution:
         """Make the static base complete by instantiating the styles it lacks."""
         config = entry.build_config
-        missing = self._missing_static_styles(entry, styles, force=force)
+        vf_state = resolve_cjk_base_state(entry, "variable", (), self.cache)
+        vf_identity = vf_state.identity if vf_state.ready else None
+        missing = self._missing_static_styles(
+            entry, styles, force=force, vf_identity=vf_identity
+        )
         if missing:
+            self._invalidate_before_replace(
+                [static_base_cache_name(config, style) for style in missing], ()
+            )
             instantiate_cjk_static_from_variable(
                 config,
                 self.font_config,
                 executor=self.executor,
                 required_styles=missing,
             )
+            if self.cache is not None and vf_identity is not None:
+                static_dir = static_base_dir(config)
+                prefix = config.naming.static_file_prefix
+                records: dict[str, str] = {}
+                files: dict[str, list[Path]] = {}
+                for style in missing:
+                    path = static_dir / f"{prefix}-{style}.ttf"
+                    if not path.is_file() or path.stat().st_size == 0:
+                        continue
+                    style_key = static_base_style_key(
+                        config, style, vf_identity, memo=self.cache.memo
+                    )
+                    if style_key is not None:
+                        record_name = static_base_cache_name(config, style)
+                        records[record_name] = style_key
+                        files[record_name] = [path]
+                if records:
+                    self.cache.persist_records(records, files)
         return CJKStaticBaseResolution(
             static_base_dir(config), config.naming.static_file_prefix, kind
         )

@@ -10,11 +10,13 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import stat
 import time
 from os import getpid
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from scripts.cjk.cache import CJKDigestMemo
 from scripts.pipeline.paths import CACHE, OUT
 from scripts.utils.files import atomic_output, is_fresh, newest_mtime, write_json
 
@@ -54,6 +56,39 @@ def relative_output_path(path: Path) -> str:
         return path.as_posix()
 
 
+def _all_regular_nonempty(files: Iterable[Path]) -> bool:
+    found = False
+    for path in files:
+        try:
+            info = path.lstat()
+        except OSError:
+            return False
+        if not stat.S_ISREG(info.st_mode) or info.st_size == 0:
+            return False
+        found = True
+    return found
+
+
+def _drop_matching(
+    keys: dict[str, str],
+    files: dict[str, list[str]],
+    names: Iterable[str],
+    prefixes: Iterable[str],
+) -> bool:
+    name_set = set(names)
+    prefix_tuple = tuple(prefixes)
+    removed = False
+    for key in tuple(keys):
+        if key in name_set or (prefix_tuple and key.startswith(prefix_tuple)):
+            del keys[key]
+            removed = True
+    for key in tuple(files):
+        if key in name_set or (prefix_tuple and key.startswith(prefix_tuple)):
+            del files[key]
+            removed = True
+    return removed
+
+
 class BuildCache:
     """Which outputs were built with which config, remembered between runs."""
 
@@ -61,6 +96,7 @@ class BuildCache:
         self.enabled = cfg.cache
         self.keys, self.files = self.load_state() if self.enabled else ({}, {})
         self._code_mtime = newest_mtime([_SCRIPTS]) if self.enabled else 0
+        self.memo = CJKDigestMemo()
 
     @staticmethod
     def load_state() -> tuple[dict[str, str], dict[str, list[str]]]:
@@ -96,6 +132,19 @@ class BuildCache:
             indent=2,
             atomic=True,
         )
+
+    @staticmethod
+    def invalidate_records_on_disk(
+        names: Iterable[str], *, prefixes: Iterable[str] = ()
+    ) -> bool:
+        """Atomically drop matching cache records from ``CACHE_FILE`` if present."""
+        if not CACHE_FILE.is_file():
+            return False
+        keys, files = BuildCache.load_state()
+        if not _drop_matching(keys, files, names, prefixes):
+            return False
+        BuildCache.save_state(keys, files)
+        return True
 
     @staticmethod
     def invalidate_paths(target_paths: Iterable[Path]) -> list[str]:
@@ -135,12 +184,37 @@ class BuildCache:
             return False
         return is_fresh(files, inputs, self._code_mtime, inputs_mtime=inputs_mtime)
 
+    def has_valid(self, name: str, key: str, files: Iterable[Path]) -> bool:
+        """True when ``name`` matches ``key`` and every recorded file exists with content."""
+        if not self.enabled or self.keys.get(name) != key:
+            return False
+        recorded = self.files.get(name)
+        if not recorded:
+            return False
+        file_list = list(files)
+        expected = {
+            normalize_cache_path(relative_output_path(path)) for path in file_list
+        }
+        if expected != {normalize_cache_path(path) for path in recorded}:
+            return False
+        return _all_regular_nonempty(file_list)
+
     def record(self, name: str, key: str, files: Iterable[Path] | None = None) -> None:
         self.keys[name] = key
         if files is not None:
             self.files[name] = [relative_output_path(path) for path in files]
         else:
             self.files.pop(name, None)
+
+    def persist_records(
+        self,
+        records: Mapping[str, str],
+        files: Mapping[str, Iterable[Path]],
+    ) -> None:
+        """Record completed upstream artifacts and persist immediately."""
+        for name, key in records.items():
+            self.record(name, key, files.get(name))
+        self.save()
 
     def replace_group(
         self,
@@ -167,16 +241,17 @@ class BuildCache:
         """Drop recorded keys for outputs about to be overwritten, and persist."""
         if not self.enabled:
             return
-        removed = False
-        for name in names:
-            if name in self.keys:
-                del self.keys[name]
-                removed = True
-            if name in self.files:
-                del self.files[name]
-                removed = True
-        if removed:
+        if _drop_matching(self.keys, self.files, names, ()):
             self.save()
+
+    def invalidate_records(
+        self, names: Iterable[str], *, prefixes: Iterable[str] = ()
+    ) -> None:
+        """Drop matching records from memory and disk before overwriting files."""
+        if _drop_matching(self.keys, self.files, names, prefixes):
+            self.save()
+            return
+        BuildCache.invalidate_records_on_disk(names, prefixes=prefixes)
 
     def save(self) -> None:
         self.save_state(self.keys, self.files)

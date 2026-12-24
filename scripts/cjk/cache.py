@@ -1,23 +1,125 @@
 from __future__ import annotations
 
+import hashlib
 import re
 import tempfile
+from dataclasses import asdict, dataclass
+from os import scandir
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal, Protocol
 from zipfile import BadZipFile, ZipFile, ZipInfo
 
 from scripts.font_ops.fonttools import load_font
-from scripts.utils.files import atomic_output, newest_mtime
-from scripts.utils.hashing import hash_directory, hash_files
+from scripts.utils.downloads import cached_download_path
+from scripts.utils.files import atomic_output
+from scripts.utils.hashing import hash_directory, hash_file, hash_files, hash_json
+from scripts.utils.version import tool_versions
 
 if TYPE_CHECKING:
-    from scripts.cjk.config.models import CJKBuildConfig
+    from collections.abc import Iterable, Mapping
+
+    from scripts.cjk.config.models import CJKBuildConfig, CJKSourceConfig
+    from scripts.config.base import ResolvedCJKBuildEntry
 
 _SCRIPTS = Path(__file__).resolve().parents[1]
+_SKIP_CODE_DIRS = frozenset({"__pycache__", "tests"})
 HASH_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 VARIABLE_NAME_PATTERN = re.compile(
     r"^MapleMono-(?P<locale>[A-Za-z0-9]+)(?P<italic>-Italic)?-VF\.ttf$"
 )
+CJKBaseKind = Literal["local", "archive-static", "archive-variable"]
+
+
+@dataclass(frozen=True, slots=True)
+class CJKBaseState:
+    """Resolved identity and readiness of an entry's upstream CJK base."""
+
+    identity: str | None
+    kind: CJKBaseKind | None
+    ready: bool
+
+
+class CJKBaseCacheStore(Protocol):
+    """Minimal cache contract consumed by CJK base resolution without importing pipeline."""
+
+    enabled: bool
+    memo: CJKDigestMemo
+
+    def has_valid(self, name: str, key: str, files: Iterable[Path]) -> bool: ...
+
+    def persist_records(
+        self, records: Mapping[str, str], files: Mapping[str, Iterable[Path]]
+    ) -> None: ...
+
+    def invalidate_records(
+        self, names: Iterable[str], *, prefixes: Iterable[str] = ()
+    ) -> None: ...
+
+
+class CJKDigestMemo:
+    """Per-build cache of expensive file and code digests."""
+
+    def __init__(self) -> None:
+        self._code_digest: str | None = None
+        self._tools: dict[str, str] | None = None
+        self._files: dict[Path, str | None] = {}
+
+    def code_digest(self) -> str:
+        if self._code_digest is None:
+            self._code_digest = base_code_digest()
+        return self._code_digest
+
+    def tools(self) -> dict[str, str]:
+        if self._tools is None:
+            self._tools = tool_versions("fonttools", "skia-pathops")
+        return self._tools
+
+    def file_digest(self, path: Path, *, refresh: bool = False) -> str | None:
+        if refresh or path not in self._files:
+            try:
+                self._files[path] = hash_file(path)
+            except (OSError, ValueError):
+                self._files[path] = None
+        return self._files[path]
+
+    def source_digest(
+        self,
+        source: CJKSourceConfig,
+        *,
+        source_path: Path | None = None,
+        refresh: bool = False,
+    ) -> str | None:
+        download = source.download
+        if download is not None:
+            cached = cached_download_path(
+                source.path, download.url, download.path_in_archive, download.sha256
+            )
+            if cached is None or not cached.is_file() or cached.is_symlink():
+                return None
+            digest = self.file_digest(cached, refresh=refresh)
+            if digest is None or digest != cached.parent.name:
+                return None
+            if download.sha256 is not None and digest != download.sha256.lower():
+                return None
+            return digest
+        return self.file_digest(
+            source.path if source_path is None else source_path, refresh=refresh
+        )
+
+
+def variable_base_cache_name(config: CJKBuildConfig) -> str:
+    """Return the build-cache record name for a locale's variable base pair."""
+    return f"cjk-base-vf:{config.locale_name.lower()}"
+
+
+def static_base_cache_prefix(config: CJKBuildConfig) -> str:
+    """Return the build-cache key prefix for a locale's static base styles."""
+    return f"cjk-base-static:{config.locale_name.lower()}:"
+
+
+def static_base_cache_name(config: CJKBuildConfig, style: str) -> str:
+    """Return the build-cache record name for one static base style."""
+    return f"{static_base_cache_prefix(config)}{style}"
 
 
 def static_hash_path(config: CJKBuildConfig) -> Path:
@@ -30,8 +132,110 @@ def variable_hash_path(config: CJKBuildConfig) -> Path:
     return config.output.dir / config.output.variable_hash
 
 
-def base_code_mtime() -> int:
-    return newest_mtime([_SCRIPTS / "cjk", _SCRIPTS / "font_ops"])
+def base_code_digest() -> str:
+    """Return a deterministic SHA-256 digest of CJK base generator Python sources."""
+    hasher = hashlib.sha256()
+    files: list[tuple[str, Path]] = []
+    for root in (_SCRIPTS / "cjk", _SCRIPTS / "font_ops"):
+        if not root.is_dir():
+            continue
+        pending = [root]
+        while pending:
+            directory = pending.pop()
+            with scandir(directory) as entries:
+                for entry in entries:
+                    if entry.name in _SKIP_CODE_DIRS:
+                        continue
+                    path = Path(entry.path)
+                    if entry.is_dir(follow_symlinks=False):
+                        pending.append(path)
+                    elif entry.is_file(follow_symlinks=False) and path.suffix == ".py":
+                        files.append((path.relative_to(_SCRIPTS).as_posix(), path))
+    for rel, path in sorted(files):
+        hasher.update(rel.encode("utf-8"))
+        hasher.update(b"\0")
+        hasher.update(bytes.fromhex(hash_file(path)))
+    return hasher.hexdigest()
+
+
+def local_variable_base_key(
+    config: CJKBuildConfig,
+    *,
+    memo: CJKDigestMemo | None = None,
+    source_path: Path | None = None,
+    refresh: bool = False,
+) -> str | None:
+    """Return the local-source identity key for a CJK variable base pair."""
+    active = CJKDigestMemo() if memo is None else memo
+    source_digest = active.source_digest(
+        config.source, source_path=source_path, refresh=refresh
+    )
+    feature_digest = active.file_digest(config.feature_font_path, refresh=refresh)
+    if source_digest is None or feature_digest is None:
+        return None
+    download = config.source.download
+    payload = {
+        "locale_name": config.locale_name,
+        "source": {
+            "sha256": source_digest,
+            "masters": {
+                str(weight): dict(axes)
+                for weight, axes in sorted(config.source.masters.items())
+            },
+            "drop_tables": list(config.source.drop_tables),
+            "download": (
+                {
+                    "url": download.url,
+                    "path_in_archive": download.path_in_archive,
+                    "sha256": download.sha256,
+                }
+                if download is not None
+                else None
+            ),
+        },
+        "unicode": {
+            "ranges": [list(pair) for pair in config.unicode.ranges],
+            "filter_encoding": config.unicode.filter_encoding,
+            "exclude_feature_codepoints": config.unicode.exclude_feature_codepoints,
+        },
+        "transform": asdict(config.transform),
+        "naming": asdict(config.naming),
+        "metrics": {
+            "hhea": config.hhea_metrics,
+            "os2": config.os2_metrics,
+            "post": config.post_metrics,
+        },
+        "feature_font_sha256": feature_digest,
+        "code_sha256": active.code_digest(),
+        "tools": active.tools(),
+    }
+    return f"local:{hash_json(payload)}"
+
+
+def static_base_style_key(
+    config: CJKBuildConfig,
+    style: str,
+    vf_identity: str,
+    *,
+    memo: CJKDigestMemo | None = None,
+) -> str | None:
+    """Return the identity key for one static base style instantiated from a VF pair."""
+    active = CJKDigestMemo() if memo is None else memo
+    feature_digest = active.file_digest(config.feature_font_path)
+    if feature_digest is None:
+        return None
+    payload = {
+        "vf": vf_identity,
+        "style": style,
+        "locale_name": config.locale_name,
+        "naming": asdict(config.naming),
+        "italic_angle": config.transform.italic_angle,
+        "target_advance_width": config.transform.target_advance_width,
+        "feature_font_sha256": feature_digest,
+        "code_sha256": active.code_digest(),
+        "tools": active.tools(),
+    }
+    return f"static:{hash_json(payload)}"
 
 
 def published_digest(config: CJKBuildConfig, mode: str) -> str | None:
@@ -41,6 +245,79 @@ def published_digest(config: CJKBuildConfig, mode: str) -> str | None:
     except (OSError, UnicodeError):
         return None
     return digest if HASH_PATTERN.fullmatch(digest) else None
+
+
+def archive_base_key(config: CJKBuildConfig, mode: str) -> str | None:
+    """Return the published-archive identity key for a preset static or variable base."""
+    digest = published_digest(config, mode)
+    return f"archive:{digest}" if digest else None
+
+
+def _all_static_styles_valid(
+    cache: CJKBaseCacheStore,
+    config: CJKBuildConfig,
+    styles: list[str],
+    vf_identity: str,
+) -> bool:
+    if not cache.enabled or not styles:
+        return False
+    static_dir = config.output.dir / config.output.static_dir
+    prefix = config.naming.static_file_prefix
+    for style in styles:
+        expected = static_base_style_key(config, style, vf_identity, memo=cache.memo)
+        if expected is None or not cache.has_valid(
+            static_base_cache_name(config, style),
+            expected,
+            [static_dir / f"{prefix}-{style}.ttf"],
+        ):
+            return False
+    return True
+
+
+def resolve_cjk_base_state(
+    entry: ResolvedCJKBuildEntry,
+    mode: Literal["static", "variable"],
+    styles: Iterable[str] = (),
+    cache: CJKBaseCacheStore | None = None,
+) -> CJKBaseState:
+    """Single source of truth for an entry's upstream CJK base identity and readiness."""
+    config = entry.build_config
+    style_list = list(styles)
+    local_key = (
+        local_variable_base_key(config, memo=cache.memo) if cache is not None else None
+    )
+    if (
+        cache is not None
+        and cache.enabled
+        and local_key is not None
+        and cache.has_valid(
+            variable_base_cache_name(config), local_key, variable_paths(config)
+        )
+    ):
+        ready = mode == "variable" or _all_static_styles_valid(
+            cache, config, style_list, local_key
+        )
+        return CJKBaseState(local_key, "local", ready)
+
+    if entry.download_locale:
+        static_dir = config.output.dir / config.output.static_dir
+        if mode == "static" and has_valid_cjk_static_cache(
+            config, static_dir, set(style_list)
+        ):
+            return CJKBaseState(
+                archive_base_key(config, "static"), "archive-static", True
+            )
+        if has_valid_variable_base(config):
+            archive_key = archive_base_key(config, "variable")
+            ready = mode == "variable" or (
+                cache is not None
+                and archive_key is not None
+                and _all_static_styles_valid(cache, config, style_list, archive_key)
+            )
+            return CJKBaseState(archive_key, "archive-variable", ready)
+        return CJKBaseState(archive_base_key(config, mode), None, False)
+
+    return CJKBaseState(local_key, None, False)
 
 
 def has_valid_variable_base(config: CJKBuildConfig) -> bool:
