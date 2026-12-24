@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from io import BytesIO
+from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from fontTools.fontBuilder import buildCmapSubTable
@@ -8,6 +10,7 @@ from scripts.font_ops.fonttools import TTFont, load_font, remove_overlaps
 from scripts.font_ops.transform.cjk import decompose_glyf_composite
 from scripts.font_ops.transform.glyph import clear_glyph_program
 from scripts.utils.logging import logger
+from scripts.utils.native import load_native_module
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -189,6 +192,23 @@ def merge_cmap_entries(
     return merged_codepoints
 
 
+def _try_native_merge_ttfonts(
+    base_font_path: str,
+    extra_font_path: str,
+    *,
+    remove_extra_overlaps: bool,
+) -> TTFont | None:
+    native = load_native_module(allow_download=False)
+    if native is None or not hasattr(native, "merge_ttfonts"):
+        return None
+    base_bytes = Path(base_font_path).read_bytes()
+    extra_bytes = Path(extra_font_path).read_bytes()
+    merged_bytes, _, _ = native.merge_ttfonts(
+        base_bytes, extra_bytes, remove_extra_overlaps
+    )
+    return TTFont(BytesIO(merged_bytes))
+
+
 def merge_ttfonts(
     base_font_path: str,
     extra_font_path: str,
@@ -196,6 +216,14 @@ def merge_ttfonts(
     remove_extra_overlaps: bool = False,
 ) -> TTFont:
     """Merge glyphs missing from the base, optionally simplifying extra outlines."""
+    native_merged = _try_native_merge_ttfonts(
+        base_font_path,
+        extra_font_path,
+        remove_extra_overlaps=remove_extra_overlaps,
+    )
+    if native_merged is not None:
+        return native_merged
+
     base_font: TTFont | None = None
     extra_font: TTFont | None = None
     try:

@@ -3,6 +3,8 @@ from __future__ import annotations
 import os
 import threading
 from dataclasses import dataclass
+from io import BytesIO
+from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, cast
 
 from fontTools.ttLib.scaleUpem import scale_upem
@@ -28,12 +30,12 @@ from scripts.font_ops.variable import (
     recalculate_font_metrics,
 )
 from scripts.utils.logging import logger, set_log_task
+from scripts.utils.native import load_native_module
 from scripts.utils.process import is_ci
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
     from concurrent.futures import Executor
-    from pathlib import Path
 
     from scripts.font_ops.names import FontNameConfig
 
@@ -114,12 +116,40 @@ class StaticFontCache:
             font.close()
 
 
+def _try_native_instantiate_variable_font_job(job: MasterBuildJob) -> bool:
+    if job.transform_config is not None:
+        return False
+    native = load_native_module(allow_download=False)
+    if native is None or not hasattr(native, "instantiate_variable_font"):
+        return False
+    font_bytes = Path(job.input_path).read_bytes()
+    has_cff2 = False
+    if job.static and job.convert_cff_to_glyf:
+        with TTFont(BytesIO(font_bytes), lazy=True) as probe:
+            has_cff2 = "CFF2" in probe
+    out_bytes = native.instantiate_variable_font(
+        font_bytes,
+        dict(job.axes),
+        optimize=job.optimize,
+        make_static=job.static,
+        update_font_names=False,
+        downgrade_cff2=has_cff2,
+        remove_overlaps=False,
+        target_upem=job.target_upem,
+        drop_tables=list(job.drop_table_tags),
+    )
+    Path(job.output_path).write_bytes(out_bytes)
+    return True
+
+
 def instantiate_variable_font_job(job: MasterBuildJob) -> None:
     """Top-level process-pool entrypoint for source master instantiation."""
     input_path, output_path, axes = job.input_path, job.output_path, job.axes
     static, optimize = job.static, job.optimize
     target_upem, transform_config = job.target_upem, job.transform_config
     set_log_task(transform_config.locale_name.lower() if transform_config else "cjk")
+    if _try_native_instantiate_variable_font_job(job):
+        return
     font = load_font(input_path, decompile=True)
     try:
         logger.debug("Instantiate variable font: path=%s, axes=%s", input_path, axes)

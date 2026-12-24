@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import json
+from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
 from fontTools.ttLib.tables import ttProgram
 from fontTools.ttLib.tables._g_l_y_f import Glyph
 
+from scripts.font_ops.fonttools import TTFont
 from scripts.font_ops.transform.glyph import (
     GlyphWidthScaleParams,
     _change_glyph_width,
@@ -15,11 +18,10 @@ from scripts.font_ops.transform.glyph import (
     update_advance_width_max,
 )
 from scripts.utils.logging import logger
+from scripts.utils.native import load_native_module
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterable, Mapping
-
-    from scripts.font_ops.fonttools import TTFont
 
 _FULLWIDTH_PUNCTUATION_RANGES: tuple[tuple[int, int], ...] = (
     (0x3000, 0x303F),  # CJK Symbols and Punctuation
@@ -175,6 +177,44 @@ def _decompose_mismatched_cjk_composites(
     return set(decomposed_glyphs)
 
 
+def _try_native_change_glyph_width_or_scale(
+    font: TTFont,
+    match_width: int,
+    target_width: int,
+    scale_factor: tuple[float, float],
+    special_names: list[str] | None,
+    scale_punctuation_factor: tuple[float, float] | None,
+    glyph_target_widths: Mapping[str, int] | None,
+) -> bool:
+    native = load_native_module(allow_download=False)
+    if native is None or not hasattr(native, "change_glyph_width_or_scale"):
+        return False
+    buf = BytesIO()
+    font.save(buf)
+    config_json = json.dumps(
+        {
+            "match_width": match_width,
+            "target_width": target_width,
+            "scale_factor": [scale_factor[0], scale_factor[1]],
+            "scale_punctuation_factor": (
+                [scale_punctuation_factor[0], scale_punctuation_factor[1]]
+                if scale_punctuation_factor is not None
+                else None
+            ),
+            "special_names": list(special_names) if special_names else [],
+            "glyph_target_widths": dict(glyph_target_widths)
+            if glyph_target_widths
+            else {},
+        }
+    )
+    out_bytes = native.change_glyph_width_or_scale(buf.getvalue(), config_json)
+    with TTFont(BytesIO(out_bytes)) as updated:
+        for tag in ("glyf", "loca", "hmtx", "hhea"):
+            if tag in updated:
+                font[tag] = updated[tag]
+    return True
+
+
 def change_glyph_width_or_scale(
     font: TTFont,
     match_width: int,
@@ -185,6 +225,16 @@ def change_glyph_width_or_scale(
     glyph_target_widths: Mapping[str, int] | None = None,
 ):
     """Adjusts the width or scales CJK glyphs based on the specified parameters."""
+    if _try_native_change_glyph_width_or_scale(
+        font,
+        match_width,
+        target_width,
+        scale_factor,
+        special_names,
+        scale_punctuation_factor,
+        glyph_target_widths,
+    ):
+        return
     special_names = special_names or []
     resolved_punctuation_factor = (
         scale_punctuation_factor

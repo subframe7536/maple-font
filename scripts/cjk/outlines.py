@@ -4,6 +4,7 @@ import os
 import threading
 from array import array
 from dataclasses import dataclass
+from io import BytesIO
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
 
 from fontTools.pens.cu2quPen import Cu2QuMultiPen
@@ -16,6 +17,7 @@ from scripts.font_ops.variable import (
     get_unicode_cmap,
 )
 from scripts.utils.logging import configure_logging
+from scripts.utils.native import load_native_module
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -333,8 +335,32 @@ def install_existing_glyf_tables(
         update_maxp_for_glyf(font)
 
 
+def _try_native_convert_cff_fonts_to_glyf(fonts: Sequence[TTFont]) -> bool:
+    native = load_native_module(allow_download=False)
+    if native is None or not hasattr(native, "convert_cff_fonts_to_glyf"):
+        return False
+    if not fonts or ("CFF " not in fonts[0] and "CFF2" not in fonts[0]):
+        return True
+    buffers: list[bytes] = []
+    for font in fonts:
+        buf = BytesIO()
+        font.save(buf)
+        buffers.append(buf.getvalue())
+    converted_buffers = native.convert_cff_fonts_to_glyf(buffers)
+    for font, out_bytes in zip(fonts, converted_buffers, strict=True):
+        with TTFont(BytesIO(out_bytes)) as converted:
+            font.setGlyphOrder(converted.getGlyphOrder())
+            font["glyf"] = converted["glyf"]
+            font["loca"] = converted["loca"]
+            font["maxp"] = converted["maxp"]
+        drop_font_tables(font, ("CFF ", "CFF2", "VORG", "VVAR", "vhea", "vmtx"))
+    return True
+
+
 def convert_cff_fonts_to_glyf(fonts: Sequence[TTFont]) -> None:
     """Convert one or more compatible static CFF fonts to TrueType glyf outlines."""
+    if _try_native_convert_cff_fonts_to_glyf(fonts):
+        return
     glyph_order = validate_cff_master_fonts(fonts)
     if not glyph_order:
         return

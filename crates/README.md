@@ -20,20 +20,33 @@ CFF/CFF2 feature freezing from issue #896 using
   - `weight_mapping` (`OS/2.usWeightClass` on static fonts; `OS/2`, `fvar`,
     `avar`, and `STAT` on variable fonts).
   - `legacy_thin_weight_class` (`100 -> 250`, `200 -> 275`).
+  - Feature `cjk` (enabled only in `maple-font-py`, excluded from WASM):
+    - `merge_ttfonts` (with optional `remove_extra_overlaps` via pure-Rust
+      `linesweeper` and composite GID remapping).
+    - `merge_vf` and `merge_masters_into_vf` (variable-font merging with
+      private composite cloning and `gvar` weight deltas).
+    - `convert_cff_fonts_to_glyf` (parallel `Cu2QuMultiPen` conversion via
+      `fontoxide-cu2qu` and `rayon`).
+    - `change_glyph_width_or_scale` (CJK width/scale transform with separate
+      fullwidth punctuation scaling, composite decomposition, and smart
+      thickening for special glyphs).
+    - `remove_overlaps_font` (`fontoxide-ttlib/pathops`).
+    - `instantiate_variable_font` and parallel `instantiate_variable_font_batch`
+      (`fontoxide-varlib::instancer`, `scale_upem`, `rayon`).
 - `maple-font-wasm`: Thin `wasm-bindgen` wrapper targeting
   `wasm32-unknown-unknown` with minimal features (`fontoxide-ttlib` with
   `default-features = false`). Intended for browser-side patching of pre-built
   GitHub Release fonts.
 - `maple-font-py`: Thin PyO3 (`abi3-py313`) extension built via `maturin` as
-  `maple_font_native`. Designed to be distributed as precompiled wheels and
-  loaded on demand only for NF/CJK builds via `scripts/utils/native.py` (no Rust
-  required for end users).
+  `maple_font_native` (with `cjk` feature enabled). Designed to be distributed
+  as precompiled wheels and loaded on demand only for NF/CJK builds via
+  `scripts/utils/native.py` (no Rust required for end users).
 
 ## Local checks
 
 ```sh
 cargo check --workspace
-cargo test -p maple-font-core
+cargo test -p maple-font-core --features cjk
 cargo check -p maple-font-wasm --target wasm32-unknown-unknown
 ```
 
