@@ -9,6 +9,7 @@ pub mod feature;
 pub mod metadata;
 pub mod metrics;
 pub mod names;
+pub mod weights;
 
 /// Inspect a compiled SFNT/WOFF font and return metadata for UI previews.
 pub fn inspect_font(bytes: &[u8]) -> Result<FontInfo, PatchError> {
@@ -104,6 +105,10 @@ pub fn patch_font(bytes: &[u8], config: &PatchConfig) -> Result<PatchResult, Pat
             .parsed_codepoint_aliases()
             .map_err(PatchError::InvalidConfig)?;
         cmap::alias_codepoints(&mut font, &aliases)?;
+    }
+
+    if !config.weight_mapping.is_empty() {
+        weights::apply_weight_mapping(&mut font, config)?;
     }
 
     if config.legacy_thin_weight_class {

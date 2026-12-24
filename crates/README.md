@@ -17,6 +17,8 @@ CFF/CFF2 feature freezing from issue #896 using
   - Font renaming (`name` table, RIBBI, `fvar` instance PostScript prefixes,
     `CFF` `TopDict`, `head.fontRevision`, >31-char warnings).
   - `codepoint_alias` (with automatic format 12 cmap fallback above `U+FFFF`).
+  - `weight_mapping` (`OS/2.usWeightClass` on static fonts; `OS/2`, `fvar`,
+    `avar`, and `STAT` on variable fonts).
   - `legacy_thin_weight_class` (`100 -> 250`, `200 -> 275`).
 - `maple-font-wasm`: Thin `wasm-bindgen` wrapper targeting
   `wasm32-unknown-unknown` with minimal features (`fontoxide-ttlib` with

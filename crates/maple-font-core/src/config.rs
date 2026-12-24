@@ -79,6 +79,10 @@ pub struct PatchConfig {
     pub moving_rules: Vec<String>,
     /// Swap `zero` and `zero.zero` outlines/metrics before baking feature freezes.
     pub standard_zero: bool,
+    /// Custom weight mapping overrides (e.g. `{ "regular": 350, "bold": 650 }`).
+    /// Updates `OS/2.usWeightClass` on static fonts, and `OS/2`, `fvar`, `avar`,
+    /// and `STAT` on variable fonts.
+    pub weight_mapping: BTreeMap<String, u16>,
     /// Map Thin (100) / ExtraLight (200) to legacy `OS/2.usWeightClass` values (250 / 275).
     pub legacy_thin_weight_class: bool,
     /// Unicode codepoint aliases: target codepoint (e.g. `0x2010`) -> source codepoint (e.g. `0x002D`).
@@ -102,6 +106,7 @@ impl Default for PatchConfig {
             feature_freeze: BTreeMap::new(),
             moving_rules: default_moving_rules(),
             standard_zero: false,
+            weight_mapping: BTreeMap::new(),
             legacy_thin_weight_class: false,
             codepoint_alias: BTreeMap::new(),
             timestamp: Some(0.0),

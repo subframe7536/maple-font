@@ -5,6 +5,7 @@ use fontoxide_ttlib::tables::{Cmap, Hhea, Os2};
 use fontoxide_ttlib::{Font, ReadOptions};
 use maple_font_core::patch::metrics::calculate_line_height_metrics;
 use maple_font_core::patch::names::parse_style_name;
+use maple_font_core::patch::weights::{compose_wght_avar_segments, resolve_weight_mapping};
 use maple_font_core::{
     FreezeStatus, OutlineFormat, PatchConfig, VerticalMetrics, inspect_font, patch_font,
 };
@@ -125,4 +126,70 @@ fn inspect_and_patch_real_ttf_is_deterministic() {
         .cloned()
         .expect("best cmap");
     assert_eq!(best_cmap.get(&0x2010), best_cmap.get(&0x002D));
+}
+
+#[test]
+fn weight_mapping_validation_enforces_endpoints_and_order() {
+    let mut bad_thin = BTreeMap::new();
+    bad_thin.insert("thin".into(), 150);
+    assert!(resolve_weight_mapping(&bad_thin).is_err());
+
+    let mut bad_max = BTreeMap::new();
+    bad_max.insert("extrabold".into(), 900);
+    assert!(resolve_weight_mapping(&bad_max).is_err());
+
+    let mut non_monotonic = BTreeMap::new();
+    non_monotonic.insert("medium".into(), 400);
+    assert!(resolve_weight_mapping(&non_monotonic).is_err());
+
+    let mut unknown = BTreeMap::new();
+    unknown.insert("black".into(), 900);
+    assert!(resolve_weight_mapping(&unknown).is_err());
+
+    let mut valid = BTreeMap::new();
+    valid.insert("regular".into(), 350);
+    valid.insert("bold".into(), 650);
+    let resolved = resolve_weight_mapping(&valid).expect("valid weight_mapping");
+    assert_eq!(resolved["regular"], 350);
+    assert_eq!(resolved["bold"], 650);
+    assert_eq!(resolved["thin"], 100);
+    assert_eq!(resolved["extrabold"], 800);
+}
+
+#[test]
+fn compose_wght_avar_segments_preserves_design_endpoints_and_default() {
+    let mut overrides = BTreeMap::new();
+    overrides.insert("regular".into(), 350);
+    overrides.insert("bold".into(), 650);
+    let mapping = resolve_weight_mapping(&overrides).expect("valid weight_mapping");
+
+    let segs = compose_wght_avar_segments(100.0, 400.0, 800.0, &[], &mapping);
+    assert_eq!(segs.first(), Some(&(-1.0, -1.0)));
+    assert_eq!(segs.last(), Some(&(1.0, 1.0)));
+    assert!(
+        segs.contains(&(0.0, 0.0)),
+        "default must map 0 -> 0: {segs:?}"
+    );
+
+    let bold_entry = segs
+        .iter()
+        .find(|(from, _)| (*from - (300.0 / 450.0)).abs() < 0.001)
+        .expect("bold segment");
+    assert!(
+        (bold_entry.1 - 0.75).abs() < 0.001,
+        "bold user 650 should map to design norm 0.75 (700), got {:?}",
+        bold_entry
+    );
+}
+
+#[test]
+fn patch_static_font_applies_custom_weight_mapping() {
+    let bytes = nf_base_font_bytes();
+    let mut cfg = PatchConfig::default();
+    cfg.weight_mapping.insert("regular".into(), 350);
+    cfg.weight_mapping.insert("bold".into(), 650);
+
+    let res = patch_font(&bytes, &cfg).expect("patch weight_mapping");
+    let info = inspect_font(&res.bytes).expect("inspect patched");
+    assert_eq!(info.weight_class, Some(350));
 }
