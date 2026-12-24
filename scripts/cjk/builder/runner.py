@@ -10,6 +10,9 @@ from typing import TYPE_CHECKING
 from scripts.cjk.assets import install_files
 from scripts.cjk.builder.static import build_static_fonts
 from scripts.cjk.cache import (
+    base_config_key,
+    clear_local_base_config,
+    write_local_base_config,
     write_static_hash,
     write_variable_hash,
 )
@@ -104,6 +107,7 @@ class CJKBuilder:
         logger.debug("Build CJK fonts")
         try:
             source_path = self._resolve_source()
+            source_key = base_config_key(self.config, source_path)
         except FileNotFoundError as error:
             raise CJKSourceUnavailable(str(error)) from error
         if self.process_pool is None:
@@ -117,6 +121,7 @@ class CJKBuilder:
                 italic_font = self._build_italic_variable_font(source_state)
                 try:
                     self._write_variable_outputs(regular_font, italic_font)
+                    write_local_base_config(self.config, source_key)
                 finally:
                     italic_font.close()
             finally:
@@ -368,6 +373,7 @@ class CJKBuilder:
     def _write_variable_outputs(
         self, regular_font: TTFont, italic_font: TTFont
     ) -> None:
+        clear_local_base_config(self.config)
         with TemporaryDirectory(dir=self.config.output.dir) as tmp:
             save_font_atomic(regular_font, Path(tmp) / self.regular_output.name)
             save_font_atomic(italic_font, Path(tmp) / self.italic_output.name)
