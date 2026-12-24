@@ -1,0 +1,18 @@
+[package]
+name = "maple-font-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+# Future feature gates for Phase 3/4 expansion:
+# cjk = ["dep:fontoxide-cu2qu", "dep:fontoxide-varlib", "fontoxide-ttlib/pathops"]
+# woff = ["fontoxide-ttlib/woff"]
+
+[dependencies]
+fontoxide-ttlib.workspace = true
+fontoxide-pens.workspace = true
+serde.workspace = true
+thiserror.workspace = true

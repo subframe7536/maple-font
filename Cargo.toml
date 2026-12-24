@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/maple-font-core",
+    "crates/maple-font-wasm",
+    "crates/maple-font-py",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.100"
+
+[workspace.dependencies]
+fontoxide-ttlib = { version = "0.2.1", default-features = false }
+fontoxide-pens = "0.2.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+wasm-bindgen = "0.2"
+pyo3 = "0.30"
+
+[profile.release]
+lto = true
+opt-level = "s"
+codegen-units = 1

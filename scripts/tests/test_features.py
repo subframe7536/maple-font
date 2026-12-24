@@ -1,4 +1,5 @@
 import ast
+import json
 import unittest
 from pathlib import Path
 from typing import ClassVar
@@ -6,6 +7,11 @@ from typing import ClassVar
 from scripts.feature import regular
 from scripts.feature.ast.nodes import Line
 from scripts.feature.calt import get_calt
+from scripts.feature.catalog import (
+    NORMAL_ENABLED_FEATURES,
+    get_freeze_moving_rules,
+    get_total_feat_dict,
+)
 from scripts.feature.compiler import generate_fea_string
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -36,6 +42,20 @@ class FeatureSourcesTest(unittest.TestCase):
                 encoding="utf-8"
             )
             self.assertEqual(actual, expected, style)
+
+    def test_committed_feature_metadata_matches_catalog(self) -> None:
+        """If this fails, run `uv run task.py fea` and inspect the diff."""
+        metadata = json.loads(
+            (ROOT / "sources/features/metadata.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            metadata,
+            {
+                "moving_rules": get_freeze_moving_rules(),
+                "normal_enabled": list(NORMAL_ENABLED_FEATURES),
+                "features": get_total_feat_dict(),
+            },
+        )
 
 
 class AstLayeringTest(unittest.TestCase):
