@@ -1,3 +1,5 @@
+"""Published CJK base archive validation and digest helpers."""
+
 from __future__ import annotations
 
 import re
@@ -7,13 +9,12 @@ from typing import TYPE_CHECKING
 from zipfile import BadZipFile, ZipFile, ZipInfo
 
 from scripts.font_ops.fonttools import load_font
-from scripts.utils.files import atomic_output, newest_mtime
+from scripts.utils.files import atomic_output
 from scripts.utils.hashing import hash_directory, hash_files
 
 if TYPE_CHECKING:
     from scripts.cjk.config.models import CJKBuildConfig
 
-_SCRIPTS = Path(__file__).resolve().parents[1]
 HASH_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 VARIABLE_NAME_PATTERN = re.compile(
     r"^MapleMono-(?P<locale>[A-Za-z0-9]+)(?P<italic>-Italic)?-VF\.ttf$"
@@ -21,20 +22,25 @@ VARIABLE_NAME_PATTERN = re.compile(
 
 
 def static_hash_path(config: CJKBuildConfig) -> Path:
-    """Return the sidecar hash path for a generated static base."""
+    """Return the digest file path for a published static base."""
     return config.output.dir / config.output.static_hash
 
 
 def variable_hash_path(config: CJKBuildConfig) -> Path:
-    """Return the sidecar hash path for generated variable base fonts."""
+    """Return the digest file path for published variable base fonts."""
     return config.output.dir / config.output.variable_hash
 
 
-def base_code_mtime() -> int:
-    return newest_mtime([_SCRIPTS / "cjk", _SCRIPTS / "font_ops"])
+def variable_paths(config: CJKBuildConfig) -> tuple[Path, Path]:
+    """Return the regular and italic variable base paths in stable order."""
+    return (
+        config.output.dir / config.output.regular_variable,
+        config.output.dir / config.output.italic_variable,
+    )
 
 
 def published_digest(config: CJKBuildConfig, mode: str) -> str | None:
+    """Read the committed SHA-256 digest for a preset static or variable base."""
     path = static_hash_path(config) if mode == "static" else variable_hash_path(config)
     try:
         digest = path.read_text(encoding="utf-8").strip()
@@ -44,6 +50,7 @@ def published_digest(config: CJKBuildConfig, mode: str) -> str | None:
 
 
 def has_valid_variable_base(config: CJKBuildConfig) -> bool:
+    """True when both local variable base fonts match the published digest."""
     digest = published_digest(config, "variable")
     if not digest:
         return False
@@ -53,12 +60,33 @@ def has_valid_variable_base(config: CJKBuildConfig) -> bool:
         return False
 
 
-def variable_paths(config: CJKBuildConfig) -> tuple[Path, Path]:
-    """Return the regular and italic variable base paths in stable order."""
-    return (
-        config.output.dir / config.output.regular_variable,
-        config.output.dir / config.output.italic_variable,
-    )
+def has_valid_static_base(
+    config: CJKBuildConfig,
+    static_dir: Path,
+    required_styles: set[str],
+) -> bool:
+    """Validate required static styles and the stage-level directory digest."""
+    if not static_dir.is_dir():
+        return False
+
+    prefix = f"{config.naming.static_file_prefix}-"
+    available_styles = {
+        path.stem.removeprefix(prefix)
+        for path in static_dir.glob("*.ttf")
+        if path.name.startswith(prefix)
+    }
+    if not required_styles.issubset(available_styles):
+        return False
+
+    hash_path = static_hash_path(config)
+    if not hash_path.is_file():
+        return False
+    try:
+        expected = hash_path.read_text(encoding="utf-8").strip()
+        actual = hash_directory(static_dir)
+    except Exception:
+        return False
+    return bool(expected) and expected == actual
 
 
 def write_static_hash(config: CJKBuildConfig, static_dir: Path) -> None:
@@ -222,32 +250,3 @@ def verify_variable_archive(
         raise ArchiveDigestMismatch(
             f"Variable archive hash mismatch: expected {expected_hash}, got {actual_hash}"
         )
-
-
-def has_valid_cjk_static_cache(
-    config: CJKBuildConfig,
-    static_dir: Path,
-    required_styles: set[str],
-) -> bool:
-    """Validate required static styles and the stage-level directory digest."""
-    if not static_dir.is_dir():
-        return False
-
-    prefix = f"{config.naming.static_file_prefix}-"
-    available_styles = {
-        path.stem.removeprefix(prefix)
-        for path in static_dir.glob("*.ttf")
-        if path.name.startswith(prefix)
-    }
-    if not required_styles.issubset(available_styles):
-        return False
-
-    hash_path = static_hash_path(config)
-    if not hash_path.is_file():
-        return False
-    try:
-        expected = hash_path.read_text(encoding="utf-8").strip()
-        actual = hash_directory(static_dir)
-    except Exception:
-        return False
-    return bool(expected) and expected == actual

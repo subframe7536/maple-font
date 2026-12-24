@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 import argparse
+from functools import partial
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
+from scripts.cjk.archive import (
+    verify_static_archive,
+    verify_variable_archive,
+)
 from scripts.cjk.builder.runner import build_cjk_fonts
-from scripts.cjk.cache import verify_static_archive, verify_variable_archive
 from scripts.cjk.cli import (
     add_cjk_arguments,
     apply_cli_overrides,
@@ -15,8 +19,23 @@ from scripts.cjk.config.parser import config_from_json
 from scripts.cjk.masters import apply_unicode_override
 from scripts.cjk.presets import CJKPresetId, build_preset_config, list_presets
 from scripts.config.resolver import resolve_default_build_config
+from scripts.pipeline.cache import BuildCache
+from scripts.pipeline.format.cjk.base import (
+    static_base_cache_prefix,
+    variable_base_cache_name,
+)
 from scripts.task.base import Task
 from scripts.utils.downloads import github_mirror_from_config
+
+if TYPE_CHECKING:
+    from scripts.cjk.config.models import CJKBuildConfig
+
+
+def _invalidate_cjk_base_records(config: CJKBuildConfig) -> None:
+    BuildCache.invalidate_records_on_disk(
+        [variable_base_cache_name(config)],
+        prefixes=(static_base_cache_prefix(config),),
+    )
 
 
 def parse_preset_ids(value: str) -> tuple[CJKPresetId, ...]:
@@ -84,6 +103,9 @@ class CJKTask(Task):
                     resolve_default_build_config(),
                     args.vf_only,
                     github_mirror=github_mirror,
+                    before_replace_variable=partial(
+                        _invalidate_cjk_base_records, config
+                    ),
                 )
             return
 
@@ -94,9 +116,11 @@ class CJKTask(Task):
             if args.config
             else config_from_cli(args)
         )
+        config = apply_unicode_override(config, args.unicodes)
         build_cjk_fonts(
-            apply_unicode_override(config, args.unicodes),
+            config,
             resolve_default_build_config(),
             args.vf_only,
             github_mirror=github_mirror,
+            before_replace_variable=partial(_invalidate_cjk_base_records, config),
         )

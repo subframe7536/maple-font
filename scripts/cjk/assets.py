@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from scripts.cjk.cache import (
+from scripts.cjk.archive import (
     ArchiveDigestMismatch,
     published_digest,
     static_hash_path,
@@ -17,6 +17,8 @@ from scripts.utils.downloads import download_zip_and_extract
 from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from scripts.cjk.config.models import CJKBuildConfig
     from scripts.config.base import ResolvedCJKBuildEntry
     from scripts.config.normalize import BuiltinCJKLocaleId
@@ -79,8 +81,16 @@ def static_style_names(static_dir: Path, prefix: str) -> set[str]:
 class CJKBaseArchiveStore:
     """Install validated local or remote CJK base archives into their output paths."""
 
-    def __init__(self, github_mirror: str) -> None:
+    def __init__(
+        self,
+        github_mirror: str,
+        *,
+        on_before_replace_variable: Callable[[CJKBuildConfig], None] | None = None,
+        on_before_replace_static: Callable[[CJKBuildConfig], None] | None = None,
+    ) -> None:
         self.github_mirror = github_mirror
+        self.on_before_replace_variable = on_before_replace_variable
+        self.on_before_replace_static = on_before_replace_static
 
     def _install_static_archive(
         self,
@@ -116,6 +126,8 @@ class CJKBaseArchiveStore:
             # Let local digest mismatches reach the quarantine handler.
             if url is None:
                 validate(extracted_dir, archive)
+            if self.on_before_replace_static is not None:
+                self.on_before_replace_static(config)
             if output_dir.exists():
                 backup_dir = Path(temporary_dir) / "backup"
                 output_dir.replace(backup_dir)
@@ -163,6 +175,8 @@ class CJKBaseArchiveStore:
                 return False
             if url is None:
                 validate(extracted_dir, archive)
+            if self.on_before_replace_variable is not None:
+                self.on_before_replace_variable(config)
             install_files(extracted_dir, list(expected_paths))
         return True
 

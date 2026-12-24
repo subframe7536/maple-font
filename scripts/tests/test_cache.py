@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import cast
 from unittest.mock import patch
 
+from scripts.cjk.archive import write_static_hash
 from scripts.pipeline import main as build_pipeline
 from scripts.pipeline.cache import BuildCache, CompileCache, InstanceUfoCache
 from scripts.pipeline.compiler import _compile_key
@@ -349,6 +350,12 @@ class CacheTest(unittest.TestCase):
         cjk_config.output.dir.mkdir(parents=True, exist_ok=True)
         cjk_config.feature_font_path.parent.mkdir(parents=True, exist_ok=True)
         cjk_config.feature_font_path.touch()
+        static_dir = cjk_config.output.dir / cjk_config.output.static_dir
+        static_dir.mkdir(parents=True, exist_ok=True)
+        prefix = cjk_config.naming.static_file_prefix
+        for style in ("Regular", "Italic"):
+            touch(static_dir / f"{prefix}-{style}.ttf", self.future)
+        write_static_hash(cjk_config, static_dir)
         cache = BuildCache(cfg)
         outputs = OutputPlanner(cfg, cache)
         for output in outputs.wanted():

@@ -12,6 +12,7 @@ from scripts.pipeline.cache import BuildCache
 from scripts.pipeline.command import announce_build, announce_finish, run_command
 from scripts.pipeline.compiler import compile_fonts
 from scripts.pipeline.finish import archive_outputs, run_googlefonts_qa
+from scripts.pipeline.format.cjk.output import CJKOutput
 from scripts.pipeline.format.ttf import Ttf
 from scripts.pipeline.paths import OUT, TEMP, prune_files, require_files
 from scripts.pipeline.selection import OutputPlanner
@@ -173,6 +174,15 @@ def save_build_state(
                 for style in output.configured_styles()
             }
             cache.replace_group(output.name, output.cache_records(), style_files)
+        elif isinstance(output, CJKOutput):
+            if output.base_state(cache).ready:
+                cache.record(
+                    output.name,
+                    outputs.refresh_key(output),
+                    outputs.public_files(output),
+                )
+            else:
+                cache.invalidate([output.name])
         else:
             cache.record(output.name, outputs.key(output), outputs.public_files(output))
     cache.save()

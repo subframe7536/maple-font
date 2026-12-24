@@ -7,8 +7,9 @@ from dataclasses import asdict, replace
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 from scripts.cjk.config.parser import serialize_cjk_build_config
+from scripts.pipeline.format.cjk.base import CJKBaseState, resolve_cjk_base_state
 from scripts.pipeline.output import Output
-from scripts.pipeline.paths import SRC
+from scripts.pipeline.paths import SRC, styles
 from scripts.utils.logging import TaskName, log_task, log_task_complete
 
 if TYPE_CHECKING:
@@ -16,6 +17,8 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
+    from scripts.pipeline.cache import BuildCache
+    from scripts.pipeline.format.cjk.base import CJKDigestMemo
     from scripts.pipeline.output import Layout
 
 
@@ -42,6 +45,8 @@ class CJKOutput(Output):
         self.locale = locale  # directory label, e.g. "CN" or "NF-CN"
         self.nf = nf
         self.name = f"{locale.lower()}-{self.mode}"
+        self.cache: BuildCache | None = None
+        self.memo: CJKDigestMemo | None = None
 
     def prefix(self) -> str:
         """File name prefix shared by every font of this output."""
@@ -51,12 +56,21 @@ class CJKOutput(Output):
             prefix += f"{cfg.get_nf_variant().symbol}-"
         return prefix + self.entry.locale_name
 
+    def base_state(self, cache: BuildCache | None = None) -> CJKBaseState:
+        """Current upstream CJK base identity and readiness."""
+        active = self.cache if cache is None else cache
+        required = styles(self.cfg) if self.mode == "static" else ()
+        return resolve_cjk_base_state(
+            self.entry, self.mode, required, active, self.memo
+        )
+
     def key(self) -> dict[str, Any]:
         cfg = self.cfg
         config = self.entry.build_config
         options = self.entry.common_options
         return {
             "entry": serialize_cjk_build_config(config),
+            "base": self.base_state().identity,
             "naming": asdict(config.naming),
             "metrics": [config.hhea_metrics, config.os2_metrics, config.post_metrics],
             "common_options": {
