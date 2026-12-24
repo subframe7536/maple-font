@@ -93,6 +93,15 @@ class CJKBaseResolver:
     def _build_variable(self, entry: ResolvedCJKBuildEntry) -> None:
         config = entry.build_config
         vf_name = variable_base_cache_name(config)
+        before_key: str | None = None
+        before_feature: str | None = None
+        before_code: str | None = None
+        if self.cache is not None:
+            before_code = self.cache.memo.code_digest(refresh=True)
+            before_key = local_variable_base_key(
+                config, memo=self.cache.memo, refresh=True
+            )
+            before_feature = self.cache.memo.file_digest(config.feature_font_path)
         self._invalidate_before_replace([vf_name], (static_base_cache_prefix(config),))
         source_path = build_cjk_fonts(
             config,
@@ -105,11 +114,33 @@ class CJKBaseResolver:
         paths = list(variable_paths(config))
         if self.cache is None or not _all_exist_nonempty(paths):
             return
-        vf_key = local_variable_base_key(
+        after_code = self.cache.memo.code_digest(refresh=True)
+        after_key = local_variable_base_key(
             config, memo=self.cache.memo, source_path=source_path, refresh=True
         )
-        if vf_key is not None:
-            self.cache.persist_records({vf_name: vf_key}, {vf_name: paths})
+        after_feature = self.cache.memo.file_digest(config.feature_font_path)
+        if after_key is None or after_code != before_code:
+            logger.warning(
+                "Skip caching %s CJK variable base: inputs changed during build",
+                config.locale_name,
+            )
+            return
+        if before_key is not None:
+            if after_key != before_key:
+                logger.warning(
+                    "Skip caching %s CJK variable base: inputs changed during build",
+                    config.locale_name,
+                )
+                return
+        elif config.source.download is None or (
+            before_feature is None or after_feature != before_feature
+        ):
+            logger.warning(
+                "Skip caching %s CJK variable base: inputs changed during build",
+                config.locale_name,
+            )
+            return
+        self.cache.persist_records({vf_name: before_key or after_key}, {vf_name: paths})
 
     def resolve_variable_base(self, entry: ResolvedCJKBuildEntry) -> tuple[Path, Path]:
         paths = variable_paths(entry.build_config)
@@ -171,6 +202,20 @@ class CJKBaseResolver:
             entry, styles, force=force, vf_identity=vf_identity
         )
         if missing:
+            before_code: str | None = None
+            before_feature: str | None = None
+            before_style_keys: dict[str, str] = {}
+            if self.cache is not None and vf_identity is not None:
+                before_code = self.cache.memo.code_digest(refresh=True)
+                before_feature = self.cache.memo.file_digest(
+                    config.feature_font_path, refresh=True
+                )
+                for style in missing:
+                    key = static_base_style_key(
+                        config, style, vf_identity, memo=self.cache.memo
+                    )
+                    if key is not None:
+                        before_style_keys[style] = key
             self._invalidate_before_replace(
                 [static_base_cache_name(config, style) for style in missing], ()
             )
@@ -181,23 +226,39 @@ class CJKBaseResolver:
                 required_styles=missing,
             )
             if self.cache is not None and vf_identity is not None:
-                static_dir = static_base_dir(config)
-                prefix = config.naming.static_file_prefix
-                records: dict[str, str] = {}
-                files: dict[str, list[Path]] = {}
-                for style in missing:
-                    path = static_dir / f"{prefix}-{style}.ttf"
-                    if not path.is_file() or path.stat().st_size == 0:
-                        continue
-                    style_key = static_base_style_key(
-                        config, style, vf_identity, memo=self.cache.memo
+                after_code = self.cache.memo.code_digest(refresh=True)
+                after_feature = self.cache.memo.file_digest(
+                    config.feature_font_path, refresh=True
+                )
+                after_vf_state = resolve_cjk_base_state(
+                    entry, "variable", (), self.cache
+                )
+                if (
+                    after_code != before_code
+                    or after_feature != before_feature
+                    or not after_vf_state.ready
+                    or after_vf_state.identity != vf_identity
+                ):
+                    logger.warning(
+                        "Skip caching %s CJK static base: inputs changed during build",
+                        config.locale_name,
                     )
-                    if style_key is not None:
-                        record_name = static_base_cache_name(config, style)
-                        records[record_name] = style_key
-                        files[record_name] = [path]
-                if records:
-                    self.cache.persist_records(records, files)
+                else:
+                    static_dir = static_base_dir(config)
+                    prefix = config.naming.static_file_prefix
+                    records: dict[str, str] = {}
+                    files: dict[str, list[Path]] = {}
+                    for style in missing:
+                        path = static_dir / f"{prefix}-{style}.ttf"
+                        if not path.is_file() or path.stat().st_size == 0:
+                            continue
+                        style_key = before_style_keys.get(style)
+                        if style_key is not None:
+                            record_name = static_base_cache_name(config, style)
+                            records[record_name] = style_key
+                            files[record_name] = [path]
+                    if records:
+                        self.cache.persist_records(records, files)
         return CJKStaticBaseResolution(
             static_base_dir(config), config.naming.static_file_prefix, kind
         )
