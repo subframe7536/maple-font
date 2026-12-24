@@ -93,6 +93,7 @@ class CJKBuilder:
         self._owns_process_pool = executor is None
         self.github_mirror = github_mirror
         self.before_replace_variable = before_replace_variable
+        self._feature_font_path = config.feature_font_path
         self.regular_output = config.output.dir / config.output.regular_variable
         self.italic_output = config.output.dir / config.output.italic_variable
 
@@ -100,6 +101,19 @@ class CJKBuilder:
         source = self.config.source
         axes = {axis for location in source.masters.values() for axis in location}
         return resolve_source_font(source, self.github_mirror, required_axes=axes)
+
+    def _stage_inputs(self, source_path: Path) -> Path:
+        """Copy mutable input files into temp_dir so every build phase reads one snapshot."""
+        inputs_dir = self.config.temp_dir / "inputs"
+        inputs_dir.mkdir(parents=True, exist_ok=True)
+        staged_feature = inputs_dir / self.config.feature_font_path.name
+        shutil.copyfile(self.config.feature_font_path, staged_feature)
+        self._feature_font_path = staged_feature
+        if self.config.source.download is not None:
+            return source_path
+        staged_source = inputs_dir / source_path.name
+        shutil.copyfile(source_path, staged_source)
+        return staged_source
 
     def build(self, vf_only: bool = False, *, publish: bool = True) -> Path:
         task = self.config.locale_name.lower()
@@ -115,7 +129,8 @@ class CJKBuilder:
             )
         try:
             self.config.output.dir.mkdir(parents=True, exist_ok=True)
-            regular_font, source_state = self._build_regular_variable_font(source_path)
+            build_source = self._stage_inputs(source_path)
+            regular_font, source_state = self._build_regular_variable_font(build_source)
             try:
                 italic_font = self._build_italic_variable_font(source_state)
                 try:
@@ -141,6 +156,7 @@ class CJKBuilder:
             logger.debug("CJK build complete")
             return source_path
         finally:
+            self._feature_font_path = self.config.feature_font_path
             shutil.rmtree(self.config.temp_dir, ignore_errors=True)
             if self._owns_process_pool and self.process_pool is not None:
                 self.process_pool.shutdown(wait=True, cancel_futures=True)
@@ -224,7 +240,7 @@ class CJKBuilder:
         self, source_path: Path
     ) -> tuple[TTFont, SourceBuildState]:
         logger.info("Build regular CJK variable font")
-        feature_font = load_feature_variable_font(self.config.feature_font_path)
+        feature_font = load_feature_variable_font(self._feature_font_path)
         try:
             source_state, protected_glyphs = self._prepare_source_build_state(
                 feature_font, source_path
@@ -255,7 +271,7 @@ class CJKBuilder:
         italic_master_paths, italic_master_futures = (
             self._submit_source_italic_master_paths(source_state.master_paths)
         )
-        feature_font = load_feature_variable_font(self.config.feature_font_path)
+        feature_font = load_feature_variable_font(self._feature_font_path)
         try:
             protected_glyphs = set(get_unicode_cmap(feature_font).values())
             feature_axis = weight_axis(feature_font)
@@ -267,7 +283,7 @@ class CJKBuilder:
                 800: {"wght": float(feature_axis.maxValue)},
             }
             feature_master_paths = instantiate_italic_masters_from_vf(
-                self.config.feature_font_path,
+                self._feature_font_path,
                 self.config.temp_dir / "feature-italic-masters",
                 feature_masters,
                 self._require_process_pool(),

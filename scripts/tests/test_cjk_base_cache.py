@@ -21,6 +21,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.varLib import build as build_vf
 
 from scripts.cjk.assets import CJKBaseArchiveStore, static_base_dir
+from scripts.cjk.builder.runner import CJKBuilder
 from scripts.cjk.cache import (
     archive_base_key,
     local_variable_base_key,
@@ -28,12 +29,14 @@ from scripts.cjk.cache import (
     static_base_cache_name,
     variable_base_cache_name,
     variable_paths,
+    write_static_hash,
     write_variable_hash,
 )
 from scripts.cjk.config.models import CJKTransformConfig, CJKUnicodeConfig
 from scripts.cjk.resolver import CJKBaseResolver
 from scripts.font_ops.fonttools import load_font
 from scripts.pipeline.cache import BuildCache
+from scripts.pipeline.format.cjk.output import CJKOutput
 from scripts.pipeline.selection import OutputPlanner, cjk_outputs
 from scripts.tests.helpers import ROOT, resolve, scratch
 from scripts.utils.files import archive as make_zip_archive
@@ -400,6 +403,186 @@ class CJKBaseCacheUnitTest(unittest.TestCase):
         self.assertTrue(state.ready)
         self.assertEqual(state.kind, "archive-variable")
         self.assertEqual(state.identity, expected_key)
+
+    def test_source_swap_during_build_does_not_record_stale_output_under_new_key(
+        self,
+    ) -> None:
+        entry = self._custom_entry("Race")
+        config = entry.build_config
+        source = config.source.path
+        source.write_bytes(b"source-A")
+        cfg = resolve("--cjk", "jp", "--cjk-variable", "--no-nf")
+        cache = BuildCache(cfg)
+        vf_name = variable_base_cache_name(config)
+
+        calls = 0
+
+        def build_and_swap(build_cfg, *_args, **_kwargs) -> Path:
+            nonlocal calls
+            calls += 1
+            for path in variable_paths(build_cfg):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"vf-from-A" if calls == 1 else b"vf-from-B")
+            if calls == 1:
+                # Simulate source replaced with B while generator read A.
+                source.write_bytes(b"source-B")
+            return build_cfg.source.path
+
+        resolver = CJKBaseResolver(cfg, cache=cache)
+        with patch("scripts.cjk.resolver.build_cjk_fonts", side_effect=build_and_swap):
+            resolver.resolve_variable_base(entry)
+            keys_after_race, _ = BuildCache.load_state()
+            self.assertNotIn(vf_name, keys_after_race)
+
+            # Next build must miss and rebuild cleanly from B, then record key(B).
+            resolver.resolve_variable_base(entry)
+            self.assertEqual(calls, 2)
+            expected_b = local_variable_base_key(config, memo=BuildCache(cfg).memo)
+            keys_after_rebuild, _ = BuildCache.load_state()
+            self.assertEqual(keys_after_rebuild.get(vf_name), expected_b)
+
+            # Subsequent build hits cleanly.
+            resolver.resolve_variable_base(entry)
+            self.assertEqual(calls, 2)
+
+    def test_feature_font_swap_during_static_instantiation_skips_cache_record(
+        self,
+    ) -> None:
+        entry = self._custom_entry("FeatRace")
+        config = entry.build_config
+        cfg = resolve("--cjk", "jp", "--format", "ttf", "--debug", "--no-nf")
+        cache = BuildCache(cfg)
+        for path in variable_paths(config):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"vf")
+        vf_key = local_variable_base_key(config, memo=cache.memo, refresh=True)
+        assert vf_key is not None
+        vf_name = variable_base_cache_name(config)
+        cache.persist_records(
+            {vf_name: vf_key}, {vf_name: list(variable_paths(config))}
+        )
+
+        def instantiate_and_swap(build_cfg, *_args, required_styles=None, **_kwargs):
+            static_dir = static_base_dir(build_cfg)
+            static_dir.mkdir(parents=True, exist_ok=True)
+            prefix = build_cfg.naming.static_file_prefix
+            for style in required_styles or ():
+                (static_dir / f"{prefix}-{style}.ttf").write_bytes(b"static-from-F1")
+            build_cfg.feature_font_path.write_bytes(b"feature-F2")
+            return static_dir
+
+        resolver = CJKBaseResolver(cfg, cache=cache)
+        with patch(
+            "scripts.cjk.resolver.instantiate_cjk_static_from_variable",
+            side_effect=instantiate_and_swap,
+        ):
+            resolver.resolve_static_base(entry, ["Regular"])
+
+        keys_after, _ = BuildCache.load_state()
+        self.assertNotIn(static_base_cache_name(config, "Regular"), keys_after)
+        self.assertNotEqual(
+            keys_after.get(vf_name),
+            local_variable_base_key(config, memo=BuildCache(cfg).memo),
+        )
+
+    def test_builder_stages_inputs_against_mid_build_swap(self) -> None:
+        entry = self._custom_entry("Stage")
+        config = replace(entry.build_config, temp_dir=self.root / "temp")
+        cfg = resolve("--cjk", "jp", "--cjk-variable", "--no-nf")
+        builder = CJKBuilder(config, cfg)
+        staged_source = builder._stage_inputs(config.source.path)
+        original_source = config.source.path.read_bytes()
+        original_feature = config.feature_font_path.read_bytes()
+        config.source.path.write_bytes(b"swapped-source")
+        config.feature_font_path.write_bytes(b"swapped-feature")
+        self.assertEqual(staged_source.read_bytes(), original_source)
+        self.assertEqual(builder._feature_font_path.read_bytes(), original_feature)
+
+    def test_builtin_static_archive_coexisting_with_local_vf_hits_on_second_build(
+        self,
+    ) -> None:
+        cfg = resolve("--cjk", "cn", "--format", "ttf", "--debug", "--no-nf")
+        (output,) = cjk_outputs(cfg)
+        out_dir = self.root / "cn-static-coexist"
+        out_dir.mkdir(parents=True)
+        source = self.root / "coexist-src.ttf"
+        feature = self.root / "coexist-feat.ttf"
+        source.write_bytes(b"src-bytes")
+        feature.write_bytes(b"feat-bytes")
+        config = replace(
+            output.entry.build_config,
+            output=replace(output.entry.build_config.output, dir=out_dir),
+            source=replace(
+                output.entry.build_config.source, path=source, download=None
+            ),
+            feature_font_path=feature,
+        )
+        entry = replace(
+            output.entry, build_config=config, is_builtin=True, preset_id="cn"
+        )
+        # Seed a valid local VF pair (no static styles instantiated from it).
+        for path in variable_paths(config):
+            path.write_bytes(b"local-vf")
+        cache = BuildCache(cfg)
+        local_key = local_variable_base_key(config, memo=cache.memo, refresh=True)
+        assert local_key is not None
+        vf_name = variable_base_cache_name(config)
+        cache.persist_records(
+            {vf_name: local_key}, {vf_name: list(variable_paths(config))}
+        )
+
+        # Create a valid published static archive for Regular & Italic.
+        staging = self.root / "static-staging"
+        staging.mkdir()
+        prefix = config.naming.static_file_prefix
+        for style in ("Regular", "Italic"):
+            (staging / f"{prefix}-{style}.ttf").write_bytes(f"static-{style}".encode())
+        archive_path = out_dir / config.output.archive_name
+        make_zip_archive(staging, archive_path, lambda p: p.endswith(".ttf"))
+        write_static_hash(config, staging)
+
+        planner_cfg = replace(cfg, cjk=replace(cfg.cjk, entries=[entry]))
+        resolver = CJKBaseResolver(planner_cfg, cache=cache)
+        install_calls = 0
+        real_install = resolver.archive_store._install_static_archive
+
+        def counting_install(*args, **kwargs):
+            nonlocal install_calls
+            install_calls += 1
+            return real_install(*args, **kwargs)
+
+        with patch.object(
+            resolver.archive_store,
+            "_install_static_archive",
+            side_effect=counting_install,
+        ):
+            # Run 1 installs the published static archive.
+            res1 = resolver.resolve_static_base(entry, ["Regular", "Italic"])
+            self.assertEqual(res1.source_kind, "local-static")
+            self.assertEqual(install_calls, 1)
+
+            # After Run 1 saves the resolved state, Run 2 reports archive-static ready=True.
+            state = resolve_cjk_base_state(
+                entry, "static", ("Regular", "Italic"), cache
+            )
+            self.assertTrue(state.ready)
+            self.assertEqual(state.kind, "archive-static")
+            self.assertEqual(state.identity, archive_base_key(config, "static"))
+
+            # Run 2 hits cache and does NOT reinstall.
+            res2 = resolver.resolve_static_base(entry, ["Regular", "Italic"])
+            self.assertEqual(res2.source_kind, "local-static")
+            self.assertEqual(install_calls, 1)
+
+            # Verify OutputPlanner also agrees with the resolver on Run 2.
+            planner = OutputPlanner(planner_cfg, cache)
+            cjk_out = planner.get("cn-static")
+            assert isinstance(cjk_out, CJKOutput)
+            self.assertTrue(cjk_out.base_state(cache).ready)
+            self.assertEqual(
+                cjk_out.base_state(cache).identity,
+                archive_base_key(config, "static"),
+            )
 
 
 class CJKBaseCacheE2ETest(unittest.TestCase):

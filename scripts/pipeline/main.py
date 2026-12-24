@@ -174,11 +174,15 @@ def save_build_state(
                 for style in output.configured_styles()
             }
             cache.replace_group(output.name, output.cache_records(), style_files)
+        elif isinstance(output, CJKOutput):
+            if output.base_state(cache).ready:
+                cache.record(
+                    output.name,
+                    outputs.refresh_key(output),
+                    outputs.public_files(output),
+                )
+            else:
+                cache.invalidate([output.name])
         else:
-            key = (
-                outputs.refresh_key(output)
-                if isinstance(output, CJKOutput)
-                else outputs.key(output)
-            )
-            cache.record(output.name, key, outputs.public_files(output))
+            cache.record(output.name, outputs.key(output), outputs.public_files(output))
     cache.save()

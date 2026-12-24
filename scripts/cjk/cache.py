@@ -64,8 +64,8 @@ class CJKDigestMemo:
         self._tools: dict[str, str] | None = None
         self._files: dict[Path, str | None] = {}
 
-    def code_digest(self) -> str:
-        if self._code_digest is None:
+    def code_digest(self, *, refresh: bool = False) -> str:
+        if refresh or self._code_digest is None:
             self._code_digest = base_code_digest()
         return self._code_digest
 
@@ -286,37 +286,56 @@ def resolve_cjk_base_state(
     local_key = (
         local_variable_base_key(config, memo=cache.memo) if cache is not None else None
     )
-    if (
+    local_vf_ready = (
         cache is not None
         and cache.enabled
         and local_key is not None
         and cache.has_valid(
             variable_base_cache_name(config), local_key, variable_paths(config)
         )
+    )
+    if mode == "variable":
+        if local_vf_ready:
+            return CJKBaseState(local_key, "local", True)
+        if entry.download_locale:
+            if has_valid_variable_base(config):
+                return CJKBaseState(
+                    archive_base_key(config, "variable"), "archive-variable", True
+                )
+            return CJKBaseState(archive_base_key(config, "variable"), None, False)
+        return CJKBaseState(local_key, None, False)
+
+    # Static priority matches CJKBaseResolver and scripts/cjk/README.md:
+    # check ready static sources before falling back to an uninstantiated VF.
+    if (
+        local_vf_ready
+        and cache is not None
+        and local_key is not None
+        and _all_static_styles_valid(cache, config, style_list, local_key)
     ):
-        ready = mode == "variable" or _all_static_styles_valid(
-            cache, config, style_list, local_key
-        )
-        return CJKBaseState(local_key, "local", ready)
+        return CJKBaseState(local_key, "local", True)
 
     if entry.download_locale:
         static_dir = config.output.dir / config.output.static_dir
-        if mode == "static" and has_valid_cjk_static_cache(
-            config, static_dir, set(style_list)
-        ):
+        if has_valid_cjk_static_cache(config, static_dir, set(style_list)):
             return CJKBaseState(
                 archive_base_key(config, "static"), "archive-static", True
             )
         if has_valid_variable_base(config):
             archive_key = archive_base_key(config, "variable")
-            ready = mode == "variable" or (
+            if (
                 cache is not None
                 and archive_key is not None
                 and _all_static_styles_valid(cache, config, style_list, archive_key)
-            )
-            return CJKBaseState(archive_key, "archive-variable", ready)
-        return CJKBaseState(archive_base_key(config, mode), None, False)
+            ):
+                return CJKBaseState(archive_key, "archive-variable", True)
+            if not local_vf_ready:
+                return CJKBaseState(archive_key, "archive-variable", False)
 
+    if local_vf_ready:
+        return CJKBaseState(local_key, "local", False)
+    if entry.download_locale:
+        return CJKBaseState(archive_base_key(config, "static"), None, False)
     return CJKBaseState(local_key, None, False)
 
 
