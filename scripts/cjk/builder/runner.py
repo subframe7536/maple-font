@@ -39,7 +39,7 @@ from scripts.font_ops.variable import (
 from scripts.utils.errors import CJKSourceUnavailable
 from scripts.utils.files import archive
 from scripts.utils.logging import logger, set_log_task
-from scripts.utils.process import SynchronousExecutor, create_process_executor
+from scripts.utils.process import SynchronousExecutor, create_process_executor, is_ci
 
 if TYPE_CHECKING:
     from collections.abc import Collection
@@ -56,6 +56,9 @@ class BuildStats:
 
 
 def _resolve_cjk_pool_size(font_config: FontNameConfig) -> int:
+    # Keep CJK builds single-worker in CI to avoid runner OOM on large locales.
+    if is_ci():
+        return 1
     configured = getattr(font_config, "pool_size", 4)
     if configured <= 1:
         return 1

@@ -28,6 +28,7 @@ from scripts.font_ops.variable import (
     recalculate_font_metrics,
 )
 from scripts.utils.logging import logger, set_log_task
+from scripts.utils.process import is_ci
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -82,6 +83,11 @@ class StaticFontCache:
         return cls._worker.fonts
 
     @classmethod
+    def _max_entries(cls) -> int:
+        # Avoid holding both regular and italic CJK variable fonts in memory in CI.
+        return 1 if is_ci() else 2
+
+    @classmethod
     def get(cls, input_path: str) -> TTFont:
         fonts = cls._fonts()
         info = os.stat(input_path)
@@ -91,8 +97,9 @@ class StaticFontCache:
             return cached[1]
         if cached:
             fonts.pop(input_path)[1].close()
-        # Keep at most one regular/italic pair per worker across locales.
-        if len(fonts) >= 2:
+        max_entries = cls._max_entries()
+        # Keep at most one regular/italic pair per worker outside CI.
+        while len(fonts) >= max_entries:
             fonts.pop(next(iter(fonts)))[1].close()
         font = load_font(input_path, decompile=True)
         drop_font_tables(font, ("STAT",))
