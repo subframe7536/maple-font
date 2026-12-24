@@ -80,10 +80,9 @@ flowchart LR
 | `builder/runner.py`                       | Standalone CJK build orchestration, executor lifecycle, output hashes and archives.                                 |
 | `builder/static.py`                       | Map feature weights onto variable bases and submit static instance jobs for the selected styles.                    |
 | `assets.py`                               | Verified local/remote static and variable base archive installation.                                                |
-| `resolver.py`                             | Main-build fallback order: local static, remote static, local variable, remote variable, then source rebuild.            |
+| `archive.py`                              | Static-directory and variable-file digest creation, published-archive validation, and base file verification.       |
 | `outlines.py`                             | Glyph command replay, compatibility checks, and CFF/CFF2-to-glyf conversion.                                        |
-| `cache.py`                                | Static-directory and variable-file digest creation, archive validation, and cache checks for standalone CJK assets. |
-| `pipeline/format/cjk/` | `static.py` and `variable.py` merge CJK bases with Maple and Nerd Font outputs. `postprocess.py` handles naming, metrics, metadata, feature and width processing. |
+| `pipeline/format/cjk/` | `base.py` resolves local/archive CJK bases and tracks content identity in `fonts/build-cache.json`. `static.py` and `variable.py` merge CJK bases with Maple and Nerd Font outputs. `postprocess.py` handles naming, metrics, metadata, feature and width processing. |
 | `task/cjk.py`                             | Register `task.py cjk` and dispatch preset, JSON, or direct-CLI builds.                                             |
 
 ## Generated layout

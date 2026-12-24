@@ -4,18 +4,18 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
+from scripts.cjk.archive import variable_paths, write_variable_hash
 from scripts.cjk.assets import static_base_dir
-from scripts.cjk.cache import (
+from scripts.cjk.config.models import CJKDownloadConfig
+from scripts.pipeline.cache import BuildCache
+from scripts.pipeline.format.cjk.base import (
+    CJKBaseResolver,
+    CJKDigestMemo,
     archive_base_key,
     local_variable_base_key,
     resolve_cjk_base_state,
     variable_base_cache_name,
-    variable_paths,
-    write_variable_hash,
 )
-from scripts.cjk.config.models import CJKDownloadConfig
-from scripts.cjk.resolver import CJKBaseResolver
-from scripts.pipeline.cache import BuildCache
 from scripts.pipeline.selection import OutputPlanner, cjk_outputs
 from scripts.tests.helpers import resolve, scratch
 from scripts.utils.downloads import resolve_cached_download
@@ -55,7 +55,7 @@ class StaticBaseOrderTest(unittest.TestCase):
             patch.object(self.resolver, "_local", side_effect=local),
             patch.object(self.resolver, "_build_variable") as rebuild,
             patch(
-                "scripts.cjk.resolver.instantiate_cjk_static_from_variable"
+                "scripts.pipeline.format.cjk.base.instantiate_cjk_static_from_variable"
             ) as instantiate,
         ):
             result = self.resolver.resolve_static_base(self.entry, ["Regular"])
@@ -105,7 +105,7 @@ class CJKBaseConfigCacheTest(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def _record_local_vf(self, cache: BuildCache, config) -> str:
-        key = local_variable_base_key(config, memo=cache.memo, refresh=True)
+        key = local_variable_base_key(config, memo=CJKDigestMemo(), refresh=True)
         assert key is not None
         name = variable_base_cache_name(config)
         cache.persist_records({name: key}, {name: list(variable_paths(config))})
@@ -180,10 +180,11 @@ class CJKBaseConfigCacheTest(unittest.TestCase):
             resolver = CJKBaseResolver(cfg, cache=BuildCache(cfg))
             with (
                 patch(
-                    "scripts.cjk.resolver.build_cjk_fonts", side_effect=fake_build
+                    "scripts.pipeline.format.cjk.base.build_cjk_fonts",
+                    side_effect=fake_build,
                 ) as build,
                 patch(
-                    "scripts.cjk.resolver.instantiate_cjk_static_from_variable",
+                    "scripts.pipeline.format.cjk.base.instantiate_cjk_static_from_variable",
                     side_effect=fake_instantiate,
                 ) as instantiate,
             ):
@@ -240,7 +241,7 @@ class CJKBaseConfigCacheTest(unittest.TestCase):
             self.assertFalse(CJKBaseResolver(cfg, cache=fresh_cache)._local(entry))
             self.assertFalse(output.base_state(fresh_cache).ready)
             self.assertNotEqual(
-                local_variable_base_key(config, memo=fresh_cache.memo), key_initial
+                local_variable_base_key(config, memo=CJKDigestMemo()), key_initial
             )
 
             # Re-record, then replace feature font keeping size and mtime.
@@ -252,19 +253,22 @@ class CJKBaseConfigCacheTest(unittest.TestCase):
             self.assertFalse(CJKBaseResolver(cfg, cache=feat_cache)._local(entry))
             self.assertFalse(output.base_state(feat_cache).ready)
             self.assertNotEqual(
-                local_variable_base_key(config, memo=feat_cache.memo), key_after_source
+                local_variable_base_key(config, memo=CJKDigestMemo()), key_after_source
             )
 
             # Re-record, then change generator code digest.
             self._record_local_vf(feat_cache, config)
-            with patch("scripts.cjk.cache.base_code_digest", return_value="f" * 64):
+            with patch(
+                "scripts.pipeline.format.cjk.base.base_code_digest",
+                return_value="f" * 64,
+            ):
                 code_cache = BuildCache(cfg)
                 self.assertFalse(CJKBaseResolver(cfg, cache=code_cache)._local(entry))
                 self.assertFalse(output.base_state(code_cache).ready)
 
             # Re-record, then change producer tool version.
             with patch(
-                "scripts.cjk.cache.tool_versions",
+                "scripts.pipeline.format.cjk.base.tool_versions",
                 return_value={"fonttools": "next", "skia-pathops": "1.0"},
             ):
                 tool_cache = BuildCache(cfg)

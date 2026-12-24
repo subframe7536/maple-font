@@ -7,12 +7,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
-from scripts.cjk.assets import install_files
-from scripts.cjk.builder.static import build_static_fonts
-from scripts.cjk.cache import (
+from scripts.cjk.archive import (
     write_static_hash,
     write_variable_hash,
 )
+from scripts.cjk.assets import install_files
+from scripts.cjk.builder.static import build_static_fonts
 from scripts.cjk.instances import (
     instantiate_italic_masters_from_vf,
 )
