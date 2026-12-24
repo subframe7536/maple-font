@@ -9,6 +9,7 @@ from zipfile import BadZipFile, ZipFile, ZipInfo
 
 from scripts.cjk.config.parser import serialize_cjk_build_config
 from scripts.font_ops.fonttools import load_font
+from scripts.pipeline.cache import read_build_cache, write_build_cache
 from scripts.utils.downloads import cached_download_path
 from scripts.utils.files import atomic_output, newest_mtime
 from scripts.utils.hashing import hash_directory, hash_file, hash_files, hash_json
@@ -34,9 +35,14 @@ def variable_hash_path(config: CJKBuildConfig) -> Path:
     return config.output.dir / config.output.variable_hash
 
 
-def local_base_config_path(config: CJKBuildConfig) -> Path:
-    """Return the sidecar path recording the config key for locally built CJK bases."""
-    return config.output.dir / ".local-base-config.sha256"
+def _local_base_name(config: CJKBuildConfig) -> str:
+    return config.output.dir.resolve().as_posix()
+
+
+def read_local_base_config(config: CJKBuildConfig) -> str | None:
+    bases = read_build_cache().get("cjk_bases")
+    key = bases.get(_local_base_name(config)) if isinstance(bases, dict) else None
+    return key if isinstance(key, str) else None
 
 
 def base_code_mtime() -> int:
@@ -64,8 +70,10 @@ def base_config_key(config: CJKBuildConfig, source_path: Path) -> str:
 
 def has_matching_local_base_config(config: CJKBuildConfig) -> bool:
     """True when locally built CJK base outputs match ``config``."""
+    recorded = read_local_base_config(config)
+    if recorded is None:
+        return False
     try:
-        recorded = local_base_config_path(config).read_text(encoding="utf-8").strip()
         source = config.source
         path = source.path
         if download := source.download:
@@ -80,13 +88,27 @@ def has_matching_local_base_config(config: CJKBuildConfig) -> bool:
         return False
 
 
+def _update_local_base_config(config: CJKBuildConfig, key: str | None) -> None:
+    record = read_build_cache()
+    raw_bases = record.get("cjk_bases")
+    bases = raw_bases if isinstance(raw_bases, dict) else {}
+    name = _local_base_name(config)
+    if key is None:
+        if name not in bases:
+            return
+        del bases[name]
+    else:
+        bases[name] = key
+    record["cjk_bases"] = bases
+    write_build_cache(record)
+
+
 def write_local_base_config(config: CJKBuildConfig, key: str) -> None:
-    with atomic_output(local_base_config_path(config)) as temporary:
-        temporary.write_text(f"{key}\n", encoding="utf-8")
+    _update_local_base_config(config, key)
 
 
 def clear_local_base_config(config: CJKBuildConfig) -> None:
-    local_base_config_path(config).unlink(missing_ok=True)
+    _update_local_base_config(config, None)
 
 
 def published_digest(config: CJKBuildConfig, mode: str) -> str | None:

@@ -32,7 +32,7 @@ The global `use_hinted` setting, exposed by `--hinted` and `--no-hinted`, choose
 
 Only `task.py cjk` writes release hashes and ZIPs. `build.py` reuses a base shared by the plain and NF profiles when it matches the committed digest or matches the local source, generator, and tool versions that produced it. Managed sources are checked against their content-addressed digest; manual inputs are checked by content even if their file size and modification time are unchanged. A generated static font is stale when it is older than the variable pair it was instantiated from, so only those styles are instantiated again.
 
-`--no-cache` bypasses prior build records but still accepts local preset assets verified against committed hashes. `cjk.clean_cache` forces a source rebuild for the selected entry, bypassing base files and archives. Profiles can share a base generated during the same invocation. Custom entries require matching build records to reuse generated files.
+`--no-cache` bypasses prior build records but still accepts local preset assets verified against committed hashes. `cjk.clean_cache` forces a source rebuild for the selected entry, bypassing base files and archives. Profiles can share a base generated during the same invocation. Custom entries require matching base records in the shared `fonts/build-cache.json` to reuse generated files.
 
 ## Source and fallback order
 

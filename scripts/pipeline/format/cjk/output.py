@@ -6,7 +6,7 @@ from abc import abstractmethod
 from dataclasses import asdict, replace
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
-from scripts.cjk.cache import has_matching_local_base_config, local_base_config_path
+from scripts.cjk.cache import has_matching_local_base_config, read_local_base_config
 from scripts.cjk.config.parser import serialize_cjk_build_config
 from scripts.pipeline.output import Output
 from scripts.pipeline.paths import SRC
@@ -85,7 +85,7 @@ class CJKOutput(Output):
             return True
         config = self.entry.build_config
         # A published preset base does not require the original source download.
-        if self.entry.download_locale and not local_base_config_path(config).exists():
+        if self.entry.download_locale and read_local_base_config(config) is None:
             return False
         return not has_matching_local_base_config(config)
 

@@ -2,7 +2,7 @@
 the same config and is newer than everything it was made from.
 
 They are meant for one person rebuilding on one machine, so file modification
-times are trusted and file contents are never hashed.
+times are trusted for freshness; producers can also record content identities.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from scripts.utils.files import atomic_output, is_fresh, newest_mtime, write_jso
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
+    from typing import Any
 
     from scripts.config.base import ResolvedConfig
 
@@ -54,6 +55,18 @@ def relative_output_path(path: Path) -> str:
         return path.as_posix()
 
 
+def read_build_cache() -> dict[str, Any]:
+    try:
+        record = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return record if isinstance(record, dict) else {}
+
+
+def write_build_cache(record: dict[str, Any]) -> None:
+    write_json(CACHE_FILE, record, indent=2, atomic=True)
+
+
 class BuildCache:
     """Which outputs were built with which config, remembered between runs."""
 
@@ -64,12 +77,7 @@ class BuildCache:
 
     @staticmethod
     def load_state() -> tuple[dict[str, str], dict[str, list[str]]]:
-        try:
-            record = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {}, {}
-        if not isinstance(record, dict):
-            return {}, {}
+        record = read_build_cache()
         raw_keys = record.get("keys")
         keys = (
             {str(k): str(v) for k, v in raw_keys.items()}
@@ -90,12 +98,9 @@ class BuildCache:
 
     @staticmethod
     def save_state(keys: Mapping[str, str], files: Mapping[str, list[str]]) -> None:
-        write_json(
-            CACHE_FILE,
-            {"keys": dict(keys), "files": dict(files)},
-            indent=2,
-            atomic=True,
-        )
+        record = read_build_cache()
+        record.update(keys=dict(keys), files=dict(files))
+        write_build_cache(record)
 
     @staticmethod
     def invalidate_paths(target_paths: Iterable[Path]) -> list[str]:

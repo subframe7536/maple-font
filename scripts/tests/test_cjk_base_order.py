@@ -8,12 +8,15 @@ from unittest.mock import patch
 from scripts.cjk.assets import static_base_dir
 from scripts.cjk.cache import (
     base_config_key,
+    clear_local_base_config,
+    read_local_base_config,
     variable_paths,
     write_local_base_config,
     write_variable_hash,
 )
 from scripts.cjk.config.models import CJKDownloadConfig
 from scripts.cjk.resolver import CJKBaseResolver
+from scripts.pipeline.cache import BuildCache
 from scripts.pipeline.selection import cjk_outputs
 from scripts.tests.helpers import resolve, scratch
 from scripts.utils.downloads import resolve_cached_download
@@ -94,6 +97,31 @@ class StaticBaseOrderTest(unittest.TestCase):
 
 
 class CJKBaseConfigCacheTest(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = scratch()
+        self.addCleanup(tmp.cleanup)
+        self.cache_path = Path(tmp.name) / "build-cache.json"
+        patcher = patch("scripts.pipeline.cache.CACHE_FILE", self.cache_path)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_base_records_survive_output_cache_save_and_invalidation(self) -> None:
+        cfg = resolve("--cjk", "jp", "--format", "ttf")
+        (output,) = cjk_outputs(cfg)
+        config = output.entry.build_config
+        cache = BuildCache(cfg)
+        write_local_base_config(config, "base-key")
+        cache.record("ttf", "ttf-key", [Path("fonts/TTF/a.ttf")])
+        cache.save()
+        self.assertEqual(read_local_base_config(config), "base-key")
+        self.assertEqual(
+            BuildCache.invalidate_paths([Path("fonts/TTF/a.ttf")]), ["ttf"]
+        )
+        self.assertEqual(read_local_base_config(config), "base-key")
+        clear_local_base_config(config)
+        cache.save()
+        self.assertIsNone(read_local_base_config(config))
+
     def test_changing_source_masters_invalidates_local_bases(self) -> None:
         with scratch() as tmp:
             root = Path(tmp)
