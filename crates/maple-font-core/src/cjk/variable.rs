@@ -108,7 +108,7 @@ pub fn merge_vf(base_bytes: &[u8], extra_bytes: &[u8]) -> Result<MergeResult, Pa
         };
         glyph.data = None;
         if strip_foreign_hints {
-            glyph.program = None;
+            crate::cjk::clear_glyph_program(&mut glyph);
         }
         if glyph.is_composite() {
             for comp in &mut glyph.components {
@@ -304,7 +304,7 @@ pub fn merge_masters_into_vf(
         };
         glyph.data = None;
         if strip_foreign_hints {
-            glyph.program = None;
+            crate::cjk::clear_glyph_program(&mut glyph);
         }
         if glyph.is_composite() {
             for comp in &mut glyph.components {

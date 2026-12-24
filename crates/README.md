@@ -27,6 +27,9 @@ CFF/CFF2 feature freezing from issue #896 using
       private composite cloning and `gvar` weight deltas).
     - `convert_cff_fonts_to_glyf` (parallel `Cu2QuMultiPen` conversion via
       `fontoxide-cu2qu` and `rayon`).
+    - `change_glyph_width_or_scale` (CJK width/scale transform with separate
+      fullwidth punctuation scaling, composite decomposition, and smart
+      thickening for special glyphs).
     - `remove_overlaps_font` (`fontoxide-ttlib/pathops`).
     - `instantiate_variable_font` and parallel `instantiate_variable_font_batch`
       (`fontoxide-varlib::instancer`, `scale_upem`, `rayon`).

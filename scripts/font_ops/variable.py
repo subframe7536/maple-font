@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from io import BytesIO
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
@@ -20,6 +21,7 @@ from scripts.font_ops.merge import (
 )
 from scripts.font_ops.transform.cjk import decompose_glyf_composite
 from scripts.font_ops.transform.glyph import clear_glyph_program
+from scripts.utils.native import load_native_module
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -44,9 +46,35 @@ def drop_font_tables(font: TTFont, table_tags: Iterable[str]) -> bool:
     return changed
 
 
+def _font_input_to_bytes(font_input: FontInput) -> bytes:
+    if isinstance(font_input, TTFont):
+        buf = BytesIO()
+        font_input.save(buf)
+        return buf.getvalue()
+    return Path(font_input).read_bytes()
+
+
+def _try_native_merge_vf(
+    base_font: FontInput, extra_font: FontInput
+) -> tuple[TTFont, list[str], int] | None:
+    native = load_native_module(allow_download=False)
+    if native is None or not hasattr(native, "merge_vf"):
+        return None
+    base_bytes = _font_input_to_bytes(base_font)
+    extra_bytes = _font_input_to_bytes(extra_font)
+    merged_bytes, added_glyphs, added_codepoints = native.merge_vf(
+        base_bytes, extra_bytes
+    )
+    return TTFont(BytesIO(merged_bytes)), added_glyphs, added_codepoints
+
+
 def merge_vf(
     base_font: FontInput, extra_font: FontInput
 ) -> tuple[TTFont, list[str], int]:
+    native_result = _try_native_merge_vf(base_font, extra_font)
+    if native_result is not None:
+        return native_result
+
     base: TTFont
     if isinstance(base_font, TTFont):
         base, should_close_base = base_font, False
@@ -144,6 +172,32 @@ def rebuild_weight_masters_with_regular_default(
     drop_font_tables(font, ("HVAR", "MVAR"))
 
 
+def _try_native_merge_masters_into_vf(
+    base: TTFont,
+    min_master: TTFont,
+    regular_master: TTFont,
+    max_master: TTFont,
+    axis_tag: str,
+) -> tuple[list[str], int] | None:
+    native = load_native_module(allow_download=False)
+    if native is None or not hasattr(native, "merge_masters_into_vf"):
+        return None
+    merged_bytes, added_glyphs, added_codepoints = native.merge_masters_into_vf(
+        _font_input_to_bytes(base),
+        _font_input_to_bytes(min_master),
+        _font_input_to_bytes(regular_master),
+        _font_input_to_bytes(max_master),
+        axis_tag,
+    )
+    with TTFont(BytesIO(merged_bytes)) as merged:
+        base.setGlyphOrder(merged.getGlyphOrder())
+        for tag in ("glyf", "loca", "hmtx", "gvar", "cmap", "maxp", "post"):
+            if tag in merged:
+                base[tag] = merged[tag]
+    drop_font_tables(base, ("HVAR", "VVAR"))
+    return added_glyphs, added_codepoints
+
+
 def merge_masters_into_vf(
     base: TTFont,
     min_master: TTFont,
@@ -160,6 +214,12 @@ def merge_masters_into_vf(
 
     Returns ``(added_glyph_names, added_codepoints)``.
     """
+    native_result = _try_native_merge_masters_into_vf(
+        base, min_master, regular_master, max_master, axis_tag
+    )
+    if native_result is not None:
+        return native_result
+
     _require_tables(base, (*VARIABLE_GLYF_TABLES, "cmap", "maxp"), "Base font")
     _require_tables(min_master, CORE_GLYF_TABLES, "Min master")
     _require_tables(regular_master, (*CORE_GLYF_TABLES, "cmap"), "Regular master")

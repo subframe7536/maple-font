@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 
 use maple_font_core::cjk::{
-    InstanceSpec, convert_cff_fonts_to_glyf as core_convert_cff,
-    instantiate_variable_font as core_instantiate,
+    CjkTransformConfig, InstanceSpec,
+    change_glyph_width_or_scale as core_change_cjk_width_or_scale,
+    convert_cff_fonts_to_glyf as core_convert_cff, instantiate_variable_font as core_instantiate,
     instantiate_variable_font_batch as core_instantiate_batch,
     merge_masters_into_vf as core_merge_masters_into_vf, merge_ttfonts as core_merge_ttfonts,
     merge_vf as core_merge_vf, remove_overlaps_font as core_remove_overlaps,
@@ -168,6 +169,20 @@ fn convert_cff_fonts_to_glyf<'py>(
     Ok(outputs.into_iter().map(|b| PyBytes::new(py, &b)).collect())
 }
 
+#[pyfunction]
+fn change_glyph_width_or_scale<'py>(
+    py: Python<'py>,
+    font_bytes: &[u8],
+    config_json: &str,
+) -> PyResult<Bound<'py, PyBytes>> {
+    let config: CjkTransformConfig = serde_json::from_str(config_json)
+        .map_err(|e| PyValueError::new_err(format!("invalid CJK transform config: {e}")))?;
+    let out = py
+        .detach(|| core_change_cjk_width_or_scale(font_bytes, &config))
+        .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    Ok(PyBytes::new(py, &out))
+}
+
 #[pymodule]
 fn maple_font_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(version, m)?)?;
@@ -177,6 +192,7 @@ fn maple_font_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(merge_vf, m)?)?;
     m.add_function(wrap_pyfunction!(merge_masters_into_vf, m)?)?;
     m.add_function(wrap_pyfunction!(convert_cff_fonts_to_glyf, m)?)?;
+    m.add_function(wrap_pyfunction!(change_glyph_width_or_scale, m)?)?;
     m.add_function(wrap_pyfunction!(remove_overlaps, m)?)?;
     m.add_function(wrap_pyfunction!(instantiate_variable_font, m)?)?;
     m.add_function(wrap_pyfunction!(instantiate_variable_font_batch, m)?)?;

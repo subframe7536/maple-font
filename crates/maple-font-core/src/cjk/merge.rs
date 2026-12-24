@@ -133,7 +133,7 @@ pub fn merge_ttfonts(
         };
         glyph.data = None;
         if strip_foreign_hints {
-            glyph.program = None;
+            crate::cjk::clear_glyph_program(&mut glyph);
         }
         if glyph.is_composite() {
             for comp in &mut glyph.components {
