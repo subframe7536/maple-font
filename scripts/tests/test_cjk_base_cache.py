@@ -20,22 +20,26 @@ from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.varLib import build as build_vf
 
-from scripts.cjk.assets import CJKBaseArchiveStore, static_base_dir
-from scripts.cjk.builder.runner import CJKBuilder
-from scripts.cjk.cache import (
-    archive_base_key,
-    local_variable_base_key,
-    resolve_cjk_base_state,
-    static_base_cache_name,
-    variable_base_cache_name,
+from scripts.cjk.archive import (
     variable_paths,
     write_static_hash,
     write_variable_hash,
 )
+from scripts.cjk.assets import CJKBaseArchiveStore, static_base_dir
+from scripts.cjk.builder.runner import CJKBuilder
 from scripts.cjk.config.models import CJKTransformConfig, CJKUnicodeConfig
-from scripts.cjk.resolver import CJKBaseResolver
 from scripts.font_ops.fonttools import load_font
 from scripts.pipeline.cache import BuildCache
+from scripts.pipeline.format.cjk.base import (
+    CJKBaseResolver,
+    CJKDigestMemo,
+    archive_base_key,
+    local_variable_base_key,
+    resolve_cjk_base_state,
+    static_base_cache_name,
+    static_base_cache_prefix,
+    variable_base_cache_name,
+)
 from scripts.pipeline.format.cjk.output import CJKOutput
 from scripts.pipeline.selection import OutputPlanner, cjk_outputs
 from scripts.tests.helpers import ROOT, resolve, scratch
@@ -241,15 +245,22 @@ class CJKBaseCacheUnitTest(unittest.TestCase):
             return real_hash_file(path)
 
         with (
-            patch("scripts.cjk.cache.hash_file", side_effect=counting_hash),
-            patch("scripts.cjk.cache.base_code_digest", return_value="a" * 64) as code,
+            patch(
+                "scripts.pipeline.format.cjk.base.hash_file", side_effect=counting_hash
+            ),
+            patch(
+                "scripts.pipeline.format.cjk.base.base_code_digest",
+                return_value="a" * 64,
+            ) as code,
         ):
             for out in planner.wanted():
                 planner.key(out)
-            resolver = CJKBaseResolver(cfg, cache=cache)
+            resolver = CJKBaseResolver(cfg, cache=cache, memo=planner._cjk_memo)
             resolver._local(entry)
-            resolve_cjk_base_state(entry, "variable", (), cache)
-            resolve_cjk_base_state(entry, "static", ("Regular", "Italic"), cache)
+            resolve_cjk_base_state(entry, "variable", (), cache, planner._cjk_memo)
+            resolve_cjk_base_state(
+                entry, "static", ("Regular", "Italic"), cache, planner._cjk_memo
+            )
 
         self.assertEqual(counts[entry.build_config.source.path], 1)
         self.assertEqual(counts[entry.build_config.feature_font_path], 1)
@@ -258,8 +269,8 @@ class CJKBaseCacheUnitTest(unittest.TestCase):
     def test_all_base_shaping_options_change_identity(self) -> None:
         entry = self._custom_entry("Opt")
         cfg = entry.build_config
-        cache = BuildCache(resolve("--cjk", "jp"))
-        base = local_variable_base_key(cfg, memo=cache.memo)
+        memo = CJKDigestMemo()
+        base = local_variable_base_key(cfg, memo=memo)
         assert base is not None
 
         variants = [
@@ -291,9 +302,7 @@ class CJKBaseCacheUnitTest(unittest.TestCase):
         ]
         for variant in variants:
             with self.subTest(variant=variant.locale_name):
-                self.assertNotEqual(
-                    local_variable_base_key(variant, memo=cache.memo), base
-                )
+                self.assertNotEqual(local_variable_base_key(variant, memo=memo), base)
 
     def test_interrupted_vf_swap_invalidates_old_record_and_never_hits_partial(
         self,
@@ -307,7 +316,7 @@ class CJKBaseCacheUnitTest(unittest.TestCase):
         for path in variable_paths(config):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"old-vf")
-        old_key = local_variable_base_key(config, memo=cache.memo, refresh=True)
+        old_key = local_variable_base_key(config, memo=CJKDigestMemo(), refresh=True)
         assert old_key is not None
         cache.persist_records(
             {
@@ -338,7 +347,8 @@ class CJKBaseCacheUnitTest(unittest.TestCase):
         resolver = CJKBaseResolver(cfg, cache=cache)
         with (
             patch(
-                "scripts.cjk.resolver.build_cjk_fonts", side_effect=interrupting_build
+                "scripts.pipeline.format.cjk.base.build_cjk_fonts",
+                side_effect=interrupting_build,
             ),
             self.assertRaises(RuntimeError),
         ):
@@ -392,8 +402,9 @@ class CJKBaseCacheUnitTest(unittest.TestCase):
 
         store = CJKBaseArchiveStore(
             "https://github.com",
-            on_before_replace=lambda names, prefixes: cache.invalidate_records(
-                names, prefixes=prefixes
+            on_before_replace_variable=lambda cfg: cache.invalidate_records(
+                [variable_base_cache_name(cfg)],
+                prefixes=(static_base_cache_prefix(cfg),),
             ),
         )
         self.assertTrue(store.ensure_variable_base(entry, remote=False))
@@ -429,7 +440,10 @@ class CJKBaseCacheUnitTest(unittest.TestCase):
             return build_cfg.source.path
 
         resolver = CJKBaseResolver(cfg, cache=cache)
-        with patch("scripts.cjk.resolver.build_cjk_fonts", side_effect=build_and_swap):
+        with patch(
+            "scripts.pipeline.format.cjk.base.build_cjk_fonts",
+            side_effect=build_and_swap,
+        ):
             resolver.resolve_variable_base(entry)
             keys_after_race, _ = BuildCache.load_state()
             self.assertNotIn(vf_name, keys_after_race)
@@ -437,7 +451,7 @@ class CJKBaseCacheUnitTest(unittest.TestCase):
             # Next build must miss and rebuild cleanly from B, then record key(B).
             resolver.resolve_variable_base(entry)
             self.assertEqual(calls, 2)
-            expected_b = local_variable_base_key(config, memo=BuildCache(cfg).memo)
+            expected_b = local_variable_base_key(config, memo=CJKDigestMemo())
             keys_after_rebuild, _ = BuildCache.load_state()
             self.assertEqual(keys_after_rebuild.get(vf_name), expected_b)
 
@@ -455,7 +469,7 @@ class CJKBaseCacheUnitTest(unittest.TestCase):
         for path in variable_paths(config):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"vf")
-        vf_key = local_variable_base_key(config, memo=cache.memo, refresh=True)
+        vf_key = local_variable_base_key(config, memo=CJKDigestMemo(), refresh=True)
         assert vf_key is not None
         vf_name = variable_base_cache_name(config)
         cache.persist_records(
@@ -473,7 +487,7 @@ class CJKBaseCacheUnitTest(unittest.TestCase):
 
         resolver = CJKBaseResolver(cfg, cache=cache)
         with patch(
-            "scripts.cjk.resolver.instantiate_cjk_static_from_variable",
+            "scripts.pipeline.format.cjk.base.instantiate_cjk_static_from_variable",
             side_effect=instantiate_and_swap,
         ):
             resolver.resolve_static_base(entry, ["Regular"])
@@ -482,7 +496,7 @@ class CJKBaseCacheUnitTest(unittest.TestCase):
         self.assertNotIn(static_base_cache_name(config, "Regular"), keys_after)
         self.assertNotEqual(
             keys_after.get(vf_name),
-            local_variable_base_key(config, memo=BuildCache(cfg).memo),
+            local_variable_base_key(config, memo=CJKDigestMemo()),
         )
 
     def test_builder_stages_inputs_against_mid_build_swap(self) -> None:
@@ -524,7 +538,7 @@ class CJKBaseCacheUnitTest(unittest.TestCase):
         for path in variable_paths(config):
             path.write_bytes(b"local-vf")
         cache = BuildCache(cfg)
-        local_key = local_variable_base_key(config, memo=cache.memo, refresh=True)
+        local_key = local_variable_base_key(config, memo=CJKDigestMemo(), refresh=True)
         assert local_key is not None
         vf_name = variable_base_cache_name(config)
         cache.persist_records(

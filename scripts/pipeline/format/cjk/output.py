@@ -6,8 +6,8 @@ from abc import abstractmethod
 from dataclasses import asdict, replace
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
-from scripts.cjk.cache import CJKBaseState, resolve_cjk_base_state
 from scripts.cjk.config.parser import serialize_cjk_build_config
+from scripts.pipeline.format.cjk.base import CJKBaseState, resolve_cjk_base_state
 from scripts.pipeline.output import Output
 from scripts.pipeline.paths import SRC, styles
 from scripts.utils.logging import TaskName, log_task, log_task_complete
@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 
     from scripts.config.base import ResolvedCJKBuildEntry, ResolvedConfig
     from scripts.pipeline.cache import BuildCache
+    from scripts.pipeline.format.cjk.base import CJKDigestMemo
     from scripts.pipeline.output import Layout
 
 
@@ -45,6 +46,7 @@ class CJKOutput(Output):
         self.nf = nf
         self.name = f"{locale.lower()}-{self.mode}"
         self.cache: BuildCache | None = None
+        self.memo: CJKDigestMemo | None = None
 
     def prefix(self) -> str:
         """File name prefix shared by every font of this output."""
@@ -58,7 +60,9 @@ class CJKOutput(Output):
         """Current upstream CJK base identity and readiness."""
         active = self.cache if cache is None else cache
         required = styles(self.cfg) if self.mode == "static" else ()
-        return resolve_cjk_base_state(self.entry, self.mode, required, active)
+        return resolve_cjk_base_state(
+            self.entry, self.mode, required, active, self.memo
+        )
 
     def key(self) -> dict[str, Any]:
         cfg = self.cfg

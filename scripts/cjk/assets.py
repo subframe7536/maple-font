@@ -4,12 +4,10 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from scripts.cjk.cache import (
+from scripts.cjk.archive import (
     ArchiveDigestMismatch,
     published_digest,
-    static_base_cache_prefix,
     static_hash_path,
-    variable_base_cache_name,
     variable_hash_path,
     variable_paths,
     verify_static_archive,
@@ -87,16 +85,12 @@ class CJKBaseArchiveStore:
         self,
         github_mirror: str,
         *,
-        on_before_replace: Callable[[list[str], tuple[str, ...]], None] | None = None,
+        on_before_replace_variable: Callable[[CJKBuildConfig], None] | None = None,
+        on_before_replace_static: Callable[[CJKBuildConfig], None] | None = None,
     ) -> None:
         self.github_mirror = github_mirror
-        self.on_before_replace = on_before_replace
-
-    def _invalidate_records(
-        self, names: list[str], *, prefixes: tuple[str, ...] = ()
-    ) -> None:
-        if self.on_before_replace is not None:
-            self.on_before_replace(names, prefixes)
+        self.on_before_replace_variable = on_before_replace_variable
+        self.on_before_replace_static = on_before_replace_static
 
     def _install_static_archive(
         self,
@@ -132,7 +126,8 @@ class CJKBaseArchiveStore:
             # Let local digest mismatches reach the quarantine handler.
             if url is None:
                 validate(extracted_dir, archive)
-            self._invalidate_records([], prefixes=(static_base_cache_prefix(config),))
+            if self.on_before_replace_static is not None:
+                self.on_before_replace_static(config)
             if output_dir.exists():
                 backup_dir = Path(temporary_dir) / "backup"
                 output_dir.replace(backup_dir)
@@ -180,10 +175,8 @@ class CJKBaseArchiveStore:
                 return False
             if url is None:
                 validate(extracted_dir, archive)
-            self._invalidate_records(
-                [variable_base_cache_name(config)],
-                prefixes=(static_base_cache_prefix(config),),
-            )
+            if self.on_before_replace_variable is not None:
+                self.on_before_replace_variable(config)
             install_files(extracted_dir, list(expected_paths))
         return True
 

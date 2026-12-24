@@ -7,10 +7,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from scripts.cjk.resolver import CJKBaseResolver
 from scripts.font_ops.fonttools import save_font_atomic
 from scripts.font_ops.hinting import AutoHintJob, hint_loaded_font
 from scripts.font_ops.merge import merge_ttfonts
+from scripts.pipeline.format.cjk.base import CJKBaseResolver
 from scripts.pipeline.format.cjk.output import CJKOutput
 from scripts.pipeline.format.cjk.postprocess import (
     get_core_static_font_styles,
@@ -137,7 +137,7 @@ class CJKStatic(CJKOutput):
 
         required = sorted({style for _, _, fonts in profiles for style, _ in fonts})
         base = CJKBaseResolver(
-            cfg, executor, cache=outputs[0].cache
+            cfg, executor, cache=outputs[0].cache, memo=outputs[0].memo
         ).resolve_static_base(entry, required)
         cjk_fonts = load_cjk_static_fonts(base.static_dir, base.static_file_prefix)
         missing = [style for style in required if style not in cjk_fonts]

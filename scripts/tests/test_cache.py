@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import cast
 from unittest.mock import patch
 
-from scripts.cjk.cache import write_static_hash
+from scripts.cjk.archive import write_static_hash
 from scripts.pipeline import main as build_pipeline
 from scripts.pipeline.cache import BuildCache, CompileCache, InstanceUfoCache
 from scripts.pipeline.compiler import _compile_key

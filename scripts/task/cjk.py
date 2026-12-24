@@ -5,13 +5,11 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from scripts.cjk.builder.runner import build_cjk_fonts
-from scripts.cjk.cache import (
-    static_base_cache_prefix,
-    variable_base_cache_name,
+from scripts.cjk.archive import (
     verify_static_archive,
     verify_variable_archive,
 )
+from scripts.cjk.builder.runner import build_cjk_fonts
 from scripts.cjk.cli import (
     add_cjk_arguments,
     apply_cli_overrides,
@@ -22,6 +20,10 @@ from scripts.cjk.masters import apply_unicode_override
 from scripts.cjk.presets import CJKPresetId, build_preset_config, list_presets
 from scripts.config.resolver import resolve_default_build_config
 from scripts.pipeline.cache import BuildCache
+from scripts.pipeline.format.cjk.base import (
+    static_base_cache_prefix,
+    variable_base_cache_name,
+)
 from scripts.task.base import Task
 from scripts.utils.downloads import github_mirror_from_config
 

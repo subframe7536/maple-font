@@ -16,7 +16,6 @@ from os import getpid
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from scripts.cjk.cache import CJKDigestMemo
 from scripts.pipeline.paths import CACHE, OUT
 from scripts.utils.files import atomic_output, is_fresh, newest_mtime, write_json
 
@@ -96,7 +95,6 @@ class BuildCache:
         self.enabled = cfg.cache
         self.keys, self.files = self.load_state() if self.enabled else ({}, {})
         self._code_mtime = newest_mtime([_SCRIPTS]) if self.enabled else 0
-        self.memo = CJKDigestMemo()
 
     @staticmethod
     def load_state() -> tuple[dict[str, str], dict[str, list[str]]]:

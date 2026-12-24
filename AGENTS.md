@@ -23,7 +23,7 @@ Maple Mono is an open-source monospace font project. Keep changes small, determi
   - `scripts/config/`: Build configuration and CLI parsing.
   - `scripts/pipeline/`: `main.py` orchestrates the build, `command.py` handles CLI and reporting, `paths.py` holds shared paths/source helpers, `output.py` defines the `Output` base class and base keys/inputs, `selection.py` selects outputs, `cache.py` tracks freshness, `compiler/` prepares sources (`sources.py`) and runs gftools (`gftools.py`), `format/` groups `Output` subclasses by shared inputs (`variable.py`, `ttf.py`, `otf.py`, `ttf_autohint.py`, `woff2.py`, `nerd_font/` and `cjk/`), and `finish.py` handles archives and QA.
   - `scripts/config/resolver.py`: Build configuration resolution.
-  - `scripts/cjk/cache.py`: Published digests of the CJK bases.
+  - `scripts/cjk/archive.py`: Published archive and digest helpers for CJK bases.
   - `scripts/utils/`: Filesystem, process, archive, download, errors, and version helpers.
   - `scripts/font_ops/`: Shared font and glyph operations, Designspace/UFO source preparation (`designspace.py`), transforms, and protocols.
   - `scripts/cjk/`: CJK models, configuration, outline conversion,

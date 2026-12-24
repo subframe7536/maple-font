@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from scripts.pipeline.format.cjk.base import CJKDigestMemo
 from scripts.pipeline.format.cjk.output import CJKOutput
 from scripts.pipeline.format.cjk.static import CJKStatic
 from scripts.pipeline.format.cjk.variable import CJKVariable
@@ -50,9 +51,11 @@ class OutputPlanner:
     def __init__(self, cfg: ResolvedConfig, cache: BuildCache) -> None:
         self.cfg = cfg
         self.cache = cache
+        self._cjk_memo = CJKDigestMemo()
         self._cjk = cjk_outputs(cfg)
         for output in self._cjk:
             output.cache = cache
+            output.memo = self._cjk_memo
         self._by_name = {
             output.name: output
             for output in [

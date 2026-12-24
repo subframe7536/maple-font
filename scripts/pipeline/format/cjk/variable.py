@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Any, Protocol, cast
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.ttLib.tables import otTables as ot
 
-from scripts.cjk.resolver import CJKBaseResolver
 from scripts.feature.apply.fonts import apply_binary_features
 from scripts.feature.catalog import CJK_FEATURES
 from scripts.feature.compiler import generate_fea_string_cn_only
@@ -24,6 +23,7 @@ from scripts.font_ops.variable import (
     merge_vf,
     recalculate_font_metrics,
 )
+from scripts.pipeline.format.cjk.base import CJKBaseResolver
 from scripts.pipeline.format.cjk.feature_filter import CNFeatureFilter
 from scripts.pipeline.format.cjk.output import CJKOutput
 from scripts.pipeline.format.cjk.postprocess import (
@@ -526,7 +526,7 @@ class CJKVariable(CJKOutput):
         outputs: list[CJKOutput],
     ) -> int:
         bases = CJKBaseResolver(
-            cfg, executor, cache=outputs[0].cache
+            cfg, executor, cache=outputs[0].cache, memo=outputs[0].memo
         ).resolve_variable_base(outputs[0].entry)
         jobs = [
             job for out in outputs for job in _profile_jobs(cfg, layout, out, bases)

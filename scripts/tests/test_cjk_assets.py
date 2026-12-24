@@ -5,8 +5,8 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
+from scripts.cjk.archive import ArchiveDigestMismatch
 from scripts.cjk.assets import CJKBaseArchiveStore, install_files
-from scripts.cjk.cache import ArchiveDigestMismatch
 from scripts.pipeline.selection import cjk_outputs
 from scripts.tests.helpers import resolve, scratch
 
