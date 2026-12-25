@@ -448,7 +448,7 @@ def _postprocess_cjk_variable_font(
     is_proportional: bool,
 ) -> None:
     recalculate_font_metrics(merged_font)
-    merged_font.table("OS/2").xAvgCharWidth = font_config.get_target_width()
+    merged_font.table("OS/2").xAvgCharWidth = font_config.get_cell_width()
     if is_proportional:
         if "post" in merged_font:
             merged_font.table("post").isFixedPitch = False

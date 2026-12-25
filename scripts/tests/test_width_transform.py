@@ -1,0 +1,270 @@
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphComponent
+from ufoLib2 import Font as UFOFont
+
+from scripts.config.base import (
+    BuildMetricsConfig,
+    FeatureBuildConfig,
+    ResolvedConfig,
+)
+from scripts.font_ops.fonttools import TTFont, load_font
+from scripts.font_ops.transform.cjk import change_glyph_width_or_scale
+from scripts.font_ops.transform.glyph import (
+    SmartWidthThickenFilter,
+    _apply_smart_thicken,
+    reduce_glyph_side_bearings,
+    scale_ufo_width,
+    smart_change_width,
+)
+from scripts.pipeline.format.cjk.postprocess import apply_cjk_metrics
+from scripts.pipeline.format.cjk.variable import _postprocess_cjk_variable_font
+
+
+def _rect_glyph(x0: int, y0: int, x1: int, y1: int) -> Glyph:
+    """Create a clockwise TrueType rectangular outer contour."""
+    pen = TTGlyphPen(None)
+    pen.moveTo((x0, y0))
+    pen.lineTo((x0, y1))
+    pen.lineTo((x1, y1))
+    pen.lineTo((x1, y0))
+    pen.closePath()
+    return pen.glyph()
+
+
+def _composite_glyph(
+    components: list[tuple[str, int, int, list[list[float]] | None]],
+) -> Glyph:
+    glyph = Glyph()
+    glyph.numberOfContours = -1
+    glyph.components = []
+    for base_name, x, y, matrix in components:
+        comp = GlyphComponent()
+        comp.glyphName = base_name
+        comp.x = x
+        comp.y = y
+        comp.flags = 0x0002  # ARGS_ARE_XY_VALUES
+        if matrix is not None:
+            comp.transform = matrix
+        glyph.components.append(comp)
+    return glyph
+
+
+def _build_test_ttfont(
+    glyphs: dict[str, Glyph],
+    metrics: dict[str, tuple[int, int]],
+    glyph_order: list[str] | None = None,
+) -> TTFont:
+    order = glyph_order or list(glyphs.keys())
+    fb = FontBuilder(1000, isTTF=True)
+    fb.setupGlyphOrder(order)
+    fb.setupCharacterMap({})
+    fb.setupGlyf(glyphs)
+    fb.setupHorizontalMetrics(metrics)
+    fb.setupHorizontalHeader(ascent=800, descent=-200)
+    fb.setupNameTable({"familyName": "Test", "styleName": "Regular"})
+    fb.setupOS2()
+    fb.setupPost()
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "test.ttf"
+        fb.font.save(path)
+        return load_font(path, decompile=True)
+
+
+def _build_test_ufo() -> UFOFont:
+    ufo = UFOFont()
+    ufo.info.unitsPerEm = 1000
+    g = ufo.newGlyph("A")
+    g.width = 600
+    pen = g.getPen()
+    pen.moveTo((100, 0))
+    pen.lineTo((100, 700))
+    pen.lineTo((500, 700))
+    pen.lineTo((500, 0))
+    pen.closePath()
+    g.appendAnchor({"name": "top", "x": 300, "y": 700})
+
+    other = ufo.newGlyph("Wide")
+    other.width = 1200
+    pen = other.getPen()
+    pen.moveTo((100, 0))
+    pen.lineTo((100, 700))
+    pen.lineTo((1100, 700))
+    pen.lineTo((1100, 0))
+    pen.closePath()
+    return ufo
+
+
+class TestSmartChangeWidth(unittest.TestCase):
+    def test_rejects_non_positive_widths(self) -> None:
+        font = _build_test_ttfont(
+            {".notdef": Glyph(), "A": _rect_glyph(100, 0, 500, 700)},
+            {".notdef": (600, 0), "A": (600, 100)},
+        )
+        with self.assertRaises(ValueError):
+            smart_change_width(font, target_width=540, original_ref_width=0)
+        with self.assertRaises(ValueError):
+            smart_change_width(font, target_width=0, original_ref_width=600)
+        with self.assertRaises(ValueError):
+            smart_change_width(font, target_width=-100, original_ref_width=600)
+
+    def test_identity_returns_without_modifying_metrics(self) -> None:
+        font = _build_test_ttfont(
+            {".notdef": Glyph(), "A": _rect_glyph(100, 0, 500, 700)},
+            {".notdef": (600, 0), "A": (600, 100)},
+        )
+        before_coords = list(font["glyf"]["A"].coordinates.array)
+        smart_change_width(font, target_width=600, original_ref_width=600)
+        self.assertEqual(list(font["glyf"]["A"].coordinates.array), before_coords)
+        self.assertEqual(font["hmtx"]["A"], (600, 100))
+
+    def test_empty_target_glyphs_is_noop(self) -> None:
+        font = _build_test_ttfont(
+            {".notdef": Glyph(), "A": _rect_glyph(100, 0, 500, 700)},
+            {".notdef": (600, 0), "A": (600, 100)},
+        )
+        smart_change_width(
+            font, target_width=540, original_ref_width=600, target_glyphs=[]
+        )
+        self.assertEqual(font["hmtx"]["A"], (600, 100))
+
+    def test_target_glyphs_list_subset_and_zero_width(self) -> None:
+        font = _build_test_ttfont(
+            {
+                ".notdef": Glyph(),
+                "A": _rect_glyph(100, 0, 500, 700),
+                "B": _rect_glyph(100, 0, 500, 700),
+                "mark": _rect_glyph(-100, 700, 100, 800),
+            },
+            {
+                ".notdef": (600, 0),
+                "A": (600, 100),
+                "B": (600, 100),
+                "mark": (0, -100),
+            },
+        )
+        smart_change_width(
+            font,
+            target_width=540,
+            original_ref_width=600,
+            scale_zero_width=False,
+            target_glyphs=["A", "mark"],
+        )
+        self.assertEqual(font["hmtx"]["A"][0], 540)
+        self.assertEqual(font["hmtx"]["B"][0], 600)
+        self.assertEqual(font["hmtx"]["mark"], (0, -100))
+
+    def test_composite_bounds_and_lsb_updated_once(self) -> None:
+        font = _build_test_ttfont(
+            {
+                ".notdef": Glyph(),
+                "base": _rect_glyph(100, 0, 500, 700),
+                "comp": _composite_glyph([("base", 20, 0, None)]),
+            },
+            {
+                ".notdef": (600, 0),
+                "base": (600, 100),
+                "comp": (600, 120),
+            },
+            glyph_order=[".notdef", "comp", "base"],
+        )
+        smart_change_width(font, target_width=540, original_ref_width=600)
+        base = font["glyf"]["base"]
+        comp = font["glyf"]["comp"]
+        self.assertEqual(font["hmtx"]["base"][0], 540)
+        self.assertEqual(font["hmtx"]["comp"][0], 540)
+        expected_x_min = base.xMin + comp.components[0].x
+        self.assertEqual(comp.xMin, expected_x_min)
+        self.assertEqual(font["hmtx"]["comp"][1], expected_x_min)
+
+
+class TestScaleUfoWidth(unittest.TestCase):
+    def test_validates_target_width_and_scales_matching_glyphs(self) -> None:
+        ufo = _build_test_ufo()
+        with self.assertRaises(ValueError):
+            scale_ufo_width(ufo, target_width=0, original_ref_width=600)
+        with self.assertRaises(ValueError):
+            scale_ufo_width(ufo, target_width=-50, original_ref_width=600)
+
+        scale_ufo_width(ufo, target_width=600, original_ref_width=600)
+        self.assertEqual(ufo["A"].width, 600)
+
+        scale_ufo_width(ufo, target_width=540, original_ref_width=600)
+        self.assertEqual(ufo["A"].width, 540)
+        self.assertAlmostEqual(ufo["A"].anchors[0].x, 270.0)
+        self.assertEqual(ufo["Wide"].width, 1200)
+
+
+class TestAvgCharWidthAndCjk(unittest.TestCase):
+    def test_change_glyph_width_or_scale_updates_cjk_width(self) -> None:
+        font = _build_test_ttfont(
+            {
+                ".notdef": Glyph(),
+                "uni4E00": _rect_glyph(100, 100, 1100, 900),
+            },
+            {".notdef": (600, 0), "uni4E00": (1200, 100)},
+        )
+        change_glyph_width_or_scale(
+            font=font,
+            match_width=1200,
+            target_width=1000,
+            scale_factor=(1.0, 1.0),
+        )
+        self.assertEqual(font["hmtx"]["uni4E00"], (1000, 0))
+        self.assertEqual(font["glyf"]["uni4E00"].xMin, 0)
+        self.assertEqual(font["glyf"]["uni4E00"].xMax, 1000)
+
+    def test_x_avg_char_width_uses_cell_width(self) -> None:
+        cfg = ResolvedConfig(
+            feature=FeatureBuildConfig(width="default"),
+            metrics=BuildMetricsConfig(glyph_width=580),
+        )
+        font = _build_test_ttfont(
+            {".notdef": Glyph(), "A": _rect_glyph(100, 0, 480, 700)},
+            {".notdef": (580, 0), "A": (580, 100)},
+        )
+        apply_cjk_metrics(font, cfg)
+        self.assertEqual(font["OS/2"].xAvgCharWidth, 580)
+
+        font2 = _build_test_ttfont(
+            {".notdef": Glyph(), "A": _rect_glyph(100, 0, 480, 700)},
+            {".notdef": (580, 0), "A": (580, 100)},
+        )
+        _postprocess_cjk_variable_font(font2, cfg, is_proportional=False)
+        self.assertEqual(font2["OS/2"].xAvgCharWidth, 580)
+
+    def test_reduce_glyph_side_bearings_simple_glyph(self) -> None:
+        font = _build_test_ttfont(
+            {".notdef": Glyph(), "han": _rect_glyph(200, 0, 1000, 800)},
+            {".notdef": (600, 0), "han": (1200, 200)},
+        )
+        reduce_glyph_side_bearings(font, ["han"], {1200: 1000})
+        self.assertEqual(font["hmtx"]["han"], (1000, 100))
+        self.assertEqual(font["glyf"]["han"].xMin, 100)
+        self.assertEqual(font["glyf"]["han"].xMax, 900)
+
+    def test_smart_thicken_filter_runs_on_matching_width(self) -> None:
+        ufo = _build_test_ufo()
+        ufo["A"].width = 540
+        flt = SmartWidthThickenFilter(target_width=540, original_ref_width=600)
+        modified = flt(ufo)
+        self.assertIn("A", modified)
+        self.assertNotIn("Wide", modified)
+        pts = [(p.x, p.y) for p in ufo["A"][0]]
+        self.assertEqual(len(pts), 4)
+
+    def test_apply_smart_thicken_handles_short_and_degenerate_contours(self) -> None:
+        short = [(0.0, 0.0), (10.0, 0.0)]
+        self.assertEqual(_apply_smart_thicken(short, 0.1), short)
+        flat = [(0.0, 0.0), (10.0, 0.0), (20.0, 0.0)]
+        self.assertEqual(_apply_smart_thicken(flat, 0.1), flat)
+
+
+if __name__ == "__main__":
+    unittest.main()
