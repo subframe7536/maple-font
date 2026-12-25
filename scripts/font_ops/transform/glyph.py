@@ -30,6 +30,7 @@ class GlyphWidthScaleParams:
     match_width: int
     target_width: int
     translate_x: float = 0.0
+    apply_thicken: bool = True
 
 
 def reduce_glyph_side_bearings(
@@ -199,28 +200,92 @@ def _recalculate_composite_metrics(
         hmtx[glyph_name] = (hmtx[glyph_name][0], new_lsb)
 
 
+def _contour_signed_area2(coords: list[Coordinate]) -> float:
+    """Return twice the signed area (negative for CW, positive for CCW)."""
+    n = len(coords)
+    if n < 3:
+        return 0.0
+    area2 = 0.0
+    prev_x, prev_y = coords[-1]
+    for curr_x, curr_y in coords:
+        area2 += prev_x * curr_y - curr_x * prev_y
+        prev_x, prev_y = curr_x, curr_y
+    return area2
+
+
+def _outer_winding_orientation(contours: Iterable[list[Coordinate]]) -> float:
+    """Return 1.0 for CW-outer (TrueType) glyphs and -1.0 for CCW-outer glyphs."""
+    dominant_area2 = 0.0
+    max_abs = 0.0
+    for contour in contours:
+        area2 = _contour_signed_area2(contour)
+        abs_area2 = abs(area2)
+        if abs_area2 > max_abs:
+            max_abs = abs_area2
+            dominant_area2 = area2
+    return -1.0 if dominant_area2 > 0 else 1.0
+
+
+def _array_outer_winding_orientation(arr: Any, end_pts: Iterable[int]) -> float:
+    """Flat-array variant of _outer_winding_orientation."""
+    dominant_area2 = 0.0
+    max_abs = 0.0
+    start = 0
+    for end in end_pts:
+        if end - start + 1 >= 3:
+            area2 = 0.0
+            prev_x = arr[end * 2]
+            prev_y = arr[end * 2 + 1]
+            for idx in range(start * 2, (end + 1) * 2, 2):
+                curr_x = arr[idx]
+                curr_y = arr[idx + 1]
+                area2 += prev_x * curr_y - curr_x * prev_y
+                prev_x, prev_y = curr_x, curr_y
+            abs_area2 = abs(area2)
+            if abs_area2 > max_abs:
+                max_abs = abs_area2
+                dominant_area2 = area2
+        start = end + 1
+    return -1.0 if dominant_area2 > 0 else 1.0
+
+
 def _calculate_normal(
-    prev_point: Coordinate, current: Coordinate, next_point: Coordinate
+    prev_point: Coordinate,
+    current: Coordinate,
+    next_point: Coordinate,
+    orientation: float = 1.0,
 ) -> Coordinate:
-    """Calculate the normalized miter vector (bisecting normal) at a vertex."""
-    # Input vectors
+    """Calculate the normalized bisecting outward normal at a vertex.
+
+    ``orientation`` is ``1.0`` for CW-outer (TrueType) glyphs and ``-1.0``
+    for CCW-outer glyphs.
+    """
     dx_in, dy_in = current[0] - prev_point[0], current[1] - prev_point[1]
     dx_out, dy_out = next_point[0] - current[0], next_point[1] - current[1]
 
-    # Perpendicular normals (rotated 90 degrees counter-clockwise)
-    nx_in, ny_in = -dy_in, dx_in
-    nx_out, ny_out = -dy_out, dx_out
+    len_in = math.hypot(dx_in, dy_in)
+    len_out = math.hypot(dx_out, dy_out)
+    vx = 0.0
+    vy = 0.0
+    if len_in > 0:
+        vx -= dy_in / len_in
+        vy += dx_in / len_in
+    if len_out > 0:
+        vx -= dy_out / len_out
+        vy += dx_out / len_out
 
-    # Average vector
-    vx, vy = (nx_in + nx_out) / 2, (ny_in + ny_out) / 2
-
-    # Normalize using hypot (faster/cleaner than sqrt(x**2 + y**2))
     length = math.hypot(vx, vy)
+    if length == 0:
+        return (0.0, 0.0)
+    scale = orientation / length
+    return (vx * scale, vy * scale)
 
-    return (vx / length, vy / length) if length > 0 else (0.0, 0.0)
 
-
-def _apply_smart_thicken(coords: list[Coordinate], strength: float) -> list[Coordinate]:
+def _apply_smart_thicken(
+    coords: list[Coordinate],
+    strength: float,
+    orientation: float = 1.0,
+) -> list[Coordinate]:
     """
     Apply intelligent thickening to a specific contour.
     internal logic for SmartWidthThickenFilter.
@@ -248,7 +313,7 @@ def _apply_smart_thicken(coords: list[Coordinate], strength: float) -> list[Coor
 
     # Heuristic: Thicken less near the center, more near edges
     hypot = math.hypot
-    max_expansion = min(width, height) * 0.3 * abs(strength)
+    max_expansion = min(width, height) * 0.3 * abs(strength) * orientation
     if strength < 0:
         max_expansion = -max_expansion
     center_x = (x_min + x_max) / 2
@@ -269,8 +334,21 @@ def _apply_smart_thicken(coords: list[Coordinate], strength: float) -> list[Coor
     for i in range(n):
         next_x, next_y = coords[i + 1] if i + 1 < n else coords[0]
 
-        vx = ((prev_y - curr_y) + (curr_y - next_y)) / 2
-        vy = ((curr_x - prev_x) + (next_x - curr_x)) / 2
+        dx_in = curr_x - prev_x
+        dy_in = curr_y - prev_y
+        dx_out = next_x - curr_x
+        dy_out = next_y - curr_y
+        len_in = hypot(dx_in, dy_in)
+        len_out = hypot(dx_out, dy_out)
+        vx = 0.0
+        vy = 0.0
+        if len_in > 0:
+            vx -= dy_in / len_in
+            vy += dx_in / len_in
+        if len_out > 0:
+            vx -= dy_out / len_out
+            vy += dx_out / len_out
+
         length = hypot(vx, vy)
         if length > 0:
             center_dist = (
@@ -338,6 +416,7 @@ def _transform_simple_coordinates(
         hypot = math.hypot
         neg_strength = thicken_strength < 0
         abs_strength = -thicken_strength if neg_strength else thicken_strength
+        orientation = _array_outer_winding_orientation(arr, glyph.endPtsOfContours)
         start = 0
         for end in glyph.endPtsOfContours:
             n = end - start + 1
@@ -372,7 +451,7 @@ def _transform_simple_coordinates(
                 start = end + 1
                 continue
 
-            max_expansion = min(width, height) * 0.3 * abs_strength
+            max_expansion = min(width, height) * 0.3 * abs_strength * orientation
             if neg_strength:
                 max_expansion = -max_expansion
             center_x = (x_min + x_max) / 2
@@ -398,8 +477,21 @@ def _transform_simple_coordinates(
                     next_x = snapshot[0]
                     next_y = snapshot[1]
 
-                vx = ((prev_y - curr_y) + (curr_y - next_y)) / 2
-                vy = ((curr_x - prev_x) + (next_x - curr_x)) / 2
+                dx_in = curr_x - prev_x
+                dy_in = curr_y - prev_y
+                dx_out = next_x - curr_x
+                dy_out = next_y - curr_y
+                len_in = hypot(dx_in, dy_in)
+                len_out = hypot(dx_out, dy_out)
+                vx = 0.0
+                vy = 0.0
+                if len_in > 0:
+                    vx -= dy_in / len_in
+                    vy += dx_in / len_in
+                if len_out > 0:
+                    vx -= dy_out / len_out
+                    vy += dx_out / len_out
+
                 length = hypot(vx, vy)
                 if length > 0:
                     center_dist = (
@@ -568,9 +660,9 @@ def _change_glyph_width(
         glyf_table=glyf,
         scale_x=params.scale_x,
         scale_y=params.scale_y,
-        # Heuristic: If we compress the font (scale < 1), lines get thin.
-        # We add weight back based on how much we squeezed.
-        thicken_strength=(1 - params.scale_x) / 3,
+        # Heuristic: If we compress the font horizontally (scale_x < 1 without
+        # uniform Y scaling), lines get thin. Add weight back based on squeeze.
+        thicken_strength=(1 - params.scale_x) / 3 if params.apply_thicken else 0.0,
         translate_x=params.translate_x,
         recalc_composite_bounds=recalc_composite_bounds,
     )
@@ -619,6 +711,7 @@ def smart_change_width(
         scale_y=scale_factor if also_scale_y else 1.0,
         match_width=original_ref_width,
         target_width=target_width,
+        apply_thicken=not also_scale_y,
     )
     glyph_order = font.getGlyphOrder()
     if target_glyphs is None:
@@ -674,10 +767,13 @@ class SmartWidthThickenFilter(BaseFilter):
         if glyph.width != self.options.target_width or not len(glyph):
             return False
 
-        for contour in glyph:
+        contours = [[(point.x, point.y) for point in contour] for contour in glyph]
+        orientation = _outer_winding_orientation(contours)
+        for contour, coords in zip(glyph, contours, strict=True):
             transformed = _apply_smart_thicken(
-                [(point.x, point.y) for point in contour],
+                coords,
                 self._strength,
+                orientation=orientation,
             )
             for point, (x, y) in zip(contour, transformed, strict=True):
                 point.x = x

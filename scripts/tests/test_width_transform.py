@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,6 +9,7 @@ from fontTools.fontBuilder import FontBuilder
 from fontTools.misc.transform import Transform
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphComponent
+from ufo2ft.filters.cubicToQuadratic import CubicToQuadraticFilter
 from ufoLib2 import Font as UFOFont
 
 from scripts.config.base import (
@@ -20,6 +22,7 @@ from scripts.font_ops.transform.cjk import change_glyph_width_or_scale
 from scripts.font_ops.transform.glyph import (
     SmartWidthThickenFilter,
     _apply_smart_thicken,
+    _calculate_normal,
     reduce_glyph_side_bearings,
     scale_ufo_width,
     smart_change_width,
@@ -334,6 +337,94 @@ class TestAvgCharWidthAndCjk(unittest.TestCase):
         self.assertEqual(_apply_smart_thicken(short, 0.1), short)
         flat = [(0.0, 0.0), (10.0, 0.0), (20.0, 0.0)]
         self.assertEqual(_apply_smart_thicken(flat, 0.1), flat)
+
+    def test_calculate_normal_is_edge_length_independent(self) -> None:
+        nx, ny = _calculate_normal((0.0, 0.0), (0.0, 600.0), (10.0, 600.0))
+        expected = math.sqrt(0.5)
+        self.assertAlmostEqual(nx, -expected, places=6)
+        self.assertAlmostEqual(ny, expected, places=6)
+
+    def test_smart_thicken_filter_thickens_both_windings_on_repo_o(self) -> None:
+        repo_ufo_path = (
+            Path(__file__).resolve().parents[2] / "sources" / "MapleMono-Regular.ufo"
+        )
+        source_ufo = UFOFont.open(repo_ufo_path, validate=False)
+        try:
+            for reverse in (False, True):
+                sub = UFOFont()
+                sub.info.unitsPerEm = source_ufo.info.unitsPerEm
+                glyph = source_ufo["O"].copy()
+                glyph.width = 540
+                sub.addGlyph(glyph)
+                if reverse:
+                    CubicToQuadraticFilter(reverseDirection=True)(sub)
+                before = [(min(p.x for p in c), max(p.x for p in c)) for c in sub["O"]]
+                SmartWidthThickenFilter(target_width=540, original_ref_width=600)(sub)
+                after = [(min(p.x for p in c), max(p.x for p in c)) for c in sub["O"]]
+                # Contour 0 is inner hole (must shrink), contour 1 is outer (must expand).
+                self.assertGreater(after[0][0], before[0][0])
+                self.assertLess(after[0][1], before[0][1])
+                self.assertLess(after[1][0], before[1][0])
+                self.assertGreater(after[1][1], before[1][1])
+        finally:
+            source_ufo.close()
+
+    def test_smart_change_width_uniform_scale_skips_thickening(self) -> None:
+        font = _build_test_ttfont(
+            {".notdef": Glyph(), "box": _rect_glyph(100, 0, 500, 600)},
+            {".notdef": (600, 0), "box": (600, 100)},
+        )
+        smart_change_width(
+            font, target_width=540, original_ref_width=600, also_scale_y=True
+        )
+        box = font["glyf"]["box"]
+        self.assertEqual((box.xMin, box.yMin, box.xMax, box.yMax), (90, 0, 450, 540))
+
+    def test_smart_change_width_thickens_ccw_and_cw_outer_equally(self) -> None:
+        ccw_pen = TTGlyphPen(None)
+        ccw_pen.moveTo((100, 0))
+        ccw_pen.lineTo((500, 0))
+        ccw_pen.lineTo((500, 600))
+        ccw_pen.lineTo((100, 600))
+        ccw_pen.closePath()
+        font = _build_test_ttfont(
+            {
+                ".notdef": Glyph(),
+                "cw": _rect_glyph(100, 0, 500, 600),
+                "ccw": ccw_pen.glyph(),
+            },
+            {".notdef": (600, 0), "cw": (600, 100), "ccw": (600, 100)},
+        )
+        smart_change_width(font, target_width=540, original_ref_width=600)
+        cw = font["glyf"]["cw"]
+        ccw = font["glyf"]["ccw"]
+        self.assertEqual(
+            (cw.xMin, cw.yMin, cw.xMax, cw.yMax),
+            (ccw.xMin, ccw.yMin, ccw.xMax, ccw.yMax),
+        )
+        # Scaled outer x-bounds without thickening would be (90, 450).
+        self.assertLess(cw.xMin, 90)
+        self.assertGreater(cw.xMax, 450)
+
+    def test_cjk_special_punctuation_matches_non_thickening_behavior(self) -> None:
+        font = _build_test_ttfont(
+            {
+                ".notdef": Glyph(),
+                "quoteleft.full": _rect_glyph(100, 0, 500, 600),
+            },
+            {".notdef": (600, 0), "quoteleft.full": (1200, 100)},
+        )
+        change_glyph_width_or_scale(
+            font=font,
+            match_width=1200,
+            target_width=1000,
+            scale_factor=(1.0, 1.0),
+            special_names=["quoteleft.full"],
+        )
+        q = font["glyf"]["quoteleft.full"]
+        # Pure horizontal scale (5/6) with zero thickening keeps exact vertical bounds.
+        self.assertEqual((q.yMin, q.yMax), (0, 600))
+        self.assertEqual(font["hmtx"]["quoteleft.full"][0], 1000)
 
 
 if __name__ == "__main__":
