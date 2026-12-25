@@ -19,7 +19,7 @@ def infinite_equals(options: InfiniteOptions):
 
     return Lookup(
         "infinite_equal",
-        "<=> <==> <== ==> => <=| |=> =<= =>= ======= >=< := =: :=: =:=",
+        "<=> <==> <== ==> => <=| |=> =<= =>= ======= := =: :=: =:=",
         [
             cls_start.state(),
             ign(None, "!", ["=", "="]),
@@ -41,6 +41,10 @@ def infinite_equals(options: InfiniteOptions):
             ign(">", "=", ["=", "=", "<", "/"]),
             ign([">", "="], "=", ["=", SPC, gly("</")]),
             ign([">", "="], "=", ["=", "<", "/"]),
+            # Disable >=<
+            subst(cls_start, ">", ["=", "<"], gly_seq(">=", "mid")),
+            subst(None, ">", ["=", "<", "="], gly_seq(">=", "sta")),
+            ign(None, ">", ["=", "<"]),
             *infinite_rules(
                 glyph="=",
                 cls_start=cls_start,

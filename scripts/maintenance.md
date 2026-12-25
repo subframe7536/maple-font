@@ -57,6 +57,7 @@ Feature generation updates these tracked outputs:
 - `sources/features/cn.fea`
 - `sources/features/regular_cn.fea`
 - `sources/features/italic_cn.fea`
+- `sources/MapleMono-*.ufo/features.fea` (when `--output` is the default `sources/features`, written without the banner; also written by `uv run task.py designspace` from the same generator)
 - `documentation/opentype-features.md`
 - `sources/schema.json` and the feature-freeze section in `config.json`
 - The moving-rule list in `scripts/in_browser.py`
