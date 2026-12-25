@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 def requires_font_patcher(cfg: ResolvedConfig) -> bool:
     """Return whether a resolved build will run Nerd Font patching with FontForge."""
-    return cfg.nerd_font.enable and cfg.nerd_font.uses_font_patcher()
+    return cfg.nerd_font.enable and cfg.uses_font_patcher()
 
 
 def needs_font_patcher_for_args(
