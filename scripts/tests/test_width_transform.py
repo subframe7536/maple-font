@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from fontTools.fontBuilder import FontBuilder
+from fontTools.misc.transform import Transform
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphComponent
 from ufoLib2 import Font as UFOFont
@@ -200,6 +201,48 @@ class TestScaleUfoWidth(unittest.TestCase):
         self.assertAlmostEqual(ufo["A"].anchors[0].x, 270.0)
         self.assertEqual(ufo["Wide"].width, 1200)
 
+    def test_compensates_rotated_and_sheared_component_matrices(self) -> None:
+        ufo = UFOFont()
+        ufo.info.unitsPerEm = 1000
+        base = ufo.newGlyph("base")
+        base.width = 600
+        pen = base.getPen()
+        pen.moveTo((100, 50))
+        pen.lineTo((100, 250))
+        pen.lineTo((300, 250))
+        pen.lineTo((300, 50))
+        pen.closePath()
+
+        rot_matrix = Transform(
+            0.9961947, 0.0871557, -0.0871557, 0.9961947, 100.0, -20.0
+        )
+        rot_comp = ufo.newGlyph("rotated")
+        rot_comp.width = 600
+        rot_comp.getPen().addComponent("base", rot_matrix)
+
+        shear_matrix = Transform(1.0, 0.0, 0.1781812, 1.0, 527.0, 0.0)
+        shear_comp = ufo.newGlyph("sheared")
+        shear_comp.width = 600
+        shear_comp.getPen().addComponent("base", shear_matrix)
+
+        before_rot = [rot_matrix.transformPoint((p.x, p.y)) for p in base[0]]
+        before_shear = [shear_matrix.transformPoint((p.x, p.y)) for p in base[0]]
+
+        scale_x = 550 / 600
+        scale_ufo_width(ufo, target_width=550, original_ref_width=600)
+
+        new_rot_t = ufo["rotated"].components[0].transformation
+        after_rot = [new_rot_t.transformPoint((p.x, p.y)) for p in ufo["base"][0]]
+        for (bx, by), (ax, ay) in zip(before_rot, after_rot, strict=True):
+            self.assertAlmostEqual(ax, bx * scale_x, places=6)
+            self.assertAlmostEqual(ay, by, places=6)
+
+        new_shear_t = ufo["sheared"].components[0].transformation
+        after_shear = [new_shear_t.transformPoint((p.x, p.y)) for p in ufo["base"][0]]
+        for (bx, by), (ax, ay) in zip(before_shear, after_shear, strict=True):
+            self.assertAlmostEqual(ax, bx * scale_x, places=6)
+            self.assertAlmostEqual(ay, by, places=6)
+
 
 class TestAvgCharWidthAndCjk(unittest.TestCase):
     def test_change_glyph_width_or_scale_updates_cjk_width(self) -> None:
@@ -248,6 +291,33 @@ class TestAvgCharWidthAndCjk(unittest.TestCase):
         self.assertEqual(font["hmtx"]["han"], (1000, 100))
         self.assertEqual(font["glyf"]["han"].xMin, 100)
         self.assertEqual(font["glyf"]["han"].xMax, 900)
+
+    def test_reduce_glyph_side_bearings_syncs_composite_lsb_and_external_refs(
+        self,
+    ) -> None:
+        font = _build_test_ttfont(
+            {
+                ".notdef": Glyph(),
+                "child": _rect_glyph(200, 0, 1000, 800),
+                "flipped": _composite_glyph(
+                    [("child", 1200, 0, [[-1.0, 0.0], [0.0, 1.0]])]
+                ),
+                "external": _composite_glyph([("child", 50, 0, None)]),
+            },
+            {
+                ".notdef": (600, 0),
+                "child": (1200, 200),
+                "flipped": (1200, 200),
+                "external": (800, 250),
+            },
+        )
+        reduce_glyph_side_bearings(font, ["child", "flipped"], {1200: 1000})
+        glyf = font["glyf"]
+        hmtx = font["hmtx"]
+        self.assertEqual(hmtx["flipped"], (1000, glyf["flipped"].xMin))
+        self.assertEqual(glyf["external"].xMin, 250)
+        self.assertEqual(glyf["external"].xMax, 1050)
+        self.assertEqual(hmtx["external"], (800, 250))
 
     def test_smart_thicken_filter_runs_on_matching_width(self) -> None:
         ufo = _build_test_ufo()

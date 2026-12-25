@@ -52,6 +52,7 @@ def reduce_glyph_side_bearings(
         name: round((width - hmtx.metrics[name][0]) / 2)
         for name, width in target_widths.items()
     }
+    affected_composites: list[str] = []
     for glyph_name, target_width in target_widths.items():
         glyph = glyf[glyph_name]
         advance, lsb = hmtx.metrics[glyph_name]
@@ -72,6 +73,7 @@ def reduce_glyph_side_bearings(
                     )
                 component.x += dx
                 component.y += dy
+            affected_composites.append(glyph_name)
         elif glyph.numberOfContours > 0:
             glyph.coordinates.translate((shift_x, 0))
             glyph.coordinates.toInt()
@@ -79,10 +81,42 @@ def reduce_glyph_side_bearings(
 
         hmtx.metrics[glyph_name] = (target_width, lsb + shift_x)
 
-    for glyph_name in target_widths:
+    if shifts:
+        for glyph_name in font.getGlyphOrder():
+            if glyph_name in target_widths or glyph_name not in glyf:
+                continue
+            glyph = glyf[glyph_name]
+            if not glyph.isComposite():
+                continue
+            touched = False
+            for component in glyph.components:
+                child_shift = shifts.get(component.glyphName, 0)
+                if not child_shift:
+                    continue
+                matrix = getattr(component, "transform", ((1, 0), (0, 1)))
+                dx = -round(matrix[0][0] * child_shift)
+                dy = -round(matrix[0][1] * child_shift)
+                if not dx and not dy:
+                    continue
+                if not hasattr(component, "x"):
+                    raise ValueError(
+                        "Cannot adjust point-aligned composite side bearings: "
+                        f"{glyph_name}"
+                    )
+                component.x += dx
+                component.y += dy
+                touched = True
+            if touched:
+                affected_composites.append(glyph_name)
+
+    bounds_done: set[str] = set()
+    for glyph_name in affected_composites:
         glyph = glyf[glyph_name]
-        if glyph.isComposite():
-            glyph.recalcBounds(glyf)
+        glyph.recalcBounds(glyf, boundsDone=bounds_done)
+        bounds_done.add(glyph_name)
+        if glyph_name in hmtx.metrics:
+            new_lsb = glyph.xMin if hasattr(glyph, "xMin") else 0
+            hmtx.metrics[glyph_name] = (hmtx.metrics[glyph_name][0], new_lsb)
 
     update_advance_width_max(font, hmtx)
 
@@ -676,6 +710,12 @@ def scale_ufo_width(
                 slant * info.openTypeHheaCaretSlopeRise
             )
 
+    scaled_glyph_names = {
+        glyph.name
+        for glyph in font
+        if glyph.name is not None and glyph.width in {0, original_ref_width}
+    }
+
     for glyph in font:
         if glyph.width not in {0, original_ref_width}:
             continue
@@ -686,14 +726,24 @@ def scale_ufo_width(
 
         for component in glyph.components:
             transform = component.transformation
-            component.transformation = Transform(
-                transform.xx,
-                transform.xy,
-                transform.yx,
-                transform.yy,
-                transform.dx * scale_x,
-                transform.dy,
-            )
+            if component.baseGlyph in scaled_glyph_names:
+                component.transformation = Transform(
+                    transform.xx,
+                    transform.xy / scale_x,
+                    transform.yx * scale_x,
+                    transform.yy,
+                    transform.dx * scale_x,
+                    transform.dy,
+                )
+            else:
+                component.transformation = Transform(
+                    transform.xx,
+                    transform.xy,
+                    transform.yx,
+                    transform.yy,
+                    transform.dx * scale_x,
+                    transform.dy,
+                )
 
         for anchor in glyph.anchors:
             anchor.x *= scale_x
