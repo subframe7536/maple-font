@@ -21,3 +21,4 @@ __pycache__
 build.ninja
 sources/instance_ufos
 .designspace*
+/target/
