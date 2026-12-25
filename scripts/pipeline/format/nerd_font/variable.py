@@ -112,7 +112,7 @@ class NerdFontVariable(Output):
 
     def deps(self) -> tuple[str, ...]:
         # FontPatcher patches a static Regular and Italic, then merges them in.
-        if self.cfg.nerd_font.uses_font_patcher():
+        if self.cfg.uses_font_patcher():
             return ("variable", static_base_name(self.cfg))
         return ("variable",)
 
@@ -136,7 +136,7 @@ class NerdFontVariable(Output):
 
         # Regular and Italic FontPatcher sources, in the same order as the variable fonts.
         static_sources: list[Path | None] = [None] * len(vf_paths)
-        if cfg.nerd_font.uses_font_patcher():
+        if cfg.uses_font_patcher():
             static_dir = layout[static_base_name(cfg)]
             statics = static_paths(static_dir, cfg.family_name_compact, cfg)
             static_sources = [

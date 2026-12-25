@@ -504,7 +504,7 @@ class CJKVariable(CJKOutput):
         cfg = self.cfg
         if self.nf and cfg.nerd_font.variable:
             return ("nf-variable",)
-        if self.nf and cfg.nerd_font.uses_font_patcher():
+        if self.nf and cfg.uses_font_patcher():
             return ("variable", "nf")
         return ("variable",)
 
