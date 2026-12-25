@@ -331,6 +331,7 @@ def _change_special_cjk_glyph(
             match_width=match_width,
             target_width=target_width,
             translate_x=translate_x,
+            apply_thicken=False,
         ),
         recalc_composite_bounds=False,
     )
