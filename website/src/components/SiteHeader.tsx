@@ -1,0 +1,225 @@
+import type { JSX } from '@solidjs/web'
+import { useLocation } from '@solidjs/router'
+import { For, createSignal } from 'solid-js'
+
+import type { Theme } from '../hooks/use-theme.tsx'
+import {
+  LOCALE_OPTIONS,
+  buildHomePath,
+  buildLocalePath,
+  buildPlaygroundPath,
+  useI18n,
+} from '../i18n'
+import { DialogContent, DialogRoot, DialogTrigger } from './ui'
+
+interface SiteHeaderProps {
+  theme: () => Theme
+  toggleTheme: () => void
+  isPlayground?: boolean
+}
+
+const LOCALE_FONT_FAMILY: Record<string, string> = {
+  'zh-CN': '"Maple Mono VF", "Maple Mono CJK CN", monospace',
+  'zh-TW': '"Maple Mono VF", "Maple Mono CJK TC", monospace',
+  ja: '"Maple Mono VF", "Maple Mono CJK JP", monospace',
+  ko: '"Maple Mono VF", "Maple Mono CJK KR", monospace',
+}
+
+export function SiteHeader(props: SiteHeaderProps): JSX.Element {
+  const { locale, t } = useI18n()
+  const location = useLocation()
+  const [menuOpen, setMenuOpen] = createSignal(false)
+
+  const homePath = () => buildHomePath(locale())
+  const playgroundPath = () => buildPlaygroundPath(locale())
+
+  const navLinkClass =
+    'text-[13px] font-mono text-[var(--muted)] transition-colors hover:text-[var(--ink)] whitespace-nowrap'
+
+  const navItems = () => [
+    { href: props.isPlayground ? `${homePath()}#why` : '#why', label: t('nav.why'), active: false },
+    {
+      href: props.isPlayground ? `${homePath()}#arrows` : '#arrows',
+      label: t('nav.arrows'),
+      active: false,
+    },
+    {
+      href: props.isPlayground ? `${homePath()}#presets` : '#presets',
+      label: t('nav.presets'),
+      active: false,
+    },
+    {
+      href: props.isPlayground ? `${homePath()}#compare` : '#compare',
+      label: t('nav.compare'),
+      active: false,
+    },
+    {
+      href: playgroundPath(),
+      label: t('nav.playground'),
+      active: Boolean(props.isPlayground),
+    },
+  ]
+
+  return (
+    <header class="sticky top-0 z-40 h-[var(--header-height)] w-full border-b border-[var(--border)] bg-[var(--bg)]/84 backdrop-blur-md">
+      <div class="section-shell flex h-full items-center justify-between gap-3 px-4 sm:px-10 lg:px-12">
+        <a
+          href={homePath()}
+          class="inline-flex shrink-0 items-center gap-2 font-mono text-[14px] font-semibold tracking-[-0.02em] text-[var(--ink)] sm:gap-2.5"
+        >
+          <span
+            aria-hidden="true"
+            class="inline-flex size-6 items-center justify-center rounded-[7px] border border-[var(--border)] bg-[var(--surface-elevated)] font-mono text-[13px] font-bold leading-none text-[var(--accent)]"
+          >
+            $
+          </span>
+          <span>Maple Mono</span>
+        </a>
+
+        <nav aria-label="Primary" class="hidden items-center gap-4 lg:flex xl:gap-6">
+          <For each={navItems()}>
+            {(item) => (
+              <a
+                href={item.href}
+                class={`${navLinkClass} ${item.active ? 'font-medium text-[var(--accent)]' : ''}`}
+              >
+                {item.label}
+              </a>
+            )}
+          </For>
+        </nav>
+
+        <div class="flex shrink-0 items-center gap-2 sm:gap-3.5">
+          {/* Inline language switcher on tablet/desktop */}
+          <div
+            role="group"
+            aria-label="Language"
+            class="hidden items-center gap-0.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/70 px-1.5 py-0.5 font-mono text-[11px] md:flex"
+          >
+            <For each={LOCALE_OPTIONS}>
+              {(opt, idx) => (
+                <>
+                  {idx() > 0 && (
+                    <span aria-hidden="true" class="text-[var(--subtle)]/60 select-none">
+                      /
+                    </span>
+                  )}
+                  <a
+                    href={buildLocalePath(opt.code, location.pathname)}
+                    title={opt.label}
+                    lang={opt.code}
+                    aria-current={locale() === opt.code ? 'true' : undefined}
+                    style={
+                      LOCALE_FONT_FAMILY[opt.code]
+                        ? { 'font-family': LOCALE_FONT_FAMILY[opt.code] }
+                        : undefined
+                    }
+                    class={`rounded-full px-1.5 py-0.5 transition-colors ${
+                      locale() === opt.code
+                        ? 'font-semibold text-[var(--ink)]'
+                        : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    {opt.short}
+                  </a>
+                </>
+              )}
+            </For>
+          </div>
+
+          <button
+            type="button"
+            aria-label={t('nav.toggleTheme')}
+            onClick={props.toggleTheme}
+            class="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-transparent text-[var(--muted)] transition-colors hover:(border-[var(--border)] bg-[var(--surface)] text-[var(--ink)])"
+          >
+            <span
+              class={props.theme() === 'dark' ? 'i-lucide-sun text-[15px]' : 'i-lucide-moon text-[15px]'}
+            />
+          </button>
+
+          <a
+            href="https://github.com/subframe7536/maple-font"
+            target="_blank"
+            rel="noreferrer"
+            aria-label={t('nav.github')}
+            class="inline-flex size-8 shrink-0 items-center justify-center gap-1.5 rounded-full font-mono text-[13px] text-[var(--muted)] transition-colors hover:(bg-[var(--surface)] text-[var(--ink)]) xl:(size-auto rounded-none px-0 hover:bg-transparent)"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="size-4 shrink-0 fill-current">
+              <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+            </svg>
+            <span class="hidden xl:inline">{t('nav.github')}</span>
+          </a>
+
+          <a
+            href={props.isPlayground ? `${homePath()}#install` : '#install'}
+            class="inline-flex h-8 shrink-0 items-center justify-center rounded-full border border-[var(--accent)]/85 bg-[var(--accent)] px-3 font-mono text-[11.5px] font-semibold text-[#faf8f4] shadow-sm transition-opacity hover:opacity-90 whitespace-nowrap focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2) sm:px-3.5 sm:text-[12px]"
+          >
+            {t('nav.getFont')}
+          </a>
+
+          {/* Mobile navigation & language drawer */}
+          <DialogRoot open={menuOpen()} onOpenChange={setMenuOpen}>
+            <DialogTrigger
+              aria-label="Menu"
+              class="inline-flex size-8 cursor-pointer items-center justify-center rounded-[8px] border border-[var(--border)] bg-[var(--surface)]/70 text-[var(--ink)] transition-colors hover:bg-[var(--surface)] lg:hidden"
+            >
+              <span class="i-lucide-menu block size-4" />
+            </DialogTrigger>
+            <DialogContent title="Maple Mono" class="max-w-[360px]">
+              <div class="space-y-5">
+                <nav aria-label="Mobile" class="flex flex-col gap-1">
+                  <For each={navItems()}>
+                    {(item) => (
+                      <a
+                        href={item.href}
+                        onClick={() => setMenuOpen(false)}
+                        class={`flex items-center justify-between rounded-[10px] px-3 py-2.5 font-mono text-[14px] transition-colors ${
+                          item.active
+                            ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                            : 'text-[var(--ink)] hover:bg-[var(--surface)]'
+                        }`}
+                      >
+                        <span>{item.label}</span>
+                        <span class="i-lucide-arrow-right text-[14px] text-[var(--subtle)]" />
+                      </a>
+                    )}
+                  </For>
+                </nav>
+
+                <div class="space-y-2">
+                  <p class="px-1 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--subtle)]">
+                    Language
+                  </p>
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <For each={LOCALE_OPTIONS}>
+                      {(opt) => (
+                        <a
+                          href={buildLocalePath(opt.code, location.pathname)}
+                          lang={opt.code}
+                          onClick={() => setMenuOpen(false)}
+                          style={
+                            LOCALE_FONT_FAMILY[opt.code]
+                              ? { 'font-family': LOCALE_FONT_FAMILY[opt.code] }
+                              : undefined
+                          }
+                          class={`rounded-[9px] border px-3 py-2 text-center font-mono text-[12px] transition-colors ${
+                            locale() === opt.code
+                              ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                              : 'border-[var(--border)] bg-[var(--surface)]/70 text-[var(--muted)] hover:text-[var(--ink)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </a>
+                      )}
+                    </For>
+                  </div>
+                </div>
+              </div>
+            </DialogContent>
+          </DialogRoot>
+        </div>
+      </div>
+    </header>
+  )
+}

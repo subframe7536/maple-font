@@ -1,0 +1,638 @@
+#!/usr/bin/env python3
+"""Build website font assets dynamically by scanning rendered source characters.
+
+- Copies Maple Mono variable Latin WOFF2 fonts into `website/public/fonts/`.
+- Builds per-locale CJK Variable Font subsets (`cjk-zh-cn.css`, `cjk-zh-tw.css`,
+  `cjk-ja.css`, `cjk-ko.css`) from `sources/cjk/{cn,tc,jp,kr}/MapleMono-*-VF.ttf`.
+  - Normal VF subsets include all CJK/extended codepoints in that locale's i18n file.
+  - Italic VF subsets include ONLY codepoints used in that locale's hero slogan.
+- Builds tiny regional shared subsets (`cjk-shared.css`) for non-i18n UI elements
+  that appear on every page (header language switcher, 2:1 alignment showcase,
+  table samples, and `cv96`-`cv99` feature samples).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import sys
+from copy import deepcopy
+from pathlib import Path
+
+from fontTools import subset
+from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
+from fontTools.ttLib import TTFont
+
+WEBSITE_DIR = Path(__file__).resolve().parent.parent
+REPO_ROOT = WEBSITE_DIR.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from scripts.cjk.feature_filter import CNFeatureFilter
+from scripts.feature.compiler import generate_fea_string_cn_only
+
+OUT_DIR = WEBSITE_DIR / "public" / "fonts"
+VF_SRC_DIR = REPO_ROOT / "woff2" / "variable"
+CJK_SRC_ROOT = REPO_ROOT / "sources" / "cjk"
+NF_SRC_DIR = REPO_ROOT / "sources"
+I18N_DIR = WEBSITE_DIR / "src" / "i18n"
+
+NF_PREVIEW_CODEPOINTS: tuple[int, ...] = (0xEA83, 0xEAE9, 0xEA85, 0xEA68, 0xEA84)
+NF_TERMINAL_CODEPOINTS: tuple[int, ...] = (0xF07B, 0xF15C, 0xE606, 0xE609, 0xF023)
+NF_VARIANT_EXTRA_CODEPOINTS: tuple[int, ...] = (0xF023,)
+NF_PREVIEW_SPECS: tuple[tuple[str, str, tuple[int, ...]], ...] = (
+    (
+        "MapleMono-NF-Base.ttf",
+        "MapleMono-NF-preview.woff2",
+        NF_PREVIEW_CODEPOINTS + NF_TERMINAL_CODEPOINTS,
+    ),
+    (
+        "MapleMono-NF-Base-Mono.ttf",
+        "MapleMono-NF-Mono-preview.woff2",
+        NF_PREVIEW_CODEPOINTS + NF_VARIANT_EXTRA_CODEPOINTS,
+    ),
+    (
+        "MapleMono-NF-Base-Propo.ttf",
+        "MapleMono-NF-Propo-preview.woff2",
+        NF_PREVIEW_CODEPOINTS + NF_VARIANT_EXTRA_CODEPOINTS,
+    ),
+)
+CN_CV9X_VF_SRC = CJK_SRC_ROOT / "cn" / "MapleMono-CN-VF.ttf"
+CN_CV9X_LATIN_SRC = VF_SRC_DIR / "MapleMono[wght]-VF.woff2"
+CN_CV9X_OUT = "MapleMono-CN-cv9x-preview.woff2"
+CN_CV9X_CODEPOINTS: list[int] = sorted(
+    (
+        0x216B,  # Ⅻ
+        0x2460,  # ①
+        0x24D0,  # ⓐ
+        0x201C,  # “
+        0x201D,  # ”
+        0x2018,  # left single quotation mark
+        0x2019,  # right single quotation mark
+        0x2026,  # …
+        0x2014,  # —
+        0xFF0C,  # fullwidth comma
+        0x3002,  # 。
+        0x3001,  # 、
+        0xFF1B,  # fullwidth semicolon
+        0xFF1A,  # fullwidth colon
+        0xFF01,  # fullwidth exclamation mark
+        0xFF1F,  # fullwidth question mark
+    )
+)
+
+SCAN_PATHS = (
+    WEBSITE_DIR / "src",
+    WEBSITE_DIR / "App.tsx",
+    WEBSITE_DIR / "Document.tsx",
+)
+SCAN_SUFFIXES = {".ts", ".tsx", ".css", ".json"}
+
+VF_FILES = (
+    "MapleMono[wght]-VF.woff2",
+    "MapleMono-Italic[wght]-VF.woff2",
+    "MapleMonoNR[wght]-VF.woff2",
+    "MapleMonoNR-Italic[wght]-VF.woff2",
+    "MapleMonoSL[wght]-VF.woff2",
+    "MapleMonoSL-Italic[wght]-VF.woff2",
+)
+
+# (i18n filename stem, url slug, sources/cjk subdir, font file prefix, CSS family suffix)
+LOCALE_SPECS: tuple[tuple[str, str, str, str, str], ...] = (
+    ("zh-CN", "zh-cn", "cn", "CN", "CN"),
+    ("zh-TW", "zh-tw", "tc", "TC", "TC"),
+    ("ja", "ja", "jp", "JP", "JP"),
+    ("ko", "ko", "kr", "KR", "KR"),
+)
+
+LOCALE_CODE_TO_REGION: dict[str, str] = {
+    "zh-CN": "cn",
+    "zh-TW": "tc",
+    "ja": "jp",
+    "ko": "kr",
+    "CN": "cn",
+    "TC": "tc",
+    "JP": "jp",
+    "KR": "kr",
+}
+
+SLOGAN_FIELD_RE = re.compile(r"slogan(?:Prefix|Agent|Suffix)\s*:\s*['\"]([^'\"]*)['\"]")
+ALIGNMENT_ROW_RE = re.compile(
+    r"code:\s*'(CN|TC|JP|KR)'.*?cells:\s*\[([^\]]*)\]",
+    re.DOTALL,
+)
+LOCALE_OPT_RE = re.compile(
+    r"code:\s*'(zh-CN|zh-TW|ja|ko)'[^}]*?short:\s*'([^']*)'[^}]*?label:\s*'([^']*)'",
+    re.DOTALL,
+)
+FEATURE_SAMPLE_RE = re.compile(
+    r"id:\s*'(cv9\d)'.*?sample:\s*'([^']*)'",
+    re.DOTALL,
+)
+
+
+def is_cjk_or_extended(ch: str) -> bool:
+    cp = ord(ch)
+    if cp < 0x80:
+        return False
+    if 0xD800 <= cp <= 0xDFFF or 0xE000 <= cp <= 0xF8FF:
+        return False
+    return (
+        0x3000 <= cp <= 0x303F  # CJK Symbols and Punctuation
+        or 0x3040 <= cp <= 0x30FF  # Hiragana & Katakana
+        or 0x3400 <= cp <= 0x4DBF  # CJK Extension A
+        or 0x4E00 <= cp <= 0x9FFF  # CJK Unified Ideographs
+        or 0xAC00 <= cp <= 0xD7AF  # Hangul Syllables
+        or 0xF900 <= cp <= 0xFAFF  # CJK Compatibility Ideographs
+        or 0xFF00 <= cp <= 0xFFEF  # Halfwidth and Fullwidth Forms
+        or 0x2010 <= cp <= 0x2027  # General quotes / dashes / ellipsis
+    )
+
+
+def collect_codepoints(text: str) -> set[int]:
+    return {ord(ch) for ch in text if is_cjk_or_extended(ch)}
+
+
+def scan_locale_codepoints(i18n_stem: str) -> tuple[list[int], list[int]]:
+    path = I18N_DIR / f"{i18n_stem}.ts"
+    if not path.exists():
+        return [], []
+    content = path.read_text(encoding="utf-8")
+    all_cps = sorted(collect_codepoints(content))
+    slogan_cps: set[int] = set()
+    for match in SLOGAN_FIELD_RE.finditer(content):
+        slogan_cps.update(collect_codepoints(match.group(1)))
+    return all_cps, sorted(slogan_cps)
+
+
+def _log(message: str) -> None:
+    sys.stdout.write(f"{message}\n")
+
+
+def _warn(message: str) -> None:
+    sys.stderr.write(f"[warn] {message}\n")
+
+
+def classify_shared_line(line: str, ch: str) -> str:
+    cp = ord(ch)
+    if 0xAC00 <= cp <= 0xD7AF:
+        return "kr"
+    if 0x3040 <= cp <= 0x30FF:
+        return "jp"
+    if (
+        "繁中" in line
+        or "昭源" in line
+        or "'TC'" in line
+        or ("TC" in line and "繁" in line)
+    ):
+        return "tc"
+    if "日本語" in line or "源泉" in line or "'JP'" in line:
+        return "jp"
+    if "한국어" in line or "'KR'" in line:
+        return "kr"
+    if "简中" in line or "文渊" in line or "'CN'" in line:
+        return "cn"
+    return "cn"
+
+
+def scan_shared_codepoints() -> dict[str, list[int]]:
+    buckets: dict[str, set[int]] = {"cn": set(), "tc": set(), "jp": set(), "kr": set()}
+    consumed_files: set[Path] = set()
+
+    # 1. Exact regional rows in CjkSection (samples.ts)
+    samples_path = WEBSITE_DIR / "src" / "data" / "samples.ts"
+    if samples_path.exists():
+        text = samples_path.read_text(encoding="utf-8")
+        for match in ALIGNMENT_ROW_RE.finditer(text):
+            region = LOCALE_CODE_TO_REGION[match.group(1)]
+            buckets[region].update(collect_codepoints(match.group(2)))
+        # Remaining CJK lines in samples.ts (e.g. markdown table labels)
+        without_rows = ALIGNMENT_ROW_RE.sub("", text)
+        for line in without_rows.splitlines():
+            for ch in line:
+                if is_cjk_or_extended(ch):
+                    buckets[classify_shared_line(line, ch)].add(ord(ch))
+        consumed_files.add(samples_path.resolve())
+
+    # 2. Language switcher labels in src/i18n/index.tsx
+    i18n_index = I18N_DIR / "index.tsx"
+    if i18n_index.exists():
+        text = i18n_index.read_text(encoding="utf-8")
+        for match in LOCALE_OPT_RE.finditer(text):
+            region = LOCALE_CODE_TO_REGION[match.group(1)]
+            buckets[region].update(collect_codepoints(match.group(2)))
+            buckets[region].update(collect_codepoints(match.group(3)))
+        consumed_files.add(i18n_index.resolve())
+
+    # 3. OpenType CJK feature samples (cv96-cv98 -> cn, cv99 -> tc)
+    features_path = WEBSITE_DIR / "src" / "data" / "features.ts"
+    if features_path.exists():
+        text = features_path.read_text(encoding="utf-8")
+        for match in FEATURE_SAMPLE_RE.finditer(text):
+            feat_id = match.group(1)
+            region = "tc" if feat_id == "cv99" else "cn"
+            buckets[region].update(collect_codepoints(match.group(2)))
+        consumed_files.add(features_path.resolve())
+
+    # 4. Any non-Latin chars present in en.ts (e.g. testimonial author names like 北雁云依)
+    # and Han characters in ko.ts missing from the KR base font belong in shared CN.
+    en_file = (I18N_DIR / "en.ts").resolve()
+    if en_file.exists():
+        for ch in en_file.read_text(encoding="utf-8"):
+            if is_cjk_or_extended(ch) and 0x4E00 <= ord(ch) <= 0x9FFF:
+                buckets["cn"].add(ord(ch))
+    ko_file = (I18N_DIR / "ko.ts").resolve()
+    if ko_file.exists():
+        for ch in ko_file.read_text(encoding="utf-8"):
+            if is_cjk_or_extended(ch) and 0x4E00 <= ord(ch) <= 0x9FFF:
+                buckets["cn"].add(ord(ch))
+
+    # 5. Any other non-i18n shared source files
+    locale_files = {(I18N_DIR / f"{stem}.ts").resolve() for stem, *_ in LOCALE_SPECS}
+    skip_files = consumed_files | locale_files | {en_file}
+
+    for path in SCAN_PATHS:
+        if not path.exists():
+            continue
+        files = (
+            [path]
+            if path.is_file()
+            else [
+                p for p in path.rglob("*") if p.is_file() and p.suffix in SCAN_SUFFIXES
+            ]
+        )
+        for file_path in files:
+            resolved = file_path.resolve()
+            if resolved in skip_files:
+                continue
+            for line in file_path.read_text(encoding="utf-8").splitlines():
+                for ch in line:
+                    if is_cjk_or_extended(ch):
+                        buckets[classify_shared_line(line, ch)].add(ord(ch))
+
+    return {region: sorted(cps) for region, cps in buckets.items()}
+
+
+def format_unicode_range(codepoints: list[int]) -> str:
+    if not codepoints:
+        return ""
+    ranges: list[str] = []
+    start = end = codepoints[0]
+    for cp in codepoints[1:]:
+        if cp == end + 1:
+            end = cp
+        else:
+            ranges.append(f"U+{start:X}" if start == end else f"U+{start:X}-{end:X}")
+            start = end = cp
+    ranges.append(f"U+{start:X}" if start == end else f"U+{start:X}-{end:X}")
+    return ", ".join(ranges)
+
+
+# Mirrors scripts/feature/base/locl.py lookup PunctuationTW (applied when config-tc.json sets freeze_feature="cv99").
+TC_PUNCTUATION_TW_MAP: dict[str, str] = {
+    "uni3001": "uni3001.tw",
+    "uni3002": "uni3002.tw",
+    "uniFF01": "uniFF01.tw",
+    "uniFF0C": "uniFF0C.tw",
+    "uniFF1A": "uniFF1A.tw",
+    "uniFF1B": "uniFF1B.tw",
+    "uniFF1F": "uniFF1F.tw",
+}
+
+
+def read_cjk_freeze_feature(subdir: str) -> str | None:
+    cfg_path = CJK_SRC_ROOT / subdir / f"config-{subdir}.json"
+    if not cfg_path.exists():
+        return None
+    data = json.loads(cfg_path.read_text(encoding="utf-8"))
+    value = data.get("freeze_feature")
+    return value if isinstance(value, str) else None
+
+
+def bake_tc_centered_punctuation(font: TTFont) -> None:
+    """Replace base CJK punctuation outlines/metrics/gvar with their .tw centered alternates."""
+    glyf = font.get("glyf")
+    hmtx = font.get("hmtx")
+    gvar = font.get("gvar")
+    if glyf is None or hmtx is None:
+        return
+    for source, target in TC_PUNCTUATION_TW_MAP.items():
+        if source in glyf and target in glyf:
+            glyf[source] = deepcopy(glyf[target])
+            if target in hmtx.metrics:
+                hmtx.metrics[source] = hmtx.metrics[target]
+            if gvar is not None and target in gvar.variations:
+                gvar.variations[source] = deepcopy(gvar.variations[target])
+
+
+def subset_vf_font(
+    src: Path,
+    dest: Path,
+    codepoints: list[int],
+    *,
+    freeze_feature: str | None = None,
+) -> list[int]:
+    font = TTFont(src)
+    if freeze_feature == "cv99":
+        bake_tc_centered_punctuation(font)
+    cmap = font.getBestCmap() or {}
+    supported = [cp for cp in codepoints if cp in cmap]
+    if not supported:
+        return []
+
+    options = subset.Options()
+    options.flavor = "woff2"
+    options.desubroutinize = False
+    options.hinting = False
+    options.layout_features = ["calt", "cv95", "cv96", "cv97", "cv98", "cv99"]
+    options.name_IDs = ["*"]
+
+    subsetter = subset.Subsetter(options=options)
+    subsetter.populate(unicodes=supported)
+    subsetter.subset(font)
+    font.flavor = "woff2"
+    font.save(dest)
+    return supported
+
+
+def emit_face_rule(
+    family: str,
+    out_name: str,
+    weight_range: str,
+    font_style: str,
+    codepoints: list[int],
+) -> str:
+    unicode_range = format_unicode_range(codepoints)
+    return (
+        "@font-face {\n"
+        f"  font-family: '{family}';\n"
+        f"  src: url('/fonts/{out_name}') format('woff2');\n"
+        f"  font-weight: {weight_range};\n"
+        f"  font-style: {font_style};\n"
+        "  font-display: swap;\n"
+        f"  unicode-range: {unicode_range};\n"
+        "}"
+    )
+
+
+def copy_vf_fonts() -> None:
+    for filename in VF_FILES:
+        src = VF_SRC_DIR / filename
+        if not src.exists():
+            _warn(f"missing VF source: {src}")
+            continue
+        shutil.copy2(src, OUT_DIR / filename)
+        size_kb = (OUT_DIR / filename).stat().st_size / 1024
+        _log(f"  VF   {filename} ({size_kb:.1f} KB)")
+
+
+def build_locale_subsets() -> None:
+    header = (
+        "/* Auto-generated by website/scripts/build_fonts.py — do not edit manually. */"
+    )
+
+    for i18n_stem, slug, subdir, prefix, _family_suffix in LOCALE_SPECS:
+        all_cps, slogan_cps = scan_locale_codepoints(i18n_stem)
+        normal_src = CJK_SRC_ROOT / subdir / f"MapleMono-{prefix}-VF.ttf"
+        italic_src = CJK_SRC_ROOT / subdir / f"MapleMono-{prefix}-Italic-VF.ttf"
+
+        css_rules = [header]
+
+        freeze_feat = read_cjk_freeze_feature(subdir)
+        if not normal_src.exists():
+            _warn(f"missing CJK VF source: {normal_src}")
+        elif all_cps:
+            out_name = f"MapleMono-{prefix}-subset.woff2"
+            dest = OUT_DIR / out_name
+            supported = subset_vf_font(
+                normal_src, dest, all_cps, freeze_feature=freeze_feat
+            )
+            if supported:
+                size_kb = dest.stat().st_size / 1024
+                _log(
+                    f"  CJK  {out_name} ({size_kb:.1f} KB, {len(supported)} glyphs, {slug} normal VF)"
+                )
+                css_rules.append(
+                    emit_face_rule(
+                        "Maple Mono CJK Subset",
+                        out_name,
+                        "100 800",
+                        "normal",
+                        supported,
+                    )
+                )
+
+        if not italic_src.exists():
+            _warn(f"missing CJK Italic VF source: {italic_src}")
+        elif slogan_cps:
+            out_name = f"MapleMono-{prefix}-Italic-subset.woff2"
+            dest = OUT_DIR / out_name
+            supported = subset_vf_font(
+                italic_src, dest, slogan_cps, freeze_feature=freeze_feat
+            )
+            if supported:
+                size_kb = dest.stat().st_size / 1024
+                _log(
+                    f"  CJK  {out_name} ({size_kb:.1f} KB, {len(supported)} glyphs, {slug} slogan italic VF)"
+                )
+                css_rules.append(
+                    emit_face_rule(
+                        "Maple Mono CJK Subset",
+                        out_name,
+                        "100 800",
+                        "italic",
+                        supported,
+                    )
+                )
+
+        css_path = OUT_DIR / f"cjk-{slug}.css"
+        css_path.write_text("\n\n".join(css_rules) + "\n", encoding="utf-8")
+        _log(f"  CSS  {css_path.relative_to(REPO_ROOT)}")
+
+
+def build_shared_subsets() -> None:
+    header = (
+        "/* Auto-generated by website/scripts/build_fonts.py — do not edit manually. */"
+    )
+    shared = scan_shared_codepoints()
+    css_rules = [header]
+
+    for _i18n_stem, _slug, subdir, prefix, family_suffix in LOCALE_SPECS:
+        cps = shared.get(subdir, [])
+        if not cps:
+            continue
+        src = CJK_SRC_ROOT / subdir / f"MapleMono-{prefix}-VF.ttf"
+        if not src.exists():
+            _warn(f"missing shared CJK VF source: {src}")
+            continue
+        out_name = f"MapleMono-{prefix}-shared-subset.woff2"
+        dest = OUT_DIR / out_name
+        supported = subset_vf_font(
+            src, dest, cps, freeze_feature=read_cjk_freeze_feature(subdir)
+        )
+        if supported:
+            size_kb = dest.stat().st_size / 1024
+            _log(
+                f"  SHR  {out_name} ({size_kb:.1f} KB, {len(supported)} glyphs, Maple Mono CJK {family_suffix})"
+            )
+            css_rules.append(
+                emit_face_rule(
+                    f"Maple Mono CJK {family_suffix}",
+                    out_name,
+                    "100 800",
+                    "normal",
+                    supported,
+                )
+            )
+
+    if CN_CV9X_VF_SRC.exists() and CN_CV9X_LATIN_SRC.exists():
+        css_rules.append(
+            emit_face_rule(
+                "Maple Preview CN CV",
+                CN_CV9X_OUT,
+                "100 800",
+                "normal",
+                CN_CV9X_CODEPOINTS,
+            )
+        )
+
+    css_path = OUT_DIR / "cjk-shared.css"
+    css_path.write_text("\n\n".join(css_rules) + "\n", encoding="utf-8")
+    _log(f"  CSS  {css_path.relative_to(REPO_ROOT)}")
+
+
+def _collect_glyph_with_components(
+    glyf: object, glyph_name: str, out: list[str]
+) -> None:
+    if glyph_name in out or glyph_name not in glyf:  # type: ignore[operator]
+        return
+    out.append(glyph_name)
+    glyph = glyf[glyph_name]  # type: ignore[index]
+    if glyph.isComposite():
+        for component in glyph.getComponentNames(glyf):
+            _collect_glyph_with_components(glyf, component, out)
+
+
+def build_cn_cv_preview_subset() -> None:
+    """Build cv95-cv99 variable preview subset from CN-VF and Latin-VF."""
+    if not CN_CV9X_VF_SRC.exists() or not CN_CV9X_LATIN_SRC.exists():
+        _warn(
+            f"missing source for cv95-cv99 preview: {CN_CV9X_VF_SRC} or {CN_CV9X_LATIN_SRC}"
+        )
+        return
+    dest = OUT_DIR / CN_CV9X_OUT
+    cn = TTFont(CN_CV9X_VF_SRC)
+    lat = TTFont(CN_CV9X_LATIN_SRC)
+    cn_cmap = cn.getBestCmap() or {}
+    lat_cmap = lat.getBestCmap() or {}
+    cn_order_set = set(cn.getGlyphOrder())
+
+    needed_cn: set[str] = {cn_cmap[cp] for cp in CN_CV9X_CODEPOINTS if cp in cn_cmap}
+    needed_cn |= {f"{g}.tw" for g in list(needed_cn) if f"{g}.tw" in cn_order_set}
+    needed_cn |= {f"{g}.full" for g in list(needed_cn) if f"{g}.full" in cn_order_set}
+    missing_lat = [
+        cp for cp in CN_CV9X_CODEPOINTS if cp not in cn_cmap and cp in lat_cmap
+    ]
+    for cp in missing_lat:
+        alt = f"{lat_cmap[cp]}.full"
+        if alt in cn_order_set:
+            needed_cn.add(alt)
+
+    options = subset.Options()
+    options.hinting = False
+    options.desubroutinize = False
+    options.layout_features = []
+    options.name_IDs = ["*"]
+    subsetter = subset.Subsetter(options=options)
+    subsetter.populate(glyphs=needed_cn)
+    subsetter.subset(cn)
+
+    cn_order = cn.getGlyphOrder()
+    cn_glyf = cn["glyf"]
+    cn_hmtx = cn["hmtx"].metrics
+    lat_glyf = lat["glyf"]
+    lat_hmtx = lat["hmtx"].metrics
+    cn_gvar = cn.get("gvar")
+    lat_gvar = lat.get("gvar")
+
+    for cp in missing_lat:
+        base_name = lat_cmap[cp]
+        to_copy: list[str] = []
+        _collect_glyph_with_components(lat_glyf, base_name, to_copy)
+        for gname in to_copy:
+            if gname not in cn_glyf:
+                cn_order.append(gname)
+                cn_glyf[gname] = deepcopy(lat_glyf[gname])
+                cn_hmtx[gname] = lat_hmtx[gname]
+                if (
+                    cn_gvar is not None
+                    and lat_gvar is not None
+                    and gname in lat_gvar.variations
+                ):
+                    cn_gvar.variations[gname] = deepcopy(lat_gvar.variations[gname])
+        for subtable in cn["cmap"].tables:
+            if subtable.isUnicode():
+                subtable.cmap[cp] = base_name
+
+    cn.setGlyphOrder(cn_order)
+    if "maxp" in cn:
+        cn["maxp"].numGlyphs = len(cn_order)
+
+    fea_source = CNFeatureFilter(set(cn_order))(generate_fea_string_cn_only())
+    addOpenTypeFeaturesFromString(cn, fea_source)
+    cn.flavor = "woff2"
+    cn.save(dest)
+    cn.close()
+    lat.close()
+    size_kb = dest.stat().st_size / 1024
+    _log(
+        f"  CV   {CN_CV9X_OUT} ({size_kb:.1f} KB, {len(CN_CV9X_CODEPOINTS)} glyphs, cv95-cv99 VF)"
+    )
+
+
+def build_nf_preview_subsets() -> None:
+    """Subset real Nerd Font preview and terminal glyphs from sources/MapleMono-NF-Base*.ttf."""
+    for src_name, out_name, codepoints in NF_PREVIEW_SPECS:
+        src = NF_SRC_DIR / src_name
+        if not src.exists():
+            _warn(f"missing NF Base source: {src}")
+            continue
+        dest = OUT_DIR / out_name
+        font = TTFont(src)
+        options = subset.Options()
+        options.flavor = "woff2"
+        options.hinting = False
+        options.desubroutinize = True
+        options.layout_features = []
+        options.name_IDs = ["*"]
+        options.notdef_outline = True
+        subsetter = subset.Subsetter(options=options)
+        subsetter.populate(unicodes=codepoints)
+        subsetter.subset(font)
+        font.save(dest)
+        size_kb = dest.stat().st_size / 1024
+        _log(f"  NF   {out_name} ({size_kb:.1f} KB, {len(codepoints)} glyphs)")
+
+
+def main() -> None:
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    for pattern in (
+        "MapleMono-*-subset.woff2",
+        "MapleMono-NF*-preview.woff2",
+        CN_CV9X_OUT,
+        "cjk*.css",
+    ):
+        for old_file in OUT_DIR.glob(pattern):
+            old_file.unlink()
+
+    _log("Building website font assets (locale-aware CJK variable subsets)...")
+    copy_vf_fonts()
+    build_nf_preview_subsets()
+    build_cn_cv_preview_subset()
+    build_shared_subsets()
+    build_locale_subsets()
+
+
+if __name__ == "__main__":
+    main()

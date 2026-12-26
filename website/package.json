@@ -1,5 +1,33 @@
 {
   "name": "maple-font-website",
   "version": "0.0.0",
-  "private": true
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:fonts": "uv run --directory .. python website/scripts/build_fonts.py",
+    "predev": "pnpm run build:fonts",
+    "dev": "vite serve",
+    "prebuild": "pnpm run build:fonts",
+    "build": "vite build",
+    "preview": "vite preview --outDir dist/client",
+    "typecheck": "tsrs --noEmit --fast"
+  },
+  "dependencies": {
+    "@solid-primitives/i18n": "^3.0.1",
+    "@solidjs/router": "^2.0.1",
+    "@solidjs/web": "^2.0.5",
+    "brace-ui": "^0.6.6",
+    "solid-file-router": "^1.1.0",
+    "solid-js": "^2.0.6"
+  },
+  "devDependencies": {
+    "@iconify-json/lucide": "^1.2.169",
+    "@solidjs/vite-plugin": "^3.0.1",
+    "satteri": "^0.11.7",
+    "tsrs": "^7.1.0",
+    "unocss": "^66.15.0",
+    "unocss-preset-inview": "^0.1.3",
+    "vite": "^8.4.6",
+    "yaml": "^2.9.1"
+  }
 }
