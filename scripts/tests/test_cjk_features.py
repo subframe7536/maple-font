@@ -9,12 +9,11 @@ from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib.tables._g_v_a_r import TupleVariation, table__g_v_a_r
 
+from scripts.cjk.feature_filter import CNFeatureFilter
+from scripts.cjk.postprocess import freeze_base_variable_feature
 from scripts.font_ops.fonttools import TTFont, load_font
-from scripts.pipeline.format.cjk.feature_filter import CNFeatureFilter
-from scripts.pipeline.format.cjk.variable import (
-    _freeze_variable_cjk_features,
-    _merge_gsub_table,
-)
+from scripts.font_ops.variable import freeze_variable_gsub_features
+from scripts.pipeline.format.cjk.variable import _merge_gsub_table
 from scripts.tests.helpers import scratch
 
 
@@ -96,13 +95,52 @@ class CJKVariableGsubTest(unittest.TestCase):
                         "feature cv99 { sub a by a.alt; } cv99;",
                     )
                     _merge_gsub_table(target, cn_font)
-                    _freeze_variable_cjk_features(target, cn_font, {"cv99"})
+                    freeze_variable_gsub_features(target, cn_font, {"cv99"})
                 finally:
                     cn_font.close()
 
                 self.assertEqual(target["hmtx"].metrics["a"], (700, 0))
                 self.assertEqual(len(target["gvar"].variations["a"]), 1)
                 self.assertIn("GSUB", target)
+
+    def test_freeze_base_variable_feature_bakes_cv99(self) -> None:
+        with scratch() as tmp:
+            font_path = Path(tmp) / "vf_tc.ttf"
+            builder = FontBuilder(1000, isTTF=True)
+            builder.setupGlyphOrder([".notdef", "uniFF0C", "uniFF0C.tw"])
+            builder.setupCharacterMap({0xFF0C: "uniFF0C"})
+            builder.setupGlyf(
+                {
+                    ".notdef": _make_square(500),
+                    "uniFF0C": _make_square(200),
+                    "uniFF0C.tw": _make_square(400),
+                }
+            )
+            builder.setupHorizontalMetrics(
+                {
+                    ".notdef": (1200, 0),
+                    "uniFF0C": (1200, 200),
+                    "uniFF0C.tw": (1200, 500),
+                }
+            )
+            builder.setupHorizontalHeader(ascent=800, descent=-200)
+            builder.setupNameTable({"familyName": "T", "styleName": "Regular"})
+            builder.setupOS2()
+            builder.setupPost()
+            builder.save(font_path)
+            with load_font(font_path, decompile=True) as target:
+                gvar = table__g_v_a_r()
+                delta = TupleVariation(
+                    {"wght": (0.0, 1.0, 1.0)},
+                    [(12, 0), (12, 12), (0, 12), (0, 0), None, None, None, None],
+                )
+                gvar.variations = {".notdef": [], "uniFF0C": [], "uniFF0C.tw": [delta]}
+                target["gvar"] = gvar
+
+                freeze_base_variable_feature(target, "cv99")
+
+                self.assertEqual(target["hmtx"].metrics["uniFF0C"], (1200, 500))
+                self.assertEqual(len(target["gvar"].variations["uniFF0C"]), 1)
 
 
 if __name__ == "__main__":
