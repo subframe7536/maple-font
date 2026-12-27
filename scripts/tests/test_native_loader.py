@@ -5,15 +5,24 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 from zipfile import ZipFile
 
+from scripts.pipeline import main as build_main
 from scripts.pipeline.format.nerd_font.static import NerdFont
 from scripts.pipeline.format.nerd_font.variable import NerdFontVariable
 from scripts.pipeline.format.ttf import Ttf
 from scripts.pipeline.main import uses_native_accelerator
 from scripts.utils import native
 from scripts.utils.hashing import hash_file
+
+if TYPE_CHECKING:
+    from concurrent.futures import Executor
+
+    from scripts.config.base import ResolvedConfig
+    from scripts.pipeline.output import Layout, Output
 
 
 def _create_wheel_zip(path: Path, module_name: str, body: str) -> str:
@@ -114,6 +123,49 @@ class NativeLoaderTest(unittest.TestCase):
                     cache_dir=cache_dir, allow_download=True
                 )
             self.assertEqual(fallback["linux-x86_64-gnu"].sha256, sha)
+
+    def test_resolve_native_manifest_respects_max_age_ttl(self) -> None:
+        sha = "c" * 64
+        payload = {
+            "tag": "build-font-wheel",
+            "wheels": {
+                "linux-x86_64-gnu": {
+                    "filename": "ttl.whl",
+                    "url": "https://example.invalid/ttl.whl",
+                    "sha256": sha,
+                }
+            },
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            cache_dir = Path(tmp)
+            manifest_path = cache_dir / native.NATIVE_MANIFEST_FILENAME
+            manifest_path.write_text(json.dumps(payload), encoding="utf-8")
+
+            with patch.object(native, "download_file") as dl_mock:
+                resolved = native.resolve_native_manifest(
+                    cache_dir=cache_dir,
+                    allow_download=True,
+                    max_age_seconds=3600.0,
+                )
+                dl_mock.assert_not_called()
+            self.assertEqual(resolved["linux-x86_64-gnu"].sha256, sha)
+
+            # Backdate mtime beyond TTL to force a refresh attempt.
+            old_time = manifest_path.stat().st_mtime - 7200.0
+            os.utime(manifest_path, (old_time, old_time))
+
+            def fake_download(_url: str, dest: str, **_kwargs: object) -> None:
+                Path(dest).write_text(json.dumps(payload), encoding="utf-8")
+
+            with patch.object(
+                native, "download_file", side_effect=fake_download
+            ) as dl_mock:
+                native.resolve_native_manifest(
+                    cache_dir=cache_dir,
+                    allow_download=True,
+                    max_age_seconds=3600.0,
+                )
+                dl_mock.assert_called_once()
 
     def test_ensure_native_wheel_verifies_sha256_and_reuses_cache(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -233,6 +285,103 @@ class NativeLoaderTest(unittest.TestCase):
         self.assertFalse(uses_native_accelerator([object.__new__(Ttf)]))
         self.assertTrue(uses_native_accelerator([object.__new__(NerdFont)]))
         self.assertTrue(uses_native_accelerator([object.__new__(NerdFontVariable)]))
+
+        fp_nf = object.__new__(NerdFont)
+        fp_nf.cfg = cast(
+            "ResolvedConfig", SimpleNamespace(uses_font_patcher=lambda: True)
+        )
+        self.assertFalse(uses_native_accelerator([fp_nf]))
+
+        prebuilt_nf = object.__new__(NerdFont)
+        prebuilt_nf.cfg = cast(
+            "ResolvedConfig", SimpleNamespace(uses_font_patcher=lambda: False)
+        )
+        self.assertTrue(uses_native_accelerator([prebuilt_nf]))
+
+    def test_default_resolve_manifest_does_not_download(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(native, "download_file") as dl_mock,
+        ):
+            self.assertEqual(native.resolve_native_manifest(cache_dir=Path(tmp)), {})
+            dl_mock.assert_not_called()
+
+    def test_compile_and_postprocess_warms_native_lazily_per_group(self) -> None:
+        events: list[str] = []
+
+        class FakeTtfGroup(Ttf):
+            @property
+            def group(self) -> type[FakeTtfGroup]:
+                return FakeTtfGroup
+
+            def files(self, directory: Path) -> list[Path]:
+                del directory
+                return []
+
+            @classmethod
+            def postprocess_all(
+                cls, outputs: list[Output], layout: Layout, executor: Executor
+            ) -> None:
+                del layout, executor
+                events.append(f"post:{outputs[0].name}")
+
+        ttf_out = object.__new__(FakeTtfGroup)
+        ttf_out.name = "ttf"
+
+        nf_out = object.__new__(NerdFontVariable)
+        nf_out.name = "nf_vf"
+
+        nf_out2 = object.__new__(NerdFontVariable)
+        nf_out2.name = "nf_vf_2"
+
+        cfg = cast(
+            "ResolvedConfig",
+            SimpleNamespace(github_mirror="https://github.com", pool_size=1),
+        )
+        layout: Layout = {o.name: Path("/tmp") for o in (ttf_out, nf_out, nf_out2)}
+
+        def fake_compile(_cfg, _stale, _executor) -> None:
+            events.append("compile")
+
+        def fake_load(**kwargs: object) -> None:
+            events.append(f"load:{kwargs.get('allow_download')}")
+
+        def fake_nf_postprocess(outputs, _layout, _executor) -> None:
+            events.append(f"post:{outputs[0].name}")
+
+        with (
+            patch.object(build_main, "compile_fonts", side_effect=fake_compile),
+            patch.object(build_main, "load_native_module", side_effect=fake_load),
+            patch.object(build_main, "require_files"),
+            patch.object(NerdFontVariable, "files", return_value=[]),
+            patch.object(
+                NerdFontVariable, "postprocess_all", side_effect=fake_nf_postprocess
+            ),
+        ):
+            build_main.compile_and_postprocess(cfg, [ttf_out, nf_out, nf_out2], layout)
+
+        self.assertEqual(
+            events,
+            ["compile", "post:ttf", "load:True", "post:nf_vf"],
+        )
+
+    def test_compile_and_postprocess_skips_native_download_when_compile_fails(
+        self,
+    ) -> None:
+        nf_out = object.__new__(NerdFontVariable)
+        nf_out.name = "nf_vf"
+        cfg = cast(
+            "ResolvedConfig",
+            SimpleNamespace(github_mirror="https://github.com", pool_size=1),
+        )
+
+        with (
+            patch.object(build_main, "compile_fonts", side_effect=RuntimeError("boom")),
+            patch.object(build_main, "load_native_module") as load_mock,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "boom"):
+                build_main.compile_and_postprocess(cfg, [nf_out], {"nf_vf": Path(".")})
+            load_mock.assert_not_called()
 
 
 if __name__ == "__main__":

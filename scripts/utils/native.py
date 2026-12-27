@@ -14,6 +14,7 @@ import platform
 import shutil
 import sys
 import sysconfig
+import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from importlib import import_module
@@ -43,6 +44,7 @@ ENV_DISABLE_NATIVE = "MAPLE_NO_NATIVE"
 ENV_NATIVE_CACHE_DIR = "MAPLE_NATIVE_CACHE_DIR"
 ENV_NATIVE_MANIFEST_URL = "MAPLE_NATIVE_MANIFEST_URL"
 DEFAULT_CACHE_DIR = Path(".maple-downloads") / "native"
+NATIVE_MANIFEST_TTL_SECONDS = 3600.0
 _MARKER_FILE = ".wheel-sha256"
 _FALSY_ENV_VALUES = frozenset({"", "0", "false", "no", "off"})
 
@@ -162,7 +164,8 @@ def resolve_native_manifest(
     manifest_url: str | None = None,
     cache_dir: Path | None = None,
     github_mirror: str | None = None,
-    allow_download: bool = True,
+    allow_download: bool = False,
+    max_age_seconds: float | None = None,
 ) -> Mapping[str, NativeWheelAsset]:
     """Resolve the active wheel manifest from overrides, cache, or remote release."""
     if manifest is not None:
@@ -174,6 +177,13 @@ def resolve_native_manifest(
     manifest_path = base_dir / NATIVE_MANIFEST_FILENAME
     cached = _read_cached_manifest(manifest_path)
     if not allow_download:
+        return cached
+    if (
+        cached
+        and max_age_seconds is not None
+        and manifest_path.is_file()
+        and (time.time() - manifest_path.stat().st_mtime) < max_age_seconds
+    ):
         return cached
 
     base_dir.mkdir(parents=True, exist_ok=True)
@@ -247,7 +257,8 @@ def ensure_native_wheel(
     version: str = NATIVE_VERSION,
     cache_dir: Path | None = None,
     github_mirror: str | None = None,
-    allow_download: bool = True,
+    allow_download: bool = False,
+    max_age_seconds: float | None = None,
 ) -> Path | None:
     """Return the extracted wheel directory if available, downloading if allowed."""
     platform_key = detect_platform_key()
@@ -260,6 +271,7 @@ def ensure_native_wheel(
         cache_dir=cache_dir,
         github_mirror=github_mirror,
         allow_download=allow_download,
+        max_age_seconds=max_age_seconds,
     )
     asset = active_manifest.get(platform_key)
     if asset is None or not asset.url or not asset.sha256:
@@ -314,7 +326,8 @@ def load_native_module(
     version: str = NATIVE_VERSION,
     cache_dir: Path | None = None,
     github_mirror: str | None = None,
-    allow_download: bool = True,
+    allow_download: bool = False,
+    max_age_seconds: float | None = None,
 ) -> Any | None:
     """Import ``maple_font_native`` from the environment or cached wheel.
 
@@ -341,6 +354,7 @@ def load_native_module(
             cache_dir=cache_dir,
             github_mirror=github_mirror,
             allow_download=allow_download,
+            max_age_seconds=max_age_seconds,
         )
     except Exception as error:
         logger.warning(
