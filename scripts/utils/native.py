@@ -8,15 +8,17 @@ mutating the active virtual environment or requiring Rust.
 
 from __future__ import annotations
 
+import json
 import os
 import platform
 import shutil
 import sys
 import sysconfig
+from collections.abc import Mapping
 from dataclasses import dataclass
 from importlib import import_module
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from zipfile import ZipFile
 
 from scripts.utils.downloads import (
@@ -28,13 +30,18 @@ from scripts.utils.downloads import (
 from scripts.utils.hashing import hash_file
 from scripts.utils.logging import logger
 
-if TYPE_CHECKING:
-    from collections.abc import Mapping
-
 MODULE_NAME = "maple_font_native"
 NATIVE_VERSION = "0.1.0"
+NATIVE_RELEASE_REPO = "subframe7536/maple-font"
+NATIVE_RELEASE_TAG = "build-font-wheel"
+NATIVE_MANIFEST_FILENAME = "manifest.json"
+NATIVE_MANIFEST_URL = (
+    f"https://github.com/{NATIVE_RELEASE_REPO}/releases/download/"
+    f"{NATIVE_RELEASE_TAG}/{NATIVE_MANIFEST_FILENAME}"
+)
 ENV_DISABLE_NATIVE = "MAPLE_NO_NATIVE"
 ENV_NATIVE_CACHE_DIR = "MAPLE_NATIVE_CACHE_DIR"
+ENV_NATIVE_MANIFEST_URL = "MAPLE_NATIVE_MANIFEST_URL"
 DEFAULT_CACHE_DIR = Path(".maple-downloads") / "native"
 _MARKER_FILE = ".wheel-sha256"
 _FALSY_ENV_VALUES = frozenset({"", "0", "false", "no", "off"})
@@ -49,8 +56,9 @@ class NativeWheelAsset:
     sha256: str
 
 
-# Populated when CI attaches precompiled `maple-font-native` wheels to a GitHub
-# release. Missing or empty entries cleanly fall back to pure-Python fontTools.
+# Optional static pin override. When empty (the default), the loader reads the
+# rolling ``manifest.json`` published in the fixed ``build-font-wheel`` release
+# tag whose assets are replaced in place on every update.
 NATIVE_WHEEL_MANIFEST: Mapping[str, NativeWheelAsset] = {}
 
 
@@ -100,6 +108,99 @@ def resolve_cache_dir(cache_dir: Path | None = None) -> Path:
     return DEFAULT_CACHE_DIR
 
 
+def resolve_manifest_url(manifest_url: str | None = None) -> str:
+    """Return the manifest URL for the rolling ``build-font-wheel`` release."""
+    if manifest_url is not None:
+        return manifest_url
+    configured = os.environ.get(ENV_NATIVE_MANIFEST_URL, "").strip()
+    return configured or NATIVE_MANIFEST_URL
+
+
+def parse_native_manifest(raw: Mapping[str, Any]) -> dict[str, NativeWheelAsset]:
+    """Parse ``manifest.json`` into platform-keyed :class:`NativeWheelAsset` entries."""
+    wheels_raw = raw.get("wheels")
+    if not isinstance(wheels_raw, Mapping):
+        return {}
+    result: dict[str, NativeWheelAsset] = {}
+    for platform_key, entry in wheels_raw.items():
+        if not isinstance(platform_key, str) or not isinstance(entry, Mapping):
+            continue
+        filename = entry.get("filename")
+        url = entry.get("url")
+        sha256 = entry.get("sha256")
+        if (
+            isinstance(filename, str)
+            and filename
+            and isinstance(url, str)
+            and url
+            and isinstance(sha256, str)
+            and len(sha256) == 64
+        ):
+            result[platform_key] = NativeWheelAsset(
+                filename=filename,
+                url=url,
+                sha256=sha256.lower(),
+            )
+    return result
+
+
+def _read_cached_manifest(manifest_path: Path) -> dict[str, NativeWheelAsset]:
+    if not manifest_path.is_file():
+        return {}
+    try:
+        raw = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(raw, Mapping):
+        return {}
+    return parse_native_manifest(raw)
+
+
+def resolve_native_manifest(
+    *,
+    manifest: Mapping[str, NativeWheelAsset] | None = None,
+    manifest_url: str | None = None,
+    cache_dir: Path | None = None,
+    github_mirror: str | None = None,
+    allow_download: bool = True,
+) -> Mapping[str, NativeWheelAsset]:
+    """Resolve the active wheel manifest from overrides, cache, or remote release."""
+    if manifest is not None:
+        return manifest
+    if NATIVE_WHEEL_MANIFEST:
+        return NATIVE_WHEEL_MANIFEST
+
+    base_dir = resolve_cache_dir(cache_dir)
+    manifest_path = base_dir / NATIVE_MANIFEST_FILENAME
+    cached = _read_cached_manifest(manifest_path)
+    if not allow_download:
+        return cached
+
+    base_dir.mkdir(parents=True, exist_ok=True)
+    staging = base_dir / f".{NATIVE_MANIFEST_FILENAME}.tmp"
+    mirror = github_mirror if github_mirror is not None else _safe_mirror()
+    url = resolve_manifest_url(manifest_url)
+    try:
+        download_file(url, str(staging), github_mirror=mirror)
+        raw = json.loads(staging.read_text(encoding="utf-8"))
+        if not isinstance(raw, Mapping):
+            raise ValueError("native manifest root must be a JSON object")
+        parsed = parse_native_manifest(raw)
+        if not parsed:
+            raise ValueError("native manifest contains no valid wheel entries")
+        staging.replace(manifest_path)
+        return parsed
+    except Exception as error:
+        staging.unlink(missing_ok=True)
+        if cached:
+            logger.debug(
+                "Using cached native wheel manifest after refresh error: %s", error
+            )
+            return cached
+        logger.debug("Could not fetch native wheel manifest: %s", error)
+        return {}
+
+
 def _install_dir(base_dir: Path, version: str, platform_key: str) -> Path:
     return base_dir / f"{version}-{platform_key}"
 
@@ -127,9 +228,22 @@ def _extract_wheel(wheel_path: Path, install_dir: Path, sha256: str) -> None:
         raise
 
 
+def _download_wheel(
+    asset: NativeWheelAsset,
+    wheel_path: Path,
+    base_dir: Path,
+    github_mirror: str | None,
+) -> None:
+    base_dir.mkdir(parents=True, exist_ok=True)
+    mirror = github_mirror if github_mirror is not None else _safe_mirror()
+    logger.info("Download native accelerator wheel: %s", asset.filename)
+    download_file(asset.url, str(wheel_path), github_mirror=mirror)
+
+
 def ensure_native_wheel(
     *,
-    manifest: Mapping[str, NativeWheelAsset] = NATIVE_WHEEL_MANIFEST,
+    manifest: Mapping[str, NativeWheelAsset] | None = None,
+    manifest_url: str | None = None,
     version: str = NATIVE_VERSION,
     cache_dir: Path | None = None,
     github_mirror: str | None = None,
@@ -140,7 +254,14 @@ def ensure_native_wheel(
     if platform_key is None:
         logger.debug("No native wheel tag mapping for current platform")
         return None
-    asset = manifest.get(platform_key)
+    active_manifest = resolve_native_manifest(
+        manifest=manifest,
+        manifest_url=manifest_url,
+        cache_dir=cache_dir,
+        github_mirror=github_mirror,
+        allow_download=allow_download,
+    )
+    asset = active_manifest.get(platform_key)
     if asset is None or not asset.url or not asset.sha256:
         logger.debug(
             "No precompiled native wheel published for platform=%s", platform_key
@@ -153,21 +274,27 @@ def ensure_native_wheel(
         return install_dir
 
     wheel_path = base_dir / asset.filename
+    downloaded_now = False
     if not wheel_path.is_file():
         if not allow_download:
             return None
-        base_dir.mkdir(parents=True, exist_ok=True)
-        mirror = github_mirror if github_mirror is not None else _safe_mirror()
-        logger.info("Download native accelerator wheel: %s", asset.filename)
-        download_file(asset.url, str(wheel_path), github_mirror=mirror)
+        _download_wheel(asset, wheel_path, base_dir, github_mirror)
+        downloaded_now = True
 
     actual_sha = hash_file(wheel_path)
     if actual_sha.lower() != asset.sha256.lower():
         wheel_path.unlink(missing_ok=True)
-        raise ValueError(
-            f"SHA-256 mismatch for native wheel {asset.filename}: "
-            f"expected {asset.sha256}, got {actual_sha}"
-        )
+        # Rolling `build-font-wheel` assets replace files in place; re-fetch once
+        # when an older cached wheel no longer matches the refreshed manifest.
+        if allow_download and not downloaded_now:
+            _download_wheel(asset, wheel_path, base_dir, github_mirror)
+            actual_sha = hash_file(wheel_path)
+        if actual_sha.lower() != asset.sha256.lower():
+            wheel_path.unlink(missing_ok=True)
+            raise ValueError(
+                f"SHA-256 mismatch for native wheel {asset.filename}: "
+                f"expected {asset.sha256}, got {actual_sha}"
+            )
 
     _extract_wheel(wheel_path, install_dir, actual_sha)
     return install_dir
@@ -182,7 +309,8 @@ def _safe_mirror() -> str:
 
 def load_native_module(
     *,
-    manifest: Mapping[str, NativeWheelAsset] = NATIVE_WHEEL_MANIFEST,
+    manifest: Mapping[str, NativeWheelAsset] | None = None,
+    manifest_url: str | None = None,
     version: str = NATIVE_VERSION,
     cache_dir: Path | None = None,
     github_mirror: str | None = None,
@@ -208,6 +336,7 @@ def load_native_module(
     try:
         install_dir = ensure_native_wheel(
             manifest=manifest,
+            manifest_url=manifest_url,
             version=version,
             cache_dir=cache_dir,
             github_mirror=github_mirror,

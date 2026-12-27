@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 import unittest
@@ -7,6 +8,10 @@ from pathlib import Path
 from unittest.mock import patch
 from zipfile import ZipFile
 
+from scripts.pipeline.format.nerd_font.static import NerdFont
+from scripts.pipeline.format.nerd_font.variable import NerdFontVariable
+from scripts.pipeline.format.ttf import Ttf
+from scripts.pipeline.main import uses_native_accelerator
 from scripts.utils import native
 from scripts.utils.hashing import hash_file
 
@@ -30,6 +35,85 @@ class NativeLoaderTest(unittest.TestCase):
         ):
             self.assertIsNone(native.load_native_module())
             ensure_mock.assert_not_called()
+
+    def test_default_manifest_url_targets_build_font_wheel_tag(self) -> None:
+        self.assertEqual(native.NATIVE_RELEASE_TAG, "build-font-wheel")
+        self.assertTrue(
+            native.NATIVE_MANIFEST_URL.endswith(
+                "/releases/download/build-font-wheel/manifest.json"
+            )
+        )
+        with patch.dict(
+            os.environ,
+            {native.ENV_NATIVE_MANIFEST_URL: "https://example.invalid/custom.json"},
+        ):
+            self.assertEqual(
+                native.resolve_manifest_url(), "https://example.invalid/custom.json"
+            )
+
+    def test_parse_native_manifest_validates_entries(self) -> None:
+        valid_sha = "a" * 64
+        parsed = native.parse_native_manifest(
+            {
+                "wheels": {
+                    "linux-x86_64-gnu": {
+                        "filename": "pkg.whl",
+                        "url": "https://example.invalid/pkg.whl",
+                        "sha256": valid_sha.upper(),
+                    },
+                    "bad-sha": {
+                        "filename": "bad.whl",
+                        "url": "https://example.invalid/bad.whl",
+                        "sha256": "1234",
+                    },
+                    "missing-url": {"filename": "x.whl", "sha256": valid_sha},
+                }
+            }
+        )
+        self.assertEqual(set(parsed), {"linux-x86_64-gnu"})
+        self.assertEqual(parsed["linux-x86_64-gnu"].sha256, valid_sha)
+
+    def test_resolve_native_manifest_refreshes_cache_and_falls_back(self) -> None:
+        sha = "b" * 64
+        payload = {
+            "tag": "build-font-wheel",
+            "wheels": {
+                "linux-x86_64-gnu": {
+                    "filename": "sample.whl",
+                    "url": "https://example.invalid/sample.whl",
+                    "sha256": sha,
+                }
+            },
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            cache_dir = Path(tmp)
+
+            def fake_download(_url: str, dest: str, **_kwargs: object) -> None:
+                Path(dest).write_text(json.dumps(payload), encoding="utf-8")
+
+            with patch.object(native, "download_file", side_effect=fake_download):
+                resolved = native.resolve_native_manifest(
+                    cache_dir=cache_dir, allow_download=True
+                )
+            self.assertEqual(resolved["linux-x86_64-gnu"].sha256, sha)
+            self.assertTrue((cache_dir / native.NATIVE_MANIFEST_FILENAME).is_file())
+
+            # Offline read reuses cached manifest without touching network.
+            with patch.object(native, "download_file") as dl_mock:
+                offline = native.resolve_native_manifest(
+                    cache_dir=cache_dir, allow_download=False
+                )
+                dl_mock.assert_not_called()
+            self.assertEqual(offline["linux-x86_64-gnu"].sha256, sha)
+
+            # Refresh failure preserves the existing valid cache.
+            with patch.object(
+                native, "download_file", side_effect=OSError("network down")
+            ):
+                fallback = native.resolve_native_manifest(
+                    cache_dir=cache_dir, allow_download=True
+                )
+            self.assertEqual(fallback["linux-x86_64-gnu"].sha256, sha)
 
     def test_ensure_native_wheel_verifies_sha256_and_reuses_cache(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -71,6 +155,41 @@ class NativeLoaderTest(unittest.TestCase):
             )
             self.assertEqual(cached_dir, install_dir)
 
+    def test_ensure_native_wheel_redownloads_when_rolling_asset_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cache_dir = tmp_path / "cache"
+            cache_dir.mkdir()
+            old_wheel = cache_dir / "rolling.whl"
+            _create_wheel_zip(old_wheel, "fake_native_pkg", "VALUE = 1\n")
+            new_wheel_src = tmp_path / "rolling-new.whl"
+            new_sha = _create_wheel_zip(new_wheel_src, "fake_native_pkg", "VALUE = 2\n")
+            platform_key = native.detect_platform_key()
+            assert platform_key is not None
+            manifest = {
+                platform_key: native.NativeWheelAsset(
+                    filename="rolling.whl",
+                    url="https://example.invalid/rolling.whl",
+                    sha256=new_sha,
+                )
+            }
+
+            def fake_download(_url: str, dest: str, **_kwargs: object) -> None:
+                Path(dest).write_bytes(new_wheel_src.read_bytes())
+
+            with patch.object(
+                native, "download_file", side_effect=fake_download
+            ) as dl_mock:
+                install_dir = native.ensure_native_wheel(
+                    manifest=manifest,
+                    version="0.1.0",
+                    cache_dir=cache_dir,
+                    allow_download=True,
+                )
+                dl_mock.assert_called_once()
+            assert install_dir is not None
+            self.assertIn("VALUE = 2", (install_dir / "fake_native_pkg.py").read_text())
+
     def test_ensure_native_wheel_rejects_sha256_mismatch(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -108,6 +227,12 @@ class NativeLoaderTest(unittest.TestCase):
     def test_resolve_cache_dir_uses_env_override(self) -> None:
         with patch.dict(os.environ, {native.ENV_NATIVE_CACHE_DIR: "/tmp/custom-cache"}):
             self.assertEqual(native.resolve_cache_dir(), Path("/tmp/custom-cache"))
+
+    def test_uses_native_accelerator_only_for_nf_or_cjk_outputs(self) -> None:
+        self.assertFalse(uses_native_accelerator([]))
+        self.assertFalse(uses_native_accelerator([object.__new__(Ttf)]))
+        self.assertTrue(uses_native_accelerator([object.__new__(NerdFont)]))
+        self.assertTrue(uses_native_accelerator([object.__new__(NerdFontVariable)]))
 
 
 if __name__ == "__main__":
