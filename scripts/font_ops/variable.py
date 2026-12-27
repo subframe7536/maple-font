@@ -74,7 +74,11 @@ def _try_native_merge_vf(
             None,
             align_cjk_wght_axis,
         )
-        return TTFont(BytesIO(merged_bytes)), added_glyphs, added_codepoints
+        return (
+            TTFont(BytesIO(merged_bytes), recalcTimestamp=False),
+            added_glyphs,
+            added_codepoints,
+        )
     if align_cjk_wght_axis or not hasattr(native, "merge_vf"):
         return None
     base_bytes = _font_input_to_bytes(base_font)
@@ -82,7 +86,11 @@ def _try_native_merge_vf(
     merged_bytes, added_glyphs, added_codepoints = native.merge_vf(
         base_bytes, extra_bytes
     )
-    return TTFont(BytesIO(merged_bytes)), added_glyphs, added_codepoints
+    return (
+        TTFont(BytesIO(merged_bytes), recalcTimestamp=False),
+        added_glyphs,
+        added_codepoints,
+    )
 
 
 def merge_vf(
@@ -215,7 +223,7 @@ def _try_native_merge_masters_into_vf(
         _font_input_to_bytes(max_master),
         axis_tag,
     )
-    with TTFont(BytesIO(merged_bytes)) as merged:
+    with TTFont(BytesIO(merged_bytes), recalcTimestamp=False) as merged:
         base.setGlyphOrder(merged.getGlyphOrder())
         for tag in ("glyf", "loca", "hmtx", "gvar", "cmap", "maxp", "post"):
             if tag in merged:
@@ -506,7 +514,11 @@ def merge_masters_into_vf_from_paths(
                 str(output_path) if output_path is not None else None,
             )
         )
-        font = TTFont(BytesIO(merged_bytes)) if merged_bytes is not None else None
+        font = (
+            TTFont(BytesIO(merged_bytes), recalcTimestamp=False)
+            if merged_bytes is not None
+            else None
+        )
         return font, added_glyphs, added_codepoints
 
     base = load_font(base_path, decompile=True)

@@ -235,7 +235,10 @@ def _try_native_merge_ttfonts(
             transform_json,
             None,
         )
-        return TTFont(BytesIO(merged_bytes)), transform_config is not None
+        return (
+            TTFont(BytesIO(merged_bytes), recalcTimestamp=False),
+            transform_config is not None,
+        )
     if not hasattr(native, "merge_ttfonts"):
         return None
     base_bytes = Path(base_font_path).read_bytes()
@@ -243,7 +246,7 @@ def _try_native_merge_ttfonts(
     merged_bytes, _, _ = native.merge_ttfonts(
         base_bytes, extra_bytes, remove_extra_overlaps
     )
-    return TTFont(BytesIO(merged_bytes)), False
+    return TTFont(BytesIO(merged_bytes), recalcTimestamp=False), False
 
 
 def merge_ttfonts_with_transform(

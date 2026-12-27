@@ -348,7 +348,7 @@ def _try_native_convert_cff_fonts_to_glyf(fonts: Sequence[TTFont]) -> bool:
         buffers.append(buf.getvalue())
     converted_buffers = native.convert_cff_fonts_to_glyf(buffers)
     for font, out_bytes in zip(fonts, converted_buffers, strict=True):
-        with TTFont(BytesIO(out_bytes)) as converted:
+        with TTFont(BytesIO(out_bytes), recalcTimestamp=False) as converted:
             font.setGlyphOrder(converted.getGlyphOrder())
             font["glyf"] = converted["glyf"]
             font["loca"] = converted["loca"]

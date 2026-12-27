@@ -389,7 +389,7 @@ def skew_and_save_italic_master_job(
 ) -> None:
     """Skew an already-instantiated static master file in place and update metadata."""
     set_log_task(task)
-    instance = TTFont(font_path)
+    instance = TTFont(font_path, recalcTimestamp=False)
     try:
         skew_glyphs(instance, italic_angle)
         update_italic_metadata(instance, italic_angle)
@@ -454,7 +454,7 @@ def _try_native_instantiate_italic_master_job(job: ItalicMasterJob) -> bool:
         downgrade_cff2=has_cff2,
         remove_overlaps=False,
     )
-    instance = TTFont(BytesIO(out_bytes))
+    instance = TTFont(BytesIO(out_bytes), recalcTimestamp=False)
     try:
         skew_glyphs(instance, job.italic_angle)
         update_italic_metadata(instance, job.italic_angle)
@@ -605,7 +605,7 @@ def _try_native_instantiate_static_font_job(job: StaticInstanceJob) -> bool:
         downgrade_cff2=has_cff2,
         remove_overlaps=has_glyf,
     )
-    instance = TTFont(BytesIO(out_bytes))
+    instance = TTFont(BytesIO(out_bytes), recalcTimestamp=False)
     try:
         finalize_static_font_instance(
             instance,

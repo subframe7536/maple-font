@@ -39,7 +39,7 @@ def finalize_static_font_file_job(
     remove_overlaps: bool,
 ) -> None:
     """Open an instantiated static font file, apply naming/metadata cleanup, and save."""
-    instance = TTFont(job.output_path)
+    instance = TTFont(job.output_path, recalcTimestamp=False)
     try:
         finalize_static_font_instance(
             instance,
@@ -107,7 +107,7 @@ def _run_native_static_batch(
     font_bytes = input_path.read_bytes()
     outputs = native.instantiate_variable_font_batch(font_bytes, specs_json)
     for job, out_bytes in zip(jobs, outputs, strict=True):
-        instance = TTFont(BytesIO(out_bytes))
+        instance = TTFont(BytesIO(out_bytes), recalcTimestamp=False)
         try:
             finalize_static_font_instance(
                 instance,

@@ -225,7 +225,7 @@ def _try_native_change_glyph_width_or_scale(
         )
     )
     out_bytes = native.change_glyph_width_or_scale(buf.getvalue(), config_json)
-    with TTFont(BytesIO(out_bytes)) as updated:
+    with TTFont(BytesIO(out_bytes), recalcTimestamp=False) as updated:
         for tag in ("glyf", "loca", "hmtx", "hhea"):
             if tag in updated:
                 font[tag] = updated[tag]
