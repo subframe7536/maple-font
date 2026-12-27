@@ -7,9 +7,9 @@ rust-version.workspace = true
 
 [features]
 default = []
-# Future feature gates for Phase 3/4 expansion:
+woff = ["fontoxide-ttlib/woff"]
+# Future feature gates for expansion:
 # cjk = ["dep:fontoxide-cu2qu", "dep:fontoxide-varlib", "fontoxide-ttlib/pathops"]
-# woff = ["fontoxide-ttlib/woff"]
 
 [dependencies]
 fontoxide-ttlib.workspace = true

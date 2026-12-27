@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build:fonts": "uv run --directory .. python website/scripts/build_fonts.py",
+    "build:wasm": "node scripts/build_wasm.mjs",
     "predev": "pnpm run build:fonts",
     "dev": "vite serve",
     "prebuild": "pnpm run build:fonts",
@@ -17,6 +18,7 @@
     "@solidjs/router": "^2.0.1",
     "@solidjs/web": "^2.0.5",
     "brace-ui": "^0.6.6",
+    "fflate": "^0.8.4",
     "solid-file-router": "^1.1.0",
     "solid-js": "^2.0.6"
   },

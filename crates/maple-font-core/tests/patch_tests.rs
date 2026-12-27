@@ -193,3 +193,26 @@ fn patch_static_font_applies_custom_weight_mapping() {
     let info = inspect_font(&res.bytes).expect("inspect patched");
     assert_eq!(info.weight_class, Some(350));
 }
+
+#[cfg(feature = "woff")]
+#[test]
+fn patch_woff2_variable_font_preserves_woff2_flavor() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join("woff2/variable/MapleMono[wght]-VF.woff2");
+    let bytes = std::fs::read(&path).expect("read woff2 fixture");
+    assert_eq!(&bytes[..4], b"wOF2");
+
+    let mut cfg = PatchConfig::default();
+    cfg.family_name = Some("Maple Mono Custom".into());
+    cfg.line_height = 1.1;
+    cfg.feature_freeze
+        .insert("zero".into(), FreezeStatus::Enable);
+
+    let res = patch_font(&bytes, &cfg).expect("patch woff2");
+    assert_eq!(&res.bytes[..4], b"wOF2", "patched output must stay WOFF2");
+
+    let info = inspect_font(&res.bytes).expect("inspect patched woff2");
+    assert!(info.is_variable);
+    assert_eq!(info.names.family_name.as_deref(), Some("Maple Mono Custom"));
+}

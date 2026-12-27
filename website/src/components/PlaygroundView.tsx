@@ -4,7 +4,6 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup } from 'so
 
 import {
   type CjkLocale,
-  type FontFormat,
   type FontWidth,
   NORMAL_PRESET_FEATURES,
   OPENTYPE_FEATURES,
@@ -15,30 +14,32 @@ import {
 import { PLAYGROUND_SAMPLES } from '../data/samples'
 import { useI18n } from '../i18n'
 import {
-  FONT_PROCESSOR_ISSUE_URL,
+  DEFAULT_WEIGHT_MAPPING,
   type FontBuildOptions,
+  type FontBuildProgress,
   type FontProcessor,
-  createStubFontProcessor,
   toBuildCliCommand,
   toBuildConfigJson,
 } from '../lib/font-processor'
 import {
+  DEFAULT_RELEASE_TAG,
+  type ExportFontFormat,
+  type NerdFontVariant,
+  normalizeArchiveSelection,
+  resolveReleaseArchive,
+} from '../lib/release-matrix'
+import { createWasmFontProcessor, triggerArtifactDownload } from '../lib/wasm-font-processor'
+import { ExportDialogContent } from './ExportDialogContent'
+import {
   DialogContent,
   DialogRoot,
   DialogTrigger,
-  PillTab,
-  PillTabsList,
   SegmentedControl,
-  Select,
-  type SelectOption,
   Slider,
   Switch,
-  TabsPanel,
-  TabsRoot,
 } from './ui'
 
 type FeatureFilter = 'all' | 'active' | OpenTypeFeatureDef['category']
-type NerdFontVariant = 'none' | 'default' | 'mono' | 'propo'
 
 const VALID_FEATURE_IDS = new Set(OPENTYPE_FEATURES.map((f) => f.id))
 const DEFAULT_PLAYGROUND_CODE =
@@ -59,27 +60,6 @@ const FEATURE_CATEGORIES: ReadonlyArray<{
   { id: 'cv-italic', labelKey: 'playground.catItalic' },
   { id: 'ss', labelKey: 'playground.catSs' },
   { id: 'cv-cn', labelKey: 'playground.catCn' },
-]
-
-const FORMAT_OPTIONS: readonly SelectOption<FontFormat>[] = [
-  { value: 'ttf', label: 'TTF' },
-  { value: 'otf', label: 'OTF' },
-  { value: 'woff2', label: 'WOFF2' },
-]
-
-const CJK_OPTIONS: readonly SelectOption<CjkLocale>[] = [
-  { value: 'none', label: 'None' },
-  { value: 'cn', label: 'CN (SC)' },
-  { value: 'tc', label: 'TC' },
-  { value: 'jp', label: 'JP' },
-  { value: 'kr', label: 'KR' },
-]
-
-const NERD_FONT_OPTIONS: readonly SelectOption<NerdFontVariant>[] = [
-  { value: 'default', label: 'NF (Default)' },
-  { value: 'mono', label: 'NFMono' },
-  { value: 'propo', label: 'NFPropo' },
-  { value: 'none', label: 'None' },
 ]
 
 function isNormalFeatureSet(set: ReadonlySet<string>): boolean {
@@ -488,27 +468,66 @@ interface PlaygroundViewProps {
 
 export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
   const { t } = useI18n()
-  const processor = props.processor ?? createStubFontProcessor()
+  const processor = props.processor ?? createWasmFontProcessor()
 
   const [weight, setWeight] = createSignal(400)
   const [fontSize, setFontSize] = createSignal(16)
+  // Editor CSS line-height (preview only).
   const [lineHeight, setLineHeight] = createSignal(1.7)
+  // Font vertical-metrics multiplier written into patched font tables (`1.0` = default).
+  const [fontLineHeight, setFontLineHeight] = createSignal(1.0)
   const [italic, setItalic] = createSignal(false)
   const [width, setWidth] = createSignal<FontWidth>('default')
-  const [format, setFormat] = createSignal<FontFormat>('ttf')
+  const [format, setFormat] = createSignal<ExportFontFormat>('variable')
+  const [hinted, setHinted] = createSignal(false)
   const [cjk, setCjk] = createSignal<CjkLocale>('none')
   const [nerdFont, setNerdFont] = createSignal<NerdFontVariant>('default')
+  const [familyName, setFamilyName] = createSignal('Maple Mono')
+  const [standardZero, setStandardZero] = createSignal(false)
+  const [legacyThinWeight, setLegacyThinWeight] = createSignal(false)
+  const [weightMapping, setWeightMapping] = createSignal<Record<string, number>>({
+    ...DEFAULT_WEIGHT_MAPPING,
+  })
+  const [releaseTag, setReleaseTag] = createSignal(DEFAULT_RELEASE_TAG)
+  const [customMirror, setCustomMirror] = createSignal('')
+  const [localFile, setLocalFile] = createSignal<File | null>(null)
   const [enabledFeatures, setEnabledFeatures] = createSignal<Set<string>>(new Set(['calt']))
 
   const [code, setCode] = createSignal(DEFAULT_PLAYGROUND_CODE)
   const [isDesktop, setIsDesktop] = createSignal(true)
   const [copiedKey, setCopiedKey] = createSignal<string | null>(null)
-  const [buildStatus, setBuildStatus] = createSignal<string | null>(null)
+  const [building, setBuilding] = createSignal(false)
+  const [buildProgress, setBuildProgress] = createSignal<FontBuildProgress | null>(null)
+  const [buildError, setBuildError] = createSignal<string | null>(null)
+  const [buildWarnings, setBuildWarnings] = createSignal<readonly string[]>([])
+  const [doneSummary, setDoneSummary] = createSignal<string | null>(null)
   const [featureQuery, setFeatureQuery] = createSignal('')
   const [featureFilter, setFeatureFilter] = createSignal<FeatureFilter>('all')
   const [italicNotice, setItalicNotice] = createSignal<string | null>(null)
 
   let noticeTimer: number | undefined
+  let activeAbort: AbortController | null = null
+
+  const applySelection = (partial: {
+    width?: FontWidth
+    format?: ExportFontFormat
+    hinted?: boolean
+    cjk?: CjkLocale
+    nerdFont?: NerdFontVariant
+  }) => {
+    const normalized = normalizeArchiveSelection({
+      width: partial.width ?? width(),
+      format: partial.format ?? format(),
+      hinted: partial.hinted ?? hinted(),
+      cjk: partial.cjk ?? cjk(),
+      nerdFont: partial.nerdFont ?? nerdFont(),
+    })
+    setWidth(normalized.width)
+    setFormat(normalized.format)
+    setHinted(normalized.hinted)
+    setCjk(normalized.cjk)
+    setNerdFont(normalized.nerdFont)
+  }
 
   const flashItalicNotice = (msg: string) => {
     setItalicNotice(msg)
@@ -522,6 +541,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     if (noticeTimer !== undefined) {
       window.clearTimeout(noticeTimer)
     }
+    activeAbort?.abort()
   })
 
   // Track desktop breakpoint so only one editor textarea is mounted at a time.
@@ -559,31 +579,46 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
       if (Number.isFinite(lh) && lh > 0) {
         setLineHeight(clamp(Math.round(lh * 10) / 10, 1.2, 2.2))
       }
-      const wd = params.get('wd')
-      if (wd === 'default' || wd === 'narrow' || wd === 'slim') {
-        setWidth(wd)
+      const flh = Number(params.get('flh'))
+      if (Number.isFinite(flh) && flh > 0) {
+        setFontLineHeight(clamp(Math.round(flh * 20) / 20, 0.8, 1.6))
       }
+      const wd = params.get('wd')
+      const nextWidth: FontWidth =
+        wd === 'narrow' || wd === 'slim' || wd === 'default' ? wd : width()
       const i = params.get('i')
       if (i === '1' || i === '0') {
         setItalic(i === '1')
       }
       const fmt = params.get('fmt')
-      if (fmt === 'ttf' || fmt === 'otf' || fmt === 'woff2') {
-        setFormat(fmt)
-      }
+      const nextFormat: ExportFontFormat =
+        fmt === 'variable' || fmt === 'ttf' || fmt === 'otf' || fmt === 'woff2' ? fmt : format()
       const cjkParam = params.get('cjk')
-      if (
+      const nextCjk: CjkLocale =
         cjkParam === 'none' ||
         cjkParam === 'cn' ||
         cjkParam === 'tc' ||
         cjkParam === 'jp' ||
         cjkParam === 'kr'
-      ) {
-        setCjk(cjkParam)
-      }
+          ? cjkParam
+          : cjk()
       const nfParam = params.get('nf')
-      if (nfParam === 'none' || nfParam === 'default' || nfParam === 'mono' || nfParam === 'propo') {
-        setNerdFont(nfParam)
+      const nextNf: NerdFontVariant =
+        nfParam === 'none' || nfParam === 'default' || nfParam === 'mono' || nfParam === 'propo'
+          ? nfParam
+          : nerdFont()
+      const hintedParam = params.get('h')
+      const nextHinted = hintedParam === '1' ? true : hintedParam === '0' ? false : hinted()
+      applySelection({
+        width: nextWidth,
+        format: nextFormat,
+        cjk: nextCjk,
+        nerdFont: nextNf,
+        hinted: nextHinted,
+      })
+      const nameParam = params.get('name')
+      if (nameParam) {
+        setFamilyName(nameParam)
       }
       const fParam = params.get('f')
       if (fParam !== null) {
@@ -629,14 +664,27 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     setWeight(400)
     setFontSize(16)
     setLineHeight(1.7)
+    setFontLineHeight(1.0)
     setItalic(false)
-    setWidth('default')
-    setFormat('ttf')
-    setCjk('none')
-    setNerdFont('default')
+    applySelection({
+      width: 'default',
+      format: 'variable',
+      hinted: false,
+      cjk: 'none',
+      nerdFont: 'default',
+    })
+    setFamilyName('Maple Mono')
+    setStandardZero(false)
+    setLegacyThinWeight(false)
+    setWeightMapping({ ...DEFAULT_WEIGHT_MAPPING })
+    setLocalFile(null)
     setEnabledFeatures(new Set(['calt']))
     setFeatureQuery('')
     setFeatureFilter('all')
+    setBuildProgress(null)
+    setBuildError(null)
+    setBuildWarnings([])
+    setDoneSummary(null)
     if (typeof window !== 'undefined' && window.location.search) {
       window.history.replaceState(null, '', window.location.pathname)
     }
@@ -647,11 +695,19 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     params.set('w', String(weight()))
     params.set('s', String(fontSize()))
     params.set('lh', lineHeight().toFixed(1))
+    if (Math.abs(fontLineHeight() - 1.0) > 0.001) {
+      params.set('flh', fontLineHeight().toFixed(2))
+    }
     params.set('wd', width())
     params.set('i', italic() ? '1' : '0')
     params.set('fmt', format())
+    if (hinted()) params.set('h', '1')
     params.set('cjk', cjk())
     params.set('nf', nerdFont())
+    const trimmedName = familyName().trim()
+    if (trimmedName && trimmedName !== 'Maple Mono') {
+      params.set('name', trimmedName)
+    }
     params.set('f', Array.from(enabledFeatures()).sort().join(','))
     return `${window.location.origin}${window.location.pathname}?${params.toString()}`
   }
@@ -677,31 +733,99 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     await copyText('share', url)
   }
 
+  const resolvedArchive = createMemo(() =>
+    resolveReleaseArchive(
+      {
+        width: width(),
+        format: format(),
+        hinted: hinted(),
+        cjk: cjk(),
+        nerdFont: nerdFont(),
+      },
+      releaseTag().trim() || DEFAULT_RELEASE_TAG,
+    ),
+  )
+
   const buildOptions = createMemo<FontBuildOptions>(() => {
     const current = enabledFeatures()
-    const freezeFeatures = Array.from(current).filter((id) => id !== 'calt').sort()
+    const freezeFeatures = Array.from(current)
+      .filter((id) => id !== 'calt')
+      .sort()
     return {
+      familyName: familyName().trim() || 'Maple Mono',
       normalPreset: normalPreset(),
       width: width(),
       includeItalic: true,
       ligature: current.has('calt'),
       freezeFeatures,
-      lineHeight: Number(lineHeight().toFixed(2)),
+      lineHeight: Number(fontLineHeight().toFixed(2)),
       format: format(),
+      hinted: hinted(),
       cjk: cjk(),
       nerdFont: nerdFont(),
+      standardZero: standardZero(),
+      legacyThinWeightClass: legacyThinWeight(),
+      weightMapping: weightMapping(),
+      releaseTag: releaseTag().trim() || DEFAULT_RELEASE_TAG,
+      customMirror: customMirror().trim() || undefined,
+      localFile: localFile(),
     }
   })
 
   const configJson = createMemo(() => toBuildConfigJson(buildOptions()))
   const cliCommand = createMemo(() => toBuildCliCommand(buildOptions()))
 
+  const handleWeightChange = (key: string, value: number) => {
+    setWeightMapping((prev) => ({ ...prev, [key]: value }))
+  }
+
   const triggerBuild = async () => {
-    try {
-      await processor.build(buildOptions())
-    } catch {
-      setBuildStatus(t('playground.processorPending'))
+    if (building()) {
+      return
     }
+    activeAbort?.abort()
+    const controller = new AbortController()
+    activeAbort = controller
+    setBuilding(true)
+    setBuildError(null)
+    setBuildWarnings([])
+    setDoneSummary(null)
+    setBuildProgress({
+      stage: 'loading',
+      percent: 2,
+      message: t('playground.buildingBtn'),
+    })
+    try {
+      const artifact = await processor.build(
+        buildOptions(),
+        (prog) => setBuildProgress(prog),
+        controller.signal,
+      )
+      setBuildWarnings(artifact.warnings)
+      setDoneSummary(
+        t('playground.doneSummary')
+          .replace('{file}', artifact.filename)
+          .replace('{n}', String(artifact.patchedFiles)),
+      )
+      triggerArtifactDownload(artifact)
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        setBuildProgress(null)
+        return
+      }
+      const message = error instanceof Error ? error.message : t('playground.processorPending')
+      setBuildError(message)
+      setBuildProgress({ stage: 'error', percent: 100, message })
+    } finally {
+      if (activeAbort === controller) {
+        activeAbort = null
+      }
+      setBuilding(false)
+    }
+  }
+
+  const cancelBuild = () => {
+    activeAbort?.abort()
   }
 
   const activeCountLabel = () =>
@@ -785,119 +909,49 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
             <DialogContent
               title={t('playground.exportTitle')}
               badge={t('playground.processorBadge')}
+              class="max-w-[660px]"
             >
-              <TabsRoot defaultValue="processor" class="w-full space-y-5">
-                <PillTabsList>
-                  <PillTab value="processor">{t('playground.tabProcessor')}</PillTab>
-                  <PillTab value="config">{t('playground.tabConfig')}</PillTab>
-                  <PillTab value="cli">{t('playground.tabCli')}</PillTab>
-                </PillTabsList>
-
-                <TabsPanel value="processor" class="space-y-5 [[hidden]]:hidden">
-                  <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-                    <Select
-                      label={t('playground.format')}
-                      value={format()}
-                      options={FORMAT_OPTIONS}
-                      onChange={setFormat}
-                    />
-                    <Select
-                      label={t('playground.cjk')}
-                      value={cjk()}
-                      options={CJK_OPTIONS}
-                      onChange={setCjk}
-                    />
-                    <Select
-                      label={t('playground.nerdFont')}
-                      value={nerdFont()}
-                      options={NERD_FONT_OPTIONS}
-                      onChange={setNerdFont}
-                    />
-                  </div>
-
-                  <div class="rounded-[12px] bg-[var(--surface)] p-4">
-                    <p class="font-mono text-[12.5px] font-medium text-[var(--ink)]">
-                      {t('playground.processorTitle')}
-                    </p>
-                    <p class="mt-1.5 text-[13px] leading-[1.65] text-[var(--muted)]">
-                      {t('playground.processorCopy')}
-                    </p>
-                    <Show when={buildStatus()}>
-                      {(msg) => (
-                        <p class="mt-2.5 font-mono text-[11.5px] text-[var(--accent)]">{msg()}</p>
-                      )}
-                    </Show>
-                  </div>
-
-                  <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <a
-                      href={FONT_PROCESSOR_ISSUE_URL}
-                      target="_blank"
-                      rel="noreferrer"
-                      class="inline-flex items-center gap-1.5 font-mono text-[12px] text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
-                    >
-                      <span>{t('playground.processorCta')}</span>
-                      <span class="i-lucide-arrow-up-right text-[13px]" />
-                    </a>
-                    <button
-                      type="button"
-                      onClick={triggerBuild}
-                      class="pill-primary h-9 cursor-pointer px-4 text-[12px]"
-                    >
-                      <span class="i-lucide-cpu text-[13px]" />
-                      <span>{t('playground.buildBtn')}</span>
-                    </button>
-                  </div>
-                </TabsPanel>
-
-                <TabsPanel value="config" class="[[hidden]]:hidden">
-                  <div class="relative rounded-[12px] bg-[var(--surface)] p-4">
-                    <button
-                      type="button"
-                      onClick={() => copyText('config', configJson())}
-                      class="absolute top-3 right-3 inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[7px] bg-[var(--surface-elevated)] px-2.5 font-mono text-[11px] text-[var(--muted)] shadow-sm transition-colors hover:text-[var(--ink)]"
-                    >
-                      <span
-                        class={
-                          copiedKey() === 'config'
-                            ? 'i-lucide-check text-[12px] text-[var(--sage)]'
-                            : 'i-lucide-copy text-[12px]'
-                        }
-                      />
-                      <span>
-                        {copiedKey() === 'config' ? t('playground.copiedBtn') : t('playground.copyBtn')}
-                      </span>
-                    </button>
-                    <pre class="m-0 max-h-72 overflow-auto pr-20 font-mono text-[12px] leading-[1.65] text-[var(--ink)]">
-                      <code>{configJson()}</code>
-                    </pre>
-                  </div>
-                </TabsPanel>
-
-                <TabsPanel value="cli" class="[[hidden]]:hidden">
-                  <div class="relative rounded-[12px] bg-[var(--surface)] p-4">
-                    <button
-                      type="button"
-                      onClick={() => copyText('cli', cliCommand())}
-                      class="absolute top-3 right-3 inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[7px] bg-[var(--surface-elevated)] px-2.5 font-mono text-[11px] text-[var(--muted)] shadow-sm transition-colors hover:text-[var(--ink)]"
-                    >
-                      <span
-                        class={
-                          copiedKey() === 'cli'
-                            ? 'i-lucide-check text-[12px] text-[var(--sage)]'
-                            : 'i-lucide-copy text-[12px]'
-                        }
-                      />
-                      <span>
-                        {copiedKey() === 'cli' ? t('playground.copiedBtn') : t('playground.copyBtn')}
-                      </span>
-                    </button>
-                    <pre class="m-0 overflow-x-auto pr-20 font-mono text-[12px] leading-[1.65] text-[var(--ink)]">
-                      <code>{cliCommand()}</code>
-                    </pre>
-                  </div>
-                </TabsPanel>
-              </TabsRoot>
+              <ExportDialogContent
+                width={width}
+                format={format}
+                onFormatChange={(nextFormat) => applySelection({ format: nextFormat })}
+                cjk={cjk}
+                onCjkChange={(nextCjk) => applySelection({ cjk: nextCjk })}
+                nerdFont={nerdFont}
+                onNerdFontChange={(nextNf) => applySelection({ nerdFont: nextNf })}
+                hinted={hinted}
+                setHinted={(nextHinted) => applySelection({ hinted: nextHinted })}
+                familyName={familyName}
+                setFamilyName={setFamilyName}
+                fontLineHeight={fontLineHeight}
+                setFontLineHeight={setFontLineHeight}
+                standardZero={standardZero}
+                setStandardZero={setStandardZero}
+                legacyThinWeight={legacyThinWeight}
+                setLegacyThinWeight={setLegacyThinWeight}
+                weightMapping={weightMapping}
+                onWeightChange={handleWeightChange}
+                onResetWeights={() => setWeightMapping({ ...DEFAULT_WEIGHT_MAPPING })}
+                releaseTag={releaseTag}
+                setReleaseTag={setReleaseTag}
+                customMirror={customMirror}
+                setCustomMirror={setCustomMirror}
+                localFile={localFile}
+                setLocalFile={setLocalFile}
+                resolvedArchive={resolvedArchive}
+                buildOptions={buildOptions}
+                configJson={configJson}
+                cliCommand={cliCommand}
+                copiedKey={copiedKey}
+                onCopy={copyText}
+                building={building}
+                progress={buildProgress}
+                buildError={buildError}
+                warnings={buildWarnings}
+                doneSummary={doneSummary}
+                onBuild={triggerBuild}
+                onCancel={cancelBuild}
+              />
             </DialogContent>
           </DialogRoot>
         </div>
@@ -916,7 +970,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
               lineHeight={lineHeight}
               setLineHeight={setLineHeight}
               width={width}
-              setWidth={setWidth}
+              setWidth={(nextWidth) => applySelection({ width: nextWidth })}
               italic={italic}
               setItalic={setItalic}
               normalPreset={normalPreset}
@@ -942,7 +996,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
               lineHeight={lineHeight}
               setLineHeight={setLineHeight}
               width={width}
-              setWidth={setWidth}
+              setWidth={(nextWidth) => applySelection({ width: nextWidth })}
               italic={italic}
               setItalic={setItalic}
               normalPreset={normalPreset}

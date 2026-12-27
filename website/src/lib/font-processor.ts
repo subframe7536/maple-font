@@ -1,37 +1,72 @@
-import type { CjkLocale, FontFormat, FontWidth } from '../data/features'
+import type { CjkLocale, FontWidth } from '../data/features'
+import {
+  buildOutputBaseName,
+  buildOutputFamilyName,
+  DEFAULT_RELEASE_TAG,
+  type ExportFontFormat,
+  type NerdFontVariant,
+  normalizeArchiveSelection,
+  resolveReleaseArchive,
+} from './release-matrix'
 
 /**
  * Contract for client-side / worker-based Maple Mono font processing.
  *
- * The actual font binary pipeline is intentionally decoupled from the
- * `/playground` UI and will be implemented in a follow-up tracked by:
- * https://github.com/subframe7536/maple-font/issues/906
+ * Patches pre-built GitHub Release fonts in a Web Worker using `maple-font-wasm`
+ * (tracked in https://github.com/subframe7536/maple-font/issues/906).
  */
 export const FONT_PROCESSOR_ISSUE_URL = 'https://github.com/subframe7536/maple-font/issues/906'
 
+export const DEFAULT_WEIGHT_MAPPING: Readonly<Record<string, number>> = {
+  thin: 100,
+  extralight: 200,
+  light: 300,
+  regular: 400,
+  medium: 500,
+  semibold: 600,
+  bold: 700,
+  extrabold: 800,
+}
+
 export interface FontBuildOptions {
-  /** Base family style preset. */
+  /** Custom family name override. Defaults to `'Maple Mono'`. */
+  familyName: string
+  /** Base family style preset (Normal expands to its feature set in WASM). */
   normalPreset: boolean
   /** Width variant: Default (600u), Narrow (550u), or Slim (500u). */
   width: FontWidth
-  /** Whether to freeze italic variants as well. */
+  /** Whether to patch italic variants as well. */
   includeItalic: boolean
   /** Enable/disable OpenType ligatures (`calt`). */
   ligature: boolean
   /** OpenType feature tags to freeze (e.g. `['zero', 'cv01', 'ss08']`). */
   freezeFeatures: readonly string[]
-  /** Target line-height multiplier (e.g. `1.0` to `1.8`). */
+  /** Target font vertical-metrics line-height multiplier (`1.0` = default). */
   lineHeight: number
   /** Output font container format. */
-  format: FontFormat
-  /** Optional CJK subset/merge target. */
+  format: ExportFontFormat
+  /** Prefer hinted static TTF release archive when available. */
+  hinted: boolean
+  /** Optional CJK locale release base. */
   cjk: CjkLocale
-  /** Optional Nerd Font icon patch mode. */
-  nerdFont: 'none' | 'default' | 'mono' | 'propo'
+  /** Optional Nerd Font icon variant. */
+  nerdFont: NerdFontVariant
+  /** Swap `zero` and `zero.zero` outlines/metrics before baking feature freezes. */
+  standardZero: boolean
+  /** Map Thin (100) / ExtraLight (200) to legacy `OS/2.usWeightClass` values (250 / 275). */
+  legacyThinWeightClass: boolean
+  /** Optional custom `weight_mapping` overrides (only differing entries need to be passed). */
+  weightMapping: Readonly<Record<string, number>>
+  /** Release tag used when downloading the base archive. */
+  releaseTag?: string
+  /** Optional custom CORS proxy prefix or `{url}` template (prepended ahead of built-in mirrors). */
+  customMirror?: string
+  /** Optional user-provided local Release `.zip` or standalone font file (`.ttf`/`.otf`/`.woff2`). */
+  localFile?: File | null
 }
 
 export interface FontBuildProgress {
-  stage: 'idle' | 'loading' | 'patching' | 'subsetting' | 'done' | 'error'
+  stage: 'idle' | 'downloading' | 'loading' | 'patching' | 'packaging' | 'done' | 'error'
   percent: number
   message: string
 }
@@ -40,6 +75,9 @@ export interface FontBuildArtifact {
   filename: string
   mimeType: string
   bytes: Uint8Array
+  warnings: readonly string[]
+  sourceLabel: string
+  patchedFiles: number
 }
 
 export interface FontProcessorCapabilities {
@@ -47,6 +85,7 @@ export interface FontProcessorCapabilities {
   supportsFreeze: boolean
   supportsCjk: boolean
   supportsNerdFont: boolean
+  supportsWoff2: boolean
   trackingIssue: string
 }
 
@@ -70,8 +109,7 @@ export class FontProcessorNotImplementedError extends Error {
 }
 
 /**
- * Default placeholder adapter used until issue #906 lands.
- * Swap this factory with the real worker/WASM adapter without changing UI code.
+ * Fallback placeholder adapter kept for tests or environments without Web Workers/WASM.
  */
 export function createStubFontProcessor(): FontProcessor {
   return {
@@ -80,6 +118,7 @@ export function createStubFontProcessor(): FontProcessor {
       supportsFreeze: false,
       supportsCjk: false,
       supportsNerdFont: false,
+      supportsWoff2: false,
       trackingIssue: FONT_PROCESSOR_ISSUE_URL,
     },
     async build(_options, onProgress) {
@@ -93,29 +132,94 @@ export function createStubFontProcessor(): FontProcessor {
   }
 }
 
+function buildFeatureFreezeMap(options: FontBuildOptions): Record<string, 'enable' | 'disable'> {
+  const freeze: Record<string, 'enable' | 'disable'> = {}
+  const sorted = [...new Set(options.freezeFeatures)].filter((id) => id !== 'calt').sort()
+  for (const id of sorted) {
+    freeze[id] = 'enable'
+  }
+  return freeze
+}
+
+function hasCustomWeightMapping(mapping: Readonly<Record<string, number>>): boolean {
+  for (const [key, value] of Object.entries(mapping)) {
+    if (DEFAULT_WEIGHT_MAPPING[key] !== value) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Build the JSON payload consumed by `maple-font-wasm::patch_font`.
+ * Omits `moving_rules` so Rust uses its synced default list.
+ */
+export function toPatchConfigJson(options: FontBuildOptions): string {
+  const featureFreeze = buildFeatureFreezeMap(options)
+  if (!options.ligature) {
+    featureFreeze.calt = 'disable'
+  }
+  const outputFamily = buildOutputFamilyName(
+    options.familyName,
+    options.normalPreset,
+    options.ligature,
+    options.width,
+  )
+  const payload: Record<string, unknown> = {
+    family_name: outputFamily,
+    line_height: Number(options.lineHeight.toFixed(2)),
+    feature_freeze: featureFreeze,
+    standard_zero: options.standardZero,
+    legacy_thin_weight_class: options.legacyThinWeightClass,
+  }
+  if (hasCustomWeightMapping(options.weightMapping)) {
+    const overrides: Record<string, number> = {}
+    for (const [key, value] of Object.entries(options.weightMapping)) {
+      if (Number.isFinite(value) && value >= 100 && value <= 900) {
+        overrides[key] = Math.round(value)
+      }
+    }
+    payload.weight_mapping = overrides
+  }
+  return JSON.stringify(payload)
+}
+
 /** Build a deterministic `config.json` snippet matching repository schema. */
 export function toBuildConfigJson(options: FontBuildOptions): string {
-  const featureFreeze: Record<string, 'enable' | 'disable'> = {}
-  for (const id of options.freezeFeatures) {
-    featureFreeze[id] = 'enable'
+  const normalized = normalizeArchiveSelection({
+    width: options.width,
+    format: options.format,
+    hinted: options.hinted,
+    cjk: options.cjk,
+    nerdFont: options.nerdFont,
+  })
+  const featureFreeze = buildFeatureFreezeMap(options)
+  const weightMapping: Record<string, number> = {
+    ...DEFAULT_WEIGHT_MAPPING,
+    ...options.weightMapping,
   }
-  const config = {
-    family_name: 'Maple Mono',
+  const config: Record<string, unknown> = {
+    family_name: options.familyName.trim() || 'Maple Mono',
     normal: options.normalPreset,
-    use_hinted: false,
-    line_height: options.lineHeight,
-    narrow: options.width === 'narrow',
-    slim: options.width === 'slim',
+    use_hinted: normalized.hinted,
+    standard_zero: options.standardZero,
+    legacy_thin_weight_class: options.legacyThinWeightClass,
+    line_height: Number(options.lineHeight.toFixed(2)),
+    width: normalized.width,
     enable_liga: options.ligature,
     feature_freeze: featureFreeze,
+    weight_mapping: weightMapping,
     nerd_font: {
-      enable: options.nerdFont !== 'none',
-      mono: options.nerdFont === 'mono',
-      propo: options.nerdFont === 'propo',
+      enable: normalized.nerdFont !== 'none',
+      mono: normalized.nerdFont === 'mono',
+      propo: normalized.nerdFont === 'propo',
+      variable: normalized.nerdFont === 'default' && normalized.format === 'variable',
     },
-    cn: {
-      enable: options.cjk !== 'none',
-      locale: options.cjk === 'none' ? undefined : options.cjk,
+    cjk: {
+      enable: normalized.cjk !== 'none',
+      locales: normalized.cjk === 'none' ? [] : [normalized.cjk],
+      variable: normalized.cjk !== 'none' && normalized.format === 'variable',
+      use_hinted: normalized.cjk !== 'none' && normalized.hinted,
     },
   }
   return JSON.stringify(config, null, 2)
@@ -123,22 +227,72 @@ export function toBuildConfigJson(options: FontBuildOptions): string {
 
 /** Build the equivalent `build.py` CLI command for local reproduction. */
 export function toBuildCliCommand(options: FontBuildOptions): string {
-  const args = ['uv run build.py', '--format', options.format]
+  const normalized = normalizeArchiveSelection({
+    width: options.width,
+    format: options.format,
+    hinted: options.hinted,
+    cjk: options.cjk,
+    nerdFont: options.nerdFont,
+  })
+  const args = ['uv run build.py', '--format', normalized.format]
   if (options.normalPreset) args.push('--normal')
-  if (options.width === 'narrow') args.push('--narrow')
-  if (options.width === 'slim') args.push('--slim')
+  if (normalized.width !== 'default') {
+    args.push('--width', normalized.width)
+  }
   if (!options.ligature) args.push('--no-liga')
+  if (options.standardZero) args.push('--standard-zero')
+  if (options.legacyThinWeightClass) args.push('--legacy-thin-weight-class')
   if (options.freezeFeatures.length > 0) {
     args.push('--feat', options.freezeFeatures.join(','))
   }
-  if (options.cjk !== 'none') {
-    args.push(`--${options.cjk}`)
+  if (normalized.cjk !== 'none') {
+    args.push('--cjk', normalized.cjk)
+    if (normalized.format === 'variable') args.push('--cjk-variable')
+    args.push(normalized.hinted ? '--cjk-hinted' : '--no-cjk-hinted')
   }
-  if (options.nerdFont === 'none') args.push('--no-nf')
-  if (options.nerdFont === 'mono') args.push('--nf-mono')
-  if (options.nerdFont === 'propo') args.push('--nf-propo')
-  if (options.lineHeight !== 1.0) {
-    args.push('--line-height', String(options.lineHeight))
+  if (normalized.nerdFont === 'none') {
+    args.push('--no-nf')
+  } else if (normalized.nerdFont === 'mono') {
+    args.push('--nf-mono')
+  } else if (normalized.nerdFont === 'propo') {
+    args.push('--nf-propo')
+  } else if (normalized.format === 'variable') {
+    args.push('--nf-variable')
+  }
+  if (normalized.format === 'ttf') {
+    args.push(normalized.hinted ? '--hinted' : '--no-hinted')
+  }
+  if (Math.abs(options.lineHeight - 1.0) > 0.001) {
+    args.push('--line-height', options.lineHeight.toFixed(2))
+  }
+  if (
+    (options.familyName.trim() && options.familyName.trim() !== 'Maple Mono') ||
+    hasCustomWeightMapping(options.weightMapping)
+  ) {
+    args.push('# set family_name / weight_mapping in config.json')
   }
   return args.join(' ')
+}
+
+export function buildOutputArchiveFilename(options: FontBuildOptions): string {
+  const resolved = resolveReleaseArchive(
+    {
+      width: options.width,
+      format: options.format,
+      hinted: options.hinted,
+      cjk: options.cjk,
+      nerdFont: options.nerdFont,
+    },
+    options.releaseTag || DEFAULT_RELEASE_TAG,
+  )
+  const outBase = buildOutputBaseName(
+    options.familyName,
+    options.normalPreset,
+    options.ligature,
+    options.width,
+  )
+  const suffix = resolved.archiveName.startsWith(resolved.baseFamily)
+    ? resolved.archiveName.slice(resolved.baseFamily.length)
+    : `-${resolved.archiveName}`
+  return `${outBase}${suffix}`
 }

@@ -1,4 +1,5 @@
 node_modules
 dist
 public/fonts
+src/wasm
 .DS_Store
