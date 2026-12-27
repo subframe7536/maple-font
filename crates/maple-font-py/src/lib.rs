@@ -1,12 +1,17 @@
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 use maple_font_core::cjk::{
     CjkTransformConfig, InstanceSpec, SourceMasterTransform,
     change_glyph_width_or_scale as core_change_cjk_width_or_scale,
     convert_cff_fonts_to_glyf as core_convert_cff, instantiate_variable_font as core_instantiate,
     instantiate_variable_font_batch as core_instantiate_batch,
-    merge_masters_into_vf as core_merge_masters_into_vf, merge_ttfonts as core_merge_ttfonts,
-    merge_vf as core_merge_vf, remove_overlaps_font as core_remove_overlaps,
+    instantiate_variable_font_batch_to_files as core_instantiate_batch_to_files,
+    merge_masters_into_vf as core_merge_masters_into_vf,
+    merge_masters_into_vf_files as core_merge_masters_into_vf_files,
+    merge_ttfonts as core_merge_ttfonts, merge_ttfonts_files as core_merge_ttfonts_files,
+    merge_vf as core_merge_vf, merge_vf_files as core_merge_vf_files,
+    remove_overlaps_font as core_remove_overlaps,
 };
 use maple_font_core::{
     PatchConfig, VERSION, inspect_font as core_inspect, patch_font as core_patch,
@@ -55,6 +60,41 @@ fn merge_ttfonts<'py>(
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
     Ok((
         PyBytes::new(py, &result.bytes),
+        result.added_glyphs,
+        result.added_codepoints,
+    ))
+}
+
+#[pyfunction]
+#[pyo3(signature = (base_path, extra_path, remove_extra_overlaps=false, transform_json=None, output_path=None))]
+fn merge_ttfonts_files<'py>(
+    py: Python<'py>,
+    base_path: &str,
+    extra_path: &str,
+    remove_extra_overlaps: bool,
+    transform_json: Option<&str>,
+    output_path: Option<&str>,
+) -> PyResult<(Option<Bound<'py, PyBytes>>, Vec<String>, usize)> {
+    let transform: Option<CjkTransformConfig> = match transform_json {
+        Some(raw) => Some(
+            serde_json::from_str(raw)
+                .map_err(|e| PyValueError::new_err(format!("invalid CJK transform config: {e}")))?,
+        ),
+        None => None,
+    };
+    let result = py
+        .detach(|| {
+            core_merge_ttfonts_files(
+                Path::new(base_path),
+                Path::new(extra_path),
+                remove_extra_overlaps,
+                transform.as_ref(),
+                output_path.map(Path::new),
+            )
+        })
+        .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    Ok((
+        result.bytes.map(|b| PyBytes::new(py, &b)),
         result.added_glyphs,
         result.added_codepoints,
     ))
@@ -130,6 +170,20 @@ fn instantiate_variable_font_batch<'py>(
 }
 
 #[pyfunction]
+fn instantiate_variable_font_batch_to_files(
+    py: Python<'_>,
+    input_path: &str,
+    specs_json: &str,
+    output_paths: Vec<String>,
+) -> PyResult<()> {
+    let specs: Vec<InstanceSpec> = serde_json::from_str(specs_json)
+        .map_err(|e| PyValueError::new_err(format!("invalid instance specs: {e}")))?;
+    let paths: Vec<PathBuf> = output_paths.into_iter().map(PathBuf::from).collect();
+    py.detach(|| core_instantiate_batch_to_files(Path::new(input_path), &specs, &paths))
+        .map_err(|e| PyValueError::new_err(e.to_string()))
+}
+
+#[pyfunction]
 fn merge_vf<'py>(
     py: Python<'py>,
     base_bytes: &[u8],
@@ -168,6 +222,62 @@ fn merge_masters_into_vf<'py>(
 }
 
 #[pyfunction]
+#[pyo3(signature = (base_path, extra_path, output_path=None, align_cjk_wght_axis=false))]
+fn merge_vf_files<'py>(
+    py: Python<'py>,
+    base_path: &str,
+    extra_path: &str,
+    output_path: Option<&str>,
+    align_cjk_wght_axis: bool,
+) -> PyResult<(Option<Bound<'py, PyBytes>>, Vec<String>, usize)> {
+    let result = py
+        .detach(|| {
+            core_merge_vf_files(
+                Path::new(base_path),
+                Path::new(extra_path),
+                output_path.map(Path::new),
+                align_cjk_wght_axis,
+            )
+        })
+        .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    Ok((
+        result.bytes.map(|b| PyBytes::new(py, &b)),
+        result.added_glyphs,
+        result.added_codepoints,
+    ))
+}
+
+#[pyfunction]
+#[pyo3(signature = (base_path, min_path, regular_path, max_path, axis_tag="wght", output_path=None))]
+fn merge_masters_into_vf_files<'py>(
+    py: Python<'py>,
+    base_path: &str,
+    min_path: &str,
+    regular_path: &str,
+    max_path: &str,
+    axis_tag: &str,
+    output_path: Option<&str>,
+) -> PyResult<(Option<Bound<'py, PyBytes>>, Vec<String>, usize)> {
+    let result = py
+        .detach(|| {
+            core_merge_masters_into_vf_files(
+                Path::new(base_path),
+                Path::new(min_path),
+                Path::new(regular_path),
+                Path::new(max_path),
+                axis_tag,
+                output_path.map(Path::new),
+            )
+        })
+        .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    Ok((
+        result.bytes.map(|b| PyBytes::new(py, &b)),
+        result.added_glyphs,
+        result.added_codepoints,
+    ))
+}
+
+#[pyfunction]
 fn convert_cff_fonts_to_glyf<'py>(
     py: Python<'py>,
     font_bytes_list: Vec<Vec<u8>>,
@@ -198,12 +308,19 @@ fn maple_font_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(inspect_font, m)?)?;
     m.add_function(wrap_pyfunction!(patch_font, m)?)?;
     m.add_function(wrap_pyfunction!(merge_ttfonts, m)?)?;
+    m.add_function(wrap_pyfunction!(merge_ttfonts_files, m)?)?;
     m.add_function(wrap_pyfunction!(merge_vf, m)?)?;
+    m.add_function(wrap_pyfunction!(merge_vf_files, m)?)?;
     m.add_function(wrap_pyfunction!(merge_masters_into_vf, m)?)?;
+    m.add_function(wrap_pyfunction!(merge_masters_into_vf_files, m)?)?;
     m.add_function(wrap_pyfunction!(convert_cff_fonts_to_glyf, m)?)?;
     m.add_function(wrap_pyfunction!(change_glyph_width_or_scale, m)?)?;
     m.add_function(wrap_pyfunction!(remove_overlaps, m)?)?;
     m.add_function(wrap_pyfunction!(instantiate_variable_font, m)?)?;
     m.add_function(wrap_pyfunction!(instantiate_variable_font_batch, m)?)?;
+    m.add_function(wrap_pyfunction!(
+        instantiate_variable_font_batch_to_files,
+        m
+    )?)?;
     Ok(())
 }

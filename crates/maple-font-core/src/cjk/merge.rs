@@ -1,13 +1,16 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::Path;
 
 use fontoxide_pens::recording_pen::DecomposingRecordingPen;
 use fontoxide_ttlib::pens::TtGlyphPen;
-use fontoxide_ttlib::remove_overlaps::{RemoveOverlapsOptions, remove_overlaps};
 use fontoxide_ttlib::tables::glyf::Glyph;
 use fontoxide_ttlib::tables::{Cmap, CmapSubtable, Glyf, Head, Hhea, Hmtx, Maxp, Os2};
 use fontoxide_ttlib::{Font, GlyphOrder, GlyphSet, ReadOptions, Tag, WriteOptions};
 
 use crate::PatchError;
+use crate::cjk::transform::{CjkTransformConfig, apply_glyph_width_or_scale_in_place};
+use crate::cjk::write_bytes_atomic;
 
 pub(crate) const CMAP_PREFERENCES: [(u16, u16); 4] = [(3, 10), (3, 1), (0, 4), (0, 3)];
 const HINT_TABLES: [&[u8; 4]; 3] = [b"fpgm", b"cvt ", b"prep"];
@@ -16,6 +19,14 @@ const HINT_TABLES: [&[u8; 4]; 3] = [b"fpgm", b"cvt ", b"prep"];
 #[derive(Debug, Clone)]
 pub struct MergeResult {
     pub bytes: Vec<u8>,
+    pub added_glyphs: Vec<String>,
+    pub added_codepoints: usize,
+}
+
+/// Result of a file-backed merge where `bytes` is `None` when saved directly to disk.
+#[derive(Debug, Clone)]
+pub struct MergeFileResult {
+    pub bytes: Option<Vec<u8>>,
     pub added_glyphs: Vec<String>,
     pub added_codepoints: usize,
 }
@@ -30,7 +41,57 @@ pub fn merge_ttfonts(
     read_opts.recalc_timestamp = false;
     let mut base = Font::read(base_bytes.to_vec(), read_opts.clone())?;
     let mut extra = Font::read(extra_bytes.to_vec(), read_opts)?;
+    let (added_glyphs, added_codepoints) =
+        merge_ttfonts_in_memory(&mut base, &mut extra, remove_extra_overlaps, None)?;
+    let bytes = base.write(&WriteOptions::default())?;
+    Ok(MergeResult {
+        bytes,
+        added_glyphs,
+        added_codepoints,
+    })
+}
 
+/// Read `base_path` and `extra_path` directly in Rust, merge, optionally run
+/// `transform` in the same in-memory `Font`, and optionally write atomically to `output_path`.
+pub fn merge_ttfonts_files(
+    base_path: &Path,
+    extra_path: &Path,
+    remove_extra_overlaps: bool,
+    transform: Option<&CjkTransformConfig>,
+    output_path: Option<&Path>,
+) -> Result<MergeFileResult, PatchError> {
+    let base_bytes = fs::read(base_path).map_err(|e| {
+        PatchError::InvalidConfig(format!("failed to read {}: {e}", base_path.display()))
+    })?;
+    let extra_bytes = fs::read(extra_path).map_err(|e| {
+        PatchError::InvalidConfig(format!("failed to read {}: {e}", extra_path.display()))
+    })?;
+    let mut read_opts = ReadOptions::default();
+    read_opts.recalc_timestamp = false;
+    let mut base = Font::read(base_bytes, read_opts.clone())?;
+    let mut extra = Font::read(extra_bytes, read_opts)?;
+    let (added_glyphs, added_codepoints) =
+        merge_ttfonts_in_memory(&mut base, &mut extra, remove_extra_overlaps, transform)?;
+    let bytes = base.write(&WriteOptions::default())?;
+    let returned_bytes = if let Some(out) = output_path {
+        write_bytes_atomic(out, &bytes)?;
+        None
+    } else {
+        Some(bytes)
+    };
+    Ok(MergeFileResult {
+        bytes: returned_bytes,
+        added_glyphs,
+        added_codepoints,
+    })
+}
+
+fn merge_ttfonts_in_memory(
+    base: &mut Font,
+    extra: &mut Font,
+    remove_extra_overlaps: bool,
+    transform: Option<&CjkTransformConfig>,
+) -> Result<(Vec<String>, usize), PatchError> {
     let base_upem = base.get::<Head>()?.map(|h| h.units_per_em);
     let extra_upem = extra.get::<Head>()?.map(|h| h.units_per_em);
     if let (Some(b), Some(e)) = (base_upem, extra_upem)
@@ -49,7 +110,7 @@ pub fn merge_ttfonts(
     let base_order = base.glyph_order()?;
     let extra_order = extra.glyph_order()?;
     let (glyphs_to_add, rename_map) =
-        resolve_glyph_additions(&mut base, &mut extra, &base_order, &extra_order)?;
+        resolve_glyph_additions(base, extra, &base_order, &extra_order)?;
     let reverse_rename: BTreeMap<&str, &str> = rename_map
         .iter()
         .map(|(src, dst)| (dst.as_str(), src.as_str()))
@@ -65,31 +126,23 @@ pub fn merge_ttfonts(
         })
         .collect();
 
-    if remove_extra_overlaps && !source_names.is_empty() {
-        let options = RemoveOverlapsOptions {
-            glyph_names: Some(source_names.clone()),
-            remove_hinting: true,
-            ignore_errors: false,
-            remove_unused_subroutines: true,
-        };
-        remove_overlaps(&mut extra, &options)?;
+    if remove_extra_overlaps
+        && !source_names.is_empty()
+        && super::overlaps::has_any_overlap_flag(extra, &source_names)?
+    {
+        super::overlaps::remove_overlaps_in_place(extra, Some(source_names.clone()), true, false)?;
     }
 
-    let strip_foreign_hints = !compatible_hint_programs(&mut base, &mut extra)?;
-    let conflicting = find_conflicting_composites(
-        &mut base,
-        &mut extra,
-        &base_order,
-        &extra_order,
-        &source_names,
-    )?;
+    let strip_foreign_hints = !compatible_hint_programs(base, extra)?;
+    let conflicting =
+        find_conflicting_composites(base, extra, &base_order, &extra_order, &source_names)?;
 
     // Decompose conflicting composites before copying so their outlines don't
     // bind to base's different component glyphs.
     if !conflicting.is_empty() {
         let mut decomposed_glyphs: BTreeMap<u32, Glyph> = BTreeMap::new();
         {
-            let glyph_set = GlyphSet::new(&mut extra)?;
+            let glyph_set = GlyphSet::new(extra)?;
             for &extra_gid in &conflicting {
                 let name = extra_order.name(extra_gid);
                 let mut recorder = DecomposingRecordingPen::new(&glyph_set);
@@ -172,8 +225,8 @@ pub fn merge_ttfonts(
     }
 
     let added_codepoints = merge_cmap_entries(
-        &mut base,
-        &mut extra,
+        base,
+        extra,
         &extra_order,
         &updated_name_to_gid,
         &glyphs_to_add,
@@ -186,7 +239,7 @@ pub fn merge_ttfonts(
             if let Some(n) = h_metric_count {
                 hhea.number_of_h_metrics = n;
             }
-            hhea.recalc(&mut base)?;
+            hhea.recalc(base)?;
             base.insert(Box::new(hhea));
         }
     }
@@ -202,12 +255,11 @@ pub fn merge_ttfonts(
         }
     }
 
-    let bytes = base.write(&WriteOptions::default())?;
-    Ok(MergeResult {
-        bytes,
-        added_glyphs: glyphs_to_add,
-        added_codepoints,
-    })
+    if let Some(config) = transform {
+        apply_glyph_width_or_scale_in_place(base, config)?;
+    }
+
+    Ok((glyphs_to_add, added_codepoints))
 }
 
 pub(crate) fn compatible_hint_programs(

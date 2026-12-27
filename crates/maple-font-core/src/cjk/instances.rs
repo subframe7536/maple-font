@@ -1,4 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use fontoxide_pens::{Transform, TransformPen};
@@ -113,6 +115,36 @@ pub fn instantiate_variable_font_batch(
         .collect()
 }
 
+/// Read `input_path` once, instantiate every spec in parallel via `rayon`,
+/// and write each output atomically to disk from Rust.
+pub fn instantiate_variable_font_batch_to_files(
+    input_path: &Path,
+    specs: &[InstanceSpec],
+    output_paths: &[PathBuf],
+) -> Result<(), PatchError> {
+    if specs.len() != output_paths.len() {
+        return Err(PatchError::InvalidConfig(format!(
+            "specs ({}) and output_paths ({}) length mismatch",
+            specs.len(),
+            output_paths.len()
+        )));
+    }
+    if specs.is_empty() {
+        return Ok(());
+    }
+    let raw = fs::read(input_path).map_err(|e| {
+        PatchError::InvalidConfig(format!("failed to read {}: {e}", input_path.display()))
+    })?;
+    let shared: Arc<[u8]> = Arc::from(raw);
+    specs
+        .par_iter()
+        .zip(output_paths.par_iter())
+        .try_for_each(|(spec, output_path)| {
+            let bytes = instantiate_from_arc(Arc::clone(&shared), spec)?;
+            crate::cjk::write_bytes_atomic(output_path, &bytes)
+        })
+}
+
 fn instantiate_from_arc(data: Arc<[u8]>, spec: &InstanceSpec) -> Result<Vec<u8>, PatchError> {
     let mut read_opts = ReadOptions::default();
     read_opts.recalc_timestamp = false;
@@ -125,11 +157,9 @@ fn instantiate_from_arc(data: Arc<[u8]>, spec: &InstanceSpec) -> Result<Vec<u8>,
         .collect();
     let options = InstancerOptions {
         optimize: spec.optimize,
-        overlap: if spec.remove_overlaps {
-            OverlapMode::Remove
-        } else {
-            OverlapMode::KeepAndSetFlags
-        },
+        // Always defer overlap removal to `super::overlaps::remove_overlaps_in_place`
+        // so simple glyphs run in parallel across rayon workers and stale flags clear.
+        overlap: OverlapMode::KeepAndSetFlags,
         make_static: spec.make_static,
         update_font_names: spec.update_font_names,
         downgrade_cff2: spec.downgrade_cff2,
@@ -154,6 +184,10 @@ fn instantiate_from_arc(data: Arc<[u8]>, spec: &InstanceSpec) -> Result<Vec<u8>,
 
     if let Some(transform) = &spec.transform {
         apply_source_master_pipeline(&mut font, transform)?;
+    }
+
+    if spec.remove_overlaps {
+        super::overlaps::remove_overlaps_in_place(&mut font, None, true, false)?;
     }
 
     Ok(font.write(&WriteOptions::default())?)

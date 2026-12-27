@@ -1,4 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::Path;
 
 use fontoxide_ttlib::tables::glyf::{Glyph, Number};
 use fontoxide_ttlib::tables::tuple_variation::{Delta, TupleVariation};
@@ -7,9 +9,10 @@ use fontoxide_ttlib::{Font, ReadOptions, Tag, WriteOptions};
 
 use crate::PatchError;
 use crate::cjk::merge::{
-    CMAP_PREFERENCES, MergeResult, allocate_disambiguated_name, compatible_hint_programs,
-    merge_cmap_entries, resolve_glyph_additions,
+    CMAP_PREFERENCES, MergeFileResult, MergeResult, allocate_disambiguated_name,
+    compatible_hint_programs, merge_cmap_entries, resolve_glyph_additions,
 };
+use crate::cjk::write_bytes_atomic;
 
 const MIN_WEIGHT_SUPPORT: (f64, f64, f64) = (-1.0, -1.0, 0.0);
 const MAX_WEIGHT_SUPPORT: (f64, f64, f64) = (0.0, 1.0, 1.0);
@@ -24,13 +27,101 @@ pub fn merge_vf(base_bytes: &[u8], extra_bytes: &[u8]) -> Result<MergeResult, Pa
     read_opts.recalc_timestamp = false;
     let mut base = Font::read(base_bytes.to_vec(), read_opts.clone())?;
     let mut extra = Font::read(extra_bytes.to_vec(), read_opts)?;
+    let (added_glyphs, added_codepoints) = merge_vf_in_memory(&mut base, &mut extra, false)?;
+    let bytes = base.write(&WriteOptions::default())?;
+    Ok(MergeResult {
+        bytes,
+        added_glyphs,
+        added_codepoints,
+    })
+}
 
-    validate_vf_merge_inputs(&mut base, &mut extra)?;
+/// Read variable fonts directly from disk, optionally align Maple's CJK `wght`
+/// axis default/`avar` to `base`, merge, and optionally write atomically to `output_path`.
+pub fn merge_vf_files(
+    base_path: &Path,
+    extra_path: &Path,
+    output_path: Option<&Path>,
+    align_cjk_wght_axis: bool,
+) -> Result<MergeFileResult, PatchError> {
+    let base_bytes = fs::read(base_path).map_err(|e| {
+        PatchError::InvalidConfig(format!("failed to read {}: {e}", base_path.display()))
+    })?;
+    let extra_bytes = fs::read(extra_path).map_err(|e| {
+        PatchError::InvalidConfig(format!("failed to read {}: {e}", extra_path.display()))
+    })?;
+    let mut read_opts = ReadOptions::default();
+    read_opts.recalc_timestamp = false;
+    let mut base = Font::read(base_bytes, read_opts.clone())?;
+    let mut extra = Font::read(extra_bytes, read_opts)?;
+    let (added_glyphs, added_codepoints) =
+        merge_vf_in_memory(&mut base, &mut extra, align_cjk_wght_axis)?;
+    let bytes = base.write(&WriteOptions::default())?;
+    let returned_bytes = if let Some(out) = output_path {
+        write_bytes_atomic(out, &bytes)?;
+        None
+    } else {
+        Some(bytes)
+    };
+    Ok(MergeFileResult {
+        bytes: returned_bytes,
+        added_glyphs,
+        added_codepoints,
+    })
+}
+
+fn align_cjk_weight_axis(base: &mut Font, extra: &mut Font) -> Result<(), PatchError> {
+    let Some(latin_axis) = base.get::<Fvar>()?.and_then(|f| {
+        if f.axes.len() == 1 {
+            let a = &f.axes[0];
+            Some((a.tag(), a.min_value, a.default_value, a.max_value))
+        } else {
+            None
+        }
+    }) else {
+        return Ok(());
+    };
+    let should_align = extra.get::<Fvar>()?.is_some_and(|f| {
+        if f.axes.len() != 1 {
+            return false;
+        }
+        let a = &f.axes[0];
+        a.tag() == Tag::new(b"wght")
+            && latin_axis.0 == Tag::new(b"wght")
+            && latin_axis.1 == 100.0
+            && a.min_value == 100.0
+            && latin_axis.3 == 800.0
+            && a.max_value == 800.0
+            && a.default_value == 400.0
+    });
+    if !should_align {
+        return Ok(());
+    }
+    if let Some(extra_fvar) = extra.get::<Fvar>()? {
+        extra_fvar.axes[0].default_value = latin_axis.2;
+    }
+    if let Some(base_avar) = base.get::<Avar>()?.cloned() {
+        extra.insert(Box::new(base_avar));
+    } else {
+        extra.remove(Tag::new(b"avar"));
+    }
+    Ok(())
+}
+
+fn merge_vf_in_memory(
+    base: &mut Font,
+    extra: &mut Font,
+    align_cjk_wght_axis: bool,
+) -> Result<(Vec<String>, usize), PatchError> {
+    if align_cjk_wght_axis {
+        align_cjk_weight_axis(base, extra)?;
+    }
+    validate_vf_merge_inputs(base, extra)?;
 
     let base_order = base.glyph_order()?;
     let extra_order = extra.glyph_order()?;
     let (mut glyphs_to_add, mut rename_map) =
-        resolve_glyph_additions(&mut base, &mut extra, &base_order, &extra_order)?;
+        resolve_glyph_additions(base, extra, &base_order, &extra_order)?;
     let reverse_rename: BTreeMap<String, String> = rename_map
         .iter()
         .map(|(src, dst)| (dst.clone(), src.clone()))
@@ -91,7 +182,7 @@ pub fn merge_vf(base_bytes: &[u8], extra_bytes: &[u8]) -> Result<MergeResult, Pa
         .map(|(i, n)| (n.clone(), i as u32))
         .collect();
 
-    let strip_foreign_hints = !compatible_hint_programs(&mut base, &mut extra)?;
+    let strip_foreign_hints = !compatible_hint_programs(base, extra)?;
     let mut entries: Vec<(u32, Glyph, (u16, i16), Vec<TupleVariation>)> =
         Vec::with_capacity(glyphs_to_add.len());
 
@@ -152,23 +243,18 @@ pub fn merge_vf(base_bytes: &[u8], extra_bytes: &[u8]) -> Result<MergeResult, Pa
     }
 
     let added_codepoints = merge_cmap_entries(
-        &mut base,
-        &mut extra,
+        base,
+        extra,
         &extra_order,
         &updated_name_to_gid,
         &glyphs_to_add,
         &rename_map,
     )?;
-    recalculate_font_metrics(&mut base)?;
+    recalculate_font_metrics(base)?;
     base.remove(Tag::new(b"HVAR"));
     base.remove(Tag::new(b"VVAR"));
 
-    let bytes = base.write(&WriteOptions::default())?;
-    Ok(MergeResult {
-        bytes,
-        added_glyphs: glyphs_to_add,
-        added_codepoints,
-    })
+    Ok((glyphs_to_add, added_codepoints))
 }
 
 /// Mirror `scripts/font_ops/variable.py::merge_masters_into_vf` (also used for
@@ -186,18 +272,99 @@ pub fn merge_masters_into_vf(
     let mut min_master = Font::read(min_bytes.to_vec(), read_opts.clone())?;
     let mut regular_master = Font::read(regular_bytes.to_vec(), read_opts.clone())?;
     let mut max_master = Font::read(max_bytes.to_vec(), read_opts)?;
+    let (added_glyphs, added_codepoints) = merge_masters_into_vf_in_memory(
+        &mut base,
+        &mut min_master,
+        &mut regular_master,
+        &mut max_master,
+        axis_tag,
+    )?;
+    let bytes = base.write(&WriteOptions::default())?;
+    Ok(MergeResult {
+        bytes,
+        added_glyphs,
+        added_codepoints,
+    })
+}
 
-    require_table::<Glyf>(&base, "Base font", "glyf")?;
-    require_table::<Hmtx>(&base, "Base font", "hmtx")?;
-    require_table::<Gvar>(&base, "Base font", "gvar")?;
-    require_table::<Cmap>(&base, "Base font", "cmap")?;
-    require_table::<Maxp>(&base, "Base font", "maxp")?;
+/// Read base and master fonts directly from disk (sharing identical paths),
+/// merge masters into the variable font, and optionally write atomically to `output_path`.
+pub fn merge_masters_into_vf_files(
+    base_path: &Path,
+    min_path: &Path,
+    regular_path: &Path,
+    max_path: &Path,
+    axis_tag: &str,
+    output_path: Option<&Path>,
+) -> Result<MergeFileResult, PatchError> {
+    let mut read_opts = ReadOptions::default();
+    read_opts.recalc_timestamp = false;
+    let base_bytes = fs::read(base_path).map_err(|e| {
+        PatchError::InvalidConfig(format!("failed to read {}: {e}", base_path.display()))
+    })?;
+    let min_bytes = fs::read(min_path).map_err(|e| {
+        PatchError::InvalidConfig(format!("failed to read {}: {e}", min_path.display()))
+    })?;
+    let reg_bytes = if regular_path == min_path {
+        min_bytes.clone()
+    } else {
+        fs::read(regular_path).map_err(|e| {
+            PatchError::InvalidConfig(format!("failed to read {}: {e}", regular_path.display()))
+        })?
+    };
+    let max_bytes = if max_path == min_path {
+        min_bytes.clone()
+    } else if max_path == regular_path {
+        reg_bytes.clone()
+    } else {
+        fs::read(max_path).map_err(|e| {
+            PatchError::InvalidConfig(format!("failed to read {}: {e}", max_path.display()))
+        })?
+    };
+
+    let mut base = Font::read(base_bytes, read_opts.clone())?;
+    let mut min_master = Font::read(min_bytes, read_opts.clone())?;
+    let mut regular_master = Font::read(reg_bytes, read_opts.clone())?;
+    let mut max_master = Font::read(max_bytes, read_opts)?;
+    let (added_glyphs, added_codepoints) = merge_masters_into_vf_in_memory(
+        &mut base,
+        &mut min_master,
+        &mut regular_master,
+        &mut max_master,
+        axis_tag,
+    )?;
+    let bytes = base.write(&WriteOptions::default())?;
+    let returned_bytes = if let Some(out) = output_path {
+        write_bytes_atomic(out, &bytes)?;
+        None
+    } else {
+        Some(bytes)
+    };
+    Ok(MergeFileResult {
+        bytes: returned_bytes,
+        added_glyphs,
+        added_codepoints,
+    })
+}
+
+fn merge_masters_into_vf_in_memory(
+    base: &mut Font,
+    min_master: &mut Font,
+    regular_master: &mut Font,
+    max_master: &mut Font,
+    axis_tag: &str,
+) -> Result<(Vec<String>, usize), PatchError> {
+    require_table::<Glyf>(base, "Base font", "glyf")?;
+    require_table::<Hmtx>(base, "Base font", "hmtx")?;
+    require_table::<Gvar>(base, "Base font", "gvar")?;
+    require_table::<Cmap>(base, "Base font", "cmap")?;
+    require_table::<Maxp>(base, "Base font", "maxp")?;
 
     let base_upem = base.get::<Head>()?.map(|h| h.units_per_em);
     for (label, master) in [
-        ("Min master", &mut min_master),
-        ("Regular master", &mut regular_master),
-        ("Max master", &mut max_master),
+        ("Min master", &mut *min_master),
+        ("Regular master", &mut *regular_master),
+        ("Max master", &mut *max_master),
     ] {
         let upem = master.get::<Head>()?.map(|h| h.units_per_em);
         if let (Some(b), Some(m)) = (base_upem, upem)
@@ -209,14 +376,14 @@ pub fn merge_masters_into_vf(
         }
     }
 
-    let strip_foreign_hints = !compatible_hint_programs(&mut base, &mut regular_master)?;
+    let strip_foreign_hints = !compatible_hint_programs(base, regular_master)?;
     let base_order = base.glyph_order()?;
     let reg_order = regular_master.glyph_order()?;
     let min_order = min_master.glyph_order()?;
     let max_order = max_master.glyph_order()?;
 
     let (mut glyphs_to_add, mut rename_map) =
-        resolve_glyph_additions(&mut base, &mut regular_master, &base_order, &reg_order)?;
+        resolve_glyph_additions(base, regular_master, &base_order, &reg_order)?;
     let reverse_rename: BTreeMap<String, String> = rename_map
         .iter()
         .map(|(src, dst)| (dst.clone(), src.clone()))
@@ -365,8 +532,8 @@ pub fn merge_masters_into_vf(
     }
 
     let added_codepoints = merge_cmap_entries(
-        &mut base,
-        &mut regular_master,
+        base,
+        regular_master,
         &reg_order,
         &updated_name_to_gid,
         &glyphs_to_add,
@@ -375,12 +542,7 @@ pub fn merge_masters_into_vf(
     base.remove(Tag::new(b"HVAR"));
     base.remove(Tag::new(b"VVAR"));
 
-    let bytes = base.write(&WriteOptions::default())?;
-    Ok(MergeResult {
-        bytes,
-        added_glyphs: glyphs_to_add,
-        added_codepoints,
-    })
+    Ok((glyphs_to_add, added_codepoints))
 }
 
 fn build_weight_variations(

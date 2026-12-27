@@ -70,6 +70,14 @@ pub fn change_glyph_width_or_scale(
     let mut read_opts = ReadOptions::default();
     read_opts.recalc_timestamp = false;
     let mut font = Font::read(font_bytes.to_vec(), read_opts)?;
+    apply_glyph_width_or_scale_in_place(&mut font, config)?;
+    Ok(font.write(&WriteOptions::default())?)
+}
+
+pub(crate) fn apply_glyph_width_or_scale_in_place(
+    font: &mut Font,
+    config: &CjkTransformConfig,
+) -> Result<(), PatchError> {
     if !font.has::<Glyf>() || !font.has::<Hmtx>() {
         return Err(PatchError::InvalidConfig(
             "change_glyph_width_or_scale requires glyf and hmtx tables".into(),
@@ -82,7 +90,7 @@ pub fn change_glyph_width_or_scale(
     let use_separate_punctuation_scale = punctuation_factor != config.scale_factor;
     let order: GlyphOrder = (*font.glyph_order()?).clone();
     let punctuation_gids = if use_separate_punctuation_scale {
-        collect_fullwidth_punctuation_gids(&mut font, &order)?
+        collect_fullwidth_punctuation_gids(font, &order)?
     } else {
         BTreeSet::new()
     };
@@ -117,9 +125,9 @@ pub fn change_glyph_width_or_scale(
         || has_special_quote_translation;
 
     if needs_decompose {
-        reject_non_identity_transform_on_composite_hinted_font(&mut font, &order)?;
+        reject_non_identity_transform_on_composite_hinted_font(font, &order)?;
         let to_decompose = find_mismatched_cjk_composites(
-            &mut font,
+            font,
             &order,
             &metrics_snapshot,
             config,
@@ -130,7 +138,7 @@ pub fn change_glyph_width_or_scale(
         if !to_decompose.is_empty() {
             let mut decomposed: BTreeMap<u32, Glyph> = BTreeMap::new();
             {
-                let glyph_set = GlyphSet::new(&mut font)?;
+                let glyph_set = GlyphSet::new(font)?;
                 for gid in &to_decompose {
                     let name = order.name(*gid);
                     let mut recorder = DecomposingRecordingPen::new(&glyph_set);
@@ -191,7 +199,7 @@ pub fn change_glyph_width_or_scale(
             // Match Python `_change_special_cjk_glyph(..., apply_thicken=False)` (#914).
             let thicken_strength = 0.0;
             if transform_glyph_geometry(
-                &mut font,
+                font,
                 &order,
                 gid,
                 (factor, 1.0),
@@ -215,7 +223,7 @@ pub fn change_glyph_width_or_scale(
         if width == 0 {
             if active_scale != (1.0, 1.0)
                 && transform_glyph_geometry(
-                    &mut font,
+                    font,
                     &order,
                     gid,
                     active_scale,
@@ -281,7 +289,7 @@ pub fn change_glyph_width_or_scale(
             }
             modified_gids.insert(gid);
         } else if transform_simple_glyph(
-            &mut font,
+            font,
             gid,
             active_scale,
             delta,
@@ -293,7 +301,7 @@ pub fn change_glyph_width_or_scale(
         }
     }
 
-    recalculate_composite_metrics(&mut font, &order, &modified_gids)?;
+    recalculate_composite_metrics(font, &order, &modified_gids)?;
 
     // Update `hhea.advance_width_max`.
     let max_width = font
@@ -305,7 +313,7 @@ pub fn change_glyph_width_or_scale(
         hhea.advance_width_max = max_w;
     }
 
-    Ok(font.write(&WriteOptions::default())?)
+    Ok(())
 }
 
 fn reject_non_identity_transform_on_composite_hinted_font(
