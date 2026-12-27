@@ -4,7 +4,7 @@ import { For, createSignal } from 'solid-js'
 import type { FontWidth } from '../data/features'
 import { WIDTH_SAMPLES } from '../data/samples'
 import { useI18n } from '../i18n'
-import { SectionHeader, SegmentedControl, Slider, Switch } from './ui'
+import { LigatureTextarea, SectionHeader, SegmentedControl, Slider, Switch } from './ui'
 
 const WAVE_TEXT = 'Variable'
 const DEFAULT_SPECIMEN_TEXT = 'Smooth your agent flow -> => !== === [TODO]'
@@ -159,25 +159,16 @@ export function SpecimenSection(): JSX.Element {
           </div>
 
           <div class="overflow-hidden px-6 py-8 sm:px-9 sm:py-10">
-            <div class="grid grid-cols-[minmax(0,1fr)]">
-              <div
-                aria-hidden="true"
-                class="maple-editor-code pointer-events-none invisible col-start-1 row-start-1 min-h-[1.45em] min-w-0 whitespace-pre-wrap break-words font-mono leading-[1.45]"
-                style={specimenStyle()}
-              >
-                {text().endsWith('\n') ? `${text()}\u200b` : text() || '\u200b'}
-              </div>
-              <textarea
-                rows={1}
-                wrap="soft"
-                value={text()}
-                onInput={(e) => setText(e.currentTarget.value)}
-                spellcheck={false}
-                aria-label={t('specimen.editableHint')}
-                class="maple-editor-code col-start-1 row-start-1 m-0 block h-full min-w-0 w-full resize-none overflow-hidden whitespace-pre-wrap break-words border-0 bg-transparent p-0 font-mono leading-[1.45] text-[var(--ink)] outline-none"
-                style={specimenStyle()}
-              />
-            </div>
+            <LigatureTextarea
+              mode="auto"
+              rows={1}
+              wrap="soft"
+              value={text()}
+              onInput={setText}
+              ariaLabel={t('specimen.editableHint')}
+              class="leading-[1.45]"
+              style={specimenStyle()}
+            />
             <div class="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 font-mono text-[11px] font-light text-[var(--subtle)]">
               <p class="m-0">{t('specimen.editableHint')}</p>
               <p class="m-0 tabular-nums">

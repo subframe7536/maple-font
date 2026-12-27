@@ -324,6 +324,19 @@ samp {
   tab-size: 2;
 }
 
+.maple-ligature-overlay {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  background-color: transparent !important;
+  caret-color: var(--ink);
+}
+
+.maple-ligature-overlay::selection {
+  background-color: var(--accent-soft);
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
 /* Custom hairline focus styles */
 ::selection {
   background: var(--accent-soft);

@@ -34,6 +34,7 @@ import {
   DialogContent,
   DialogRoot,
   DialogTrigger,
+  LigatureTextarea,
   SegmentedControl,
   Slider,
   Switch,
@@ -442,12 +443,13 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
         </div>
       </div>
 
-      <textarea
+      <LigatureTextarea
+        mode="scroll"
         value={props.code()}
-        onInput={(e) => props.setCode(e.currentTarget.value)}
-        spellcheck={false}
-        aria-label="Playground code preview"
-        class="maple-editor-code min-h-[420px] w-full flex-1 resize-none overflow-y-auto bg-transparent p-5 text-[var(--ink)] outline-none sm:p-6 lg:min-h-0"
+        onInput={props.setCode}
+        ariaLabel="Playground code preview"
+        containerClass="min-h-[420px] w-full flex-1 lg:min-h-0"
+        class="p-5 sm:p-6"
         style={{
           'font-family': widthFontFamily(props.width()),
           'font-size': `${props.fontSize()}px`,

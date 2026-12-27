@@ -1,10 +1,5 @@
-export {
-  DialogClose,
-  DialogContent,
-  DialogRoot,
-  DialogTrigger,
-  type DialogContentProps,
-} from './Dialog'
+export { DialogClose, DialogContent, DialogRoot, DialogTrigger, type DialogContentProps } from './Dialog'
+export { LigatureTextarea, type LigatureTextareaProps } from './LigatureTextarea'
 export { SectionHeader, type SectionHeaderProps } from './SectionHeader'
 export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from './SegmentedControl'
 export { Select, type SelectOption, type SelectProps } from './Select'
