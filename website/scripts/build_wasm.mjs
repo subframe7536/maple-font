@@ -17,6 +17,19 @@ const wasmTarget = resolve(
   'maple_font_wasm.wasm',
 )
 
+// Explicit feature flags are needed because `[profile.wasm-release]` sets
+// `strip = true`, removing the `target_features` custom section that wasm-opt reads.
+const WASM_OPT_FLAGS = [
+  '-Oz',
+  '--strip-debug',
+  '--enable-bulk-memory',
+  '--enable-nontrapping-float-to-int',
+  '--enable-sign-ext',
+  '--enable-mutable-globals',
+  '--enable-multivalue',
+  '--enable-reference-types',
+]
+
 const BUILDS = [
   {
     label: 'core (TTF/OTF/VF)',
@@ -84,7 +97,7 @@ for (const spec of BUILDS) {
 
   if (hasWasmOpt) {
     console.log(`[build:wasm] Optimizing ${spec.label} with wasm-opt -Oz --strip-debug...`)
-    run('wasm-opt', ['-Oz', '--strip-debug', spec.outFile, '-o', spec.outFile])
+    run('wasm-opt', [...WASM_OPT_FLAGS, spec.outFile, '-o', spec.outFile])
   }
 
   console.log(`[build:wasm] Built ${spec.outFile} (${formatMiB(spec.outFile)})`)
