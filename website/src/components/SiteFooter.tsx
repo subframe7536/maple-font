@@ -1,0 +1,184 @@
+import type { JSX } from '@solidjs/web'
+import { For, createEffect, createSignal, onCleanup } from 'solid-js'
+
+import { FOOTER_BUILT_WITH, FOOTER_INSPIRED_BY } from '../data/samples'
+import { buildPlaygroundPath, useI18n } from '../i18n'
+import { TypewriterText, TYPEWRITER_SPEED } from './TypewriterText'
+
+export function SiteFooter(): JSX.Element {
+  const { locale, t } = useI18n()
+  let footerRef: HTMLElement | undefined
+  const [entered, setEntered] = createSignal(false)
+
+  createEffect(
+    () => true,
+    () => {
+      if (typeof window === 'undefined' || !footerRef || entered()) {
+        return
+      }
+      const el = footerRef
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            setEntered(true)
+            observer.disconnect()
+          }
+        },
+        { threshold: 0.05 },
+      )
+      observer.observe(el)
+      onCleanup(() => observer.disconnect())
+    },
+  )
+
+  return (
+    <footer ref={footerRef} class="editorial-rule bg-[var(--bg)] py-16">
+      <div class="section-shell">
+        <div class="grid grid-cols-1 gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
+          {/* Brand & license */}
+          <div class="space-y-2.5">
+            <p class="font-mono text-[14px] font-bold text-[var(--ink)]">
+              <TypewriterText
+                text="Maple Mono"
+                immediate
+                active={entered()}
+                speed={28}
+              />
+            </p>
+            <p class="font-mono text-[12px] font-light text-[var(--muted)]">
+              <TypewriterText
+                text={t('footer.license')}
+                caret={false}
+                immediate
+                active={entered()}
+                speed={TYPEWRITER_SPEED.copy}
+                delay={120}
+              />
+            </p>
+            <div class="flex flex-wrap items-center gap-5 pt-2 font-mono text-[12px] text-[var(--muted)]">
+              <a href={buildPlaygroundPath(locale())} class="transition-colors hover:text-[var(--ink)]">
+                <TypewriterText
+                  text={t('footer.playground')}
+                  mode="chars"
+                  caret={false}
+                  immediate
+                  active={entered()}
+                  speed={16}
+                  delay={240}
+                />
+              </a>
+              <a
+                href="https://github.com/subframe7536/maple-font/tree/variable/documentation"
+                target="_blank"
+                rel="noreferrer"
+                class="transition-colors hover:text-[var(--ink)]"
+              >
+                <TypewriterText
+                  text={t('footer.docs')}
+                  mode="chars"
+                  caret={false}
+                  immediate
+                  active={entered()}
+                  speed={16}
+                  delay={320}
+                />
+              </a>
+              <a
+                href="https://github.com/subframe7536/maple-font/releases"
+                target="_blank"
+                rel="noreferrer"
+                class="transition-colors hover:text-[var(--ink)]"
+              >
+                <TypewriterText
+                  text={t('footer.releases')}
+                  mode="chars"
+                  caret={false}
+                  immediate
+                  active={entered()}
+                  speed={16}
+                  delay={400}
+                />
+              </a>
+            </div>
+          </div>
+
+          {/* Inspired by */}
+          <div class="space-y-3">
+            <p class="font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--subtle)]">
+              <TypewriterText
+                text={t('footer.inspiredBy')}
+                mode="chars"
+                immediate
+                active={entered()}
+                speed={24}
+                delay={100}
+              />
+            </p>
+            <ul class="m-0 flex flex-wrap gap-x-4 gap-y-2 p-0 list-none font-mono text-[12px] text-[var(--muted)]">
+              <For each={FOOTER_INSPIRED_BY}>
+                {(item, idx) => (
+                  <li>
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      class="underline decoration-[var(--border)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--accent)])"
+                    >
+                      <TypewriterText
+                        text={item.name}
+                        mode="chars"
+                        caret={false}
+                        immediate
+                        active={entered()}
+                        speed={14}
+                        delay={180 + idx() * 55}
+                      />
+                    </a>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </div>
+
+          {/* Built with */}
+          <div class="space-y-3">
+            <p class="font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--subtle)]">
+              <TypewriterText
+                text={t('footer.builtWith')}
+                mode="chars"
+                immediate
+                active={entered()}
+                speed={24}
+                delay={180}
+              />
+            </p>
+            <ul class="m-0 flex flex-wrap gap-x-4 gap-y-2 p-0 list-none font-mono text-[12px] text-[var(--muted)]">
+              <For each={FOOTER_BUILT_WITH}>
+                {(item, idx) => (
+                  <li>
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      class="underline decoration-[var(--border)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--sage)])"
+                    >
+                      <TypewriterText
+                        text={item.name}
+                        mode="chars"
+                        caret={false}
+                        immediate
+                        active={entered()}
+                        speed={14}
+                        delay={240 + idx() * 55}
+                      />
+                    </a>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </footer>
+  )
+}

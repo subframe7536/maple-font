@@ -521,3 +521,44 @@ def _append_glyph_order(
     glyph_order = base_glyph_order + glyphs_to_add
     font.setGlyphOrder(glyph_order)
     font["maxp"].numGlyphs = len(glyph_order)
+
+
+def freeze_variable_gsub_features(
+    target_font: TTFont,
+    gsub_source_font: TTFont,
+    tags: set[str],
+) -> None:
+    """Freeze single substitutions from GSUB while preserving variable gvar deltas."""
+    if not tags or "GSUB" not in gsub_source_font:
+        return
+    gsub = gsub_source_font["GSUB"].table
+    if gsub.FeatureList is None or gsub.LookupList is None:
+        return
+    glyf = target_font["glyf"].glyphs
+    hmtx = target_font["hmtx"].metrics
+    gvar = target_font["gvar"].variations if "gvar" in target_font else None
+    for record in gsub.FeatureList.FeatureRecord:
+        if record.FeatureTag not in tags:
+            continue
+        for lookup_index in record.Feature.LookupListIndex:
+            lookup = gsub.LookupList.Lookup[lookup_index]
+            if lookup.LookupType not in (1, 7):
+                continue
+            for subtable in lookup.SubTable:
+                if lookup.LookupType == 7:
+                    if getattr(subtable, "ExtensionLookupType", None) != 1:
+                        continue
+                    subtable = getattr(subtable, "ExtSubTable", None)
+                    if subtable is None:
+                        continue
+                mapping = getattr(subtable, "mapping", None)
+                if not mapping:
+                    continue
+                for source, target in mapping.items():
+                    if source not in glyf or target not in glyf:
+                        continue
+                    glyf[source] = deepcopy(glyf[target])
+                    if target in hmtx:
+                        hmtx[source] = hmtx[target]
+                    if gvar is not None:
+                        gvar[source] = deepcopy(gvar.get(target, []))

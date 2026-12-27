@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, Protocol, cast
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.ttLib.tables import otTables as ot
 
+from scripts.cjk.feature_filter import CNFeatureFilter
 from scripts.feature.apply.fonts import apply_binary_features
 from scripts.feature.catalog import CJK_FEATURES
 from scripts.feature.compiler import generate_fea_string_cn_only
@@ -19,12 +20,12 @@ from scripts.font_ops.names import (
 from scripts.font_ops.transform.glyph import reduce_glyph_side_bearings
 from scripts.font_ops.variable import (
     drop_font_tables,
+    freeze_variable_gsub_features,
     merge_masters_into_vf,
     merge_vf,
     recalculate_font_metrics,
 )
 from scripts.pipeline.format.cjk.base import CJKBaseResolver
-from scripts.pipeline.format.cjk.feature_filter import CNFeatureFilter
 from scripts.pipeline.format.cjk.output import CJKOutput
 from scripts.pipeline.format.cjk.postprocess import (
     apply_cjk_meta_table,
@@ -178,47 +179,6 @@ def _merge_gsub_table(target_font: TTFont, source_font: TTFont) -> None:
                     sub.FeatureIndex = indices[sub.FeatureIndex]
 
 
-def _freeze_variable_cjk_features(
-    merged_font: TTFont,
-    cn_gsub_font: TTFont,
-    tags: set[str],
-) -> None:
-    """Freeze single substitutions from CN-only GSUB while copying gvar deltas."""
-    if not tags or "GSUB" not in cn_gsub_font:
-        return
-    gsub = cn_gsub_font["GSUB"].table
-    if gsub.FeatureList is None or gsub.LookupList is None:
-        return
-    glyf = merged_font["glyf"].glyphs
-    hmtx = merged_font["hmtx"].metrics
-    gvar = merged_font["gvar"].variations if "gvar" in merged_font else None
-    for record in gsub.FeatureList.FeatureRecord:
-        if record.FeatureTag not in tags:
-            continue
-        for lookup_index in record.Feature.LookupListIndex:
-            lookup = gsub.LookupList.Lookup[lookup_index]
-            if lookup.LookupType not in (1, 7):
-                continue
-            for subtable in lookup.SubTable:
-                if lookup.LookupType == 7:
-                    if getattr(subtable, "ExtensionLookupType", None) != 1:
-                        continue
-                    subtable = getattr(subtable, "ExtSubTable", None)
-                    if subtable is None:
-                        continue
-                mapping = getattr(subtable, "mapping", None)
-                if not mapping:
-                    continue
-                for source, target in mapping.items():
-                    if source not in glyf or target not in glyf:
-                        continue
-                    glyf[source] = deepcopy(glyf[target])
-                    if target in hmtx:
-                        hmtx[source] = hmtx[target]
-                    if gvar is not None:
-                        gvar[source] = deepcopy(gvar.get(target, []))
-
-
 def _apply_cjk_variable_features(
     merged_font: TTFont,
     entry: ResolvedCJKBuildEntry,
@@ -279,14 +239,14 @@ def _apply_cjk_variable_features(
                 if "name" in cn_feat_font:
                     merged_font["name"] = cn_feat_font["name"]
                 if freeze_tags:
-                    _freeze_variable_cjk_features(
+                    freeze_variable_gsub_features(
                         merged_font, cn_feat_font, freeze_tags
                     )
         finally:
             cn_feat_font.close()
 
     if preset_freeze is not None and preset_freeze not in cjk_tags:
-        _freeze_variable_cjk_features(merged_font, merged_font, {preset_freeze})
+        freeze_variable_gsub_features(merged_font, merged_font, {preset_freeze})
 
 
 def _merge_cjk_variable_font_job(job: CJKVariableMergeJob) -> Path:
