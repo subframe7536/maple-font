@@ -1,8 +1,13 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use fontoxide_pens::{Transform, TransformPen};
+use fontoxide_ttlib::cff::charstring::T2CharString;
+use fontoxide_ttlib::pens::T2CharStringPen;
 use fontoxide_ttlib::scale_upem::scale_upem;
-use fontoxide_ttlib::{Font, ReadOptions, Tag, WriteOptions};
+use fontoxide_ttlib::tables::glyf::{ComponentPlacement, Number};
+use fontoxide_ttlib::tables::{Cff, Cff2, Cmap, Glyf, Head, Hhea, Hmtx, Os2};
+use fontoxide_ttlib::{Font, GlyphOrder, GlyphSet, ReadOptions, Tag, WriteOptions};
 use fontoxide_varlib::instancer::{
     AxisLimits, AxisTriple, InstancerOptions, OverlapMode,
     instantiate_variable_font as varlib_instantiate,
@@ -11,6 +16,41 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::PatchError;
+use crate::cjk::outlines::convert_fonts_to_glyf_in_place;
+
+/// Post-instantiation source master transform matching `scripts/cjk/instances.py`:
+/// 1. `apply_source_master_transform`
+/// 2. `normalize_widths`
+/// 3. optional `convert_cff_static_to_glyf`
+/// 4. `recalculate_font`
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SourceMasterTransform {
+    pub target_advance_width: u16,
+    pub x_scale: f64,
+    pub y_scale: f64,
+    pub x_shift: i64,
+    pub y_shift: i64,
+    /// Convert a static `CFF ` table to TrueType `glyf` outlines after transforming.
+    pub convert_cff_to_glyf: bool,
+    /// Additional Unicode codepoints treated as zero-width combining marks (`Mn`).
+    /// `0x0300..=0x036F` and `.notdef` are always treated as zero-width.
+    pub zero_width_codepoints: Vec<u32>,
+}
+
+impl Default for SourceMasterTransform {
+    fn default() -> Self {
+        Self {
+            target_advance_width: 1200,
+            x_scale: 1.0,
+            y_scale: 1.0,
+            x_shift: 0,
+            y_shift: 0,
+            convert_cff_to_glyf: true,
+            zero_width_codepoints: Vec::new(),
+        }
+    }
+}
 
 /// Specification for instantiating a variable font into a static or partial instance.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -32,6 +72,8 @@ pub struct InstanceSpec {
     pub target_upem: Option<u16>,
     /// Optional table tags (4 ASCII chars each) to drop after instancing.
     pub drop_tables: Vec<String>,
+    /// Optional fused CJK source-master transform pipeline.
+    pub transform: Option<SourceMasterTransform>,
 }
 
 impl Default for InstanceSpec {
@@ -45,6 +87,7 @@ impl Default for InstanceSpec {
             remove_overlaps: false,
             target_upem: None,
             drop_tables: Vec::new(),
+            transform: None,
         }
     }
 }
@@ -96,9 +139,7 @@ fn instantiate_from_arc(data: Arc<[u8]>, spec: &InstanceSpec) -> Result<Vec<u8>,
         .map_err(|e| PatchError::InvalidConfig(format!("instancer failed: {e}")))?;
 
     if let Some(target_upem) = spec.target_upem {
-        let current_upem = font
-            .get::<fontoxide_ttlib::tables::Head>()?
-            .map(|h| h.units_per_em);
+        let current_upem = font.get::<Head>()?.map(|h| h.units_per_em);
         if current_upem != Some(target_upem) {
             scale_upem(&mut font, target_upem)?;
         }
@@ -111,5 +152,252 @@ fn instantiate_from_arc(data: Arc<[u8]>, spec: &InstanceSpec) -> Result<Vec<u8>,
         font.remove(Tag::new(&bytes));
     }
 
+    if let Some(transform) = &spec.transform {
+        apply_source_master_pipeline(&mut font, transform)?;
+    }
+
     Ok(font.write(&WriteOptions::default())?)
+}
+
+fn apply_source_master_pipeline(
+    font: &mut Font,
+    transform: &SourceMasterTransform,
+) -> Result<(), PatchError> {
+    let order: GlyphOrder = (*font.glyph_order()?).clone();
+    let zero_width_gids = collect_zero_width_gids(font, &order, &transform.zero_width_codepoints)?;
+
+    apply_source_master_transform(font, &order, &zero_width_gids, transform)?;
+    normalize_widths(
+        font,
+        &order,
+        &zero_width_gids,
+        transform.target_advance_width,
+    )?;
+    if transform.convert_cff_to_glyf && font.contains(Tag::new(b"CFF ")) {
+        convert_fonts_to_glyf_in_place(std::slice::from_mut(font))?;
+    }
+    recalculate_font(font, transform.target_advance_width)?;
+    Ok(())
+}
+
+fn collect_unicode_cmap(font: &mut Font) -> Result<BTreeMap<u32, u32>, PatchError> {
+    let mut map = BTreeMap::new();
+    if let Some(cmap) = font.get::<Cmap>()? {
+        for subtable in &cmap.tables {
+            if subtable.is_unicode() {
+                for (&cp, &gid) in subtable.cmap.iter() {
+                    map.insert(cp, gid);
+                }
+            }
+        }
+    }
+    Ok(map)
+}
+
+fn collect_zero_width_gids(
+    font: &mut Font,
+    order: &GlyphOrder,
+    extra_codepoints: &[u32],
+) -> Result<BTreeSet<u32>, PatchError> {
+    let extra: BTreeSet<u32> = extra_codepoints.iter().copied().collect();
+    let mut zero_width = BTreeSet::new();
+    if let Some(notdef) = order.id(".notdef") {
+        zero_width.insert(notdef);
+    }
+    for (cp, gid) in collect_unicode_cmap(font)? {
+        if (0x0300..=0x036F).contains(&cp) || extra.contains(&cp) {
+            zero_width.insert(gid);
+        }
+    }
+    Ok(zero_width)
+}
+
+fn apply_source_master_transform(
+    font: &mut Font,
+    order: &GlyphOrder,
+    zero_width_gids: &BTreeSet<u32>,
+    transform: &SourceMasterTransform,
+) -> Result<(), PatchError> {
+    let num_glyphs = order.names().len() as u32;
+    let metrics_snapshot: BTreeMap<u32, (u16, i16)> = font
+        .get::<Hmtx>()?
+        .map(|h| h.metrics.clone())
+        .unwrap_or_default();
+
+    let target_gids: BTreeSet<u32> = (0..num_glyphs)
+        .filter(|gid| metrics_snapshot.contains_key(gid) && !zero_width_gids.contains(gid))
+        .collect();
+
+    let has_cff2 = font.contains(Tag::new(b"CFF2"));
+    let has_cff = font.contains(Tag::new(b"CFF "));
+    if has_cff2 || has_cff {
+        transform_cff_source_glyphs(font, order, &target_gids, transform, has_cff2)?;
+        if transform.x_scale != 1.0 || transform.x_shift != 0 {
+            if let Some(hmtx) = font.get::<Hmtx>()? {
+                for gid in &target_gids {
+                    if let Some(&(advance, lsb)) = metrics_snapshot.get(gid) {
+                        let new_lsb = (lsb as f64 * transform.x_scale).round_ties_even() as i16
+                            + transform.x_shift as i16;
+                        hmtx.set(*gid, (advance, new_lsb));
+                    }
+                }
+            }
+        }
+        return Ok(());
+    }
+
+    let Some(glyf) = font.get::<Glyf>()? else {
+        return Ok(());
+    };
+    let mut composites = Vec::new();
+    for &gid in &target_gids {
+        let Some(glyph) = glyf.glyphs.get_mut(&gid) else {
+            continue;
+        };
+        if glyph.is_composite() {
+            composites.push(gid);
+            for comp in &mut glyph.components {
+                // Referenced outlines already include the global translation.
+                if let ComponentPlacement::Offset { x, y } = &mut comp.placement {
+                    *x = Number::Int((x.value() * transform.x_scale).round_ties_even() as i64);
+                    *y = Number::Int((y.value() * transform.y_scale).round_ties_even() as i64);
+                }
+            }
+            glyph.data = None;
+        } else if glyph.number_of_contours > 0 {
+            for (x, y) in &mut glyph.coordinates {
+                // Match fontTools `GlyphCoordinates.toInt()` (`otRound`: floor(v + 0.5)).
+                *x = (*x * transform.x_scale + transform.x_shift as f64 + 0.5).floor();
+                *y = (*y * transform.y_scale + transform.y_shift as f64 + 0.5).floor();
+            }
+            crate::cjk::clear_glyph_program(glyph);
+            glyph.data = None;
+        }
+        let _ = glyf.recalc_glyph_bounds(gid, order);
+    }
+    for &gid in &composites {
+        let _ = glyf.recalc_glyph_bounds(gid, order);
+    }
+    let mut updated_lsbs = Vec::new();
+    for &gid in &target_gids {
+        if let Some(glyph) = glyf.glyphs.get(&gid)
+            && glyph.number_of_contours != 0
+        {
+            updated_lsbs.push((gid, glyph.x_min as i16));
+        }
+    }
+    if !updated_lsbs.is_empty()
+        && let Some(hmtx) = font.get::<Hmtx>()?
+    {
+        for (gid, new_lsb) in updated_lsbs {
+            if let Some(&(advance, _)) = metrics_snapshot.get(&gid) {
+                hmtx.set(gid, (advance, new_lsb));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn transform_cff_source_glyphs(
+    font: &mut Font,
+    order: &GlyphOrder,
+    target_gids: &BTreeSet<u32>,
+    transform: &SourceMasterTransform,
+    is_cff2: bool,
+) -> Result<(), PatchError> {
+    let affine = Transform::new(
+        transform.x_scale,
+        0.0,
+        0.0,
+        transform.y_scale,
+        transform.x_shift as f64,
+        transform.y_shift as f64,
+    );
+
+    let mut rebuilt: Vec<(String, T2CharString)> = Vec::with_capacity(target_gids.len());
+    {
+        let glyph_set = GlyphSet::new(font)?;
+        for &gid in target_gids {
+            let name = order.name(gid);
+            let mut t2_pen = T2CharStringPen::new(None, None, 0.5, is_cff2)?;
+            let mut tp = TransformPen::new(&mut t2_pen, affine);
+            if glyph_set.draw(&name, &mut tp).is_ok() {
+                rebuilt.push((name.into_owned(), t2_pen.get_char_string(true)?));
+            }
+        }
+    }
+
+    let cff = if is_cff2 {
+        font.get::<Cff2>()?.map(|t| &mut t.cff)
+    } else {
+        font.get::<Cff>()?.map(|t| &mut t.cff)
+    };
+    let Some(cff) = cff else {
+        return Ok(());
+    };
+    let Some(top_dict) = cff.top_dicts.first_mut() else {
+        return Ok(());
+    };
+    let Some(char_strings) = top_dict.char_strings.as_mut() else {
+        return Ok(());
+    };
+    for (name, cs) in rebuilt {
+        if let Some(idx) = char_strings.index(&name) {
+            char_strings.items[idx] = cs;
+        }
+    }
+    Ok(())
+}
+
+fn normalize_widths(
+    font: &mut Font,
+    order: &GlyphOrder,
+    zero_width_gids: &BTreeSet<u32>,
+    target_advance_width: u16,
+) -> Result<(), PatchError> {
+    let num_glyphs = order.names().len() as u32;
+    if let Some(hmtx) = font.get::<Hmtx>()? {
+        for gid in 0..num_glyphs {
+            if let Some((_, lsb)) = hmtx.get(gid) {
+                let width = if zero_width_gids.contains(&gid) {
+                    0
+                } else {
+                    target_advance_width
+                };
+                hmtx.set(gid, (width, lsb));
+            }
+        }
+    }
+    if let Some(hhea) = font.get::<Hhea>()? {
+        hhea.advance_width_max = target_advance_width;
+    }
+    font.remove(Tag::new(b"HVAR"));
+    Ok(())
+}
+
+fn recalculate_font(font: &mut Font, target_advance_width: u16) -> Result<(), PatchError> {
+    let num_hmetrics = font
+        .get::<Hmtx>()?
+        .map(|h| h.metrics.len() as u32)
+        .unwrap_or(0);
+    if let Some(mut hhea) = font.get::<Hhea>()?.cloned() {
+        hhea.number_of_h_metrics = num_hmetrics;
+        hhea.recalc(font)?;
+        font.insert(Box::new(hhea));
+    }
+
+    let unicodes: BTreeSet<u32> = collect_unicode_cmap(font)?.into_keys().collect();
+    let widths: Vec<u16> = font
+        .get::<Hmtx>()?
+        .map(|h| h.metrics.values().map(|&(w, _)| w).collect())
+        .unwrap_or_default();
+    if let Some(os2) = font.get::<Os2>()? {
+        if !widths.is_empty() {
+            os2.recalc_avg_char_width(widths);
+        }
+        os2.recalc_unicode_ranges(&unicodes, false)?;
+        os2.recalc_code_page_ranges(&unicodes, false)?;
+        os2.x_avg_char_width = (target_advance_width / 2) as i16;
+    }
+    Ok(())
 }

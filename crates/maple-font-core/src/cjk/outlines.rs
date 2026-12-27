@@ -33,6 +33,24 @@ pub fn convert_cff_fonts_to_glyf(font_bytes_list: &[Vec<u8>]) -> Result<Vec<Vec<
         return Ok(font_bytes_list.to_vec());
     }
 
+    convert_fonts_to_glyf_in_place(&mut fonts)?;
+
+    let mut outputs = Vec::with_capacity(fonts.len());
+    for font in &mut fonts {
+        outputs.push(font.write(&WriteOptions::default())?);
+    }
+    Ok(outputs)
+}
+
+/// Convert one or more loaded compatible CFF/CFF2 fonts jointly to `glyf` in place.
+pub(crate) fn convert_fonts_to_glyf_in_place(fonts: &mut [Font]) -> Result<(), PatchError> {
+    if fonts.is_empty() {
+        return Ok(());
+    }
+    if !fonts[0].contains(Tag::new(b"CFF ")) && !fonts[0].contains(Tag::new(b"CFF2")) {
+        return Ok(());
+    }
+
     let shared_order: GlyphOrder = (*fonts[0].glyph_order()?).clone();
     let expected_names = shared_order.names().to_vec();
     for font in &mut fonts[1..] {
@@ -69,7 +87,6 @@ pub fn convert_cff_fonts_to_glyf(font_bytes_list: &[Vec<u8>]) -> Result<Vec<Vec<
         })
         .collect::<Result<Vec<_>, _>>()?;
 
-    let mut outputs = Vec::with_capacity(num_masters);
     for (m_idx, font) in fonts.iter_mut().enumerate() {
         let mut glyf = Glyf::default();
         for (gid, per_master) in converted.iter().enumerate() {
@@ -100,10 +117,9 @@ pub fn convert_cff_fonts_to_glyf(font_bytes_list: &[Vec<u8>]) -> Result<Vec<Vec<
         font.remove(Tag::new(b"CFF "));
         font.remove(Tag::new(b"CFF2"));
         update_maxp_for_glyf(font, num_glyphs as u32)?;
-        outputs.push(font.write(&WriteOptions::default())?);
     }
 
-    Ok(outputs)
+    Ok(())
 }
 
 fn convert_single_glyph_across_masters(

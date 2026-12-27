@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use maple_font_core::cjk::{
-    CjkTransformConfig, InstanceSpec,
+    CjkTransformConfig, InstanceSpec, SourceMasterTransform,
     change_glyph_width_or_scale as core_change_cjk_width_or_scale,
     convert_cff_fonts_to_glyf as core_convert_cff, instantiate_variable_font as core_instantiate,
     instantiate_variable_font_batch as core_instantiate_batch,
@@ -76,7 +76,7 @@ fn remove_overlaps<'py>(
 }
 
 #[pyfunction]
-#[pyo3(signature = (font_bytes, axes, optimize=true, make_static=true, update_font_names=false, downgrade_cff2=false, remove_overlaps=false, target_upem=None, drop_tables=None))]
+#[pyo3(signature = (font_bytes, axes, optimize=true, make_static=true, update_font_names=false, downgrade_cff2=false, remove_overlaps=false, target_upem=None, drop_tables=None, transform_json=None))]
 #[allow(clippy::too_many_arguments)]
 fn instantiate_variable_font<'py>(
     py: Python<'py>,
@@ -89,7 +89,15 @@ fn instantiate_variable_font<'py>(
     remove_overlaps: bool,
     target_upem: Option<u16>,
     drop_tables: Option<Vec<String>>,
+    transform_json: Option<&str>,
 ) -> PyResult<Bound<'py, PyBytes>> {
+    let transform: Option<SourceMasterTransform> = match transform_json {
+        Some(raw) => Some(
+            serde_json::from_str(raw)
+                .map_err(|e| PyValueError::new_err(format!("invalid source transform: {e}")))?,
+        ),
+        None => None,
+    };
     let spec = InstanceSpec {
         axes,
         optimize,
@@ -99,6 +107,7 @@ fn instantiate_variable_font<'py>(
         remove_overlaps,
         target_upem,
         drop_tables: drop_tables.unwrap_or_default(),
+        transform,
     };
     let out = py
         .detach(|| core_instantiate(font_bytes, &spec))
