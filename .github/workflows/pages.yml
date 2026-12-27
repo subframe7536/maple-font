@@ -6,8 +6,12 @@ on:
       - "variable"
     paths:
       - "website/**"
-      - "woff2/variable/**"
+      - "sources/MapleMono-*.ufo/**"
+      - "sources/*.designspace"
+      - "sources/config.yaml"
+      - "sources/features/**"
       - "sources/MapleMono-NF-Base*.ttf"
+      - "config.json"
       - "scripts/cjk/feature_filter.py"
       - "scripts/feature/**"
       - "crates/maple-font-core/**"
@@ -20,8 +24,12 @@ on:
       - "variable"
     paths:
       - "website/**"
-      - "woff2/variable/**"
+      - "sources/MapleMono-*.ufo/**"
+      - "sources/*.designspace"
+      - "sources/config.yaml"
+      - "sources/features/**"
       - "sources/MapleMono-NF-Base*.ttf"
+      - "config.json"
       - "scripts/cjk/feature_filter.py"
       - "scripts/feature/**"
       - "crates/maple-font-core/**"
@@ -79,6 +87,14 @@ jobs:
           cache: "pnpm"
           cache-dependency-path: "website/pnpm-lock.yaml"
 
+      - name: Cache built Latin variable WOFF2 fonts
+        id: latin-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            website/public/fonts/MapleMono*-VF.woff2
+          key: latin-vf-woff2-${{ hashFiles('sources/MapleMono-*.ufo/**', 'sources/*.designspace', 'sources/config.yaml', 'sources/features/**', 'scripts/feature/**', 'scripts/font_ops/**', 'scripts/pipeline/**', 'scripts/config/**', 'config.json', 'pyproject.toml', 'uv.lock') }}
+
       - name: Cache CJK variable base fonts
         id: cjk-cache
         uses: actions/cache@v6
@@ -126,7 +142,12 @@ jobs:
 
       - name: Build fonts for website
         working-directory: website
-        run: pnpm run build:fonts
+        run: |
+          if [ "${{ steps.latin-cache.outputs.cache-hit }}" = "true" ]; then
+            pnpm run build:fonts --latin-source keep
+          else
+            pnpm run build:fonts --latin-source build
+          fi
 
       - name: Typecheck website
         working-directory: website

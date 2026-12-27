@@ -13,12 +13,14 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import shutil
 import sys
 from copy import deepcopy
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from fontTools import subset
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
@@ -31,6 +33,9 @@ if str(REPO_ROOT) not in sys.path:
 
 from scripts.cjk.feature_filter import CNFeatureFilter
 from scripts.feature.compiler import generate_fea_string_cn_only
+from scripts.font_ops.conversion import convert_to_web
+from scripts.pipeline.main import main as build_main
+from scripts.task.release import RELEASE_VARIABLE_WIDTHS, format_woff2_name
 
 OUT_DIR = WEBSITE_DIR / "public" / "fonts"
 VF_SRC_DIR = REPO_ROOT / "woff2" / "variable"
@@ -377,6 +382,19 @@ def emit_face_rule(
 
 
 def copy_vf_fonts() -> None:
+    latin_src = VF_SRC_DIR / "MapleMono[wght]-VF.woff2"
+    if latin_src.exists():
+        ref_mtime = latin_src.stat().st_mtime
+        source_inputs = [
+            *REPO_ROOT.glob("sources/*.designspace"),
+            *REPO_ROOT.glob("sources/MapleMono-*.ufo/**/*.glif"),
+            *REPO_ROOT.glob("sources/features/*.fea"),
+        ]
+        if any(p.stat().st_mtime > ref_mtime for p in source_inputs):
+            _warn(
+                "woff2/variable/ appears older than font sources; "
+                "run with --latin-source build to rebuild fresh Latin VFs"
+            )
     for filename in VF_FILES:
         src = VF_SRC_DIR / filename
         if not src.exists():
@@ -385,6 +403,26 @@ def copy_vf_fonts() -> None:
         shutil.copy2(src, OUT_DIR / filename)
         size_kb = (OUT_DIR / filename).stat().st_size / 1024
         _log(f"  VF   {filename} ({size_kb:.1f} KB)")
+
+
+def build_latin_variable_fonts() -> None:
+    """Build default, narrow, and slim Latin variable WOFF2s directly from sources."""
+    variable_dir = REPO_ROOT / "fonts" / "Variable"
+    with TemporaryDirectory() as tmp:
+        stage_dir = Path(tmp)
+        for width in RELEASE_VARIABLE_WIDTHS:
+            build_args = ["--format", "variable", "--no-nerd-font", "--no-hinted"]
+            if width != "default":
+                build_args.extend(["--width", width])
+            _log(f"  BLD  Latin variable ({width})...")
+            build_main(build_args)
+            convert_to_web(str(variable_dir), str(stage_dir), flavor="woff2")
+        for woff2_path in sorted(stage_dir.glob("*.woff2")):
+            target_name = format_woff2_name(woff2_path.name)
+            dest = OUT_DIR / target_name
+            shutil.copy2(woff2_path, dest)
+            size_kb = dest.stat().st_size / 1024
+            _log(f"  VF   {target_name} ({size_kb:.1f} KB, built)")
 
 
 def build_locale_subsets() -> None:
@@ -514,16 +552,14 @@ def _collect_glyph_with_components(
             _collect_glyph_with_components(glyf, component, out)
 
 
-def build_cn_cv_preview_subset() -> None:
+def build_cn_cv_preview_subset(*, latin_src: Path = CN_CV9X_LATIN_SRC) -> None:
     """Build cv95-cv99 variable preview subset from CN-VF and Latin-VF."""
-    if not CN_CV9X_VF_SRC.exists() or not CN_CV9X_LATIN_SRC.exists():
-        _warn(
-            f"missing source for cv95-cv99 preview: {CN_CV9X_VF_SRC} or {CN_CV9X_LATIN_SRC}"
-        )
+    if not CN_CV9X_VF_SRC.exists() or not latin_src.exists():
+        _warn(f"missing source for cv95-cv99 preview: {CN_CV9X_VF_SRC} or {latin_src}")
         return
     dest = OUT_DIR / CN_CV9X_OUT
     cn = TTFont(CN_CV9X_VF_SRC)
-    lat = TTFont(CN_CV9X_LATIN_SRC)
+    lat = TTFont(latin_src)
     cn_cmap = cn.getBestCmap() or {}
     lat_cmap = lat.getBestCmap() or {}
     cn_order_set = set(cn.getGlyphOrder())
@@ -615,7 +651,24 @@ def build_nf_preview_subsets() -> None:
         _log(f"  NF   {out_name} ({size_kb:.1f} KB, {len(codepoints)} glyphs)")
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Build website font assets.")
+    parser.add_argument(
+        "--latin-source",
+        choices=("copy", "build", "keep"),
+        default="copy",
+        help=(
+            "How to provide Latin variable WOFF2 fonts: "
+            "'copy' from woff2/variable/ (default), "
+            "'build' fresh from sources/, or "
+            "'keep' existing files in website/public/fonts/."
+        ),
+    )
+    return parser.parse_args()
+
+
 def main() -> None:
+    args = parse_args()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     for pattern in (
         "MapleMono-*-subset.woff2",
@@ -627,9 +680,25 @@ def main() -> None:
             old_file.unlink()
 
     _log("Building website font assets (locale-aware CJK variable subsets)...")
-    copy_vf_fonts()
+    if args.latin_source == "build":
+        build_latin_variable_fonts()
+    elif args.latin_source == "copy":
+        copy_vf_fonts()
+    else:
+        missing = [name for name in VF_FILES if not (OUT_DIR / name).is_file()]
+        if missing:
+            raise FileNotFoundError(
+                f"--latin-source keep requested, but missing files: {', '.join(missing)}"
+            )
+        _log(f"  VF   keeping {len(VF_FILES)} existing Latin variable WOFF2 files")
+
+    latin_src = (
+        OUT_DIR / "MapleMono[wght]-VF.woff2"
+        if args.latin_source in ("build", "keep")
+        else CN_CV9X_LATIN_SRC
+    )
     build_nf_preview_subsets()
-    build_cn_cv_preview_subset()
+    build_cn_cv_preview_subset(latin_src=latin_src)
     build_shared_subsets()
     build_locale_subsets()
 
