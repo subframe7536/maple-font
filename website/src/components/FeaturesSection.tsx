@@ -16,7 +16,6 @@ import { PillTab, PillTabsList, SectionHeader, TabsPanel, TabsRoot } from './ui'
 interface FontCompareOption {
   value: string
   label: string
-  meta: 'CDN' | 'System'
   family: string
   features?: string
   remote?: RemoteFontSpec
@@ -79,7 +78,6 @@ function fontsourceSpec(
 const DEFAULT_COMPARE_OPTION: FontCompareOption = {
   value: 'jetbrains',
   label: 'JetBrains Mono',
-  meta: 'CDN',
   family: '"JetBrains Mono", ui-monospace, monospace',
   features: '"calt" 1',
   remote: fontsourceSpec('jetbrains', 'JetBrains Mono', 'jetbrains-mono', 'italic'),
@@ -90,7 +88,6 @@ const FONT_COMPARE_OPTIONS: readonly FontCompareOption[] = [
   {
     value: 'fira',
     label: 'Fira Code',
-    meta: 'CDN',
     family: '"Fira Code", ui-monospace, monospace',
     features: '"calt" 1',
     remote: fontsourceSpec('fira', 'Fira Code', 'fira-code', 'medium'),
@@ -98,7 +95,6 @@ const FONT_COMPARE_OPTIONS: readonly FontCompareOption[] = [
   {
     value: 'cascadia',
     label: 'Cascadia Code',
-    meta: 'CDN',
     family: '"Cascadia Code", ui-monospace, monospace',
     features: '"calt" 1',
     remote: fontsourceSpec('cascadia', 'Cascadia Code', 'cascadia-code', 'italic'),
@@ -106,14 +102,12 @@ const FONT_COMPARE_OPTIONS: readonly FontCompareOption[] = [
   {
     value: 'geist',
     label: 'Geist Mono',
-    meta: 'CDN',
     family: '"Geist Mono", ui-monospace, monospace',
     remote: fontsourceSpec('geist', 'Geist Mono', 'geist-mono', 'medium'),
   },
   {
     value: 'commit',
     label: 'Commit Mono',
-    meta: 'CDN',
     family: '"Commit Mono", ui-monospace, monospace',
     features: '"calt" 1',
     remote: fontsourceSpec('commit', 'Commit Mono', 'commit-mono', 'italic'),
@@ -121,7 +115,6 @@ const FONT_COMPARE_OPTIONS: readonly FontCompareOption[] = [
   {
     value: 'monaspace',
     label: 'Monaspace Neon',
-    meta: 'CDN',
     family: '"Monaspace Neon", ui-monospace, monospace',
     features: '"calt" 1',
     remote: fontsourceSpec('monaspace', 'Monaspace Neon', 'monaspace-neon', 'italic'),
@@ -129,7 +122,6 @@ const FONT_COMPARE_OPTIONS: readonly FontCompareOption[] = [
   {
     value: 'iosevka',
     label: 'Iosevka',
-    meta: 'CDN',
     family: '"Iosevka", ui-monospace, monospace',
     features: '"calt" 1',
     remote: fontsourceSpec('iosevka', 'Iosevka', 'iosevka', 'italic'),
@@ -137,7 +129,6 @@ const FONT_COMPARE_OPTIONS: readonly FontCompareOption[] = [
   {
     value: 'victor',
     label: 'Victor Mono',
-    meta: 'CDN',
     family: '"Victor Mono", ui-monospace, monospace',
     features: '"calt" 1',
     remote: fontsourceSpec('victor', 'Victor Mono', 'victor-mono', 'italic'),
@@ -145,7 +136,6 @@ const FONT_COMPARE_OPTIONS: readonly FontCompareOption[] = [
   {
     value: 'hack',
     label: 'Hack',
-    meta: 'CDN',
     family: '"Hack", ui-monospace, monospace',
     remote: {
       id: 'hack',
@@ -157,40 +147,34 @@ const FONT_COMPARE_OPTIONS: readonly FontCompareOption[] = [
   {
     value: 'source-code',
     label: 'Source Code Pro',
-    meta: 'CDN',
     family: '"Source Code Pro", ui-monospace, monospace',
     remote: fontsourceSpec('source-code', 'Source Code Pro', 'source-code-pro', 'italic'),
   },
   {
     value: 'ibm-plex',
     label: 'IBM Plex Mono',
-    meta: 'CDN',
     family: '"IBM Plex Mono", ui-monospace, monospace',
     remote: fontsourceSpec('ibm-plex', 'IBM Plex Mono', 'ibm-plex-mono', 'italic'),
   },
   {
     value: 'ubuntu',
     label: 'Ubuntu Mono',
-    meta: 'CDN',
     family: '"Ubuntu Mono", ui-monospace, monospace',
     remote: fontsourceSpec('ubuntu', 'Ubuntu Mono', 'ubuntu-mono', 'italic'),
   },
   {
     value: 'sf-mono',
     label: 'SF Mono / Menlo',
-    meta: 'System',
     family: '"SF Mono", Menlo, ui-monospace, monospace',
   },
   {
     value: 'consolas',
     label: 'Consolas',
-    meta: 'System',
     family: 'Consolas, ui-monospace, monospace',
   },
   {
     value: 'courier',
     label: 'Courier New',
-    meta: 'System',
     family: '"Courier New", ui-monospace, monospace',
   },
 ]
@@ -364,13 +348,10 @@ export function FeaturesSection(): JSX.Element {
                           <span class="min-w-0 truncate" style={{ 'font-family': item.family }}>
                             {item.label}
                           </span>
-                          <span class="flex shrink-0 items-center gap-2">
-                            <span class="text-[10px] text-[var(--subtle)]">{item.meta}</span>
-                            <span class="flex size-3.5 shrink-0 items-center justify-center">
-                              <Combobox.ItemIndicator class="flex items-center justify-center text-[var(--accent)]">
-                                <span class="i-lucide-check block size-3.5" />
-                              </Combobox.ItemIndicator>
-                            </span>
+                          <span class="flex size-3.5 shrink-0 items-center justify-center">
+                            <Combobox.ItemIndicator class="flex items-center justify-center text-[var(--accent)]">
+                              <span class="i-lucide-check block size-3.5" />
+                            </Combobox.ItemIndicator>
                           </span>
                         </Combobox.Item>
                       )}
