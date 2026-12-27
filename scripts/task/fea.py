@@ -5,7 +5,11 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from scripts.feature.catalog import get_freeze_moving_rules, get_total_feat_dict
+from scripts.feature.catalog import (
+    NORMAL_ENABLED_FEATURES,
+    get_freeze_moving_rules,
+    get_total_feat_dict,
+)
 from scripts.feature.compiler import generate_fea_string, generate_fea_string_cn_only
 from scripts.feature.docs import (
     get_all_calt_text,
@@ -133,4 +137,16 @@ class FeaTask(Task):
             in_browser_script,
         )
         script_path.write_text(patched, encoding="utf-8", newline="\n")
+        metadata_path = output_dir / "metadata.json"
+        write_json(
+            metadata_path,
+            {
+                "moving_rules": rules,
+                "normal_enabled": list(NORMAL_ENABLED_FEATURES),
+                "features": features,
+            },
+            indent=2,
+            atomic=True,
+        )
+        logger.info("Synchronized feature metadata: path=%s", metadata_path)
         logger.info("Synchronized browser feature rules: path=%s", script_path)

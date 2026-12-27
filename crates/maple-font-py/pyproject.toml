@@ -1,0 +1,13 @@
+[build-system]
+requires = ["maturin>=1.8,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "maple-font-native"
+version = "0.1.0"
+description = "Optional native Rust accelerator for Maple Mono NF/CJK builds"
+requires-python = ">=3.13"
+
+[tool.maturin]
+module-name = "maple_font_native"
+strip = true

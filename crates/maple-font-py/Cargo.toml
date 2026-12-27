@@ -1,0 +1,15 @@
+[package]
+name = "maple-font-py"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "maple_font_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+maple-font-core = { path = "../maple-font-core" }
+pyo3 = { workspace = true, features = ["abi3-py313", "extension-module"] }
+serde_json.workspace = true
