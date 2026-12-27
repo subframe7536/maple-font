@@ -3,12 +3,12 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use fontoxide_ttlib::tables::{Cmap, Fvar, Head, Hhea, Hmtx};
-use fontoxide_ttlib::{Font, ReadOptions};
+use fontoxide_ttlib::tables::{Cmap, Fvar, Head, Hhea, Hmtx, Os2};
+use fontoxide_ttlib::{Font, ReadOptions, Tag};
 use maple_font_core::cjk::{
-    CjkTransformConfig, InstanceSpec, change_glyph_width_or_scale, convert_cff_fonts_to_glyf,
-    instantiate_variable_font, instantiate_variable_font_batch, merge_masters_into_vf,
-    merge_ttfonts, merge_vf,
+    CjkTransformConfig, InstanceSpec, SourceMasterTransform, change_glyph_width_or_scale,
+    convert_cff_fonts_to_glyf, instantiate_variable_font, instantiate_variable_font_batch,
+    merge_masters_into_vf, merge_ttfonts, merge_vf,
 };
 
 fn read_fixture(rel: &str) -> Vec<u8> {
@@ -212,4 +212,41 @@ fn change_glyph_width_or_scale_widens_and_scales_cjk_instance() {
         assert_eq!(w, 1000, "gid {gid} should be narrowed to 1000");
     }
     assert_eq!(hhea.advance_width_max, 1000);
+}
+
+#[test]
+fn instantiate_with_fused_source_master_transform() {
+    let vf_bytes = read_fixture("sources/cjk/variable-source/MapleMono-CJK-Base-VF.ttf");
+    let mut axes = BTreeMap::new();
+    axes.insert("wght".into(), 400.0);
+    let spec = InstanceSpec {
+        axes,
+        optimize: false,
+        make_static: true,
+        target_upem: Some(1000),
+        transform: Some(SourceMasterTransform {
+            target_advance_width: 1200,
+            x_scale: 0.95,
+            y_scale: 0.98,
+            x_shift: 10,
+            y_shift: -5,
+            convert_cff_to_glyf: true,
+            zero_width_codepoints: Vec::new(),
+        }),
+        ..InstanceSpec::default()
+    };
+
+    let out = instantiate_variable_font(&vf_bytes, &spec).expect("fused instantiate");
+    let mut font = Font::read(out, ReadOptions::default()).expect("read fused output");
+    assert!(!font.has::<Fvar>());
+    assert!(!font.contains(Tag::new(b"HVAR")));
+    let hhea = font.get::<Hhea>().expect("hhea").expect("has hhea").clone();
+    assert_eq!(hhea.advance_width_max, 1200);
+    let os2 = font.get::<Os2>().expect("os2").expect("has os2");
+    assert_eq!(os2.x_avg_char_width, 600);
+    let hmtx = font.get::<Hmtx>().expect("hmtx").expect("has hmtx");
+    let (notdef_w, _) = hmtx.get(0).expect(".notdef metric");
+    assert_eq!(notdef_w, 0);
+    let (glyph1_w, _) = hmtx.get(1).expect("glyph 1 metric");
+    assert_eq!(glyph1_w, 1200);
 }

@@ -31,7 +31,9 @@ CFF/CFF2 feature freezing from issue #896 using
       fullwidth punctuation scaling, composite decomposition, and special glyph
       width/offset adjustment).
     - `remove_overlaps_font` (`fontoxide-ttlib/pathops`).
-    - `instantiate_variable_font` and parallel `instantiate_variable_font_batch`
+    - `instantiate_variable_font` (with optional fused `SourceMasterTransform`
+      covering outline transform, width normalization, CFF-to-`glyf` `cu2qu`,
+      and metric recalculation) and parallel `instantiate_variable_font_batch`
       (`fontoxide-varlib::instancer`, `scale_upem`, `rayon`).
 - `maple-font-wasm`: Thin `wasm-bindgen` wrapper targeting
   `wasm32-unknown-unknown` with minimal features (`fontoxide-ttlib` with
