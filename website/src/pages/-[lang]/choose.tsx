@@ -4,6 +4,7 @@ import { SiteFooter } from '../../components/SiteFooter'
 import { SiteHeader } from '../../components/SiteHeader'
 import { useSiteTheme } from '../../hooks/use-theme.tsx'
 import { buildHomePath, useI18n } from '../../i18n'
+import { withBase } from '../../lib/base-path'
 
 export const route = defineRoute({
   matchFilters: {
@@ -32,7 +33,7 @@ export default definePage(() => {
             Interactive download helper coming soon. In the meantime, copy the AI prompt from the
             Presets section or read the guide at{' '}
             <a
-              href="/custom.md"
+              href={withBase('/custom.md')}
               class="underline decoration-[var(--accent)] underline-offset-4 text-[var(--ink)]"
             >
               /custom.md

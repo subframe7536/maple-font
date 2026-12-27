@@ -133,7 +133,7 @@ jobs:
 
       - name: Build website
         working-directory: website
-        run: pnpm exec vite build
+        run: pnpm exec vite build --base=/maple-font/
 
       - name: Add .nojekyll
         run: touch website/dist/client/.nojekyll

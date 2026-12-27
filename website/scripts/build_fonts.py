@@ -367,7 +367,7 @@ def emit_face_rule(
     return (
         "@font-face {\n"
         f"  font-family: '{family}';\n"
-        f"  src: url('/fonts/{out_name}') format('woff2');\n"
+        f"  src: url('./{out_name}') format('woff2');\n"
         f"  font-weight: {weight_range};\n"
         f"  font-style: {font_style};\n"
         "  font-display: swap;\n"
