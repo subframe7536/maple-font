@@ -1,4 +1,4 @@
-"""Trim the CN-only feature source to the glyphs that exist in a merged font."""
+"""Trim the CN-only feature source to the glyphs that exist in a font."""
 
 from __future__ import annotations
 

@@ -87,7 +87,7 @@ Ruff auto-fixes are limited to its default safe fixes. ty reports type diagnosti
 
 ## Generated Outputs
 
-`uv run task.py fea` can update `sources/features/`, `sources/schema.json`, `config.json`, the localized READMEs, and `scripts/in_browser.py`. Keep these outputs synchronized when the feature source changes.
+`uv run task.py fea` can update `sources/features/`, `sources/MapleMono-*.ufo/features.fea`, `sources/schema.json`, `config.json`, `documentation/opentype-features.md`, and `scripts/in_browser.py`. Keep these outputs synchronized when the feature source changes.
 
 Treat `fonts/` as disposable build output. Do not commit generated churn unless it is necessary for the requested source change.
 

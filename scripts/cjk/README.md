@@ -108,7 +108,7 @@ These are generated artifacts. Edit the JSON config or generator, then rebuild; 
 The public JSON surface is intentionally small: `locale_name`, `language`, `freeze_feature`, `narrowed_glyph_width_config`, `source`, `unicode`, and `transform`.
 
 - `language` optionally sets the OpenType `meta` table ScriptLangTag string written to both `slng` and `dlng` when `cjk.fix_meta_table` is enabled (can be overridden by `--cjk-lang` in `build.py`).
-- `freeze_feature` optionally enables one OpenType feature in generated static CJK fonts.
+- `freeze_feature` optionally enables one OpenType feature in generated static and variable CJK fonts (including the variable bases).
 - `narrowed_glyph_width_config` optionally overrides the default `1000` narrowed advance width per Unicode range during static `--cjk-narrow` builds (`1` to full CJK advance width, `1200` by default; for example, `900` for Hangul in `config-kr.json`; later rules override earlier ones on overlap or shared glyphs, and unmapped single-substitution GSUB alternates (LookupType 1 / Extension wrapping Type 1, such as `cv99`, `locl`, `cpct`) inherit their source glyph's target width; other GSUB lookup types are out of scope).
 - Output layout, naming, feature font, temporary paths, and outline mode are derived or fixed by the builder.
 

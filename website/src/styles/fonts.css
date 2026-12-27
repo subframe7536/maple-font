@@ -1,0 +1,71 @@
+@font-face {
+  font-family: 'Maple Mono VF';
+  src: url('/fonts/MapleMono[wght]-VF.woff2') format('woff2');
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'Maple Mono VF';
+  src: url('/fonts/MapleMono-Italic[wght]-VF.woff2') format('woff2');
+  font-weight: 100 800;
+  font-style: italic;
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'Maple Mono NR VF';
+  src: url('/fonts/MapleMonoNR[wght]-VF.woff2') format('woff2');
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Maple Mono NR VF';
+  src: url('/fonts/MapleMonoNR-Italic[wght]-VF.woff2') format('woff2');
+  font-weight: 100 800;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Maple Mono SL VF';
+  src: url('/fonts/MapleMonoSL[wght]-VF.woff2') format('woff2');
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Maple Mono SL VF';
+  src: url('/fonts/MapleMonoSL-Italic[wght]-VF.woff2') format('woff2');
+  font-weight: 100 800;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Maple Preview NF';
+  src: url('/fonts/MapleMono-NF-preview.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Maple Preview NF Mono';
+  src: url('/fonts/MapleMono-NF-Mono-preview.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Maple Preview NF Propo';
+  src: url('/fonts/MapleMono-NF-Propo-preview.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}

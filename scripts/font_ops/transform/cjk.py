@@ -200,12 +200,13 @@ def change_glyph_width_or_scale(
 
     glyf: Any = font["glyf"]
     hmtx: Any = font["hmtx"]
+    hmtx_metrics = hmtx.metrics
     glyph_order = font.getGlyphOrder()
     special_name_set = set(special_names)
     has_special_quote_translation = any(
         glyph_name in glyf
-        and glyph_name in hmtx.metrics
-        and hmtx[glyph_name][0] == match_width
+        and (m := hmtx_metrics.get(glyph_name)) is not None
+        and m[0] == match_width
         and _special_cjk_translate_x(glyph_name, target_width) != 0.0
         for glyph_name in special_name_set
     )
@@ -237,8 +238,8 @@ def change_glyph_width_or_scale(
         for name in glyph_order
         if name not in special_name_set
         and name in glyf
-        and name in hmtx.metrics
-        and hmtx[name][0] == match_width
+        and (m := hmtx_metrics.get(name)) is not None
+        and m[0] == match_width
     }
     cjk_count = 0
     punctuation_count = 0
@@ -265,7 +266,7 @@ def change_glyph_width_or_scale(
             resolved_punctuation_factor if is_punctuation else scale_factor
         )
         glyph = glyf[glyph_name]
-        width, lsb = hmtx[glyph_name]
+        width, lsb = hmtx_metrics[glyph_name]
         if width == 0:
             if active_scale_factor != (1.0, 1.0):
                 _scale_zero_width_cjk_glyph(
@@ -330,7 +331,9 @@ def _change_special_cjk_glyph(
             match_width=match_width,
             target_width=target_width,
             translate_x=translate_x,
+            apply_thicken=False,
         ),
+        recalc_composite_bounds=False,
     )
 
 
@@ -348,6 +351,7 @@ def _scale_zero_width_cjk_glyph(
         scale_x=scale_w,
         scale_y=scale_h,
         thicken_strength=0.0,
+        recalc_composite_bounds=False,
     )
     _, lsb = hmtx[glyph_name]
     new_lsb = glyph.xMin if hasattr(glyph, "xMin") else lsb

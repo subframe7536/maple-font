@@ -27,7 +27,7 @@
       "type": ["string", "null"],
       "pattern": "^(cv[0-9]{2}|ss[0-9]{2}|zero)$",
       "default": null,
-      "description": "Optional feature tag to enable in generated static CJK fonts, for example cv99."
+      "description": "Optional feature tag to enable in generated static and variable CJK fonts (including variable bases), for example cv99."
     },
     "narrowed_glyph_width_config": {
       "type": "array",

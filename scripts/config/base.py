@@ -362,6 +362,10 @@ class ResolvedConfig:
     def wants_format(self, build_format: str) -> bool:
         return build_format in self.formats
 
+    def uses_font_patcher(self) -> bool:
+        """Return whether Nerd Font builds must run FontPatcher instead of prebuilt bases."""
+        return self.nerd_font.uses_font_patcher() or self.get_width_name() is not None
+
     def needs_hinted_ttf(self) -> bool:
         """Return whether this build exposes or consumes hinted base TTFs."""
         if self.wants_format("ttf-autohint"):
@@ -369,7 +373,7 @@ class ResolvedConfig:
         if not self.use_hinted:
             return False
         if self.nerd_font.enable and (
-            not self.nerd_font.variable or self.nerd_font.uses_font_patcher()
+            not self.nerd_font.variable or self.uses_font_patcher()
         ):
             return True
         if self.cjk_output_format != "static":
@@ -383,7 +387,7 @@ class ResolvedConfig:
     def needs_nerd_font_static_base(self) -> bool:
         """Return whether NF processing needs a static Maple base font."""
         return self.nerd_font.enable and (
-            not self.nerd_font.variable or self.nerd_font.uses_font_patcher()
+            not self.nerd_font.variable or self.uses_font_patcher()
         )
 
     def get_nf_suffix(self) -> Literal["Mono", "Propo", ""]:
