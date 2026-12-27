@@ -60,7 +60,6 @@ const STATIC_ARROW_TOKENS: readonly ArrowToken[] = [
   { text: '~~~~~~~~~~~~~~~>', tone: 'ink' },
   { text: '<-----------|', tone: 'ink' },
   { text: '<====', tone: 'sage' },
-  { text: '|--|--->', tone: 'accent' },
 ]
 
 const ARROW_TONE_CLASS: Record<NonNullable<ArrowToken['tone']>, string> = {
@@ -378,7 +377,7 @@ export function ArrowsSection(): JSX.Element {
           </div>
 
           <div
-            class="blueprint-grid overflow-hidden rounded-[16px] border border-[var(--border)] bg-[var(--surface)]/80 px-6 py-8 sm:px-9 sm:py-9"
+            class="overflow-hidden rounded-[16px] border border-[var(--border)] bg-[var(--surface)]/80 px-6 py-8 sm:px-9 sm:py-9"
             style={{
               'font-feature-settings': '"calt" 1, "ss08" 1',
               'font-variant-ligatures': 'contextual',

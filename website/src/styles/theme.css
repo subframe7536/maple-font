@@ -2,7 +2,6 @@
   --bg: #f7f5f0;
   --surface: #f1eee7;
   --surface-elevated: #faf8f4;
-  --grid: rgba(24, 23, 21, 0.045);
   --border: #e3ddd2;
   --border-strong: #d4cdc0;
   --ink: #181715;
@@ -51,7 +50,6 @@
   --bg: #161513;
   --surface: #1d1b18;
   --surface-elevated: #23201c;
-  --grid: rgba(236, 232, 223, 0.042);
   --border: #2b2824;
   --border-strong: #3b3630;
   --ink: #ece8df;
@@ -153,20 +151,6 @@ samp {
 
 .ligature-display {
   font-size: clamp(1.35rem, 8.2cqw, 6.2rem);
-}
-
-.cjk-card {
-  container-type: inline-size;
-}
-
-.cjk-source {
-  display: none;
-}
-
-@container (min-width: 540px) {
-  .cjk-source {
-    display: block;
-  }
 }
 
 .hero-wordmark-wrap {
@@ -279,14 +263,6 @@ samp {
   );
 }
 
-.blueprint-grid {
-  background-image:
-    linear-gradient(to right, var(--grid) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
-  background-size: 64px 64px;
-  background-position: top center;
-}
-
 .agent-highlight {
   color: var(--accent);
   font-style: italic;
@@ -370,32 +346,6 @@ samp {
 @media (prefers-reduced-motion: reduce) {
   .maple-tw-char {
     opacity: 1 !important;
-  }
-}
-
-@keyframes maple-curtain-exit {
-  0% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-}
-
-@keyframes maple-pulse-bar {
-  0% {
-    transform: scaleX(0.15);
-    transform-origin: left;
-  }
-  50% {
-    transform: scaleX(0.72);
-    transform-origin: left;
-  }
-  100% {
-    transform: scaleX(0.92);
-    transform-origin: left;
   }
 }
 
