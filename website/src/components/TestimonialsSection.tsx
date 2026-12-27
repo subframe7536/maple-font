@@ -34,6 +34,41 @@ export function TestimonialsSection(): JSX.Element {
       author: t('testimonials.items.4.author'),
       platform: t('testimonials.items.4.platform'),
     },
+    {
+      content: t('testimonials.items.5.content'),
+      author: t('testimonials.items.5.author'),
+      platform: t('testimonials.items.5.platform'),
+    },
+    {
+      content: t('testimonials.items.6.content'),
+      author: t('testimonials.items.6.author'),
+      platform: t('testimonials.items.6.platform'),
+    },
+    {
+      content: t('testimonials.items.7.content'),
+      author: t('testimonials.items.7.author'),
+      platform: t('testimonials.items.7.platform'),
+    },
+    {
+      content: t('testimonials.items.8.content'),
+      author: t('testimonials.items.8.author'),
+      platform: t('testimonials.items.8.platform'),
+    },
+    {
+      content: t('testimonials.items.9.content'),
+      author: t('testimonials.items.9.author'),
+      platform: t('testimonials.items.9.platform'),
+    },
+    {
+      content: t('testimonials.items.10.content'),
+      author: t('testimonials.items.10.author'),
+      platform: t('testimonials.items.10.platform'),
+    },
+    {
+      content: t('testimonials.items.11.content'),
+      author: t('testimonials.items.11.author'),
+      platform: t('testimonials.items.11.platform'),
+    },
   ]
 
   return (

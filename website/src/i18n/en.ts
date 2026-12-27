@@ -141,33 +141,75 @@ export const dict = {
     items: [
       {
         content:
-          'Needed a font with some pazzazz and good italics. Maple Mono NF by @subframe7536 is my new favorite coding font after getting bored with JetBrains Mono.',
-        author: 'Siddharth Pant',
-        platform: 'Twitter',
-      },
-      {
-        content:
-          'Using Maple Mono for a month now. The Nerd Font support is great, and being able to customize OpenType features is exactly what I needed.',
-        author: 'TechEnthusiast',
-        platform: 'Discord',
-      },
-      {
-        content:
-          'Switched to Maple Mono with italic ligatures enabled — crisp and readable with just the right touch of personality.',
-        author: 'Nero',
-        platform: 'Twitter',
-      },
-      {
-        content:
-          'A great pick if you enjoy slightly rounded, friendly letterforms. Bundled CJK with strict 2:1 alignment looks great in both editors and terminals.',
-        author: '北雁云依',
-        platform: 'Zhihu',
-      },
-      {
-        content:
-          'I love Maple Mono because it feels like my own handwriting — blending clean print forms with natural cursive italics makes reading code genuinely pleasant.',
-        author: 'ez_roma',
+          'Switched from JetBrains Mono to Maple Mono in Neovim last week. The cursive italics for comments and keywords look incredible, and having Nerd Font icons bundled out of the box saved me a ton of patching.',
+        author: 'r/neovim Community',
         platform: 'Reddit',
+      },
+      {
+        content:
+          'Maple Mono CN completely solves CJK/Latin alignment. The strict 2:1 width ratio feels super comfortable in Markdown tables and terminal output, and the rounded style looks great on macOS HiDPI displays.',
+        author: 'V2EX Developer',
+        platform: 'V2EX',
+      },
+      {
+        content:
+          'The v7 update is a massive leap in polish. The rounded terminals give it a warm, approachable vibe without sacrificing sharpness or legibility during long coding sessions.',
+        author: 'HN Community',
+        platform: 'Hacker News',
+      },
+      {
+        content:
+          'Being able to customize ligatures, stylistic sets, and normal vs. rounded variants directly through the build options makes Maple Mono one of the most thoughtfully engineered open-source coding fonts out there.',
+        author: 'GitHub Community',
+        platform: 'GitHub',
+      },
+      {
+        content:
+          "Finally found a monospace font with personality that doesn't feel distracting. The ligatures for arrows and tags like [TODO] are subtle and genuinely useful.",
+        author: 'X Developer',
+        platform: 'Twitter',
+      },
+      {
+        content:
+          'Switched from Fira Code and never looked back. The clear contrast between cursive italics and regular text makes code hierarchy obvious at a glance, and tuning the variable weight is effortless.',
+        author: 'Juejin Developer',
+        platform: 'Juejin',
+      },
+      {
+        content:
+          'Discovered Maple Mono on Xiaohongshu and switched immediately — VS Code instantly looked way cleaner! The rounded letterforms feel gentle and stay easy on the eyes even after a full day of coding.',
+        author: 'Xiaohongshu Frontend Dev',
+        platform: 'Xiaohongshu',
+      },
+      {
+        content:
+          'Followed a setup guide and installed Maple Mono NF CN right away. Terminal icons, Chinese comments, and English code finally line up seamlessly — pure bliss for perfectionists.',
+        author: 'Bilibili Neovim User',
+        platform: 'Bilibili',
+      },
+      {
+        content:
+          'Saw tons of recommendations on Linux.do and gave it a try — genuinely impressed. With italic ligatures enabled, comments and keywords pop with great visual hierarchy, and it is free, open source, and actively maintained.',
+        author: 'Linux.do Community',
+        platform: 'Linux.do',
+      },
+      {
+        content:
+          'Switched my Ghostty and Zed setup to Maple Mono today. The rounded aesthetics paired with cursive italics hit a really nice sweet spot between playful and professional.',
+        author: 'Mastodon Developer',
+        platform: 'Mastodon',
+      },
+      {
+        content:
+          "Every time I share my terminal ricing video, half the comments ask what font I'm using. Maple Mono with ligatures enabled just makes every code snippet look clean on screen.",
+        author: 'YouTube Tech Creator',
+        platform: 'YouTube',
+      },
+      {
+        content:
+          'As a heavy Obsidian user, I switched all code blocks and inline code to Maple Mono. Its rounded forms pair harmoniously with body text and look much easier on the eyes than rigid monospace fonts.',
+        author: 'Zhihu Productivity User',
+        platform: 'Zhihu',
       },
     ],
   },

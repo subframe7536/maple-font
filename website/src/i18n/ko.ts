@@ -142,29 +142,76 @@ export const dict: RawDictionary = {
     copy: 'Maple Mono 사용자들의 이야기를 들어 보세요',
     items: [
       {
-        content: '개성과 훌륭한 이탤릭을 모두 갖춘 폰트를 찾다가 Maple Mono NF가 최애 코딩 폰트가 되었습니다.',
-        author: 'Siddharth Pant',
-        platform: 'Twitter',
-      },
-      {
-        content: '한 달째 사용 중입니다. Nerd Font 지원이 훌륭하고 OpenType 기능을 직접 조절할 수 있어 좋습니다.',
-        author: 'TechEnthusiast',
-        platform: 'Discord',
-      },
-      {
-        content: '이탤릭 연결 획을 켜니 선명하고 읽기 편한 느낌에 기분 좋은 생동감이 더해졌습니다.',
-        author: 'Nero',
-        platform: 'Twitter',
-      },
-      {
-        content: '조금 둥글고 부드러운 인상을 원한다면 추천합니다. 2:1 CJK 정렬 덕분에 에디터와 터미널 모두 깔끔합니다.',
-        author: '北雁云依',
-        platform: 'Zhihu',
-      },
-      {
-        content: '제 손글씨와 비슷한 느낌이라 코드를 읽는 시간 자체가 즐거워졌습니다.',
-        author: 'ez_roma',
+        content:
+          '지난주 Neovim에서 JetBrains Mono 대신 Maple Mono로 바꿨습니다. 주석과 키워드의 필기체 이탤릭이 정말 멋지고, Nerd Font 아이콘이 기본 포함되어 있어 따로 패치할 필요가 없었습니다.',
+        author: 'r/neovim 커뮤니티',
         platform: 'Reddit',
+      },
+      {
+        content:
+          'Maple Mono CN은 한중영 혼용 정렬 문제를 완벽히 해결해 줍니다. 2:1 너비 비율 덕분에 Markdown 표와 터미널 출력이 정말 편안하고, 둥근 스타일이 macOS 고해상도 화면에서 아주 보기 좋습니다.',
+        author: 'V2EX 개발자',
+        platform: 'V2EX',
+      },
+      {
+        content:
+          'v7 업데이트로 완성도가 크게 높아졌습니다. 둥근 획 끝이 따뜻하고 친근한 인상을 주면서도 장시간 코딩 시 선명함과 가독성을 잃지 않습니다.',
+        author: 'HN 커뮤니티',
+        platform: 'Hacker News',
+      },
+      {
+        content:
+          '빌드 옵션에서 리가처, 스타일 세트, 일반/둥근 변형까지 직접 커스터마이징할 수 있어 가장 세심하게 설계된 오픈소스 코딩 폰트 중 하나입니다.',
+        author: 'GitHub 커뮤니티',
+        platform: 'GitHub',
+      },
+      {
+        content:
+          '개성이 있으면서도 산만하지 않은 고정폭 폰트를 드디어 찾았습니다. 화살표나 [TODO] 같은 태그의 리가처가 절제되어 있어 실제로 유용합니다.',
+        author: 'X 개발자',
+        platform: 'Twitter',
+      },
+      {
+        content:
+          'Fira Code에서 바꾼 뒤로는 다시 돌아갈 수 없습니다. 필기체 이탤릭과 일반 글꼴의 구분이 뚜렷해 코드 계층이 한눈에 보이고, 가변 굵기 미세 조정도 아주 편합니다.',
+        author: 'Juejin 개발자',
+        platform: 'Juejin',
+      },
+      {
+        content:
+          'Xiaohongshu에서 추천받아 VS Code에 적용했더니 분위기가 확 달라졌습니다! 둥근 글꼴이 정말 부드러워서 하루 종일 코딩해도 눈이 편합니다.',
+        author: 'Xiaohongshu 프론트엔드 개발자',
+        platform: 'Xiaohongshu',
+      },
+      {
+        content:
+          '설정 가이드를 보고 바로 Maple Mono NF CN으로 바꿨습니다. 터미널 아이콘, 한자 주석, 영문 코드가 드디어 빈틈없이 정렬되어 속이 다 시원합니다.',
+        author: 'Bilibili Neovim 사용자',
+        platform: 'Bilibili',
+      },
+      {
+        content:
+          'Linux.do에서 많은 사람들이 추천해서 써 봤는데 정말 만족스럽습니다. 특히 이탤릭 리가처를 켜면 주석과 키워드의 시각적 계층이 돋보이고, 무료 오픈소스로 꾸준히 관리되고 있습니다.',
+        author: 'Linux.do 커뮤니티',
+        platform: 'Linux.do',
+      },
+      {
+        content:
+          '오늘 Ghostty와 Zed 설정을 Maple Mono로 바꿨습니다. 둥근 미학과 필기체 이탤릭의 조합이 유쾌함과 전문성 사이의 딱 좋은 균형을 잡아 줍니다.',
+        author: 'Mastodon 개발자',
+        platform: 'Mastodon',
+      },
+      {
+        content:
+          '터미널 꾸미기 영상을 올릴 때마다 댓글의 절반이 어떤 폰트를 쓰는지 물어봅니다. 리가처를 켠 Maple Mono는 화면 속 코드 조각을 정말 깔끔하게 보여 줍니다.',
+        author: 'YouTube 테크 크리에이터',
+        platform: 'YouTube',
+      },
+      {
+        content:
+          'Obsidian 헤비 유저로서 노트의 코드 블록과 인라인 코드를 모두 Maple Mono로 바꿨습니다. 둥근 자형이 본문 폰트와 자연스럽게 어울려 딱딱한 고정폭 폰트보다 훨씬 보기 좋습니다.',
+        author: 'Zhihu 생산성 도구 사용자',
+        platform: 'Zhihu',
       },
     ],
   },

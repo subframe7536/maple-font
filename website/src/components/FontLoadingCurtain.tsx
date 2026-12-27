@@ -1,15 +1,21 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createSignal } from 'solid-js'
+import { Show, createEffect, createSignal, onCleanup } from 'solid-js'
 
 import { MAPLE_WORDMARK_PATH, MAPLE_WORDMARK_VIEWBOX } from '../data/wordmark-path'
 import { CURTAIN_TYPE_SPEED_MS, useFontStatus } from '../hooks/use-font-ready.tsx'
 import { TypewriterText } from './TypewriterText'
 
+const WORDMARK_TEXT = 'Maple Mono'
+const WORDMARK_CHARS = Array.from(WORDMARK_TEXT)
+const CHAR_FLY_DURATION_MS = 620
+const CHAR_FLY_STAGGER_MS = 32
+
 export function FontLoadingCurtain(): JSX.Element {
   const { phase, progress } = useFontStatus()
   let typedWrapRef: HTMLDivElement | undefined
 
-  const [flyStyle, setFlyStyle] = createSignal<JSX.CSSProperties>({})
+  const [flyDelta, setFlyDelta] = createSignal<{ dx: number; dy: number }>({ dx: 0, dy: 0 })
+  const [flyActive, setFlyActive] = createSignal(false)
   const [flyHidden, setFlyHidden] = createSignal(false)
 
   createEffect(
@@ -20,10 +26,8 @@ export function FontLoadingCurtain(): JSX.Element {
       }
       if (currentPhase !== 'flying') {
         setFlyHidden(false)
-        setFlyStyle({
-          transform: 'translate3d(0px, 0px, 0px)',
-          transition: 'none',
-        })
+        setFlyActive(false)
+        setFlyDelta({ dx: 0, dy: 0 })
         return
       }
       if (!typedWrapRef) {
@@ -47,12 +51,29 @@ export function FontLoadingCurtain(): JSX.Element {
       }
       const dx = targetRect.left - originRect.left
       const dy = targetRect.top - originRect.top
-      setFlyStyle({
-        transform: `translate3d(${dx}px, ${dy}px, 0px)`,
-        transition: 'transform 780ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease',
+      setFlyDelta({ dx, dy })
+      setFlyActive(false)
+      // Trigger on the next frame so each character span transitions from (0, 0) cleanly.
+      const rafId = requestAnimationFrame(() => {
+        setFlyActive(true)
+      })
+      onCleanup(() => {
+        cancelAnimationFrame(rafId)
       })
     },
   )
+
+  const charStyle = (index: number): JSX.CSSProperties => {
+    const { dx, dy } = flyDelta()
+    const active = flyActive()
+    const delay = index * CHAR_FLY_STAGGER_MS
+    return {
+      transform: active ? `translate3d(${dx}px, ${dy}px, 0px)` : 'translate3d(0px, 0px, 0px)',
+      transition: active
+        ? `transform ${CHAR_FLY_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms`
+        : 'none',
+    }
+  }
 
   const showOutline = () => phase() === 'loading' || phase() === 'fadingOut'
   const showTyped = () => phase() === 'typing' || phase() === 'flying'
@@ -62,7 +83,7 @@ export function FontLoadingCurtain(): JSX.Element {
       <div aria-hidden="true" class="pointer-events-auto fixed inset-0 z-50">
         {/* Background veil fades out smoothly only after Maple Mono finishes typing */}
         <div
-          class={`fixed inset-0 bg-[var(--bg)] transition-opacity duration-[780ms] ease-out ${
+          class={`fixed inset-0 bg-[var(--bg)] transition-opacity duration-[920ms] ease-out ${
             phase() === 'flying' ? 'pointer-events-none opacity-0' : 'opacity-100'
           }`}
         />
@@ -119,26 +140,40 @@ export function FontLoadingCurtain(): JSX.Element {
           </div>
         </Show>
 
-        {/* Phase 3 & 4: typewriter-revealed real Maple Mono VF, then glide to Hero h1 */}
+        {/* Phase 3 & 4: typewriter-revealed real Maple Mono VF, then staggered per-letter glide to Hero h1 */}
         <Show when={showTyped()}>
           <div class="pointer-events-none fixed inset-0 flex items-center justify-center">
             <div
               ref={typedWrapRef}
-              class={`origin-top-left font-mono text-[clamp(3.6rem,10.5vw,7.8rem)] font-bold leading-[1.32] tracking-[-0.03em] text-[var(--ink)] will-change-transform ${
+              class={`origin-top-left whitespace-nowrap font-mono text-[clamp(3.6rem,10.5vw,7.8rem)] font-bold leading-[1.32] tracking-[-0.03em] text-[var(--ink)] ${
                 phase() === 'flying' ? 'maple-flying-wordmark' : ''
               }`}
               style={{
-                ...flyStyle(),
                 opacity: flyHidden() ? 0 : 1,
+                transition: 'opacity 300ms ease',
               }}
             >
-              <TypewriterText
-                text="Maple Mono"
-                immediate
-                active
-                speed={CURTAIN_TYPE_SPEED_MS}
-                caret
-              />
+              <Show
+                when={phase() === 'flying'}
+                fallback={
+                  <TypewriterText
+                    text={WORDMARK_TEXT}
+                    immediate
+                    active
+                    speed={CURTAIN_TYPE_SPEED_MS}
+                    caret
+                  />
+                }
+              >
+                {WORDMARK_CHARS.map((char, index) => (
+                  <span
+                    class="inline-block whitespace-pre will-change-transform"
+                    style={charStyle(index)}
+                  >
+                    {char}
+                  </span>
+                ))}
+              </Show>
             </div>
           </div>
         </Show>

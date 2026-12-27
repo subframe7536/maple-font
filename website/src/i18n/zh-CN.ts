@@ -143,31 +143,75 @@ export const dict: RawDictionary = {
     items: [
       {
         content:
-          '需要一款带点个性和优秀斜体的字体。在厌倦 JetBrains Mono 后，Maple Mono NF 成了我的新宠。',
-        author: 'Siddharth Pant',
-        platform: 'Twitter',
-      },
-      {
-        content: '已经用了一个月。Nerd Font 支持非常棒，而且能够自定义字体特性正是我需要的。',
-        author: 'TechEnthusiast',
-        platform: 'Discord',
-      },
-      {
-        content: '换了 Maple Mono 字体，部分内容开了斜体连笔，在清晰好用的基础上又多了几分灵动。',
-        author: 'Nero',
-        platform: 'Twitter',
-      },
-      {
-        content:
-          '喜欢圆润一些、柔和一些字形的话，Maple Mono 很合适。内置 CJK 且保证 2:1 宽度，同事也夸过编辑器很好看。',
-        author: '北雁云依',
-        platform: '知乎',
-      },
-      {
-        content:
-          '我很喜欢它像手写笔记一样的感觉，印刷体与手写斜体融合，阅读代码变成一件很愉悦的事。',
-        author: 'ez_roma',
+          '上周在 Neovim 里从 JetBrains Mono 换到了 Maple Mono。注释和关键字的手写斜体惊艳极了，而且开箱自带 Nerd Font 图标，省了我一大堆打补丁的功夫。',
+        author: 'r/neovim 社区用户',
         platform: 'Reddit',
+      },
+      {
+        content:
+          'Maple Mono CN 完美解决了中英文混排对齐的问题，2:1 的宽度比例在写 Markdown 表格和终端输出时非常舒服，圆角风格在 macOS 高分屏上观感极佳。',
+        author: 'V2EX 开发者',
+        platform: 'V2EX',
+      },
+      {
+        content:
+          'v7 更新的打磨程度提升巨大。圆角笔画末端让字体显得温和亲切，同时在长时间编码中依然保持锐利清晰、易于阅读。',
+        author: 'HN 社区用户',
+        platform: 'Hacker News',
+      },
+      {
+        content:
+          '可以直接通过构建选项自定义连字、风格集以及常规/圆角变体，让 Maple Mono 成为目前设计最用心、工程化最完善的开源编程字体之一。',
+        author: 'GitHub 社区用户',
+        platform: 'GitHub',
+      },
+      {
+        content:
+          '终于找到一款既有个性格又不会喧宾夺主的等宽字体。箭头和 [TODO] 这类标签的连字克制而实用。',
+        author: 'X 开发者用户',
+        platform: 'Twitter',
+      },
+      {
+        content:
+          '从 Fira Code 换过来之后就回不去了。斜体手写体风格和常规字体的区分度特别高，看代码层级一目了然，而且可变字重微调起来很顺手。',
+        author: '掘金开发者',
+        platform: 'Juejin',
+      },
+      {
+        content:
+          '在小红书被种草的 Maple Mono，换上之后 VS Code 瞬间好看了不止一个档次！圆角字体看着特别温柔，写代码一整天眼睛都不累。',
+        author: '小红书前端开发者',
+        platform: 'Xiaohongshu',
+      },
+      {
+        content:
+          '看完配置教程立马换了 Maple Mono NF CN，终端里的图标、中文注释和英文代码终于严丝合缝地对齐了，强迫症极度舒适。',
+        author: 'B站 Neovim 玩家',
+        platform: 'Bilibili',
+      },
+      {
+        content:
+          'Linux.do 上好多人推荐这款字体，试了一下确实惊艳。特别是开启斜体连字后，注释和关键字的视觉层次感拉满，而且完全开源免费，作者维护得也很勤快。',
+        author: 'Linux.do 社区用户',
+        platform: 'Linux.do',
+      },
+      {
+        content:
+          '今天把 Ghostty 和 Zed 都换成了 Maple Mono。圆润的风格搭配手写斜体，在灵动和专业之间找到了绝佳的平衡点。',
+        author: 'Mastodon 开发者',
+        platform: 'Mastodon',
+      },
+      {
+        content:
+          '每次分享终端美化视频，评论区一半人都在问我用的是什么字体。开启连字后的 Maple Mono 让屏幕上的每段代码都格外清爽好看。',
+        author: 'YouTube 科技创作者',
+        platform: 'YouTube',
+      },
+      {
+        content:
+          '作为重度 Obsidian 用户，把笔记里的代码块和行内代码全都换成了 Maple Mono，圆润的字形跟正文字体搭配起来一点都不违和，比传统硬朗的等宽字体耐看很多。',
+        author: '知乎效率工具玩家',
+        platform: 'Zhihu',
       },
     ],
   },

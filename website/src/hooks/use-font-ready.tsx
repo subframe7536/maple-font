@@ -26,18 +26,42 @@ interface FontFileSpec {
 const LATIN_FONT_FILES: readonly FontFileSpec[] = [
   {
     url: '/fonts/MapleMono[wght]-VF.woff2',
-    estimatedBytes: 171_932,
+    estimatedBytes: 183_400,
     descriptors: ['400 16px "Maple Mono VF"', '700 16px "Maple Mono VF"'],
   },
   {
     url: '/fonts/MapleMono-Italic[wght]-VF.woff2',
-    estimatedBytes: 204_748,
+    estimatedBytes: 209_688,
     descriptors: ['italic 400 16px "Maple Mono VF"'],
   },
   {
     url: '/fonts/MapleMono-NF-preview.woff2',
     estimatedBytes: 3_192,
     descriptors: ['400 16px "Maple Preview NF"'],
+  },
+  {
+    url: '/fonts/MapleMono-CN-shared-subset.woff2',
+    estimatedBytes: 41_796,
+    descriptors: ['400 16px "Maple Mono CJK CN"'],
+    sample: '优',
+  },
+  {
+    url: '/fonts/MapleMono-TC-shared-subset.woff2',
+    estimatedBytes: 28_776,
+    descriptors: ['400 16px "Maple Mono CJK TC"'],
+    sample: '優',
+  },
+  {
+    url: '/fonts/MapleMono-JP-shared-subset.woff2',
+    estimatedBytes: 31_156,
+    descriptors: ['400 16px "Maple Mono CJK JP"'],
+    sample: 'あ',
+  },
+  {
+    url: '/fonts/MapleMono-KR-shared-subset.woff2',
+    estimatedBytes: 11_732,
+    descriptors: ['400 16px "Maple Mono CJK KR"'],
+    sample: '아',
   },
 ]
 
@@ -51,17 +75,18 @@ const CJK_FONT_META: Partial<
     }
   >
 > = {
-  'zh-CN': { prefix: 'CN', normalBytes: 302_960, italicBytes: 7_940 },
-  'zh-TW': { prefix: 'TC', normalBytes: 427_212, italicBytes: 8_984 },
-  ja: { prefix: 'JP', normalBytes: 279_568, italicBytes: 7_516 },
-  ko: { prefix: 'KR', normalBytes: 105_936, italicBytes: 4_160 },
+  'zh-CN': { prefix: 'CN', normalBytes: 332_660, italicBytes: 7_940 },
+  'zh-TW': { prefix: 'TC', normalBytes: 465_744, italicBytes: 8_980 },
+  ja: { prefix: 'JP', normalBytes: 313_948, italicBytes: 7_528 },
+  ko: { prefix: 'KR', normalBytes: 116_088, italicBytes: 4_164 },
 }
 
 // Matches FontLoadingCurtain TypewriterText timing: 10 chars * 72ms + brief admire pause.
 export const CURTAIN_TYPE_SPEED_MS = 72
 const CURTAIN_FADE_OUT_MS = 440
 const CURTAIN_TYPE_TOTAL_MS = 10 * CURTAIN_TYPE_SPEED_MS + 300
-const CURTAIN_FLY_MS = 780
+const CURTAIN_FLY_MS = 920
+const DOWNLOAD_PROGRESS_SHARE = 90
 
 function waitForStylesheet(link: HTMLLinkElement): Promise<void> {
   if (link.sheet) {
@@ -84,17 +109,19 @@ async function downloadWithProgress(
   onProgress: (loaded: number, total: number) => void,
   signal: AbortSignal,
 ): Promise<void> {
+  // Match default same-origin cache key used by CSS @font-face rules to avoid double fetches.
   const response = await fetch(url, {
-    mode: 'cors',
-    credentials: 'omit',
+    credentials: 'same-origin',
     signal,
   })
   if (!response.ok) {
     throw new Error(`HTTP ${response.status} loading ${url}`)
   }
 
+  const contentEncoding = response.headers.get('content-encoding')
   const contentLength = response.headers.get('content-length')
-  const parsedTotal = contentLength ? Number.parseInt(contentLength, 10) : Number.NaN
+  const parsedTotal =
+    !contentEncoding && contentLength ? Number.parseInt(contentLength, 10) : Number.NaN
   let total = Number.isFinite(parsedTotal) && parsedTotal > 0 ? parsedTotal : estimatedBytes
 
   if (!response.body) {
@@ -177,6 +204,11 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
 
       const loadedByFile = new Array<number>(fontFiles.length).fill(0)
       const totalByFile = fontFiles.map((file) => file.estimatedBytes)
+      const fontLoadSpecs = fontFiles.flatMap((file) =>
+        file.descriptors.map((desc) => ({ desc, sample: file.sample })),
+      )
+      const totalFontFaces = Math.max(fontLoadSpecs.length, 1)
+      let activatedFontFaces = 0
 
       let targetProgress = 0
       let displayedProgress = 0
@@ -184,11 +216,12 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
       let cancelled = false
       let startedExit = false
       let rafId = 0
+      let lastFrameTime = performance.now()
       let fadeTimer: number | undefined
       let typeTimer: number | undefined
       let flyTimer: number | undefined
-      const startTime = performance.now()
-      const minLoadingMs = prefersReduced ? 0 : 420
+      const startTime = lastFrameTime
+      const minLoadingMs = prefersReduced ? 0 : 320
 
       const recomputeProgress = () => {
         if (cancelled) {
@@ -203,9 +236,11 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
         if (sumTotal <= 0) {
           return
         }
-        // Keep 95%–100% reserved for font face activation after bytes finish streaming.
         const byteRatio = Math.min(1, sumLoaded / sumTotal)
-        targetProgress = Math.max(targetProgress, byteRatio * 95)
+        const activationRatio = Math.min(1, activatedFontFaces / totalFontFaces)
+        const combined =
+          byteRatio * DOWNLOAD_PROGRESS_SHARE + activationRatio * (100 - DOWNLOAD_PROGRESS_SHARE)
+        targetProgress = Math.max(targetProgress, Math.min(99, combined))
       }
 
       const startExitSequence = () => {
@@ -245,20 +280,24 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
         }, CURTAIN_FADE_OUT_MS)
       }
 
-      const tickProgress = () => {
+      const tickProgress = (now: number) => {
         if (cancelled || startedExit) {
           rafId = 0
           return
         }
-        const ceiling = allLoaded ? 100 : Math.min(96, targetProgress)
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000))
+        lastFrameTime = now
+        const ceiling = allLoaded ? 100 : Math.min(99, targetProgress)
         const diff = ceiling - displayedProgress
-        displayedProgress += diff * (allLoaded ? 0.24 : 0.18)
-        if (Math.abs(ceiling - displayedProgress) < 0.35) {
+        const speed = allLoaded ? 11 : 7
+        const factor = 1 - Math.exp(-speed * dt)
+        displayedProgress += diff * factor
+        if (Math.abs(ceiling - displayedProgress) < 0.25) {
           displayedProgress = ceiling
         }
         setProgress(Math.round(displayedProgress))
 
-        const elapsed = performance.now() - startTime
+        const elapsed = now - startTime
         if (allLoaded && displayedProgress >= 99.5 && elapsed >= minLoadingMs) {
           rafId = 0
           startExitSequence()
@@ -298,8 +337,11 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
       Promise.all([Promise.allSettled(downloadTasks), sheetReady])
         .then(() =>
           Promise.allSettled(
-            fontFiles.flatMap((file) =>
-              file.descriptors.map((desc) => document.fonts.load(desc, file.sample)),
+            fontLoadSpecs.map(({ desc, sample }) =>
+              document.fonts.load(desc, sample).finally(() => {
+                activatedFontFaces += 1
+                recomputeProgress()
+              }),
             ),
           ),
         )
