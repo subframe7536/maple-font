@@ -1,3 +1,5 @@
+#[cfg(feature = "cjk")]
+pub mod cjk;
 pub mod config;
 pub mod patch;
 
