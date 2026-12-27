@@ -132,6 +132,8 @@ export const dict: RawDictionary = {
     copy: '在真實程式碼與 Markdown 片段中切換不同等寬字型，直覺比較字寬、清晰度與連字效果',
     fontPlaceholder: '選擇字型…',
     fontSearchEmpty: '找不到相符字型',
+    fontLoading: '正在載入 {font}…',
+    fontLoadFallback: '已回退',
     openPlayground: '開啟完整演練場',
   },
   testimonials: {

@@ -130,6 +130,8 @@ export const dict = {
     copy: 'Switch monospace fonts and real code snippets side by side to inspect clarity, rhythm, and ligatures',
     fontPlaceholder: 'Choose font…',
     fontSearchEmpty: 'No matching font',
+    fontLoading: 'Loading {font}…',
+    fontLoadFallback: 'Fallback',
     openPlayground: 'Open full Playground',
   },
   testimonials: {

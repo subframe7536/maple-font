@@ -132,6 +132,8 @@ export const dict: RawDictionary = {
     copy: '実際のコードや Markdown スニペットで複数の等幅フォントを切り替え、可読性やリガチャを見比べられます',
     fontPlaceholder: 'フォントを選択…',
     fontSearchEmpty: '一致するフォントがありません',
+    fontLoading: '{font} を読み込み中…',
+    fontLoadFallback: '代替表示',
     openPlayground: 'プレイグラウンドを開く',
   },
   testimonials: {
