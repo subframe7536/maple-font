@@ -1,14 +1,5 @@
-declare module '*/wasm/maple_font_wasm.js' {
-  export interface WasmPatchResult {
-    readonly bytes: Uint8Array
-    readonly warnings_json: string
-    free(): void
-  }
-
+declare module '*/wasm/*.wasm?init' {
   export default function init(
-    module_or_path?: RequestInfo | URL | Response | BufferSource | WebAssembly.Module,
-  ): Promise<unknown>
-  export function version(): string
-  export function inspect_font(font_bytes: Uint8Array): string
-  export function patch_font(font_bytes: Uint8Array, config_json: string): WasmPatchResult
+    importObject?: WebAssembly.Imports,
+  ): Promise<WebAssembly.Instance>
 }

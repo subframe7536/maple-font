@@ -33,7 +33,7 @@ Maple Mono is an open-source monospace font project. Keep changes small, determi
   - `scripts/tests/`: Python unit tests.
 - `crates/`: Rust workspace powered by `fontoxide`:
   - `crates/maple-font-core/`: Pure-Rust binary font patcher (`inspect_font`, `patch_font`) and feature-gated `cjk` acceleration kernels.
-  - `crates/maple-font-wasm/`: `wasm-bindgen` wrapper with pure-Rust `woff` (WOFF2) support for the browser `/playground` (excludes `cjk`).
+  - `crates/maple-font-wasm/`: Raw C ABI WebAssembly wrapper (no `wasm-bindgen`) with pure-Rust `woff` (WOFF2) support for the browser `/playground` (excludes `cjk`).
   - `crates/maple-font-py/`: PyO3 (`abi3-py313`) extension (`maple_font_native`, with `cjk`) published as rolling wheels to the fixed `build-font-wheel` Release tag.
   - `crates/README.md`: Rust workspace layout, features, and local checks.
 - `website/`: SolidJS landing page and WASM `/playground` deployed to GitHub Pages (`--base=/maple-font/`) via `.github/workflows/pages.yml`.

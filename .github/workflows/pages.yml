@@ -60,13 +60,8 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Install wasm-bindgen CLI and wasm-opt
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends binaryen
-          WBG_VER="$(awk '/name = "wasm-bindgen"/{getline; gsub(/"/, "", $3); print $3; exit}' Cargo.lock)"
-          if ! command -v wasm-bindgen >/dev/null || [ "$(wasm-bindgen --version | awk '{print $2}')" != "$WBG_VER" ]; then
-            cargo install wasm-bindgen-cli --version "$WBG_VER" --locked
-          fi
+      - name: Install wasm-opt
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends binaryen
 
       - uses: pnpm/action-setup@v4
         with:

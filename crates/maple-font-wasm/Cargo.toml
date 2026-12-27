@@ -8,7 +8,10 @@ rust-version.workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+default = []
+woff = ["maple-font-core/woff"]
+
 [dependencies]
-maple-font-core = { path = "../maple-font-core", features = ["woff"] }
+maple-font-core = { path = "../maple-font-core" }
 serde_json.workspace = true
-wasm-bindgen.workspace = true
