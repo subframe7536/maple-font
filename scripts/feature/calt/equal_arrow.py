@@ -98,14 +98,18 @@ def get_lookup(cls_var: Clazz, options: InfiniteOptions):
         subst_liga(
             "<==",
             ign_prefix=cls("<", "="),
-            ign_suffix=cls("=", ">", "<"),
+            ign_suffix=cls("=", ">", "<", "|")
+            if options.enabled
+            else cls("=", ">", "<"),
             extra_rules=[
                 ign(["(", cls_question], "<", ["=", "="]),
             ],
         ),
         subst_liga(
             "==>",
-            ign_prefix=cls("[", "=", ">", "<"),
+            ign_prefix=cls("[", "=", ">", "<", "|")
+            if options.enabled
+            else cls("[", "=", ">", "<"),
             ign_suffix=cls(">", "="),
             extra_rules=[
                 ign(["(", cls_question, "<"], "=", ["=", ">"]),

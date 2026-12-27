@@ -1217,7 +1217,7 @@ feature calt {
   # <==
   lookup less_equal_equal.liga {
     ignore sub [less equal] less' equal equal;
-    ignore sub less' equal equal [equal greater less];
+    ignore sub less' equal equal [equal greater less bar];
     ignore sub parenleft @Question less' equal equal;
     sub SPC SPC equal' by less_equal_equal.liga;
     sub SPC equal' equal by SPC;
@@ -1226,7 +1226,7 @@ feature calt {
 
   # ==>
   lookup equal_equal_greater.liga {
-    ignore sub [bracketleft equal greater less] equal' equal greater;
+    ignore sub [bracketleft equal greater less bar] equal' equal greater;
     ignore sub equal' equal greater [greater equal];
     ignore sub parenleft @Question less equal' equal greater;
     ignore sub parenleft @Question equal' equal greater;
