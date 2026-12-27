@@ -49,6 +49,40 @@ function isFontFile(filename: string): boolean {
   return /\.(ttf|otf|woff2)$/i.test(filename)
 }
 
+const WASM_FEATURE_PROBES: readonly (readonly number[])[] = [
+  // mutable-globals: (module (global (export "a") (mut i32) (i32.const 0)))
+  [0, 97, 115, 109, 1, 0, 0, 0, 6, 6, 1, 127, 1, 65, 0, 11, 7, 5, 1, 1, 97, 3, 0],
+  // multivalue: (module (type (func (result i32 i32))))
+  [0, 97, 115, 109, 1, 0, 0, 0, 1, 6, 1, 96, 0, 2, 127, 127],
+  // sign-ext: (module (func (param i32) (result i32) (local.get 0) (i32.extend8_s)))
+  [0, 97, 115, 109, 1, 0, 0, 0, 1, 6, 1, 96, 1, 127, 1, 127, 3, 2, 1, 0, 10, 7, 1, 5, 0, 32, 0, 192, 11],
+  // nontrapping-float-to-int: (module (func (param f32) (result i32) (local.get 0) (i32.trunc_sat_f32_s)))
+  [0, 97, 115, 109, 1, 0, 0, 0, 1, 6, 1, 96, 1, 125, 1, 127, 3, 2, 1, 0, 10, 8, 1, 6, 0, 32, 0, 252, 0, 11],
+  // bulk-memory: (module (memory 1) (func (memory.fill (i32.const 0) (i32.const 0) (i32.const 0))))
+  [0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 5, 3, 1, 0, 1, 10, 13, 1, 11, 0, 65, 0, 65, 0, 65, 0, 252, 11, 0, 11],
+  // reference-types: (module (func (result externref) (ref.null extern)))
+  [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 111, 3, 2, 1, 0, 10, 6, 1, 4, 0, 208, 111, 11],
+]
+
+/**
+ * Checks whether the current browser supports Web Workers and all WebAssembly
+ * features enabled when building `maple-font-wasm` (Chrome/Edge 96+, Firefox 79+, Safari 15+).
+ */
+export function supportsWasmPatcher(): boolean {
+  if (
+    typeof WebAssembly !== 'object' ||
+    typeof WebAssembly.validate !== 'function' ||
+    typeof Worker !== 'function'
+  ) {
+    return false
+  }
+  try {
+    return WASM_FEATURE_PROBES.every((bytes) => WebAssembly.validate(new Uint8Array(bytes)))
+  } catch {
+    return false
+  }
+}
+
 /**
  * Browser-side FontProcessor backed by a lazy Web Worker running the bundled
  * `maple-font-wasm` module. No network call or WASM download occurs until `build()` runs.
@@ -58,9 +92,7 @@ export function createWasmFontProcessor(): FontProcessor {
 
   const getWorker = (): Worker => {
     if (!worker) {
-      worker = new Worker(new URL('./font-patch.worker.ts', import.meta.url), {
-        type: 'module',
-      })
+      worker = new Worker(new URL('./font-patch.worker.ts', import.meta.url))
     }
     return worker
   }

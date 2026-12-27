@@ -272,6 +272,8 @@ export const dict: RawDictionary = {
       'CORS 지원 미러로 기본 아카이브를 다운로드(또는 로컬 파일 드롭)한 뒤 번들된 fontoxide WASM을 Web Worker에서 실행해 새 ZIP으로 내려받습니다.',
     processorCta: '기본 ZIP 직접 다운로드',
     processorPending: '브라우저 폰트 처리에 실패했습니다.',
+    wasmUnsupported:
+      '브라우저 내 WASM 폰트 빌드에는 최신 브라우저(Chrome/Edge 96+, Firefox 79+, Safari 15+)가 필요합니다. 브라우저를 업데이트하거나 기본 ZIP을 직접 다운로드하거나 CLI 탭을 사용하세요.',
     buildBtn: '빌드 및 다운로드',
     buildingBtn: '빌드 중…',
     cancelBtn: '취소',

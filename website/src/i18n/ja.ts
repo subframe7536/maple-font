@@ -272,6 +272,8 @@ export const dict: RawDictionary = {
       'CORS 対応ミラー経由でベースアーカイブを取得（またはローカルファイルをドロップ）し、サイトに同梱された fontoxide WASM を Web Worker 上で実行して ZIP を出力します。',
     processorCta: 'ベース ZIP を手動ダウンロード',
     processorPending: 'ブラウザ内フォント処理に失敗しました。',
+    wasmUnsupported:
+      'ブラウザ内 WASM フォントビルドには新しいブラウザ（Chrome/Edge 96+、Firefox 79+、Safari 15+）が必要です。ブラウザを更新するか、ベース ZIP を手動ダウンロードするか、CLI タブをご利用ください。',
     buildBtn: 'ビルドしてダウンロード',
     buildingBtn: 'ビルド中…',
     cancelBtn: 'キャンセル',

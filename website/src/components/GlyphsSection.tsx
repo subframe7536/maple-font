@@ -220,7 +220,7 @@ export function GlyphsSection(): JSX.Element {
                               onFocus={() => setSelected({ glyph, category: label() })}
                               onClick={() => setSelected({ glyph, category: label() })}
                               aria-label={`${glyph} ${formatCodepoint(glyph)}`}
-                              class={`flex aspect-square cursor-pointer items-center justify-center rounded-[8px] border font-mono text-[20px] leading-none outline-none transition-colors sm:text-[22px] ${
+                              class={`glyph-cell flex cursor-pointer items-center justify-center rounded-[8px] border font-mono text-[20px] leading-none outline-none transition-colors sm:text-[22px] ${
                                 italicOn() ? 'italic' : 'not-italic'
                               } ${
                                 isActive()

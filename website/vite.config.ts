@@ -85,6 +85,12 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    target: ['chrome79', 'edge79', 'firefox79', 'safari14'],
+  },
+  worker: {
+    format: 'iife',
+  },
   resolve: {
     dedupe: ['solid-js', '@solidjs/web', '@solidjs/router'],
   },

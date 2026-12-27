@@ -1,24 +1,39 @@
 :root {
   --bg: #f7f5f0;
+  --bg-rgb: 247, 245, 240;
   --surface: #f1eee7;
+  --surface-rgb: 241, 238, 231;
   --surface-elevated: #faf8f4;
+  --surface-elevated-rgb: 250, 248, 244;
   --border: #e3ddd2;
+  --border-rgb: 227, 221, 210;
   --border-strong: #d4cdc0;
+  --border-strong-rgb: 212, 205, 192;
   --ink: #181715;
+  --ink-rgb: 24, 23, 21;
   --muted: #666159;
   --subtle: #8b857b;
+  --subtle-rgb: 139, 133, 123;
   --accent: #d95d39;
+  --accent-rgb: 217, 93, 57;
   --accent-soft: rgba(217, 93, 57, 0.12);
   --accent-line: rgba(217, 93, 57, 0.42);
+  --accent-line-55: rgba(217, 93, 57, 0.231);
+  --accent-line-75: rgba(217, 93, 57, 0.315);
+  --accent-line-80: rgba(217, 93, 57, 0.336);
   --sage: #4f6f52;
+  --sage-rgb: 79, 111, 82;
   --sage-soft: rgba(79, 111, 82, 0.11);
+  --sage-soft-35: rgba(79, 111, 82, 0.0385);
   --glyph-dim: rgba(24, 23, 21, 0.11);
   --glyph-lit: rgba(24, 23, 21, 0.62);
 
   /* Syntax highlighting (archival warm light) */
   --syn-keyword: #b5452a;
   --syn-func: #2c5f8a;
+  --syn-func-rgb: 44, 95, 138;
   --syn-type: #8a5a19;
+  --syn-type-rgb: 138, 90, 25;
   --syn-string: #3d6b47;
   --syn-number: #7c4d8c;
   --syn-comment: #8c8579;
@@ -48,25 +63,40 @@
 
 .dark {
   --bg: #161513;
+  --bg-rgb: 22, 21, 19;
   --surface: #1d1b18;
+  --surface-rgb: 29, 27, 24;
   --surface-elevated: #23201c;
+  --surface-elevated-rgb: 35, 32, 28;
   --border: #2b2824;
+  --border-rgb: 43, 40, 36;
   --border-strong: #3b3630;
+  --border-strong-rgb: 59, 54, 48;
   --ink: #ece8df;
+  --ink-rgb: 236, 232, 223;
   --muted: #a19a8e;
   --subtle: #787166;
+  --subtle-rgb: 120, 113, 102;
   --accent: #e06e4d;
+  --accent-rgb: 224, 110, 77;
   --accent-soft: rgba(224, 110, 77, 0.18);
   --accent-line: rgba(224, 110, 77, 0.48);
+  --accent-line-55: rgba(224, 110, 77, 0.264);
+  --accent-line-75: rgba(224, 110, 77, 0.36);
+  --accent-line-80: rgba(224, 110, 77, 0.384);
   --sage: #8fa68e;
+  --sage-rgb: 143, 166, 142;
   --sage-soft: rgba(143, 166, 142, 0.16);
+  --sage-soft-35: rgba(143, 166, 142, 0.056);
   --glyph-dim: rgba(236, 232, 223, 0.1);
   --glyph-lit: rgba(236, 232, 223, 0.7);
 
   /* Syntax highlighting (warm dark charcoal) */
   --syn-keyword: #e8836b;
   --syn-func: #82b2d9;
+  --syn-func-rgb: 130, 178, 217;
   --syn-type: #e5c07b;
+  --syn-type-rgb: 229, 192, 123;
   --syn-string: #9dc28c;
   --syn-number: #c69ad6;
   --syn-comment: #767067;
@@ -110,10 +140,21 @@ body {
   background-color: var(--bg);
   color: var(--ink);
   font-family: inherit;
-  overflow-x: clip;
   transition:
     background-color 220ms ease,
     color 220ms ease;
+}
+
+@supports (overflow-x: clip) {
+  body {
+    overflow-x: clip;
+  }
+}
+
+@supports not (overflow-x: clip) {
+  main {
+    overflow-x: hidden;
+  }
 }
 
 button,
@@ -135,12 +176,56 @@ samp {
   font-variation-settings: inherit;
 }
 
+.hero-min-h {
+  min-height: calc(100vh - var(--header-height));
+  min-height: calc(100svh - var(--header-height));
+}
+
+@media (min-width: 1024px) {
+  .playground-shell-h {
+    height: calc(100vh - var(--header-height));
+    height: calc(100svh - var(--header-height));
+  }
+}
+
+.dialog-max-h {
+  max-height: 86vh;
+  max-height: 86svh;
+}
+
+.export-panel-max-h {
+  max-height: 68vh;
+  max-height: 68svh;
+}
+
+.glyph-cell {
+  aspect-ratio: 1;
+}
+
+@supports not (aspect-ratio: 1) {
+  .glyph-cell {
+    height: 2.75rem;
+  }
+
+  @media (min-width: 640px) {
+    .glyph-cell {
+      height: 3rem;
+    }
+  }
+}
+
 .hero-scrim {
+  position: absolute;
+  z-index: -1;
+  top: -80px;
+  bottom: -80px;
+  left: -48px;
+  width: min(960px, calc(100% + 96px));
   background: radial-gradient(
-    ellipse 62% 58% at 32% 48%,
-    var(--bg) 30%,
-    color-mix(in srgb, var(--bg) 88%, transparent) 56%,
-    color-mix(in srgb, var(--bg) 36%, transparent) 80%,
+    ellipse 50% 50% at 50% 50%,
+    rgba(var(--bg-rgb), 0.78) 0%,
+    rgba(var(--bg-rgb), 0.52) 44%,
+    rgba(var(--bg-rgb), 0.16) 74%,
     transparent 100%
   );
 }
@@ -150,87 +235,9 @@ samp {
 }
 
 .ligature-display {
+  font-size: 6vw;
+  font-size: clamp(1.35rem, 6vw, 6.2rem);
   font-size: clamp(1.35rem, 8.2cqw, 6.2rem);
-}
-
-.hero-wordmark-wrap {
-  --wire-x: -200px;
-  --wire-y: -200px;
-  --wire-r: 0px;
-  position: relative;
-  display: inline-block;
-  cursor: crosshair;
-}
-
-.hero-wordmark-wrap[data-hover='true'] {
-  --wire-r: 56px;
-}
-
-.hero-wordmark-solid {
-  transition: none;
-}
-
-.hero-wordmark-wrap[data-hover='true'] .hero-wordmark-solid {
-  -webkit-mask-image: radial-gradient(
-    circle var(--wire-r) at var(--wire-x) var(--wire-y),
-    transparent 0%,
-    transparent calc(100% - 0.5px),
-    #000 100%
-  );
-  mask-image: radial-gradient(
-    circle var(--wire-r) at var(--wire-x) var(--wire-y),
-    transparent 0%,
-    transparent calc(100% - 0.5px),
-    #000 100%
-  );
-}
-
-.hero-wordmark-wire {
-  position: absolute;
-  inset: 0;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  -webkit-text-stroke: 1.75px var(--accent);
-  paint-order: stroke fill;
-  opacity: 0;
-  pointer-events: none;
-  user-select: none;
-  -webkit-mask-image: radial-gradient(
-    circle var(--wire-r) at var(--wire-x) var(--wire-y),
-    #000 0%,
-    #000 calc(100% - 0.5px),
-    transparent 100%
-  );
-  mask-image: radial-gradient(
-    circle var(--wire-r) at var(--wire-x) var(--wire-y),
-    #000 0%,
-    #000 calc(100% - 0.5px),
-    transparent 100%
-  );
-  transition: opacity 160ms ease;
-}
-
-.hero-wordmark-wrap[data-hover='true'] .hero-wordmark-wire {
-  opacity: 1;
-}
-
-.hero-wordmark-reticle {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 112px;
-  height: 112px;
-  border-radius: 9999px;
-  border: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent);
-  pointer-events: none;
-  opacity: 0;
-  transform: translate3d(calc(var(--wire-x) - 56px), calc(var(--wire-y) - 56px), 0) scale(0.85);
-  transition: opacity 160ms ease;
-}
-
-.hero-wordmark-wrap[data-hover='true'] .hero-wordmark-reticle {
-  opacity: 1;
-  transform: translate3d(calc(var(--wire-x) - 56px), calc(var(--wire-y) - 56px), 0) scale(1);
 }
 
 .cjk-ruler {
@@ -248,12 +255,12 @@ samp {
   pointer-events: none;
   background-image: repeating-linear-gradient(
     to right,
-    color-mix(in srgb, var(--accent-line) 55%, transparent) 0px,
-    color-mix(in srgb, var(--accent-line) 55%, transparent) 1px,
+    var(--accent-line-55) 0px,
+    var(--accent-line-55) 1px,
     transparent 1px,
     transparent 2ch
   );
-  border-right: 1px solid color-mix(in srgb, var(--accent-line) 80%, transparent);
+  border-right: 1px solid var(--accent-line-80);
   mask-image: repeating-linear-gradient(
     to bottom,
     #000 0px,

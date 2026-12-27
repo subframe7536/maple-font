@@ -275,6 +275,8 @@ export const dict = {
       'Downloads the matching un-frozen release archive through a CORS proxy (or uses a local file you drop in), patches features/metrics/names inside a Web Worker with bundled fontoxide WASM, and outputs a ready-to-install zip.',
     processorCta: 'Download base zip manually',
     processorPending: 'In-browser font processing failed.',
+    wasmUnsupported:
+      'In-browser WASM font building requires a newer browser (Chrome/Edge 96+, Firefox 79+, Safari 15+). Please upgrade your browser, download the base zip manually, or use the CLI tab.',
     buildBtn: 'Build & Download',
     buildingBtn: 'Building…',
     cancelBtn: 'Cancel',

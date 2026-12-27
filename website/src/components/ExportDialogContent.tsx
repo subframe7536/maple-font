@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 
 import type { CjkLocale, FontWidth } from '../data/features'
 import { useI18n } from '../i18n'
@@ -16,6 +16,7 @@ import {
   type NerdFontVariant,
   type ResolvedReleaseArchive,
 } from '../lib/release-matrix'
+import { supportsWasmPatcher } from '../lib/wasm-font-processor'
 import {
   PillTab,
   PillTabsList,
@@ -92,7 +93,17 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
   const { t } = useI18n()
   const [advancedOpen, setAdvancedOpen] = createSignal(false)
   const [dragActive, setDragActive] = createSignal(false)
+  const [wasmSupported, setWasmSupported] = createSignal(true)
   let fileInputRef: HTMLInputElement | undefined
+
+  createEffect(
+    () => undefined,
+    () => {
+      if (typeof window !== 'undefined') {
+        setWasmSupported(supportsWasmPatcher())
+      }
+    },
+  )
 
   const formatOptions = createMemo<readonly SelectOption<ExportFontFormat>[]>(() => {
     const cjk = props.cjk()
@@ -136,7 +147,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
         <PillTab value="cli">{t('playground.tabCli')}</PillTab>
       </PillTabsList>
 
-      <TabsPanel value="processor" class="max-h-[68svh] space-y-4 overflow-y-auto pr-1 [[hidden]]:hidden">
+      <TabsPanel value="processor" class="export-panel-max-h space-y-4 overflow-y-auto pr-1 [[hidden]]:hidden">
         {/* Release archive selectors */}
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Select
@@ -423,6 +434,17 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
           </Show>
         </div>
 
+        {/* Browser compatibility notice for optimized WASM build */}
+        <Show when={!wasmSupported()}>
+          <div
+            role="alert"
+            class="flex items-start gap-2 rounded-[10px] border border-[var(--accent-line)] bg-[var(--accent-soft)] px-3 py-2.5 font-mono text-[11.5px] leading-[1.55] text-[var(--ink)]"
+          >
+            <span class="i-lucide-triangle-alert mt-0.5 shrink-0 text-[13px] text-[var(--accent)]" />
+            <span>{t('playground.wasmUnsupported')}</span>
+          </div>
+        </Show>
+
         {/* Actions */}
         <div class="flex flex-wrap items-center justify-between gap-3 pt-0.5">
           <a
@@ -447,9 +469,9 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
             </Show>
             <button
               type="button"
-              disabled={props.building()}
+              disabled={props.building() || !wasmSupported()}
               onClick={props.onBuild}
-              class="pill-primary h-9 cursor-pointer px-4 text-[12px] disabled:(cursor-wait opacity-70)"
+              class="pill-primary h-9 cursor-pointer px-4 text-[12px] disabled:(cursor-not-allowed opacity-60)"
             >
               <span
                 class={

@@ -834,7 +834,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     t('playground.activeCount').replace('{n}', String(enabledFeatures().size))
 
   return (
-    <div class="flex w-full flex-col gap-3 px-4 py-3.5 sm:px-6 lg:h-[calc(100svh-var(--header-height))] lg:overflow-hidden lg:px-7">
+    <div class="playground-shell-h flex w-full flex-col gap-3 px-4 py-3.5 sm:px-6 lg:overflow-hidden lg:px-7">
       {/* Compact single-row workbench header */}
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex min-w-0 items-center gap-3">
@@ -857,7 +857,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
             <DialogContent
               title={t('playground.featuresTitle')}
               badge={activeCountLabel()}
-              class="flex max-h-[86svh] max-w-[520px] flex-col overflow-hidden p-5 sm:p-6"
+              class="dialog-max-h flex max-w-[520px] flex-col overflow-hidden p-5 sm:p-6"
             >
               <div class="-mx-5 -mb-5 flex min-h-0 flex-1 flex-col overflow-hidden sm:-mx-6 sm:-mb-6">
                 <FeaturesPanelContent

@@ -275,6 +275,8 @@ export const dict: RawDictionary = {
       '通过支持 CORS 的镜像拉取未预冻结的对应底包（或拖入本地文件），在 Web Worker 中使用随站点打包的 fontoxide WASM 冻结特性、调整行高与名称并重新打包下载。',
     processorCta: '手动下载底包',
     processorPending: '浏览器端字体处理失败。',
+    wasmUnsupported:
+      '浏览器端 WASM 字体构建需要更高版本浏览器（Chrome/Edge 96+、Firefox 79+、Safari 15+）。请升级浏览器、手动下载底包，或切换到 CLI 标签页构建。',
     buildBtn: '构建并下载',
     buildingBtn: '构建中…',
     cancelBtn: '取消',

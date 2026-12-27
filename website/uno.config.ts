@@ -79,7 +79,10 @@ export default defineConfig({
     [
       /^(bg|text|border|border-t|border-b|border-l|border-r|border-x|border-y|decoration|outline|ring|fill|stroke)-\[var\((--[a-z0-9-]+)\)\]\/(\d+(?:\.\d+)?)$/,
       ([, kind, variable, alpha]) => {
-        const color = `color-mix(in srgb, var(${variable}) ${alpha}%, transparent)`
+        const color =
+          variable === '--accent-line' || variable === '--sage-soft'
+            ? `var(${variable}-${alpha})`
+            : `rgba(var(${variable}-rgb), ${Number(alpha) / 100})`
         if (kind === 'bg') return { 'background-color': color }
         if (kind === 'text') return { color }
         if (kind === 'border') return { 'border-color': color }
