@@ -140,7 +140,7 @@ jobs:
           retention-days: 1
 
   publish:
-    name: Replace assets in ${{ env.WHEEL_RELEASE_TAG }}
+    name: Replace assets in build-font-wheel
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
