@@ -1,7 +1,8 @@
 import type { JSX } from '@solidjs/web'
 import { createContext, createEffect, createSignal, onCleanup, useContext } from 'solid-js'
 
-import { syncCjkStylesheet, useI18n } from '../i18n'
+import { type Locale, syncCjkStylesheet, useI18n } from '../i18n'
+import { withBase } from '../lib/base-path'
 
 export type FontLoadingPhase = 'loading' | 'fadingOut' | 'typing' | 'flying' | 'done'
 
@@ -14,20 +15,49 @@ interface FontStatusContextValue {
 
 const FontStatusContext = createContext<FontStatusContextValue>()
 
-interface FontTask {
-  spec: string
-  weight: number
+interface FontFileSpec {
+  url: string
+  /** Fallback byte size until Content-Length header arrives. */
+  estimatedBytes: number
+  descriptors: readonly string[]
   sample?: string
 }
 
-const LATIN_TASKS: readonly FontTask[] = [
-  { spec: '400 16px "Maple Mono VF"', weight: 168 },
-  { spec: '700 16px "Maple Mono VF"', weight: 120 },
-  { spec: 'italic 400 16px "Maple Mono VF"', weight: 200 },
-  { spec: '400 16px "Maple Preview NF"', weight: 12 },
+const LATIN_FONT_FILES: readonly FontFileSpec[] = [
+  {
+    url: '/fonts/MapleMono[wght]-VF.woff2',
+    estimatedBytes: 171_932,
+    descriptors: ['400 16px "Maple Mono VF"', '700 16px "Maple Mono VF"'],
+  },
+  {
+    url: '/fonts/MapleMono-Italic[wght]-VF.woff2',
+    estimatedBytes: 204_748,
+    descriptors: ['italic 400 16px "Maple Mono VF"'],
+  },
+  {
+    url: '/fonts/MapleMono-NF-preview.woff2',
+    estimatedBytes: 3_192,
+    descriptors: ['400 16px "Maple Preview NF"'],
+  },
 ]
 
-// Matches FontLoadingCurtain TypewriterText timing: 10 chars * 68ms + brief admire pause.
+const CJK_FONT_META: Partial<
+  Record<
+    Locale,
+    {
+      prefix: string
+      normalBytes: number
+      italicBytes: number
+    }
+  >
+> = {
+  'zh-CN': { prefix: 'CN', normalBytes: 302_960, italicBytes: 7_940 },
+  'zh-TW': { prefix: 'TC', normalBytes: 427_212, italicBytes: 8_984 },
+  ja: { prefix: 'JP', normalBytes: 279_568, italicBytes: 7_516 },
+  ko: { prefix: 'KR', normalBytes: 105_936, italicBytes: 4_160 },
+}
+
+// Matches FontLoadingCurtain TypewriterText timing: 10 chars * 72ms + brief admire pause.
 export const CURTAIN_TYPE_SPEED_MS = 72
 const CURTAIN_FADE_OUT_MS = 440
 const CURTAIN_TYPE_TOTAL_MS = 10 * CURTAIN_TYPE_SPEED_MS + 300
@@ -48,6 +78,55 @@ function waitForStylesheet(link: HTMLLinkElement): Promise<void> {
   })
 }
 
+async function downloadWithProgress(
+  url: string,
+  estimatedBytes: number,
+  onProgress: (loaded: number, total: number) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  const response = await fetch(url, {
+    mode: 'cors',
+    credentials: 'omit',
+    signal,
+  })
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status} loading ${url}`)
+  }
+
+  const contentLength = response.headers.get('content-length')
+  const parsedTotal = contentLength ? Number.parseInt(contentLength, 10) : Number.NaN
+  let total = Number.isFinite(parsedTotal) && parsedTotal > 0 ? parsedTotal : estimatedBytes
+
+  if (!response.body) {
+    const bytes = await response.arrayBuffer()
+    const size = Math.max(bytes.byteLength, 1)
+    onProgress(size, size)
+    return
+  }
+
+  const reader = response.body.getReader()
+  let loaded = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) {
+        break
+      }
+      if (value && value.byteLength > 0) {
+        loaded += value.byteLength
+        if (loaded > total) {
+          total = loaded
+        }
+        onProgress(loaded, total)
+      }
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  const finalSize = Math.max(loaded, total, 1)
+  onProgress(finalSize, finalSize)
+}
+
 export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Element {
   const { locale, t } = useI18n()
   const [phase, setPhase] = createSignal<FontLoadingPhase>('loading')
@@ -66,6 +145,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
       }
 
       const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const abortController = new AbortController()
 
       setPhase('loading')
       setProgress(0)
@@ -76,26 +156,28 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
       const italicSample =
         `${t('hero.sloganPrefix')}${t('hero.sloganAgent')}${t('hero.sloganSuffix')}`.trim() || '中'
 
-      const cjkTasks: readonly FontTask[] = cjkLink
-        ? [
-            {
-              spec: '400 16px "Maple Mono CJK Subset"',
-              weight: 280,
-              sample: normalSample,
-            },
-            {
-              spec: 'italic 400 16px "Maple Mono CJK Subset"',
-              weight: 16,
-              sample: italicSample,
-            },
-          ]
-        : []
+      const cjkMeta = cjkLink ? CJK_FONT_META[activeLocale] : undefined
+      const fontFiles: FontFileSpec[] = [...LATIN_FONT_FILES]
+      if (cjkMeta) {
+        fontFiles.push(
+          {
+            url: `/fonts/MapleMono-${cjkMeta.prefix}-subset.woff2`,
+            estimatedBytes: cjkMeta.normalBytes,
+            descriptors: ['400 16px "Maple Mono CJK Subset"'],
+            sample: normalSample,
+          },
+          {
+            url: `/fonts/MapleMono-${cjkMeta.prefix}-Italic-subset.woff2`,
+            estimatedBytes: cjkMeta.italicBytes,
+            descriptors: ['italic 400 16px "Maple Mono CJK Subset"'],
+            sample: italicSample,
+          },
+        )
+      }
 
-      const totalWeight =
-        LATIN_TASKS.reduce((acc, task) => acc + task.weight, 0) +
-        cjkTasks.reduce((acc, task) => acc + task.weight, 0)
+      const loadedByFile = new Array<number>(fontFiles.length).fill(0)
+      const totalByFile = fontFiles.map((file) => file.estimatedBytes)
 
-      let loadedWeight = 0
       let targetProgress = 0
       let displayedProgress = 0
       let allLoaded = false
@@ -106,7 +188,25 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
       let typeTimer: number | undefined
       let flyTimer: number | undefined
       const startTime = performance.now()
-      const minLoadingMs = prefersReduced ? 0 : 520
+      const minLoadingMs = prefersReduced ? 0 : 420
+
+      const recomputeProgress = () => {
+        if (cancelled) {
+          return
+        }
+        let sumLoaded = 0
+        let sumTotal = 0
+        for (let i = 0; i < fontFiles.length; i += 1) {
+          sumLoaded += loadedByFile[i] ?? 0
+          sumTotal += totalByFile[i] ?? 1
+        }
+        if (sumTotal <= 0) {
+          return
+        }
+        // Keep 95%–100% reserved for font face activation after bytes finish streaming.
+        const byteRatio = Math.min(1, sumLoaded / sumTotal)
+        targetProgress = Math.max(targetProgress, byteRatio * 95)
+      }
 
       const startExitSequence = () => {
         if (cancelled || startedExit) {
@@ -121,7 +221,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
           return
         }
 
-        // Phase 1: blink hollow outline out to opacity 0.
+        // Phase 1: fade hollow outline out to opacity 0.
         setPhase('fadingOut')
         fadeTimer = window.setTimeout(() => {
           if (cancelled) {
@@ -150,9 +250,9 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
           rafId = 0
           return
         }
-        const ceiling = allLoaded ? 100 : Math.min(94, targetProgress)
+        const ceiling = allLoaded ? 100 : Math.min(96, targetProgress)
         const diff = ceiling - displayedProgress
-        displayedProgress += diff * (allLoaded ? 0.22 : 0.14)
+        displayedProgress += diff * (allLoaded ? 0.24 : 0.18)
         if (Math.abs(ceiling - displayedProgress) < 0.35) {
           displayedProgress = ceiling
         }
@@ -169,35 +269,40 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
 
       rafId = window.requestAnimationFrame(tickProgress)
 
-      const markDone = (weight: number) => {
-        if (cancelled) {
-          return
-        }
-        loadedWeight += weight
-        targetProgress = Math.min(96, (loadedWeight / totalWeight) * 100)
-      }
-
       // Safety fallback so slow or offline networks never block the site.
       const fallbackTimer = window.setTimeout(() => {
+        abortController.abort()
         allLoaded = true
         targetProgress = 100
-        startExitSequence()
-      }, 3600)
+      }, 8000)
 
-      const latinPromise = Promise.allSettled(
-        LATIN_TASKS.map((task) => document.fonts.load(task.spec).finally(() => markDone(task.weight))),
+      const downloadTasks = fontFiles.map((file, index) =>
+        downloadWithProgress(
+          withBase(file.url),
+          file.estimatedBytes,
+          (loaded, total) => {
+            loadedByFile[index] = loaded
+            totalByFile[index] = total
+            recomputeProgress()
+          },
+          abortController.signal,
+        ).catch(() => {
+          // Ensure progress reaches completion even if fetch fails (font API fallback still runs).
+          loadedByFile[index] = totalByFile[index] ?? file.estimatedBytes
+          recomputeProgress()
+        }),
       )
-      const cjkPromise = cjkLink
-        ? waitForStylesheet(cjkLink).then(() =>
-            Promise.allSettled(
-              cjkTasks.map((task) =>
-                document.fonts.load(task.spec, task.sample).finally(() => markDone(task.weight)),
-              ),
-            ),
-          )
-        : Promise.resolve([])
 
-      Promise.allSettled([latinPromise, cjkPromise])
+      const sheetReady = cjkLink ? waitForStylesheet(cjkLink) : Promise.resolve()
+
+      Promise.all([Promise.allSettled(downloadTasks), sheetReady])
+        .then(() =>
+          Promise.allSettled(
+            fontFiles.flatMap((file) =>
+              file.descriptors.map((desc) => document.fonts.load(desc, file.sample)),
+            ),
+          ),
+        )
         .then(() => document.fonts.ready)
         .then(() => {
           if (cancelled) {
@@ -216,6 +321,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
 
       onCleanup(() => {
         cancelled = true
+        abortController.abort()
         if (rafId) {
           window.cancelAnimationFrame(rafId)
         }
