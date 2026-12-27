@@ -3,7 +3,8 @@ import { For, createEffect, createSignal, onCleanup } from 'solid-js'
 
 import { FOOTER_BUILT_WITH, FOOTER_INSPIRED_BY } from '../data/samples'
 import { buildPlaygroundPath, useI18n } from '../i18n'
-import { TypewriterText, TYPEWRITER_SPEED } from './TypewriterText'
+import { withBase } from '../lib/base-path'
+import { TypewriterText } from './TypewriterText'
 
 export function SiteFooter(): JSX.Element {
   const { locale, t } = useI18n()
@@ -46,14 +47,14 @@ export function SiteFooter(): JSX.Element {
               />
             </p>
             <p class="font-mono text-[12px] font-light text-[var(--muted)]">
-              <TypewriterText
-                text={t('footer.license')}
-                caret={false}
-                immediate
-                active={entered()}
-                speed={TYPEWRITER_SPEED.copy}
-                delay={120}
-              />
+              <a
+                href={withBase('/OFL.txt')}
+                target="_blank"
+                rel="license noreferrer"
+                class="underline decoration-[var(--border)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--accent)])"
+              >
+                {t('footer.license')}
+              </a>
             </p>
             <div class="flex flex-wrap items-center gap-5 pt-2 font-mono text-[12px] text-[var(--muted)]">
               <a href={buildPlaygroundPath(locale())} class="transition-colors hover:text-[var(--ink)]">
