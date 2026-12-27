@@ -8,7 +8,6 @@ on:
       - "website/**"
       - "woff2/variable/**"
       - "sources/MapleMono-NF-Base*.ttf"
-      - "sources/cjk/*/variable-*.sha256"
       - "scripts/cjk/feature_filter.py"
       - "scripts/feature/**"
       - "crates/maple-font-core/**"
@@ -23,7 +22,6 @@ on:
       - "website/**"
       - "woff2/variable/**"
       - "sources/MapleMono-NF-Base*.ttf"
-      - "sources/cjk/*/variable-*.sha256"
       - "scripts/cjk/feature_filter.py"
       - "scripts/feature/**"
       - "crates/maple-font-core/**"
@@ -31,6 +29,11 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - ".github/workflows/pages.yml"
+  workflow_run:
+    workflows: ["Update CJK Base Fonts"]
+    types: [completed]
+    branches:
+      - "variable"
   workflow_dispatch:
 
 permissions:
@@ -42,9 +45,12 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
