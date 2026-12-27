@@ -80,6 +80,10 @@
 - [ ] add cn/tc/jp/kr locale support in web page
 - [ ] try to migrate to https://jsdmirror.com for fonttools load
 - [ ] guide reference: https://github.com/joshpuckett/allo
+- [ ] design inspire
+  - [ ] https://fonts.vibe42.ai/zh/
+  - [ ] https://cal.com/font
+  - [ ] https://rsms.me/inter
 - [ ] extend build in browser support:
   - [ ] support loading fea file, or maybe also python script?
   - [ ] cjk variable font instantiate?

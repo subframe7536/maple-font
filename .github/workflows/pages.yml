@@ -1,0 +1,134 @@
+name: Deploy Website to GitHub Pages
+
+on:
+  push:
+    branches:
+      - "variable"
+    paths:
+      - "website/**"
+      - "woff2/variable/**"
+      - "sources/MapleMono-NF-Base*.ttf"
+      - "sources/cjk/*/variable-*.sha256"
+      - "scripts/cjk/feature_filter.py"
+      - "scripts/feature/**"
+      - ".github/workflows/pages.yml"
+  pull_request:
+    branches:
+      - "variable"
+    paths:
+      - "website/**"
+      - "woff2/variable/**"
+      - "sources/MapleMono-NF-Base*.ttf"
+      - "sources/cjk/*/variable-*.sha256"
+      - "scripts/cjk/feature_filter.py"
+      - "scripts/feature/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "pages-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          enable-cache: true
+          python-version: "3.13"
+
+      - name: Sync Python environment
+        run: uv sync --locked --no-dev
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+          cache-dependency-path: "website/pnpm-lock.yaml"
+
+      - name: Cache CJK variable base fonts
+        id: cjk-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            sources/cjk/cn/MapleMono-CN-VF.ttf
+            sources/cjk/cn/MapleMono-CN-Italic-VF.ttf
+            sources/cjk/tc/MapleMono-TC-VF.ttf
+            sources/cjk/tc/MapleMono-TC-Italic-VF.ttf
+            sources/cjk/jp/MapleMono-JP-VF.ttf
+            sources/cjk/jp/MapleMono-JP-Italic-VF.ttf
+            sources/cjk/kr/MapleMono-KR-VF.ttf
+            sources/cjk/kr/MapleMono-KR-Italic-VF.ttf
+          key: cjk-base-vf-${{ hashFiles('sources/cjk/*/variable-*.sha256') }}
+
+      - name: Download and verify CJK variable base fonts
+        if: steps.cjk-cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/cjk-base-zips
+          for locale in cn tc jp kr; do
+            archive="/tmp/cjk-base-zips/${locale}-base-variable.zip"
+            gh release download cjk-base \
+              --repo "$GITHUB_REPOSITORY" \
+              --pattern "${locale}-base-variable.zip" \
+              --output "$archive" \
+              --clobber
+            uv run task.py cjk cache-validate \
+              --archive "$archive" \
+              --hash "sources/cjk/${locale}/variable-${locale}.sha256" \
+              --kind variable
+            unzip -qo "$archive" -d "sources/cjk/${locale}"
+          done
+          rm -rf /tmp/cjk-base-zips
+
+      - name: Install website dependencies
+        working-directory: website
+        run: pnpm install --frozen-lockfile
+
+      - name: Build fonts for website
+        working-directory: website
+        run: pnpm run build:fonts
+
+      - name: Typecheck website
+        working-directory: website
+        run: pnpm run typecheck
+
+      - name: Build website
+        working-directory: website
+        run: pnpm exec vite build
+
+      - name: Add .nojekyll
+        run: touch website/dist/client/.nojekyll
+
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/dist/client
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 import tempfile
-from os import makedirs, path, remove
+from os import makedirs, path
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from scripts.font_ops.fonttools import TTFont, load_font, save_font_atomic
+from scripts.font_ops.fonttools import TTFont, load_font
 from scripts.font_ops.merge import merge_ttfonts
 from scripts.font_ops.nerd_font import parse_codes_from_json
 from scripts.font_ops.subset import subset_to_codepoints
-from scripts.font_ops.transform.glyph import smart_change_width
 from scripts.pipeline.paths import SRC, TEMP, static_base_name
 from scripts.utils.downloads import check_font_patcher, github_host
 from scripts.utils.errors import BuildDependencyError
@@ -29,13 +28,13 @@ def font_forge_bin(cfg: ResolvedConfig) -> str | None:
 
 def asset_inputs(cfg: ResolvedConfig) -> list[Path]:
     """Files that change the Nerd Font glyphs added to Maple."""
-    if cfg.nerd_font.uses_font_patcher():
+    if cfg.uses_font_patcher():
         return [Path("FontPatcher")]
     return [cfg.get_nf_variant().base_path(SRC)]
 
 
 def ensure_font_patcher_available(config: ResolvedConfig) -> None:
-    if not config.nerd_font.uses_font_patcher():
+    if not config.uses_font_patcher():
         return
     forge = font_forge_bin(config)
     if not forge or not path.exists(forge):
@@ -54,37 +53,17 @@ def ensure_font_patcher_available(config: ResolvedConfig) -> None:
 def build_nf_by_prebuild_nerd_font(
     font_path: Path,
     font_config: ResolvedConfig,
-    prebuilt_base_path: Path | None = None,
 ) -> TTFont:
-    variant = font_config.get_nf_variant()
-    nf_base_font_path = str(
-        prebuilt_base_path if prebuilt_base_path is not None else variant.base_path(SRC)
-    )
-    temporary_path = None
-    if prebuilt_base_path is None and font_config.get_width_name():
-        temporary_font = load_font(nf_base_font_path)
-        try:
-            smart_change_width(
-                font=temporary_font,
-                target_width=font_config.get_target_width(),
-                original_ref_width=font_config.glyph_width,
-                also_scale_y=True,
-            )
-            temp_dir = TEMP / "nf-base"
-            temp_dir.mkdir(parents=True, exist_ok=True)
-            temporary_path = str(temp_dir / f"NF-Base-{font_path.name}")
-            save_font_atomic(temporary_font, temporary_path)
-        finally:
-            temporary_font.close()
-
-    try:
-        return merge_ttfonts(
-            base_font_path=str(font_path),
-            extra_font_path=temporary_path or nf_base_font_path,
+    if font_config.get_width_name():
+        raise ValueError(
+            "Prebuilt Nerd Font base fonts only support the default width; "
+            "use FontPatcher for non-default widths"
         )
-    finally:
-        if temporary_path is not None:
-            remove(temporary_path)
+    variant = font_config.get_nf_variant()
+    return merge_ttfonts(
+        base_font_path=str(font_path),
+        extra_font_path=str(variant.base_path(SRC)),
+    )
 
 
 def build_nf_by_font_patcher(
@@ -136,7 +115,7 @@ def load_nerd_font_variable_source(
 ) -> TTFont:
     """Load the static glyph source used to add Nerd Font glyphs to a VF."""
     variant = font_config.get_nf_variant()
-    if font_config.nerd_font.uses_font_patcher():
+    if font_config.uses_font_patcher():
         # A static NF font built earlier in this run already is the patched Regular.
         patched_path = (
             variant.patched_style_path(layout["nf"], font_config.family_name_compact)
@@ -160,12 +139,4 @@ def load_nerd_font_variable_source(
             )
         return subset_to_codepoints(font, parse_codes_from_json())
 
-    font = load_font(variant.base_path(SRC), decompile=True)
-    if font_config.get_width_name():
-        smart_change_width(
-            font=font,
-            target_width=font_config.get_target_width(),
-            original_ref_width=font_config.glyph_width,
-            also_scale_y=True,
-        )
-    return font
+    return load_font(variant.base_path(SRC), decompile=True)

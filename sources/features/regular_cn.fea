@@ -1391,7 +1391,7 @@ feature calt {
     sub bar' equal by SPC;
   } bar_equal.liga;
 
-  # <=> <==> <== ==> => <=| |=> =<= =>= ======= >=< := =: :=: =:=
+  # <=> <==> <== ==> => <=| |=> =<= =>= ======= := =: :=: =:=
   lookup infinite_equal {
     @EqualStart = [equal.sta.seq equal.mid.seq];
     ignore sub exclam' equal equal;
@@ -1410,6 +1410,9 @@ feature calt {
     ignore sub greater equal' equal equal less slash;
     ignore sub greater equal equal' equal SPC less_slash.liga;
     ignore sub greater equal equal' equal less slash;
+    sub @EqualStart greater' equal less by greater_equal.mid.seq;
+    sub greater' equal less equal by greater_equal.sta.seq;
+    ignore sub greater' equal less;
     sub [less_equal.sta.seq less_equal.mid.seq greater_equal.sta.seq greater_equal.mid.seq bar_equal.sta.seq bar_equal.mid.seq @EqualStart] equal' [less greater bar equal] by equal.mid.seq;
     sub [less_equal.sta.seq less_equal.mid.seq greater_equal.sta.seq greater_equal.mid.seq bar_equal.sta.seq bar_equal.mid.seq @EqualStart] equal' by equal.end.seq;
     sub @EqualStart less' equal by less_equal.mid.seq;

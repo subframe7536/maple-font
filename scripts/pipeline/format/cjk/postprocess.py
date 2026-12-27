@@ -117,7 +117,7 @@ def apply_cjk_names(
 
 
 def apply_cjk_metrics(font: TTFont, font_config: ResolvedConfig) -> None:
-    font.table("OS/2").xAvgCharWidth = font_config.get_target_width()
+    font.table("OS/2").xAvgCharWidth = font_config.get_cell_width()
     adjust_line_height(font, font_config.line_height, read_vertical_metric())
 
 
