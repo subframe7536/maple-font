@@ -36,10 +36,11 @@ For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For exa
 | gftools and post-processing | `pipeline/compiler/`, `pipeline/format/compiled_base.py` | Preprocess sources (`sources.py`), compile with gftools once (`gftools.py`) for Variable, TTF and OTF, then postprocess with Maple metadata. |
 | Nerd Font glyphs       | `pipeline/format/nerd_font/`, `font_ops/nerd_font.py`              | `source.py` gets glyphs from a prebuilt base or FontPatcher. |
 | CJK integration        | `pipeline/format/cjk/`, `cjk/`                                     | `pipeline/format/cjk/` supports merging bases into Maple or NF fonts; `cjk/` builds and resolves the bases. |
-| Shared font operations | `font_ops/` (`designspace.py`, `variable.py`, etc.)                               | Keep Designspace prep, naming, hinting, metrics, glyph transforms, OpenType edits, merging, subsetting, and FontTools boundaries reusable.   |
-| OpenType features      | `feature/`                                                         | Generate and apply rules; checked-in `.fea` files live under `sources/features/`.                                                            |
+| Shared font operations | `font_ops/` (`designspace.py`, `variable.py`, etc.)                               | Keep Designspace prep, naming, hinting, metrics, glyph transforms, OpenType edits, merging, subsetting, and FontTools boundaries reusable; dispatches NF/CJK kernels to `maple_font_native` when available. |
+| OpenType features      | `feature/`                                                         | Generate and apply rules; checked-in `.fea` files and `metadata.json` live under `sources/features/`.                                                            |
 | Task adapters          | `task/` (`matrix.py`, etc.)                                        | Keep repository maintenance workflows (`nf`, `fea`, `designspace`, `release`, `cjk`, `publish`) and the release matrix separate from builds. |
-| Infrastructure         | `utils/`                                                           | Provide filesystem, process, archive, download, logging, error, and version helpers.                                                         |
+| Infrastructure         | `utils/` (`native.py`, etc.)                                       | Provide filesystem, process, archive, download, logging, error, version, and on-demand `build-font-wheel` native accelerator loading (`MAPLE_NO_NATIVE=1` disables). |
+| Rust & website         | `../crates/`, `../website/`                                        | Shared `fontoxide` patching/CJK workspace (`crates/README.md`) and SolidJS + WASM `/playground` site built with `--base=/maple-font/`. |
 
 ## Build lifecycle
 

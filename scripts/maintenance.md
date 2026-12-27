@@ -57,10 +57,11 @@ Feature generation updates these tracked outputs:
 - `sources/features/cn.fea`
 - `sources/features/regular_cn.fea`
 - `sources/features/italic_cn.fea`
+- `sources/features/metadata.json`
 - `sources/MapleMono-*.ufo/features.fea` (when `--output` is the default `sources/features`, written without the banner; also written by `uv run task.py designspace` from the same generator)
 - `documentation/opentype-features.md`
 - `sources/schema.json` and the feature-freeze section in `config.json`
-- The moving-rule list in `scripts/in_browser.py`
+- The moving-rule list in legacy `scripts/in_browser.py` (no longer used by `website/`)
 
 When deliberately adopting a new Nerd Font upstream release, build a base TTF first and run `uv run task.py nf`. The task checks the upstream release, updates `nerd_font.version` in `config.json`, downloads the matching patcher, and writes the three tracked NF base fonts under `sources/`. Use `uv run task.py nf --no-update` when the configured version is already correct and only the local NF outputs need rebuilding.
 
@@ -125,6 +126,11 @@ The `Build All Formats and Release` workflow starts from a `v*` tag and runs the
 For a manual rerun, use **Run workflow**. There is no tag input: it selects the latest `v*` tag by Git version sort. The workflow checks the tag against the project version, pins its commit for the matrix and draft release, and checks the remote tag again before creating the draft.
 
 Before handing off a release, verify the draft contains the generated release manifest and all base, Nerd Font, and locale archives. If an asset is missing, fix the matrix/build input in `scripts/task/matrix.py` and rerun the workflow rather than uploading an ad-hoc archive.
+
+## Native accelerator wheels and website deployment
+
+- **Native wheels (`build-font-wheel`)**: Pushing changes under `crates/maple-font-core/**`, `crates/maple-font-py/**`, `Cargo.toml`, `Cargo.lock`, or `.github/workflows/native-wheels.yml` on `variable` triggers **Build Native Accelerator Wheels**. It builds six `abi3-py313` wheels and replaces assets in place under the fixed `build-font-wheel` GitHub release tag (with a rolling `manifest.json`, never marked as latest). Local builds download the matching wheel on demand only for NF/CJK outputs (`MAPLE_NO_NATIVE=1` disables it and falls back to pure Python).
+- **Website & WASM (`/playground`)**: Pushing changes under `website/`, `crates/maple-font-core/`, `crates/maple-font-wasm/`, `sources/features/`, or `woff2/variable/` on `variable` triggers **Deploy Website to GitHub Pages**. It compiles `maple-font-wasm` with `wasm-opt -Oz` into `website/src/wasm/` (gitignored), builds font subsets (`website/scripts/build_fonts.py`), and runs `pnpm exec vite build --base=/maple-font/` with `website/scripts/prerender_server.mjs` handling subpath SSR prerendering.
 
 ## Validation baseline
 

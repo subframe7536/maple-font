@@ -319,10 +319,14 @@ fn copy_cff_substitutions(
     let Some(top_dict) = cff_set.top_dicts.first_mut() else {
         return Ok(());
     };
+    let top_fd_select = top_dict.fd_select.as_mut();
     let Some(char_strings) = top_dict.char_strings.as_mut() else {
         return Ok(());
     };
 
+    // `fontoxide-ttlib` compiles `top_dict.fd_select.gid_array` when non-empty,
+    // ignoring `char_strings.fd_select`, so both must be updated together.
+    let mut top_gid_array = top_fd_select.map(|fd| &mut fd.gid_array);
     for &(old_gid, new_gid) in substitutions {
         let old_name = order.name(old_gid);
         let new_name = order.name(new_gid);
@@ -340,6 +344,18 @@ fn copy_cff_substitutions(
             && old_idx < fd_select.len()
         {
             fd_select[old_idx] = fd;
+        }
+        if let Some(gid_array) = top_gid_array.as_deref_mut()
+            && let Some(&fd) = gid_array.get(new_idx)
+            && old_idx < gid_array.len()
+        {
+            gid_array[old_idx] = fd;
+        } else if let Some(gid_array) = top_gid_array.as_deref_mut()
+            && let Some(fd_select) = char_strings.fd_select.as_ref()
+            && let Some(&fd) = fd_select.get(new_idx)
+            && old_idx < gid_array.len()
+        {
+            gid_array[old_idx] = fd;
         }
         applied.push((old_gid, new_gid));
     }
@@ -359,6 +375,7 @@ fn swap_cff_charstrings(font: &mut Font, a: u32, b: u32, is_cff2: bool) -> Resul
     let Some(top_dict) = cff_set.top_dicts.first_mut() else {
         return Ok(());
     };
+    let top_fd_select = top_dict.fd_select.as_mut();
     let Some(char_strings) = top_dict.char_strings.as_mut() else {
         return Ok(());
     };
@@ -375,6 +392,12 @@ fn swap_cff_charstrings(font: &mut Font, a: u32, b: u32, is_cff2: bool) -> Resul
         && ib < fd_select.len()
     {
         fd_select.swap(ia, ib);
+    }
+    if let Some(fd_select) = top_fd_select
+        && ia < fd_select.gid_array.len()
+        && ib < fd_select.gid_array.len()
+    {
+        fd_select.gid_array.swap(ia, ib);
     }
     Ok(())
 }

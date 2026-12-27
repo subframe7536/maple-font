@@ -1,4 +1,4 @@
-# Rust Crates (`fontoxide` MVP)
+# Rust Crates (`fontoxide`)
 
 This workspace implements the architecture tracked in issue #906 and addresses
 CFF/CFF2 feature freezing from issue #896 using
@@ -11,7 +11,8 @@ CFF/CFF2 feature freezing from issue #896 using
   - Feature freezing (`calt` disable, `moving_rules` migration, `LookupType 1`
     and `LookupType 7` extension single substitutions, `glyf` self-referential
     composite decomposition, `gvar` variation sync, and `CFF`/`CFF2`
-    charstring + `PrivateRef`/`FDSelect` copying).
+    charstring + `PrivateRef`/`TopDict.fd_select`/`CharStrings.fd_select`
+    copying for CID-keyed fonts).
   - `standard_zero` (`zero` ↔ `zero.zero` swap).
   - Line height metrics (`hhea` + `OS/2`).
   - Font renaming (`name` table, RIBBI, `fvar` instance PostScript prefixes,
@@ -52,10 +53,14 @@ CFF/CFF2 feature freezing from issue #896 using
 ## Local checks
 
 ```sh
+cargo fmt --check -p maple-font-core
 cargo check --workspace
-cargo test -p maple-font-core --features cjk
+cargo test -p maple-font-core --features woff,cjk
 cargo check -p maple-font-wasm --target wasm32-unknown-unknown
 ```
+
+Minimal CFF, CFF2, and CID-keyed CFF regression fixtures for #896 live under
+`crates/maple-font-core/tests/fixtures/`.
 
 ## Shared feature metadata
 

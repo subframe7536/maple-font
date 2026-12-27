@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use fontoxide_ttlib::tables::{Cmap, Hhea, Os2};
-use fontoxide_ttlib::{Font, ReadOptions};
+use fontoxide_pens::recording_pen::RecordingPen;
+use fontoxide_ttlib::tables::{Cff, Cff2, Cmap, Hhea, Hmtx, Os2};
+use fontoxide_ttlib::{Font, GlyphSet, ReadOptions};
 use maple_font_core::patch::metrics::calculate_line_height_metrics;
 use maple_font_core::patch::names::parse_style_name;
 use maple_font_core::patch::weights::{compose_wght_avar_segments, resolve_weight_mapping};
@@ -215,4 +216,129 @@ fn patch_woff2_variable_font_preserves_woff2_flavor() {
     let info = inspect_font(&res.bytes).expect("inspect patched woff2");
     assert!(info.is_variable);
     assert_eq!(info.names.family_name.as_deref(), Some("Maple Mono Custom"));
+}
+
+fn fixture_bytes(name: &str) -> Vec<u8> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name);
+    std::fs::read(&path).unwrap_or_else(|e| panic!("read fixture {name}: {e}"))
+}
+
+fn record_glyph_ops(
+    font: &mut Font,
+    glyph_name: &str,
+) -> Vec<fontoxide_pens::recording_pen::PenOp> {
+    let glyph_set = GlyphSet::new(font).expect("glyph set");
+    let mut pen = RecordingPen::new();
+    glyph_set.draw(glyph_name, &mut pen).expect("draw glyph");
+    pen.value
+}
+
+#[test]
+fn freeze_cff_otf_copies_outline_and_hmtx() {
+    let bytes = fixture_bytes("cff_simple.otf");
+    let mut orig = Font::read(bytes.clone(), ReadOptions::default()).expect("read orig CFF");
+    let expected_ops = record_glyph_ops(&mut orig, "zero.zero");
+    let expected_hmtx = orig
+        .get::<Hmtx>()
+        .expect("hmtx")
+        .expect("has hmtx")
+        .get(2)
+        .expect("zero.zero metric");
+
+    let mut cfg = PatchConfig::default();
+    cfg.feature_freeze
+        .insert("zero".into(), FreezeStatus::Enable);
+    let res = patch_font(&bytes, &cfg).expect("patch CFF");
+    assert!(res.warnings.is_empty(), "warnings: {:?}", res.warnings);
+
+    let mut patched = Font::read(res.bytes, ReadOptions::default()).expect("read patched CFF");
+    assert!(patched.has::<Cff>());
+    assert_eq!(record_glyph_ops(&mut patched, "zero"), expected_ops);
+    let got_hmtx = patched
+        .get::<Hmtx>()
+        .expect("hmtx")
+        .expect("has hmtx")
+        .get(1)
+        .expect("zero metric");
+    assert_eq!(got_hmtx, expected_hmtx);
+}
+
+#[test]
+fn freeze_cff2_otf_copies_outline_and_hmtx() {
+    let bytes = fixture_bytes("cff2_simple.otf");
+    let mut orig = Font::read(bytes.clone(), ReadOptions::default()).expect("read orig CFF2");
+    let order = orig.glyph_order().expect("order");
+    let g1 = order.name(1);
+    let g2 = order.name(2);
+    let expected_ops = record_glyph_ops(&mut orig, &g2);
+    let expected_hmtx = orig
+        .get::<Hmtx>()
+        .expect("hmtx")
+        .expect("has hmtx")
+        .get(2)
+        .expect("target metric");
+
+    let mut cfg = PatchConfig::default();
+    cfg.feature_freeze
+        .insert("zero".into(), FreezeStatus::Enable);
+    let res = patch_font(&bytes, &cfg).expect("patch CFF2");
+    assert!(res.warnings.is_empty(), "warnings: {:?}", res.warnings);
+
+    let mut patched = Font::read(res.bytes, ReadOptions::default()).expect("read patched CFF2");
+    assert!(patched.has::<Cff2>());
+    assert_eq!(record_glyph_ops(&mut patched, &g1), expected_ops);
+    let got_hmtx = patched
+        .get::<Hmtx>()
+        .expect("hmtx")
+        .expect("has hmtx")
+        .get(1)
+        .expect("source metric");
+    assert_eq!(got_hmtx, expected_hmtx);
+}
+
+#[test]
+fn freeze_cid_keyed_cff_updates_top_dict_fd_select_and_local_subrs() {
+    let bytes = fixture_bytes("cff_cid.otf");
+    let mut orig = Font::read(bytes.clone(), ReadOptions::default()).expect("read orig CID CFF");
+    let expected_ops = record_glyph_ops(&mut orig, "cid00002");
+    let expected_hmtx = orig
+        .get::<Hmtx>()
+        .expect("hmtx")
+        .expect("has hmtx")
+        .get(2)
+        .expect("cid00002 metric");
+
+    let mut cfg = PatchConfig::default();
+    cfg.feature_freeze
+        .insert("zero".into(), FreezeStatus::Enable);
+    let res = patch_font(&bytes, &cfg).expect("patch CID CFF");
+    assert!(res.warnings.is_empty(), "warnings: {:?}", res.warnings);
+
+    let mut patched = Font::read(res.bytes, ReadOptions::default()).expect("read patched CID CFF");
+    let cff = patched.get::<Cff>().expect("CFF").expect("has CFF");
+    let top_dict = &cff.cff.top_dicts[0];
+    let top_fd = top_dict
+        .fd_select
+        .as_ref()
+        .expect("TopDict FDSelect")
+        .gid_array
+        .clone();
+    assert_eq!(top_fd, vec![Some(0), Some(1), Some(1)]);
+    let cs_fd = top_dict
+        .char_strings
+        .as_ref()
+        .and_then(|cs| cs.fd_select.clone())
+        .expect("CharStrings FDSelect");
+    assert_eq!(cs_fd, vec![Some(0), Some(1), Some(1)]);
+
+    assert_eq!(record_glyph_ops(&mut patched, "cid00001"), expected_ops);
+    let got_hmtx = patched
+        .get::<Hmtx>()
+        .expect("hmtx")
+        .expect("has hmtx")
+        .get(1)
+        .expect("cid00001 metric");
+    assert_eq!(got_hmtx, expected_hmtx);
 }
