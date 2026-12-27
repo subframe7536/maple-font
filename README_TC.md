@@ -57,7 +57,7 @@ CJK 字元與英文字元按 2:1 的寬度對齊，讓多語言文字和 Markdow
 | JP   | 日文                                   | [Resource Han Rounded JP](https://github.com/CyanoHao/Resource-Han-Rounded)              |
 | KR   | 韓文                                   | [Chiron Go Round TC](https://github.com/chiron-fonts/chiron-go-round-tc)，按韓文區域篩選 |
 
-![2-1.png](./resources/2-1.png)
+![2-1.webp](./resources/2-1.webp)
 
 詳情請參閱 [CJK 建置](./documentation/cjk.md)。
 

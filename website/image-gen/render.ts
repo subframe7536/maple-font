@@ -709,7 +709,7 @@ ${sections}
 
 const TARGETS: readonly ImageTarget[] = [
   { html: 'header.html', out: 'header.png', width: 1200, height: 630, renderHtml: renderHeaderHtml },
-  { html: '2-1.html', out: '2-1.png', width: 1200, height: 540, renderHtml: renderCjkHtml },
+  { html: '2-1.html', out: '2-1.webp', width: 1200, height: 540, renderHtml: renderCjkHtml },
   {
     html: 'preview-infinite-arrows.html',
     out: 'preview-infinite-arrows.webp',

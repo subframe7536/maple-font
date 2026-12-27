@@ -360,8 +360,8 @@ export const CJK_ALIGNMENT_ROWS: readonly CjkRow[] = [
     code: 'JP',
     label: '日本語',
     cells: [
-      '美', 'し', 'い', '書', '体', 'は', 'も', 'っ', 'と', '読', 'み', 'や', 'す', 'い',
-      '。', 'コ', 'ー', 'ド', 'も', '綺', '麗', 'に', '整', 'う',
+      'コ', 'ー', 'ド', 'も', '綺', '麗', 'に', '整', 'い', '、', '美', 'し', 'い', '書',
+      '体', 'は', 'も', 'っ', 'と', '読', 'み', 'や', 'す', 'い',
     ],
     source: 'Resource Han Rounded JP',
     sourceUrl: 'https://github.com/CyanoHao/Resource-Han-Rounded',

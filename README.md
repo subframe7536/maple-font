@@ -57,7 +57,7 @@ CJK glyphs use a 2:1 width ratio with Latin characters to keep multilingual text
 | JP     | Japanese                                                                | [Resource Han Rounded JP](https://github.com/CyanoHao/Resource-Han-Rounded)                         |
 | KR     | Korean                                                                  | [Chiron Go Round TC](https://github.com/chiron-fonts/chiron-go-round-tc), filtered to Korean ranges |
 
-![2-1.png](./resources/2-1.png)
+![2-1.webp](./resources/2-1.webp)
 
 See [CJK Build](./documentation/cjk.md) for details.
 

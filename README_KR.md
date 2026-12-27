@@ -57,7 +57,7 @@ Maple Mono는 코딩을 더 편안하고 효율적으로 할 수 있도록 만�
 | JP   | 일본어                                          | [Resource Han Rounded JP](https://github.com/CyanoHao/Resource-Han-Rounded)            |
 | KR   | 한국어                                          | [Chiron Go Round TC](https://github.com/chiron-fonts/chiron-go-round-tc)의 한국어 범위 |
 
-![2-1.png](./resources/2-1.png)
+![2-1.webp](./resources/2-1.webp)
 
 자세한 내용은 [CJK 빌드](./documentation/cjk.md)를 참고하세요.
 
