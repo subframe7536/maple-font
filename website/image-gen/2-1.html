@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="./shared.css" />
+  <style>
+    .canvas {
+      padding: 64px 72px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 28px;
+    }
+
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 16px;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .eyebrow .dot { background: var(--sage); }
+    .ratio { font-size: 16px; color: var(--subtle); }
+
+    .card {
+      padding: 36px 44px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .code {
+      width: 52px;
+      flex: 0 0 52px;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--subtle);
+    }
+
+    .cjk-ruler {
+      font-size: 28px;
+      line-height: 1.28;
+      color: var(--ink);
+    }
+
+    .row-cn .cjk-ruler { font-family: 'Maple Mono VF', 'Maple Mono CJK CN', monospace; }
+    .row-tc .cjk-ruler { font-family: 'Maple Mono VF', 'Maple Mono CJK TC', monospace; }
+    .row-jp .cjk-ruler { font-family: 'Maple Mono VF', 'Maple Mono CJK JP', monospace; }
+    .row-kr .cjk-ruler { font-family: 'Maple Mono VF', 'Maple Mono CJK KR', monospace; }
+    .row-sym .cjk-ruler { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="frame"></div>
+
+    <div class="head">
+      <div class="eyebrow"><span class="dot"></span><span>2:1 CJK Alignment</span></div>
+      <div class="ratio">Latin 600u · CJK 1200u</div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <span class="code">EN</span>
+        <span class="cjk-ruler">Good typography reads easily and keeps code calm</span>
+      </div>
+      <div class="row row-cn">
+        <span class="code">CN</span>
+        <span class="cjk-ruler">优美的字体让阅读变得更加轻松，编写代码也更加从容</span>
+      </div>
+      <div class="row row-tc">
+        <span class="code">TC</span>
+        <span class="cjk-ruler">優美的字體讓閱讀變得更加輕鬆，編寫程式也更加從容</span>
+      </div>
+      <div class="row row-jp">
+        <span class="code">JP</span>
+        <span class="cjk-ruler">美しい書体はもっと読みやすい。コードも綺麗に整う</span>
+      </div>
+      <div class="row row-kr">
+        <span class="code">KR</span>
+        <span class="cjk-ruler">아름다운 글꼴은, 읽기가 편해요. 코드가 깔끔해요!</span>
+      </div>
+      <div class="row row-sym">
+        <span class="code">SYM</span>
+        <span class="cjk-ruler">1!2@3#4$5%6^7&amp;8*9(0)_+{}[];:&lt;&gt;,.?/-=+*()~`:&quot;-&gt;=&gt;</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

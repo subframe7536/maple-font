@@ -13,7 +13,7 @@ const REPO_STATIC_ASSETS = [
   },
   {
     urlPath: '/og-image.png',
-    source: resolve(REPO_ROOT, 'resources', 'og-image.png'),
+    source: resolve(REPO_ROOT, 'resources', 'header.png'),
     dest: 'og-image.png',
     contentType: 'image/png',
   },

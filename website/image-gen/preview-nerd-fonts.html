@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="./shared.css" />
+  <style>
+    .canvas {
+      padding: 58px 72px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .card { overflow: hidden; }
+
+    .variant {
+      padding: 28px 44px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .variant + .variant { border-top: 1px solid var(--border); }
+
+    .variant-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .variant-title {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .variant-desc { font-size: 15px; color: var(--muted); }
+
+    .icons-grid {
+      --nf-px: 72px;
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .item { display: flex; flex-direction: column; gap: 10px; }
+
+    .stage {
+      position: relative;
+      height: calc(var(--nf-px) + 18px);
+      display: flex;
+      align-items: flex-end;
+      border-bottom: 1px solid var(--border-strong);
+    }
+
+    .advance {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: calc(var(--nf-px) + 10px);
+      display: flex;
+      align-items: flex-end;
+      border-left: 1px dashed var(--line-color);
+      border-right: 1px dashed var(--line-color);
+    }
+
+    .glyph {
+      font-size: var(--nf-px);
+      line-height: 1;
+      color: var(--ink);
+      font-feature-settings: normal;
+      font-variation-settings: normal;
+    }
+
+    .meter {
+      position: relative;
+      width: var(--nf-px);
+      height: 6px;
+      border-top: 1px solid var(--border-strong);
+    }
+
+    .bar {
+      height: 4px;
+      margin-top: -2px;
+      border-radius: 9999px;
+      background: var(--bar-color);
+    }
+
+    .meta { display: flex; flex-direction: column; gap: 2px; }
+    .label { font-size: 13.5px; color: var(--subtle); }
+    .width { font-size: 14px; color: var(--ink); }
+    .width span { color: var(--muted); }
+
+    .default { --line-color: rgba(157, 194, 140, 0.78); --bar-color: var(--syn-string); }
+    .default .variant-title { color: var(--syn-string); }
+    .default .glyph { font-family: 'Maple Preview NF'; }
+
+    .mono { --line-color: rgba(130, 178, 217, 0.72); --bar-color: var(--syn-func); }
+    .mono .variant-title { color: var(--syn-func); }
+    .mono .glyph { font-family: 'Maple Preview NF Mono'; }
+
+    .propo { --line-color: rgba(229, 192, 123, 0.72); --bar-color: var(--syn-type); }
+    .propo .variant-title { color: var(--syn-type); }
+    .propo .glyph { font-family: 'Maple Preview NF Propo'; }
+  </style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="frame"></div>
+
+    <div class="card">
+      <section class="variant default">
+        <div class="variant-head">
+          <h2 class="variant-title">NF (Default)</h2>
+          <p class="variant-desc">600u width · original large icon size</p>
+        </div>
+        <div class="icons-grid">
+          <figure class="item"><div class="stage"><div class="advance"><span class="glyph">&#xea83;</span></div></div><div class="meter"><div class="bar" style="width:87.4%"></div></div><figcaption class="meta"><span class="label">folder</span><span class="width">600 <span>u</span></span></figcaption></figure>
+          <figure class="item"><div class="stage"><div class="advance"><span class="glyph">&#xeae9;</span></div></div><div class="meter"><div class="bar" style="width:81.4%"></div></div><figcaption class="meta"><span class="label">file-code</span><span class="width">600 <span>u</span></span></figcaption></figure>
+          <figure class="item"><div class="stage"><div class="advance"><span class="glyph">&#xea85;</span></div></div><div class="meter"><div class="bar" style="width:87.4%"></div></div><figcaption class="meta"><span class="label">terminal</span><span class="width">600 <span>u</span></span></figcaption></figure>
+          <figure class="item"><div class="stage"><div class="advance"><span class="glyph">&#xea68;</span></div></div><div class="meter"><div class="bar" style="width:75.0%"></div></div><figcaption class="meta"><span class="label">source-control</span><span class="width">600 <span>u</span></span></figcaption></figure>
+          <figure class="item"><div class="stage"><div class="advance"><span class="glyph">&#xea84;</span></div></div><div class="meter"><div class="bar" style="width:96.1%"></div></div><figcaption class="meta"><span class="label">GitHub</span><span class="width">600 <span>u</span></span></figcaption></figure>
+          <figure class="item"><div class="stage"><div class="advance"><span class="glyph">&#xf023;</span></div></div><div class="meter"><div class="bar" style="width:80.8%"></div></div><figcaption class="meta"><span class="label">lock</span><span class="width">600 <span>u</span></span></figcaption></figure>
+        </div>
+      </section>
+
+      <section class="variant mono">
+        <div class="variant-head">
+          <h2 class="variant-title">NF Mono</h2>
+          <p class="variant-desc">Scaled strictly inside a single 600u cell</p>
+        </div>
+        <div class="icons-grid">
+          <figure class="item"><div class="stage"><div class="advance"><span class="glyph">&#xea83;</span></div></div><div class="meter"><div class="bar" style="width:60%"></div></div><figcaption class="meta"><span class="label">folder</span><span class="width">600 <span>u</span></span></figcaption></figure>
+          <figure class="item"><div class="stage"><div class="advance"><span class="glyph">&#xeae9;</span></div></div><div class="meter"><div class="bar" style="width:60%"></div></div><figcaption class="meta"><span class="label">file-code</span><span class="width">600 <span>u</span></span></figcaption></figure>
+          <figure class="item"><div class="stage"><div class="advance"><span class="glyph">&#xea85;</span></div></div><div class="meter"><div class="bar" style="width:60%"></div></div><figcaption class="meta"><span class="label">terminal</span><span class="width">600 <span>u</span></span></figcaption></figure>
+          <figure class="item"><div class="stage"><div class="advance"><span class="glyph">&#xea68;</span></div></div><div class="meter"><div class="bar" style="width:60%"></div></div><figcaption class="meta"><span class="label">source-control</span><span class="width">600 <span>u</span></span></figcaption></figure>
+          <figure class="item"><div class="stage"><div class="advance"><span class="glyph">&#xea84;</span></div></div><div class="meter"><div class="bar" style="width:60%"></div></div><figcaption class="meta"><span class="label">GitHub</span><span class="width">600 <span>u</span></span></figcaption></figure>
+          <figure class="item"><div class="stage"><div class="advance"><span class="glyph">&#xf023;</span></div></div><div class="meter"><div class="bar" style="width:60%"></div></div><figcaption class="meta"><span class="label">lock</span><span class="width">600 <span>u</span></span></figcaption></figure>
+        </div>
+      </section>
+
+      <section class="variant propo">
+        <div class="variant-head">
+          <h2 class="variant-title">NF Propo</h2>
+          <p class="variant-desc">Proportional widths (750u–961u) for UI labels</p>
+        </div>
+        <div class="icons-grid">
+          <figure class="item"><div class="stage"><div class="advance"><span class="glyph">&#xea83;</span></div></div><div class="meter"><div class="bar" style="width:87.4%"></div></div><figcaption class="meta"><span class="label">folder</span><span class="width">874 <span>u</span></span></figcaption></figure>
+          <figure class="item"><div class="stage"><div class="advance"><span class="glyph">&#xeae9;</span></div></div><div class="meter"><div class="bar" style="width:81.4%"></div></div><figcaption class="meta"><span class="label">file-code</span><span class="width">814 <span>u</span></span></figcaption></figure>
+          <figure class="item"><div class="stage"><div class="advance"><span class="glyph">&#xea85;</span></div></div><div class="meter"><div class="bar" style="width:87.4%"></div></div><figcaption class="meta"><span class="label">terminal</span><span class="width">874 <span>u</span></span></figcaption></figure>
+          <figure class="item"><div class="stage"><div class="advance"><span class="glyph">&#xea68;</span></div></div><div class="meter"><div class="bar" style="width:75.0%"></div></div><figcaption class="meta"><span class="label">source-control</span><span class="width">750 <span>u</span></span></figcaption></figure>
+          <figure class="item"><div class="stage"><div class="advance"><span class="glyph">&#xea84;</span></div></div><div class="meter"><div class="bar" style="width:96.1%"></div></div><figcaption class="meta"><span class="label">GitHub</span><span class="width">961 <span>u</span></span></figcaption></figure>
+          <figure class="item"><div class="stage"><div class="advance"><span class="glyph">&#xf023;</span></div></div><div class="meter"><div class="bar" style="width:80.8%"></div></div><figcaption class="meta"><span class="label">lock</span><span class="width">808 <span>u</span></span></figcaption></figure>
+        </div>
+      </section>
+    </div>
+  </div>
+</body>
+</html>

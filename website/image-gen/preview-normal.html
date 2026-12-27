@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="./shared.css" />
+  <style>
+    .canvas {
+      padding: 60px 76px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 24px;
+    }
+
+    .card { padding: 28px 44px 32px; }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 16px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-title { font-size: 23px; font-weight: 700; color: var(--ink); }
+
+    pre {
+      font-size: 23px;
+      line-height: 1.65;
+      color: var(--muted);
+      white-space: pre;
+      font-feature-settings: 'calt' 1;
+    }
+
+    .normal pre {
+      font-feature-settings: 'calt' 1, 'cv01' 1, 'cv02' 1, 'cv33' 1, 'cv34' 1, 'cv35' 1, 'cv36' 1, 'cv61' 1, 'cv62' 1, 'cv69' 1, 'ss05' 1, 'ss06' 1, 'ss07' 1, 'ss08' 1;
+    }
+
+    .it { font-style: italic; }
+
+    .d {
+      border-radius: 4px;
+      background: var(--diff-default-bg);
+      color: var(--diff-default-ink);
+    }
+
+    .n {
+      border-radius: 4px;
+      background: var(--diff-normal-bg);
+      color: var(--diff-normal-ink);
+    }
+  </style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="frame"></div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Default</span>
+        <span class="badge badge-default">Default</span>
+      </div>
+      <pre><span class="it d">cl</span><span class="it">ass</span> Test {
+<span class="it">  pr</span><span class="it d">i</span><span class="it">v</span><span class="it d">a</span><span class="it">te</span> n<span class="d">a</span>me: string<span class="d">;</span>
+
+  <span class="d">@</span>Log
+<span class="it">  pub</span><span class="it d">li</span><span class="it">c</span> query(): void {
+    console.log(`Hello<span class="d">,</span> <span class="d">$</span>{<span class="it">th</span><span class="it d">i</span><span class="it">s</span>.n<span class="d">a</span>me} <span class="d">--&gt;</span>`);
+  }
+}</pre>
+    </div>
+
+    <div class="card normal">
+      <div class="card-head">
+        <span class="card-title">Normal</span>
+        <span class="badge badge-normal">Normal Preset</span>
+      </div>
+      <pre><span class="it n">cl</span><span class="it">ass</span> Test {
+<span class="it">  pr</span><span class="it n">i</span><span class="it">v</span><span class="it n">a</span><span class="it">te</span> n<span class="n">a</span>me: string<span class="n">;</span>
+
+  <span class="n">@</span>Log
+<span class="it">  pub</span><span class="it n">li</span><span class="it">c</span> query(): void {
+    console.log(`Hello<span class="n">,</span> <span class="n">$</span>{<span class="it">th</span><span class="it n">i</span><span class="it">s</span>.n<span class="n">a</span>me} <span class="n">--&gt;</span>`);
+  }
+}</pre>
+    </div>
+  </div>
+</body>
+</html>

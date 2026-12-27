@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="./shared.css" />
+  <style>
+    .canvas {
+      padding: 64px 60px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 28px;
+    }
+
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 16px;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .eyebrow .dot { background: var(--sage); }
+    .hint { font-size: 16px; color: var(--subtle); }
+
+    .card {
+      padding: 40px 44px;
+      font-feature-settings: 'calt' 1, 'ss08' 1;
+      font-variant-ligatures: contextual;
+    }
+
+    .grid {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 24px 20px;
+      font-size: 25.6px;
+      line-height: 1.35;
+    }
+
+    .tok { white-space: nowrap; color: var(--ink); }
+    .m { color: var(--muted); }
+    .a { color: var(--accent); }
+    .s { color: var(--sage); }
+  </style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="frame"></div>
+
+    <div class="head">
+      <div class="eyebrow"><span class="dot"></span><span>Infinite Arrow Ligatures</span></div>
+      <div class="hint">calt + ss08</div>
+    </div>
+
+    <div class="card">
+      <div class="grid">
+        <span class="tok">|--|-----&gt;</span>
+        <span class="tok a">=&gt;</span>
+        <span class="tok">=====|</span>
+        <span class="tok m">&lt;-</span>
+        <span class="tok">&lt;-------&gt;</span>
+        <span class="tok s">|-&gt;</span>
+        <span class="tok">~~~~~~~~~</span>
+        <span class="tok">|-----|--&gt;</span>
+        <span class="tok a">==|</span>
+        <span class="tok">|----|---|--&gt;</span>
+        <span class="tok m">~&gt;</span>
+        <span class="tok">&lt;==|=====</span>
+        <span class="tok s">|===&gt;</span>
+        <span class="tok">--|----|---|</span>
+        <span class="tok m">&lt;-&gt;</span>
+        <span class="tok">|===|==|</span>
+        <span class="tok a">~~~&gt;</span>
+        <span class="tok">~~~~~~~~~~~</span>
+        <span class="tok m">&lt;===|</span>
+        <span class="tok">&lt;~~~~~~~&gt;</span>
+        <span class="tok a">-&gt;</span>
+        <span class="tok">&lt;-----|---|</span>
+        <span class="tok s">|==|</span>
+        <span class="tok">|--|----|------&gt;</span>
+        <span class="tok m">---|</span>
+        <span class="tok">====|==|====|</span>
+        <span class="tok s">~~&gt;</span>
+        <span class="tok">|---|--|------|</span>
+        <span class="tok a">&lt;--|</span>
+        <span class="tok">-----|---|----|---&gt;</span>
+        <span class="tok m">===&gt;</span>
+        <span class="tok">&lt;~~~~~~~~&gt;</span>
+        <span class="tok s">&lt;---</span>
+        <span class="tok">|==|=====|===&gt;</span>
+        <span class="tok a">&lt;~~~&gt;</span>
+        <span class="tok">&lt;==|====|==|====&gt;</span>
+        <span class="tok m">----&gt;</span>
+        <span class="tok">~~~~~~~~~~~~~~~&gt;</span>
+        <span class="tok">&lt;-----------|</span>
+        <span class="tok s">&lt;====</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

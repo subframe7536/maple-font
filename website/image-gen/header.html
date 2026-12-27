@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="./shared.css" />
+  <style>
+    .canvas {
+      padding: 86px 96px 76px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .query-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 48px;
+      margin-top: 26px;
+    }
+
+    .sql {
+      flex: 0 0 auto;
+      font-size: 38px;
+      font-weight: 500;
+      line-height: 1.56;
+      letter-spacing: -0.015em;
+      white-space: pre;
+    }
+
+    .kw { color: var(--ink); font-weight: 600; }
+    .type { color: var(--syn-type); }
+    .fn { color: var(--syn-func); }
+    .tag { color: var(--syn-keyword); }
+    .eq { color: var(--syn-punct); }
+    .str { color: var(--syn-string); }
+    .pt { color: var(--subtle); }
+
+    .result-box {
+      position: relative;
+      flex: 1 1 auto;
+      min-width: 0;
+      border: 2px solid var(--border-strong);
+      border-radius: 16px;
+      background: rgba(29, 27, 24, 0.72);
+      padding: 46px 36px 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.24);
+    }
+
+    .result-label {
+      position: absolute;
+      top: -16px;
+      left: 24px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 14px;
+      border-radius: 9999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+    }
+
+    .result-text {
+      font-size: 31px;
+      font-style: italic;
+      font-weight: 600;
+      line-height: 1.3;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .agent {
+      color: var(--accent);
+      font-weight: 750;
+      text-decoration: underline;
+      text-decoration-color: var(--accent-line);
+      text-decoration-thickness: 2.5px;
+      text-underline-offset: 6px;
+    }
+
+    .ligatures {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 28px 4px;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      font-size: 32px;
+      color: var(--subtle);
+    }
+
+    .ligatures .hi { color: var(--accent); }
+    .ligatures .sg { color: var(--sage); }
+
+    .features {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      font-size: 26px;
+      font-weight: 450;
+      letter-spacing: 0.01em;
+      color: var(--muted);
+    }
+
+    .sep { color: #524b42; }
+  </style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="frame"></div>
+
+    <div class="query-row">
+      <div class="sql"><span class="kw">SELECT</span> <span class="type">maple-font</span>
+<span class="kw">FROM</span> <span class="fn">subframe7536</span>
+<span class="kw">WHERE</span> <span class="tag">tag</span> <span class="eq">=</span> <span class="str">"V8"</span><span class="pt">;</span></div>
+
+      <div class="result-box">
+        <span class="result-label">
+          <span class="dot"></span>
+          <span>RESULT</span>
+        </span>
+        <span class="result-text">Smooth your <span class="agent">agent</span> flow</span>
+      </div>
+    </div>
+
+    <div class="ligatures">
+      <span class="hi">&lt;==</span>
+      <span>++</span>
+      <span>##</span>
+      <span>&lt;&lt;</span>
+      <span>&amp;&amp;</span>
+      <span>--</span>
+      <span>!==</span>
+      <span>??</span>
+      <span>//</span>
+      <span>||</span>
+      <span>&gt;&gt;</span>
+      <span class="sg">=&gt;</span>
+      <span>~~</span>
+      <span class="hi">--&gt;</span>
+    </div>
+
+    <div class="features">
+      <span>Variable</span>
+      <span class="sep">·</span>
+      <span>Ligature</span>
+      <span class="sep">·</span>
+      <span>NF</span>
+      <span class="sep">·</span>
+      <span>CN</span>
+      <span class="sep">·</span>
+      <span>TC</span>
+      <span class="sep">·</span>
+      <span>JP</span>
+      <span class="sep">·</span>
+      <span>KR</span>
+    </div>
+  </div>
+</body>
+</html>

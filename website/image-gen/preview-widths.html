@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="./shared.css" />
+  <style>
+    .canvas {
+      padding: 64px 76px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 28px;
+    }
+
+    .card {
+      padding: 34px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 40px;
+    }
+
+    .label {
+      width: 220px;
+      flex: 0 0 220px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .name {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .units { font-size: 18px; color: var(--muted); }
+    .sample-wrap { flex: 1 1 auto; display: flex; align-items: center; }
+
+    .sample {
+      display: inline-block;
+      font-size: 34px;
+      line-height: 1.38;
+      white-space: pre;
+      font-feature-settings: 'calt' 0;
+      font-variant-ligatures: none;
+      color: var(--ink);
+      border-left: 2px dashed var(--line-color);
+      border-right: 2px dashed var(--line-color);
+      background-image: repeating-linear-gradient(
+        to right,
+        transparent 0ch,
+        transparent 1ch,
+        rgba(236, 232, 223, 0.055) 1ch,
+        rgba(236, 232, 223, 0.055) 2ch
+      );
+      padding: 6px 0;
+    }
+
+    .default { --line-color: rgba(143, 166, 142, 0.75); }
+    .default .name { color: var(--sage); }
+    .default .sample { font-family: 'Maple Mono VF', monospace; }
+
+    .narrow { --line-color: rgba(130, 178, 217, 0.75); }
+    .narrow .name { color: var(--syn-func); }
+    .narrow .sample { font-family: 'Maple Mono NR VF', monospace; }
+
+    .slim { --line-color: rgba(229, 192, 123, 0.75); }
+    .slim .name { color: var(--syn-type); }
+    .slim .sample { font-family: 'Maple Mono SL VF', monospace; }
+
+    .row + .row {
+      padding-top: 30px;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="frame"></div>
+
+    <div class="card">
+      <div class="row default">
+        <div class="label">
+          <span class="name">Default</span>
+          <span class="units">600 u · Standard</span>
+        </div>
+        <div class="sample-wrap">
+          <div class="sample">A7λx Q2#m N8$ν R5%k T6&amp;p
+B3!q W6*y C9+d H2=s J0?f
+K8:r M4;u P1,e X7.c V5/n
+Z6[t L3]g D5{a F0}w S9_h</div>
+        </div>
+      </div>
+
+      <div class="row narrow">
+        <div class="label">
+          <span class="name">Narrow</span>
+          <span class="units">550 u · Compact</span>
+        </div>
+        <div class="sample-wrap">
+          <div class="sample">A7λx Q2#m N8$ν R5%k T6&amp;p
+B3!q W6*y C9+d H2=s J0?f
+K8:r M4;u P1,e X7.c V5/n
+Z6[t L3]g D5{a F0}w S9_h</div>
+        </div>
+      </div>
+
+      <div class="row slim">
+        <div class="label">
+          <span class="name">Slim</span>
+          <span class="units">500 u · Ultra-narrow</span>
+        </div>
+        <div class="sample-wrap">
+          <div class="sample">A7λx Q2#m N8$ν R5%k T6&amp;p
+B3!q W6*y C9+d H2=s J0?f
+K8:r M4;u P1,e X7.c V5/n
+Z6[t L3]g D5{a F0}w S9_h</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

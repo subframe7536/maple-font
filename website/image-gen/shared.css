@@ -1,0 +1,221 @@
+@font-face {
+  font-family: 'Maple Mono VF';
+  src: url('../public/fonts/MapleMono[wght]-VF.woff2') format('woff2');
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'Maple Mono VF';
+  src: url('../public/fonts/MapleMono-Italic[wght]-VF.woff2') format('woff2');
+  font-weight: 100 800;
+  font-style: italic;
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'Maple Mono NR VF';
+  src: url('../public/fonts/MapleMonoNR[wght]-VF.woff2') format('woff2');
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'Maple Mono SL VF';
+  src: url('../public/fonts/MapleMonoSL[wght]-VF.woff2') format('woff2');
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'Maple Preview NF';
+  src: url('../public/fonts/MapleMono-NF-preview.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'Maple Preview NF Mono';
+  src: url('../public/fonts/MapleMono-NF-Mono-preview.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'Maple Preview NF Propo';
+  src: url('../public/fonts/MapleMono-NF-Propo-preview.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'Maple Mono CJK CN';
+  src: url('../public/fonts/MapleMono-CN-shared-subset.woff2') format('woff2');
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'Maple Mono CJK TC';
+  src: url('../public/fonts/MapleMono-TC-shared-subset.woff2') format('woff2');
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'Maple Mono CJK JP';
+  src: url('../public/fonts/MapleMono-JP-shared-subset.woff2') format('woff2');
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'Maple Mono CJK KR';
+  src: url('../public/fonts/MapleMono-KR-shared-subset.woff2') format('woff2');
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: block;
+}
+
+/* Mirrors website/src/styles/theme.css (.dark) */
+:root {
+  --bg: #161513;
+  --surface: #1d1b18;
+  --surface-elevated: #23201c;
+  --border: #2b2824;
+  --border-strong: #3b3630;
+  --ink: #ece8df;
+  --muted: #a19a8e;
+  --subtle: #787166;
+  --accent: #e06e4d;
+  --accent-soft: rgba(224, 110, 77, 0.18);
+  --accent-line: rgba(224, 110, 77, 0.48);
+  --sage: #8fa68e;
+  --sage-soft: rgba(143, 166, 142, 0.16);
+
+  --syn-keyword: #e8836b;
+  --syn-func: #82b2d9;
+  --syn-type: #e5c07b;
+  --syn-string: #9dc28c;
+  --syn-number: #c69ad6;
+  --syn-comment: #767067;
+  --syn-punct: #a69f92;
+  --syn-accent: #eb8a6e;
+
+  --diff-default-bg: rgba(224, 110, 77, 0.24);
+  --diff-default-ink: #f3a188;
+  --diff-normal-bg: rgba(143, 166, 142, 0.22);
+  --diff-normal-ink: #b6d1b5;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Maple Mono VF', 'Maple Mono', 'Maple Mono NF CN', monospace;
+  font-feature-settings: 'calt' 1;
+  font-variant-ligatures: contextual;
+  -webkit-font-smoothing: antialiased;
+}
+
+pre,
+code {
+  font-family: inherit;
+  font-feature-settings: inherit;
+  font-variation-settings: inherit;
+}
+
+.canvas {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  background: var(--bg);
+}
+
+.frame {
+  position: absolute;
+  inset: 28px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  pointer-events: none;
+}
+
+.card {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: rgba(29, 27, 24, 0.88);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.badge-default {
+  background: var(--diff-default-bg);
+  color: var(--diff-default-ink);
+}
+
+.badge-normal {
+  background: var(--diff-normal-bg);
+  color: var(--diff-normal-ink);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--accent);
+}
+
+.cjk-ruler {
+  position: relative;
+  display: inline-block;
+  white-space: pre;
+  font-variant-ligatures: none;
+  font-feature-settings: 'calt' 0;
+}
+
+.cjk-ruler::after {
+  content: '';
+  position: absolute;
+  inset: 0 -1px 0 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    to right,
+    color-mix(in srgb, var(--accent-line) 65%, transparent) 0px,
+    color-mix(in srgb, var(--accent-line) 65%, transparent) 1px,
+    transparent 1px,
+    transparent 2ch
+  );
+  border-right: 1px solid color-mix(in srgb, var(--accent-line) 85%, transparent);
+  mask-image: repeating-linear-gradient(
+    to bottom,
+    #000 0px,
+    #000 4px,
+    transparent 4px,
+    transparent 8px
+  );
+}
