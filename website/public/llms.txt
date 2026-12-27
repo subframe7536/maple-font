@@ -1,0 +1,27 @@
+# Maple Mono
+
+> Open-source rounded variable monospace font with smart ligatures, infinite arrow ligatures, cursive italics, Nerd Font icons, and strict 2:1 CJK alignment. Licensed under SIL Open Font License 1.1 (free for personal and commercial use).
+
+## Key Facts
+
+- **Weight & widths:** Variable `wght` 100–800 with true cursive italics; standalone widths: Default (`600u`), Narrow (`550u`), Slim (`500u`).
+- **Ligatures & OpenType:** Smart coding ligatures (`calt`), infinite arrows, status tags (`[TODO]`, `[INFO]`, `[WARN]`), character variants (`cv01`–`cv99`), stylistic sets (`ss01`–`ss11`), and slashed zero (`zero`).
+- **Presets:** Default (expressive rounded + cursive italics) and Normal (prebuilt JetBrains Mono-inspired style).
+- **Icons:** Separate Nerd Font builds — `NF` (default `600u`), `NF-Mono` (scaled inside `600u`), `NF-Propo` (proportional widths, breaks monospace detection).
+- **CJK support:** Simplified Chinese (`CN`), Traditional Chinese (`TC`), Japanese (`JP`), and Korean (`KR`) locked to strict 2:1 alignment (`1200u` vs Latin `600u`).
+- **License:** SIL Open Font License 1.1 (`OFL.txt`).
+
+## Pages & Guides
+
+- [Website (English)](https://font.subf.dev/): Overview, live variable specimen, ligature showcase, font comparison, FAQ, and install commands.
+- [Interactive Playground](https://font.subf.dev/playground): Preview OpenType features live and patch release fonts directly in the browser with WebAssembly.
+- [Custom Selection & Build Guide](https://font.subf.dev/custom.md): Structured guide for AI agents helping users pick or build a Maple Mono edition.
+- [License (OFL-1.1)](https://font.subf.dev/OFL.txt): Full SIL Open Font License 1.1 text.
+- Localized home pages: [简体中文](https://font.subf.dev/zh-cn), [繁體中文](https://font.subf.dev/zh-tw), [日本語](https://font.subf.dev/ja), [한국어](https://font.subf.dev/ko).
+
+## Source & Documentation
+
+- [GitHub Repository](https://github.com/subframe7536/maple-font)
+- [Prebuilt Releases](https://github.com/subframe7536/maple-font/releases)
+- [CLI Build Reference](https://github.com/subframe7536/maple-font/blob/variable/documentation/cli.md)
+- [OpenType Features Reference](https://github.com/subframe7536/maple-font/blob/variable/documentation/opentype-features.md)

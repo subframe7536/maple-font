@@ -2,9 +2,18 @@ import type { JSX } from '@solidjs/web'
 import { defineRoute } from 'solid-file-router'
 
 import { FontLoadingCurtain } from '../components/FontLoadingCurtain'
+import { LocaleSuggestionBanner } from '../components/LocaleSuggestionBanner'
 import { FontStatusProvider, useFontStatus } from '../hooks/use-font-ready.tsx'
 import { ThemeProvider } from '../hooks/use-theme.tsx'
 import { I18nProvider } from '../i18n'
+import {
+  OG_IMAGE_ALT,
+  OG_IMAGE_HEIGHT,
+  OG_IMAGE_URL,
+  OG_IMAGE_WIDTH,
+  SITE_DESCRIPTION,
+  SITE_TITLE,
+} from '../lib/seo'
 
 function AppShell(props: { children?: JSX.Element }): JSX.Element {
   const { ready } = useFontStatus()
@@ -15,15 +24,30 @@ function AppShell(props: { children?: JSX.Element }): JSX.Element {
       <div class="maple-page-reveal" data-ready={ready() ? 'true' : 'false'}>
         {props.children}
       </div>
+      <LocaleSuggestionBanner />
     </>
   )
 }
 
 export const route = defineRoute({
   metadata: {
-    title: 'Maple Mono — Smooth your agent flow',
-    description:
-      'Open-source rounded variable monospace font with smart ligatures, infinite arrows, Nerd Font icons, and strict 2:1 CJK alignment.',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    meta: [
+      { property: 'og:type', content: 'website' },
+      { property: 'og:site_name', content: 'Maple Mono' },
+      { property: 'og:title', content: SITE_TITLE },
+      { property: 'og:description', content: SITE_DESCRIPTION },
+      { property: 'og:image', content: OG_IMAGE_URL },
+      { property: 'og:image:width', content: OG_IMAGE_WIDTH },
+      { property: 'og:image:height', content: OG_IMAGE_HEIGHT },
+      { property: 'og:image:alt', content: OG_IMAGE_ALT },
+      { name: 'twitter:card', content: 'summary_large_image' },
+      { name: 'twitter:title', content: SITE_TITLE },
+      { name: 'twitter:description', content: SITE_DESCRIPTION },
+      { name: 'twitter:image', content: OG_IMAGE_URL },
+      { name: 'twitter:image:alt', content: OG_IMAGE_ALT },
+    ],
   },
 })
 

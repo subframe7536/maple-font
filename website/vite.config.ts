@@ -3,6 +3,7 @@ import { fileRouter } from 'solid-file-router/plugin'
 import uno from 'unocss/vite'
 import { defineConfig, type Plugin } from 'vite'
 
+import { copyRepoStaticAssets } from './build/repo-assets.mjs'
 import unoConfig from './uno.config.ts'
 
 function normalizeBase(raw: string | undefined): string {
@@ -34,30 +35,33 @@ function rewritePublicFontUrls(): Plugin {
   }
 }
 
+const SITE_URL = 'https://font.subf.dev'
+
+const PAGES = ['/', '/playground', '/choose'] as const
+
+const SITEMAP_LOCALES = [
+  { hreflang: 'en', slug: '' },
+  { hreflang: 'zh-CN', slug: 'zh-cn' },
+  { hreflang: 'zh-TW', slug: 'zh-tw' },
+  { hreflang: 'ja', slug: 'ja' },
+  { hreflang: 'ko', slug: 'ko' },
+] as const
+
 const LOCALE_ROUTES = [
-  '/',
-  '/playground',
-  '/choose',
-  '/en',
-  '/en/playground',
-  '/en/choose',
-  '/zh-cn',
-  '/zh-cn/playground',
-  '/zh-cn/choose',
-  '/zh-tw',
-  '/zh-tw/playground',
-  '/zh-tw/choose',
-  '/ja',
-  '/ja/playground',
-  '/ja/choose',
-  '/ko',
-  '/ko/playground',
-  '/ko/choose',
+  ...PAGES,
+  ...['en', 'zh-cn', 'zh-tw', 'ja', 'ko'].flatMap((slug) =>
+    PAGES.map((page) => (page === '/' ? `/${slug}` : `/${slug}${page}`)),
+  ),
 ]
 
 export default defineConfig({
   plugins: [
     rewritePublicFontUrls(),
+    copyRepoStaticAssets({
+      siteUrl: SITE_URL,
+      pages: PAGES,
+      locales: SITEMAP_LOCALES,
+    }),
     uno(unoConfig),
     solid({
       start: {

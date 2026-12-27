@@ -41,8 +41,23 @@ export function FaqSection(): JSX.Element {
     },
   ]
 
+  const faqJsonLd = () =>
+    JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: items().map((item) => ({
+        '@type': 'Question',
+        name: item.q,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.a,
+        },
+      })),
+    })
+
   return (
     <section id="faq" class="editorial-rule py-24 sm:py-32">
+      <script type="application/ld+json" innerHTML={faqJsonLd()} />
       <div class="section-shell space-y-10">
         <SectionHeader
           eyebrow={t('faq.eyebrow')}
