@@ -9,10 +9,11 @@ from typing import TYPE_CHECKING, Any
 
 from scripts.font_ops.fonttools import save_font_atomic
 from scripts.font_ops.hinting import AutoHintJob, hint_loaded_font
-from scripts.font_ops.merge import merge_ttfonts
+from scripts.font_ops.merge import merge_ttfonts_with_transform
 from scripts.pipeline.format.cjk.base import CJKBaseResolver
 from scripts.pipeline.format.cjk.output import CJKOutput
 from scripts.pipeline.format.cjk.postprocess import (
+    build_cjk_width_transform_spec,
     get_core_static_font_styles,
     get_static_style_name,
     postprocess_cjk_extended_static_font,
@@ -47,14 +48,25 @@ def merge_job(job: CJKStaticMergeJob) -> Path:
         job.entry.display_name,
         job.style_compact,
     )
-    font = merge_ttfonts(
+    transform_spec = (
+        None
+        if job.entry.build_config.narrowed_glyph_width_config
+        else build_cjk_width_transform_spec(job.font_config, job.entry.common_options)
+    )
+    font, fused_transform = merge_ttfonts_with_transform(
         base_font_path=job.core_path,
         extra_font_path=job.cjk_base_path,
         remove_extra_overlaps=True,
+        transform_config=transform_spec,
     )
     try:
         postscript_name = postprocess_cjk_extended_static_font(
-            font, job.entry, job.font_config, job.style_compact, job.locale_suffix
+            font,
+            job.entry,
+            job.font_config,
+            job.style_compact,
+            job.locale_suffix,
+            skip_cjk_transform=fused_transform,
         )
         output_path = Path(job.output_dir) / f"{postscript_name}.ttf"
         if job.autohint_params is not None:

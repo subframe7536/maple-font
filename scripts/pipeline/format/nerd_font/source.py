@@ -108,6 +108,13 @@ def build_nf_by_font_patcher(
     return font
 
 
+def nerd_font_variable_source_path(font_config: ResolvedConfig) -> Path | None:
+    """Return the prebuilt static Nerd Font path when FontPatcher is not used."""
+    if font_config.uses_font_patcher():
+        return None
+    return font_config.get_nf_variant().base_path(SRC)
+
+
 def load_nerd_font_variable_source(
     font_config: ResolvedConfig,
     layout: Layout,

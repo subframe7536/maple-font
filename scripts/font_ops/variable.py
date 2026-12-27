@@ -55,10 +55,27 @@ def _font_input_to_bytes(font_input: FontInput) -> bytes:
 
 
 def _try_native_merge_vf(
-    base_font: FontInput, extra_font: FontInput
+    base_font: FontInput,
+    extra_font: FontInput,
+    *,
+    align_cjk_wght_axis: bool = False,
 ) -> tuple[TTFont, list[str], int] | None:
     native = load_native_module(allow_download=False)
-    if native is None or not hasattr(native, "merge_vf"):
+    if native is None:
+        return None
+    if (
+        isinstance(base_font, (str, Path))
+        and isinstance(extra_font, (str, Path))
+        and hasattr(native, "merge_vf_files")
+    ):
+        merged_bytes, added_glyphs, added_codepoints = native.merge_vf_files(
+            str(base_font),
+            str(extra_font),
+            None,
+            align_cjk_wght_axis,
+        )
+        return TTFont(BytesIO(merged_bytes)), added_glyphs, added_codepoints
+    if align_cjk_wght_axis or not hasattr(native, "merge_vf"):
         return None
     base_bytes = _font_input_to_bytes(base_font)
     extra_bytes = _font_input_to_bytes(extra_font)
@@ -69,9 +86,16 @@ def _try_native_merge_vf(
 
 
 def merge_vf(
-    base_font: FontInput, extra_font: FontInput
+    base_font: FontInput,
+    extra_font: FontInput,
+    *,
+    align_cjk_wght_axis: bool = False,
 ) -> tuple[TTFont, list[str], int]:
-    native_result = _try_native_merge_vf(base_font, extra_font)
+    native_result = _try_native_merge_vf(
+        base_font,
+        extra_font,
+        align_cjk_wght_axis=align_cjk_wght_axis,
+    )
     if native_result is not None:
         return native_result
 
@@ -87,6 +111,8 @@ def merge_vf(
         extra, should_close_extra = load_font(extra_font, decompile=True), True
 
     try:
+        if align_cjk_wght_axis:
+            _align_cjk_wght_axis(base, extra)
         _validate_merge_inputs(base, extra)
         added_glyphs, rename_map = _merge_glyph_tables(base, extra)
         added_codepoints = len(
@@ -456,6 +482,83 @@ def _build_weight_variations(
     if any(dx or dy for dx, dy in max_delta):
         variations.append(TupleVariation({axis_tag: MAX_WEIGHT_SUPPORT}, max_delta))
     return variations
+
+
+def merge_masters_into_vf_from_paths(
+    base_path: str | Path,
+    min_path: str | Path,
+    regular_path: str | Path,
+    max_path: str | Path,
+    *,
+    axis_tag: str = "wght",
+    output_path: str | Path | None = None,
+) -> tuple[TTFont | None, list[str], int]:
+    """Merge static masters from file paths into a VF, avoiding Python decompile when native supports it."""
+    native = load_native_module(allow_download=False)
+    if native is not None and hasattr(native, "merge_masters_into_vf_files"):
+        merged_bytes, added_glyphs, added_codepoints = (
+            native.merge_masters_into_vf_files(
+                str(base_path),
+                str(min_path),
+                str(regular_path),
+                str(max_path),
+                axis_tag,
+                str(output_path) if output_path is not None else None,
+            )
+        )
+        font = TTFont(BytesIO(merged_bytes)) if merged_bytes is not None else None
+        return font, added_glyphs, added_codepoints
+
+    base = load_font(base_path, decompile=True)
+    min_font = load_font(min_path, decompile=True)
+    reg_font = (
+        min_font
+        if regular_path == min_path
+        else load_font(regular_path, decompile=True)
+    )
+    max_font = (
+        min_font
+        if max_path == min_path
+        else reg_font
+        if max_path == regular_path
+        else load_font(max_path, decompile=True)
+    )
+    try:
+        added_glyphs, added_codepoints = merge_masters_into_vf(
+            base, min_font, reg_font, max_font, axis_tag=axis_tag
+        )
+        if output_path is not None:
+            base.save(str(output_path))
+            base.close()
+            return None, added_glyphs, added_codepoints
+        return base, added_glyphs, added_codepoints
+    except Exception:
+        base.close()
+        raise
+    finally:
+        if max_font is not min_font and max_font is not reg_font:
+            max_font.close()
+        if reg_font is not min_font:
+            reg_font.close()
+        min_font.close()
+
+
+def _align_cjk_wght_axis(base: TTFont, extra: TTFont) -> None:
+    """Align Maple CJK's normalized default/avar mapping to the Latin wght axis."""
+    latin_axis = base["fvar"].axes
+    cjk_axis = extra["fvar"].axes
+    if (
+        len(latin_axis) == len(cjk_axis) == 1
+        and latin_axis[0].axisTag == cjk_axis[0].axisTag == "wght"
+        and latin_axis[0].minValue == cjk_axis[0].minValue == 100
+        and latin_axis[0].maxValue == cjk_axis[0].maxValue == 800
+        and cjk_axis[0].defaultValue == 400
+    ):
+        cjk_axis[0].defaultValue = latin_axis[0].defaultValue
+        if "avar" in base:
+            extra["avar"] = deepcopy(base["avar"])
+        elif "avar" in extra:
+            del extra["avar"]
 
 
 def _normalized_avar_segments(font: TTFont) -> dict[str, dict[float, float]]:

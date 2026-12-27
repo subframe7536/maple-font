@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -72,18 +73,30 @@ class NerdFontVariant:
         return Path(output_dir) / f"{font_basename}NerdFont{self.suffix}"
 
 
+@cache
+def _load_codes_cached(resolved_path: str, mtime_ns: int, size: int) -> tuple[int, ...]:
+    del mtime_ns, size
+    data: Mapping[str, Any] = json.loads(
+        Path(resolved_path).read_text(encoding="utf-8")
+    )
+    return tuple(
+        sorted(
+            {
+                int(value["code"], 16)
+                for value in data.values()
+                if isinstance(value, dict) and "code" in value
+            }
+        )
+    )
+
+
 def parse_codes_from_json(
     path: str | Path = Path("FontPatcher") / "glyphnames.json",
 ) -> list[int]:
     """Return the Nerd Font codepoints declared in glyphnames.json."""
-    data: Mapping[str, Any] = json.loads(Path(path).read_text(encoding="utf-8"))
-    return sorted(
-        {
-            int(value["code"], 16)
-            for value in data.values()
-            if isinstance(value, dict) and "code" in value
-        }
-    )
+    target = Path(path).resolve()
+    stat = target.stat()
+    return list(_load_codes_cached(str(target), stat.st_mtime_ns, stat.st_size))
 
 
 __all__ = ["NerdFontVariant", "parse_codes_from_json"]

@@ -267,11 +267,43 @@ def instantiate_masters_from_vf(
     return cast("tuple[Path, Path, Path]", tuple(paths))
 
 
+def _try_native_instantiate_italic_master_job(job: ItalicMasterJob) -> bool:
+    native = load_native_module(allow_download=False)
+    if native is None or not hasattr(native, "instantiate_variable_font"):
+        return False
+    font_bytes = Path(job.input_path).read_bytes()
+    has_cff2, _ = _probe_source_font_for_native(
+        font_bytes,
+        need_cff2=True,
+        need_marks=False,
+    )
+    out_bytes = native.instantiate_variable_font(
+        font_bytes,
+        dict(job.axes),
+        optimize=False,
+        make_static=True,
+        update_font_names=False,
+        downgrade_cff2=has_cff2,
+        remove_overlaps=False,
+    )
+    instance = TTFont(BytesIO(out_bytes))
+    try:
+        skew_glyphs(instance, job.italic_angle)
+        update_italic_metadata(instance, job.italic_angle)
+        recalculate_font_metrics(instance)
+        instance.save(job.output_path)
+    finally:
+        instance.close()
+    return True
+
+
 def instantiate_italic_master_job(job: ItalicMasterJob) -> None:
     """Top-level process-pool entrypoint: instantiate, skew and save one master."""
     input_path, output_path, axes = job.input_path, job.output_path, job.axes
     italic_angle = job.italic_angle
     set_log_task(job.task)
+    if _try_native_instantiate_italic_master_job(job):
+        return
     font = load_font(input_path, decompile=True)
     try:
         logger.debug("Instantiate italic font: path=%s, axes=%s", input_path, axes)
@@ -366,6 +398,39 @@ def feature_weight_instances(feature_font: TTFont) -> tuple[CJKWeightInstance, .
     return tuple(sorted(instances, key=lambda item: item.coordinate))
 
 
+def _try_native_instantiate_static_font_job(job: StaticInstanceJob) -> bool:
+    native = load_native_module(allow_download=False)
+    if native is None or not hasattr(native, "instantiate_variable_font"):
+        return False
+    var_font = StaticFontCache.get(job.input_path)
+    has_cff2 = "CFF2" in var_font
+    has_glyf = "glyf" in var_font
+    font_bytes = Path(job.input_path).read_bytes()
+    out_bytes = native.instantiate_variable_font(
+        font_bytes,
+        {"wght": job.coordinate},
+        optimize=True,
+        make_static=True,
+        update_font_names=False,
+        downgrade_cff2=has_cff2,
+        remove_overlaps=has_glyf,
+    )
+    instance = TTFont(BytesIO(out_bytes))
+    try:
+        finalize_static_font_instance(
+            instance,
+            job.output_path,
+            job.name,
+            job.is_italic,
+            job.config,
+            job.font_config,
+            remove_overlaps=not has_glyf,
+        )
+    finally:
+        instance.close()
+    return True
+
+
 def instantiate_static_font_job(job: StaticInstanceJob) -> None:
     """Instantiate one static CJK font and apply final naming cleanup."""
     set_log_task(job.config.locale_name.lower())
@@ -374,6 +439,8 @@ def instantiate_static_font_job(job: StaticInstanceJob) -> None:
         job.name,
         job.is_italic,
     )
+    if _try_native_instantiate_static_font_job(job):
+        return
     var_font = StaticFontCache.get(job.input_path)
     instance = instantiate_variable_font(
         var_font,
@@ -389,6 +456,7 @@ def instantiate_static_font_job(job: StaticInstanceJob) -> None:
             job.is_italic,
             job.config,
             job.font_config,
+            remove_overlaps=True,
         )
     finally:
         instance.close()

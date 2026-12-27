@@ -177,6 +177,29 @@ def _decompose_mismatched_cjk_composites(
     return set(decomposed_glyphs)
 
 
+def build_cjk_transform_config(
+    match_width: int,
+    target_width: int,
+    scale_factor: tuple[float, float],
+    special_names: list[str] | None = None,
+    scale_punctuation_factor: tuple[float, float] | None = None,
+    glyph_target_widths: Mapping[str, int] | None = None,
+) -> dict[str, Any]:
+    """Serialize CJK width/scale transform options for ``maple_font_native``."""
+    return {
+        "match_width": match_width,
+        "target_width": target_width,
+        "scale_factor": [scale_factor[0], scale_factor[1]],
+        "scale_punctuation_factor": (
+            [scale_punctuation_factor[0], scale_punctuation_factor[1]]
+            if scale_punctuation_factor is not None
+            else None
+        ),
+        "special_names": list(special_names) if special_names else [],
+        "glyph_target_widths": dict(glyph_target_widths) if glyph_target_widths else {},
+    }
+
+
 def _try_native_change_glyph_width_or_scale(
     font: TTFont,
     match_width: int,
@@ -192,20 +215,14 @@ def _try_native_change_glyph_width_or_scale(
     buf = BytesIO()
     font.save(buf)
     config_json = json.dumps(
-        {
-            "match_width": match_width,
-            "target_width": target_width,
-            "scale_factor": [scale_factor[0], scale_factor[1]],
-            "scale_punctuation_factor": (
-                [scale_punctuation_factor[0], scale_punctuation_factor[1]]
-                if scale_punctuation_factor is not None
-                else None
-            ),
-            "special_names": list(special_names) if special_names else [],
-            "glyph_target_widths": dict(glyph_target_widths)
-            if glyph_target_widths
-            else {},
-        }
+        build_cjk_transform_config(
+            match_width=match_width,
+            target_width=target_width,
+            scale_factor=scale_factor,
+            special_names=special_names,
+            scale_punctuation_factor=scale_punctuation_factor,
+            glyph_target_widths=glyph_target_widths,
+        )
     )
     out_bytes = native.change_glyph_width_or_scale(buf.getvalue(), config_json)
     with TTFont(BytesIO(out_bytes)) as updated:

@@ -19,7 +19,10 @@ from scripts.font_ops.names import (
     update_font_names,
 )
 from scripts.font_ops.opentype import remove_target_glyph
-from scripts.font_ops.transform.cjk import change_glyph_width_or_scale
+from scripts.font_ops.transform.cjk import (
+    build_cjk_transform_config,
+    change_glyph_width_or_scale,
+)
 from scripts.font_ops.transform.glyph import (
     smart_change_width,
     update_advance_width_max,
@@ -34,6 +37,7 @@ from scripts.utils.logging import logger
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
+    from typing import Any
 
     from scripts.cjk.config.models import CJKNarrowedGlyphWidthRule
     from scripts.config.base import (
@@ -241,6 +245,53 @@ def _finalize_cjk_width_metadata(
         os2.panose.bSpacing = 0
 
 
+_SPECIAL_SCALE_NAMES = [
+    "ellipsis.full",
+    "quoteleft.full",
+    "quoteright.full",
+    "quotedblleft.full",
+    "quotedblright.full",
+]
+
+
+def build_cjk_width_transform_spec(
+    font_config: ResolvedConfig,
+    common_options: CJKCommonBuildOptions,
+) -> dict[str, Any] | None:
+    """Return a fused Rust CJK transform config dict when width/scale changes apply."""
+    width_name = font_config.get_width_name()
+    scale_factor: tuple[float, float] | None = (
+        common_options.scale_factor
+        if common_options.scale_factor != (1.0, 1.0)
+        else None
+    )
+    scale_punctuation_factor = common_options.scale_punctuation_factor
+    has_custom_punctuation_scale = (
+        scale_punctuation_factor is not None
+        and scale_punctuation_factor != (scale_factor or (1.0, 1.0))
+    )
+    if not (
+        common_options.narrow
+        or width_name
+        or scale_factor
+        or has_custom_punctuation_scale
+    ):
+        return None
+    target_width = (
+        font_config.glyph_width_cn_narrow
+        if common_options.narrow
+        else 2 * font_config.get_cell_width()
+    )
+    return build_cjk_transform_config(
+        match_width=2 * font_config.glyph_width,
+        target_width=target_width,
+        scale_factor=scale_factor or (1.0, 1.0),
+        special_names=_SPECIAL_SCALE_NAMES,
+        scale_punctuation_factor=scale_punctuation_factor,
+        glyph_target_widths=None,
+    )
+
+
 def apply_cjk_width_transform(
     font: TTFont,
     font_config: ResolvedConfig,
@@ -248,6 +299,7 @@ def apply_cjk_width_transform(
     glyph_target_widths: Mapping[str, int] | None = None,
     *,
     finalize_metadata: bool = True,
+    skip_cjk_transform: bool = False,
 ) -> bool:
     width_name = font_config.get_width_name()
     match_width = 2 * font_config.glyph_width
@@ -266,13 +318,6 @@ def apply_cjk_width_transform(
         scale_punctuation_factor is not None
         and scale_punctuation_factor != (scale_factor or (1.0, 1.0))
     )
-    special_scale_names = [
-        "ellipsis.full",
-        "quoteleft.full",
-        "quoteright.full",
-        "quotedblleft.full",
-        "quotedblright.full",
-    ]
 
     is_nf_propo = font_config.get_nf_variant().suffix == "Propo"
     latin_glyphs = (
@@ -285,7 +330,7 @@ def apply_cjk_width_transform(
         else None
     )
 
-    if (
+    if not skip_cjk_transform and (
         common_options.narrow
         or width_name
         or scale_factor
@@ -308,7 +353,7 @@ def apply_cjk_width_transform(
             match_width=match_width,
             target_width=target_width,
             scale_factor=scale_factor or (1.0, 1.0),
-            special_names=special_scale_names,
+            special_names=_SPECIAL_SCALE_NAMES,
             scale_punctuation_factor=scale_punctuation_factor,
             glyph_target_widths=glyph_target_widths,
         )
@@ -353,6 +398,8 @@ def postprocess_cjk_extended_static_font(
     font_config: ResolvedConfig,
     style_compact: str,
     locale_suffix: str | None = None,
+    *,
+    skip_cjk_transform: bool = False,
 ) -> str:
     logger.debug(
         "Postprocess CJK static font: locale=%s, style=%s",
@@ -399,6 +446,7 @@ def postprocess_cjk_extended_static_font(
         entry.common_options,
         glyph_target_widths=expected_custom_widths or None,
         finalize_metadata=False,
+        skip_cjk_transform=skip_cjk_transform,
     )
     apply_cjk_meta_table(font, *resolve_cjk_meta_params(entry))
     apply_cjk_metrics(font, font_config)

@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import json
 from io import BytesIO
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from fontTools.fontBuilder import buildCmapSubTable
 
@@ -13,7 +14,7 @@ from scripts.utils.logging import logger
 from scripts.utils.native import load_native_module
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Mapping, Sequence
 
     from scripts.font_ops.fonttools import MetricsTable
 
@@ -192,21 +193,87 @@ def merge_cmap_entries(
     return merged_codepoints
 
 
+_OVERLAP_SIMPLE_FLAG = 0x40
+_OVERLAP_COMPOUND_FLAG = 0x0400
+
+
+def has_any_overlap_flag(font: TTFont, glyph_names: Sequence[str]) -> bool:
+    """Return True if any requested ``glyf`` glyph carries an overlap flag."""
+    if "glyf" not in font:
+        return False
+    glyf = font["glyf"]
+    for name in glyph_names:
+        if name not in glyf:
+            continue
+        glyph = glyf[name]
+        if glyph.isComposite():
+            if any(c.flags & _OVERLAP_COMPOUND_FLAG for c in glyph.components):
+                return True
+        elif getattr(glyph, "flags", None) and (glyph.flags[0] & _OVERLAP_SIMPLE_FLAG):
+            return True
+    return False
+
+
 def _try_native_merge_ttfonts(
     base_font_path: str,
     extra_font_path: str,
     *,
     remove_extra_overlaps: bool,
-) -> TTFont | None:
+    transform_config: Mapping[str, Any] | None = None,
+) -> tuple[TTFont, bool] | None:
     native = load_native_module(allow_download=False)
-    if native is None or not hasattr(native, "merge_ttfonts"):
+    if native is None:
+        return None
+    if hasattr(native, "merge_ttfonts_files"):
+        transform_json = (
+            json.dumps(transform_config) if transform_config is not None else None
+        )
+        merged_bytes, _, _ = native.merge_ttfonts_files(
+            base_font_path,
+            extra_font_path,
+            remove_extra_overlaps,
+            transform_json,
+            None,
+        )
+        return TTFont(BytesIO(merged_bytes)), transform_config is not None
+    if not hasattr(native, "merge_ttfonts"):
         return None
     base_bytes = Path(base_font_path).read_bytes()
     extra_bytes = Path(extra_font_path).read_bytes()
     merged_bytes, _, _ = native.merge_ttfonts(
         base_bytes, extra_bytes, remove_extra_overlaps
     )
-    return TTFont(BytesIO(merged_bytes))
+    return TTFont(BytesIO(merged_bytes)), False
+
+
+def merge_ttfonts_with_transform(
+    base_font_path: str,
+    extra_font_path: str,
+    *,
+    remove_extra_overlaps: bool = False,
+    transform_config: Mapping[str, Any] | None = None,
+) -> tuple[TTFont, bool]:
+    """Merge glyphs missing from the base, fusing ``transform_config`` in Rust when supported.
+
+    Returns ``(merged_font, transform_applied)`` so callers only run the separate
+    Python/native width-transform pass when ``transform_applied`` is ``False``.
+    """
+    native_merged = _try_native_merge_ttfonts(
+        base_font_path,
+        extra_font_path,
+        remove_extra_overlaps=remove_extra_overlaps,
+        transform_config=transform_config,
+    )
+    if native_merged is not None:
+        return native_merged
+    return (
+        _merge_ttfonts_python(
+            base_font_path,
+            extra_font_path,
+            remove_extra_overlaps=remove_extra_overlaps,
+        ),
+        False,
+    )
 
 
 def merge_ttfonts(
@@ -216,13 +283,21 @@ def merge_ttfonts(
     remove_extra_overlaps: bool = False,
 ) -> TTFont:
     """Merge glyphs missing from the base, optionally simplifying extra outlines."""
-    native_merged = _try_native_merge_ttfonts(
+    merged, _ = merge_ttfonts_with_transform(
         base_font_path,
         extra_font_path,
         remove_extra_overlaps=remove_extra_overlaps,
+        transform_config=None,
     )
-    if native_merged is not None:
-        return native_merged
+    return merged
+
+
+def _merge_ttfonts_python(
+    base_font_path: str,
+    extra_font_path: str,
+    *,
+    remove_extra_overlaps: bool = False,
+) -> TTFont:
 
     base_font: TTFont | None = None
     extra_font: TTFont | None = None
@@ -248,7 +323,11 @@ def merge_ttfonts(
         reverse_rename = {target: source for source, target in rename_map.items()}
         source_glyphs = [reverse_rename.get(name, name) for name in glyphs_to_add]
 
-        if remove_extra_overlaps and source_glyphs:
+        if (
+            remove_extra_overlaps
+            and source_glyphs
+            and has_any_overlap_flag(extra_font, source_glyphs)
+        ):
             remove_overlaps(extra_font, source_glyphs)
 
         strip_foreign_hints = not compatible_hint_programs(base_font, extra_font)

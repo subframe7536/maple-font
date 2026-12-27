@@ -3,6 +3,7 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Any, Protocol, cast
 
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
@@ -22,6 +23,7 @@ from scripts.font_ops.variable import (
     drop_font_tables,
     freeze_variable_gsub_features,
     merge_masters_into_vf,
+    merge_masters_into_vf_from_paths,
     merge_vf,
     recalculate_font_metrics,
 )
@@ -36,6 +38,7 @@ from scripts.pipeline.format.cjk.postprocess import (
 from scripts.pipeline.format.nerd_font.source import (
     asset_inputs,
     load_nerd_font_variable_source,
+    nerd_font_variable_source_path,
 )
 from scripts.pipeline.paths import OUT, feature_path, read_glyph_aliases, variable_paths
 from scripts.utils.logging import (
@@ -251,9 +254,12 @@ def _apply_cjk_variable_features(
 
 def _merge_cjk_variable_font_job(job: CJKVariableMergeJob) -> Path:
     set_log_task(job.entry.locale_name.lower())
+    nerd_font_path = (
+        nerd_font_variable_source_path(job.font_config) if job.merge_nerd_font else None
+    )
     nerd_font = (
         load_nerd_font_variable_source(job.font_config, job.layout)
-        if job.merge_nerd_font
+        if job.merge_nerd_font and nerd_font_path is None
         else None
     )
     try:
@@ -266,6 +272,7 @@ def _merge_cjk_variable_font_job(job: CJKVariableMergeJob) -> Path:
             job.is_italic,
             job.locale_suffix,
             nerd_font,
+            nerd_font_path=nerd_font_path,
             is_proportional=job.is_proportional,
         )
     finally:
@@ -318,36 +325,45 @@ def _merge_cjk_variable_font(
     locale_suffix: str,
     nerd_font,
     *,
+    nerd_font_path: Path | None = None,
     is_proportional: bool,
 ) -> Path:
     if not base_path.exists():
         raise FileNotFoundError(f"Core variable font not found: {base_path}")
     if not extra_path.exists():
         raise FileNotFoundError(f"CJK variable font not found: {extra_path}")
-    merged_font = load_font(base_path, decompile=True)
-    try:
-        nf_added_glyphs, nf_added_codepoints = _merge_nerd_font(merged_font, nerd_font)
-        with load_font(extra_path, decompile=True) as extra:
-            # Maple CJK masters occupy normalized min/default/max positions.
-            # Map them to the corresponding Latin master positions, including
-            # custom Regular coordinates, without relaxing generic VF checks.
-            latin_axis = merged_font["fvar"].axes
-            cjk_axis = extra["fvar"].axes
-            if (
-                len(latin_axis) == len(cjk_axis) == 1
-                and latin_axis[0].axisTag == cjk_axis[0].axisTag == "wght"
-                and latin_axis[0].minValue == cjk_axis[0].minValue == 100
-                and latin_axis[0].maxValue == cjk_axis[0].maxValue == 800
-                and cjk_axis[0].defaultValue == 400
-            ):
-                cjk_axis[0].defaultValue = latin_axis[0].defaultValue
-                if "avar" in merged_font:
-                    extra["avar"] = deepcopy(merged_font["avar"])
-                elif "avar" in extra:
-                    del extra["avar"]
-            merged_font, cjk_added_glyphs, cjk_added_codepoints = merge_vf(
-                merged_font, extra
+    if nerd_font is None and nerd_font_path is None:
+        nf_added_glyphs, nf_added_codepoints = 0, 0
+        merged_font, cjk_added_glyphs, cjk_added_codepoints = merge_vf(
+            base_path, extra_path, align_cjk_wght_axis=True
+        )
+    elif nerd_font_path is not None:
+        with TemporaryDirectory(dir=output_dir) as tmp:
+            nf_merged_path = Path(tmp) / "nf-base.ttf"
+            _, nf_added, nf_added_codepoints = merge_masters_into_vf_from_paths(
+                base_path,
+                nerd_font_path,
+                nerd_font_path,
+                nerd_font_path,
+                output_path=nf_merged_path,
             )
+            nf_added_glyphs = len(nf_added)
+            merged_font, cjk_added_glyphs, cjk_added_codepoints = merge_vf(
+                nf_merged_path, extra_path, align_cjk_wght_axis=True
+            )
+    else:
+        base_font = load_font(base_path, decompile=True)
+        try:
+            nf_added_glyphs, nf_added_codepoints = _merge_nerd_font(
+                base_font, nerd_font
+            )
+            merged_font, cjk_added_glyphs, cjk_added_codepoints = merge_vf(
+                base_font, extra_path, align_cjk_wght_axis=True
+            )
+        except Exception:
+            base_font.close()
+            raise
+    try:
         _reduce_cjk_variable_widths(merged_font, font_config, cjk_added_glyphs)
         _apply_cjk_variable_features(
             merged_font, entry, font_config, is_italic=is_italic
