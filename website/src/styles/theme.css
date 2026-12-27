@@ -216,16 +216,18 @@ samp {
 
 .hero-scrim {
   position: absolute;
-  z-index: -1;
-  top: -80px;
-  bottom: -80px;
-  left: -48px;
-  width: min(960px, calc(100% + 96px));
+  z-index: 1;
+  top: -340px;
+  bottom: -340px;
+  left: calc(min(470px, 50%) - min(1175px, calc(125% + 40px)));
+  width: min(2350px, calc(250% + 80px));
   background: radial-gradient(
-    ellipse 50% 50% at 50% 50%,
-    rgba(var(--bg-rgb), 0.78) 0%,
-    rgba(var(--bg-rgb), 0.52) 44%,
-    rgba(var(--bg-rgb), 0.16) 74%,
+    ellipse 50% 50% at 48% 46%,
+    var(--bg) 0%,
+    var(--bg) 34%,
+    rgba(var(--bg-rgb), 0.96) 48%,
+    rgba(var(--bg-rgb), 0.72) 66%,
+    rgba(var(--bg-rgb), 0.24) 84%,
     transparent 100%
   );
 }

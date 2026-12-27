@@ -21,11 +21,12 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
     >
       <InteractiveGlyphBg theme={props.theme} />
 
-      <div class="section-shell relative z-10 flex flex-col items-start text-left [transform:translateZ(0)]">
-        {/* Soft radial scrim scoped to the hero text block so wide-screen background glyphs stay visible */}
+      <div class="section-shell relative flex flex-col items-start text-left">
+        {/* Frosted radial scrim scoped strictly to the hero text block (no backdrop-root wrapper so blur samples InteractiveGlyphBg) */}
         <div aria-hidden="true" class="hero-scrim pointer-events-none" />
 
-        {/* Typographic display wordmark with exact Maple Mono VF metric guides (leading 1.32 = 1020 - (-300)) */}
+        <div class="relative z-10 flex flex-col items-start">
+          {/* Typographic display wordmark with exact Maple Mono VF metric guides (leading 1.32 = 1020 - (-300)) */}
         <div class="relative inline-block pr-4">
           {/* Ascender (1020) — 0% */}
           <span
@@ -149,6 +150,7 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
             <span>{t('hero.playground')}</span>
             <span class="i-lucide-arrow-right text-[14px]" />
           </a>
+        </div>
         </div>
       </div>
     </section>
