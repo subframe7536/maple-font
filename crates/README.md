@@ -40,9 +40,12 @@ CFF/CFF2 feature freezing from issue #896 using
   `default-features = false`). Intended for browser-side patching of pre-built
   GitHub Release fonts.
 - `maple-font-py`: Thin PyO3 (`abi3-py313`) extension built via `maturin` as
-  `maple_font_native` (with `cjk` feature enabled). Designed to be distributed
-  as precompiled wheels and loaded on demand only for NF/CJK builds via
-  `scripts/utils/native.py` (no Rust required for end users).
+  `maple_font_native` (with `cjk` feature enabled). Published by
+  `.github/workflows/native-wheels.yml` as rolling precompiled wheels plus
+  `manifest.json` in the fixed `build-font-wheel` GitHub release tag (assets
+  are replaced in place rather than creating new tags), and downloaded on demand
+  only for NF/CJK builds via `scripts/utils/native.py` (no Rust required for
+  end users).
 
 ## Local checks
 
