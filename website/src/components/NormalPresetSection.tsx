@@ -2,70 +2,13 @@ import type { JSX } from '@solidjs/web'
 import { For, createSignal } from 'solid-js'
 
 import { NORMAL_PRESET_FEATURES } from '../data/features'
+import { NORMAL_PRESET_LINES } from '../data/showcase'
 import { buildPlaygroundPath, useI18n } from '../i18n'
 import { withBase } from '../lib/base-path'
 import { TYPEWRITER_SPEED, TypewriterText } from './TypewriterText'
 import { SectionHeader } from './ui'
 
 const NORMAL_SETTINGS = `"calt" 1, ${NORMAL_PRESET_FEATURES.map((id) => `"${id}" 1`).join(', ')}`
-
-interface DiffSegment {
-  text: string
-  italic?: boolean
-  changed?: boolean
-}
-
-// Structured lines mirroring resources/preview-normal.webp so italic keywords
-// showcase the actual cv33-cv36 + ss06 cursive differences alongside cv01/cv02/cv61/cv62/cv69.
-const PRESET_LINES: readonly (readonly DiffSegment[])[] = [
-  [
-    { text: 'cl', italic: true, changed: true },
-    { text: 'ass', italic: true },
-    { text: ' Test {' },
-  ],
-  [
-    { text: '  pr', italic: true },
-    { text: 'i', italic: true, changed: true },
-    { text: 'v', italic: true },
-    { text: 'a', italic: true, changed: true },
-    { text: 'te', italic: true },
-    { text: ' n' },
-    { text: 'a', changed: true },
-    { text: 'me: str' },
-    { text: 'i', italic: false },
-    { text: 'ng' },
-    { text: ';', changed: true },
-  ],
-  [],
-  [
-    { text: '  ' },
-    { text: '@', changed: true },
-    { text: 'Log' },
-  ],
-  [
-    { text: '  pub', italic: true },
-    { text: 'li', italic: true, changed: true },
-    { text: 'c', italic: true },
-    { text: ' query(): void {' },
-  ],
-  [
-    { text: '    console.log(`Hello' },
-    { text: ',', changed: true },
-    { text: ' ' },
-    { text: '$', changed: true },
-    { text: '{' },
-    { text: 'th', italic: true },
-    { text: 'i', italic: true, changed: true },
-    { text: 's', italic: true },
-    { text: '.n' },
-    { text: 'a', changed: true },
-    { text: 'me} ' },
-    { text: '-->', changed: true },
-    { text: '`);' },
-  ],
-  [{ text: '  }' }],
-  [{ text: '}' }],
-]
 
 function PresetDiffCode(props: { variant: 'default' | 'normal'; featureSettings: string }): JSX.Element {
   const highlightClass = () =>
@@ -79,7 +22,7 @@ function PresetDiffCode(props: { variant: 'default' | 'normal'; featureSettings:
       style={{ 'font-feature-settings': props.featureSettings }}
     >
       <code style={{ 'font-feature-settings': props.featureSettings }}>
-        <For each={PRESET_LINES}>
+        <For each={NORMAL_PRESET_LINES}>
           {(line) => (
             <div class="min-h-[1.6em] whitespace-pre">
               <For each={line}>

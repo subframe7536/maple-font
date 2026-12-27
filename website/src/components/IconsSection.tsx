@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { For } from 'solid-js'
 
+import { type NerdFontIconSample, NERD_FONT_ICON_SAMPLES } from '../data/showcase'
 import { useI18n } from '../i18n'
 import { TYPEWRITER_SPEED, TypewriterText } from './TypewriterText'
 import { SectionHeader } from './ui'
@@ -41,22 +42,6 @@ const TERM_NF_GLYPHS: Record<TermIconKind, string> = {
   lock: '\uf023',
 }
 
-interface IconSample {
-  name: string
-  glyph: string
-  inkWidth: number
-}
-
-// Exact codepoints & ink widths from .vscode/preview/preview-nerd-fonts.html (+ terminal lock U+F023)
-const ICON_SAMPLES: readonly IconSample[] = [
-  { name: 'folder', glyph: '\uea83', inkWidth: 874 },
-  { name: 'file-code', glyph: '\ueae9', inkWidth: 814 },
-  { name: 'terminal', glyph: '\uea85', inkWidth: 874 },
-  { name: 'source-control', glyph: '\uea68', inkWidth: 750 },
-  { name: 'GitHub', glyph: '\uea84', inkWidth: 961 },
-  { name: 'lock', glyph: '\uf023', inkWidth: 808 },
-]
-
 interface VariantRow {
   id: 'default' | 'mono' | 'propo'
   label: string
@@ -65,8 +50,8 @@ interface VariantRow {
   headingClass: string
   borderClass: string
   barClass: string
-  barUnits: (item: IconSample) => number
-  advanceUnits: (item: IconSample) => number
+  barUnits: (item: NerdFontIconSample) => number
+  advanceUnits: (item: NerdFontIconSample) => number
   inviewClass: 'inview-1' | 'inview-2' | 'inview-3'
 }
 
@@ -243,7 +228,7 @@ export function IconsSection(): JSX.Element {
                   </div>
 
                   <div class="grid grid-cols-3 gap-x-4 gap-y-6 [--nf-px:clamp(54px,11vw,76px)] md:gap-x-5 lg:grid-cols-6 lg:[--nf-px:62px]">
-                    <For each={ICON_SAMPLES}>
+                    <For each={NERD_FONT_ICON_SAMPLES}>
                       {(item) => (
                         <figure class="m-0 space-y-2">
                           {/* Exact .vscode/preview/preview-nerd-fonts.html geometry scaled responsively with --nf-px */}

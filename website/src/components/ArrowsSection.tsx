@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { For, createSignal } from 'solid-js'
 
+import { type ArrowToken, INFINITE_ARROW_TOKENS } from '../data/showcase'
 import { useI18n } from '../i18n'
 import { TypewriterText, TYPEWRITER_SPEED } from './TypewriterText'
 import { PillTab, PillTabsList, SectionHeader, Switch, TabsRoot } from './ui'
@@ -10,56 +11,6 @@ const GENERIC_LIGATURE_ROWS: readonly (readonly string[])[] = [
   ['<>', '??', '!==', '...', '|->'],
   ['<!--', '++', '!!', '~>', '</>'],
   ['<=', '###', ':=', '<==>', '|>'],
-]
-
-interface ArrowToken {
-  text: string
-  tone?: 'ink' | 'muted' | 'accent' | 'sage'
-}
-
-// Varied asymmetric mix of short, medium, and extra-long genuine infinite arrow ligatures
-// so bar dividers sit at irregular intervals with no repetitive column rhythm.
-const STATIC_ARROW_TOKENS: readonly ArrowToken[] = [
-  { text: '|--|----->', tone: 'ink' },
-  { text: '=>', tone: 'accent' },
-  { text: '=====|', tone: 'ink' },
-  { text: '<-', tone: 'muted' },
-  { text: '<------->', tone: 'ink' },
-  { text: '|->', tone: 'sage' },
-  { text: '~~~~~~~~~', tone: 'ink' },
-  { text: '|-----|-->', tone: 'ink' },
-  { text: '==|', tone: 'accent' },
-  { text: '|----|---|-->', tone: 'ink' },
-  { text: '~>', tone: 'muted' },
-  { text: '<==|=====', tone: 'ink' },
-  { text: '|===>', tone: 'sage' },
-  { text: '--|----|---|', tone: 'ink' },
-  { text: '<->', tone: 'muted' },
-  { text: '|===|==|', tone: 'ink' },
-  { text: '~~~>', tone: 'accent' },
-  { text: '~~~~~~~~~~~', tone: 'ink' },
-  { text: '<===|', tone: 'muted' },
-  { text: '<~~~~~~~>', tone: 'ink' },
-  { text: '->', tone: 'accent' },
-  { text: '<-----|---|', tone: 'ink' },
-  { text: '|==|', tone: 'sage' },
-  { text: '|--|----|------>', tone: 'ink' },
-  { text: '---|', tone: 'muted' },
-  { text: '====|==|====|', tone: 'ink' },
-  { text: '~~>', tone: 'sage' },
-  { text: '|---|--|------|', tone: 'ink' },
-  { text: '<--|', tone: 'accent' },
-  { text: '-----|---|----|--->', tone: 'ink' },
-  { text: '===>', tone: 'muted' },
-  { text: '<~~~~~~~~>', tone: 'ink' },
-  { text: '<---', tone: 'sage' },
-  { text: '|==|=====|===>', tone: 'ink' },
-  { text: '<~~~>', tone: 'accent' },
-  { text: '<==|====|==|====>', tone: 'ink' },
-  { text: '---->', tone: 'muted' },
-  { text: '~~~~~~~~~~~~~~~>', tone: 'ink' },
-  { text: '<-----------|', tone: 'ink' },
-  { text: '<====', tone: 'sage' },
 ]
 
 const ARROW_TONE_CLASS: Record<NonNullable<ArrowToken['tone']>, string> = {
@@ -384,7 +335,7 @@ export function ArrowsSection(): JSX.Element {
             }}
           >
             <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-4 font-mono text-[clamp(1.15rem,1.95vw,1.6rem)] leading-[1.35]">
-              <For each={STATIC_ARROW_TOKENS}>
+              <For each={INFINITE_ARROW_TOKENS}>
                 {(arrow) => (
                   <span class={`whitespace-nowrap ${ARROW_TONE_CLASS[arrow.tone ?? 'ink']}`}>
                     {arrow.text}
