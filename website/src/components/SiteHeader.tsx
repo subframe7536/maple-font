@@ -3,13 +3,8 @@ import { useLocation } from '@solidjs/router'
 import { For, createSignal } from 'solid-js'
 
 import type { Theme } from '../hooks/use-theme.tsx'
-import {
-  LOCALE_OPTIONS,
-  buildHomePath,
-  buildLocalePath,
-  buildPlaygroundPath,
-  useI18n,
-} from '../i18n'
+import { buildHomePath, buildLocalePath, buildPlaygroundPath, LOCALE_OPTIONS, useI18n } from '../i18n'
+import { saveLocalePreference } from '../lib/locale-pref'
 import { DialogContent, DialogRoot, DialogTrigger } from './ui'
 
 interface SiteHeaderProps {
@@ -109,6 +104,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                     title={opt.label}
                     lang={opt.code}
                     aria-current={locale() === opt.code ? 'true' : undefined}
+                    onClick={() => saveLocalePreference(opt.code)}
                     style={
                       LOCALE_FONT_FAMILY[opt.code]
                         ? { 'font-family': LOCALE_FONT_FAMILY[opt.code] }
@@ -197,7 +193,10 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                         <a
                           href={buildLocalePath(opt.code, location.pathname)}
                           lang={opt.code}
-                          onClick={() => setMenuOpen(false)}
+                          onClick={() => {
+                            saveLocalePreference(opt.code)
+                            setMenuOpen(false)
+                          }}
                           style={
                             LOCALE_FONT_FAMILY[opt.code]
                               ? { 'font-family': LOCALE_FONT_FAMILY[opt.code] }
