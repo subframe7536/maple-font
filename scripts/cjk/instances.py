@@ -143,7 +143,107 @@ def _probe_source_font_for_native(
         return has_cff2, sorted(marks)
 
 
+def _probe_source_font_path_for_native(
+    font_path: Path,
+    *,
+    need_cff2: bool,
+    need_marks: bool,
+) -> tuple[bool, list[int]]:
+    """Read CFF2 presence and combining-mark codepoints lazily directly from disk."""
+    if not need_cff2 and not need_marks:
+        return False, []
+    with TTFont(font_path, lazy=True) as probe:
+        has_cff2 = need_cff2 and "CFF2" in probe
+        marks: set[int] = set()
+        if need_marks and "cmap" in probe:
+            for table in probe["cmap"].tables:
+                if not table.isUnicode():
+                    continue
+                for codepoint in table.cmap:
+                    if (
+                        0x0300 <= codepoint <= 0x036F
+                        or unicodedata.category(chr(codepoint)) == "Mn"
+                    ):
+                        marks.add(int(codepoint))
+        return has_cff2, sorted(marks)
+
+
+def _build_source_master_transform_spec(
+    config: CJKBuildConfig,
+    *,
+    convert_cff_to_glyf: bool,
+    zero_width_codepoints: list[int],
+) -> dict[str, object]:
+    tcfg = config.transform
+    return {
+        "target_advance_width": tcfg.target_advance_width,
+        "x_scale": tcfg.x_scale,
+        "y_scale": tcfg.y_scale,
+        "x_shift": tcfg.x_shift,
+        "y_shift": tcfg.y_shift,
+        "convert_cff_to_glyf": convert_cff_to_glyf,
+        "zero_width_codepoints": zero_width_codepoints,
+    }
+
+
+def _try_native_instantiate_masters_batch(
+    vf_path: Path,
+    master_entries: list[tuple[int, dict[str, float]]],
+    paths: list[Path],
+    *,
+    drop_table_tags: tuple[str, ...],
+    target_upem: int | None,
+    transform_config: CJKBuildConfig | None,
+    convert_cff_to_glyf: bool,
+) -> bool:
+    if not convert_cff_to_glyf or not master_entries:
+        return False
+    native = load_native_module(allow_download=False)
+    if native is None or not hasattr(
+        native, "instantiate_variable_font_batch_to_files"
+    ):
+        return False
+    has_cff2, mark_codepoints = _probe_source_font_path_for_native(
+        vf_path,
+        need_cff2=True,
+        need_marks=transform_config is not None,
+    )
+    transform = (
+        _build_source_master_transform_spec(
+            transform_config,
+            convert_cff_to_glyf=convert_cff_to_glyf,
+            zero_width_codepoints=mark_codepoints,
+        )
+        if transform_config is not None
+        else None
+    )
+    specs = [
+        {
+            "axes": dict(axes),
+            "optimize": False,
+            "make_static": True,
+            "update_font_names": False,
+            "downgrade_cff2": has_cff2,
+            "remove_overlaps": False,
+            "target_upem": target_upem,
+            "drop_tables": list(drop_table_tags),
+            "transform": transform,
+        }
+        for _, axes in master_entries
+    ]
+    native.instantiate_variable_font_batch_to_files(
+        str(vf_path),
+        json.dumps(specs),
+        [str(p) for p in paths],
+    )
+    return True
+
+
 def _try_native_instantiate_variable_font_job(job: MasterBuildJob) -> bool:
+    if not job.convert_cff_to_glyf:
+        # fontoxide-varlib always specializes CFF2 charstrings during instancing,
+        # which can change command counts across masters and break Cu2QuMultiPen.
+        return False
     native = load_native_module(allow_download=False)
     if native is None or not hasattr(native, "instantiate_variable_font"):
         return False
@@ -153,20 +253,17 @@ def _try_native_instantiate_variable_font_job(job: MasterBuildJob) -> bool:
         need_cff2=job.static and job.convert_cff_to_glyf,
         need_marks=job.transform_config is not None,
     )
-    transform_json: str | None = None
-    if job.transform_config is not None:
-        tcfg = job.transform_config.transform
-        transform_json = json.dumps(
-            {
-                "target_advance_width": tcfg.target_advance_width,
-                "x_scale": tcfg.x_scale,
-                "y_scale": tcfg.y_scale,
-                "x_shift": tcfg.x_shift,
-                "y_shift": tcfg.y_shift,
-                "convert_cff_to_glyf": job.convert_cff_to_glyf,
-                "zero_width_codepoints": mark_codepoints,
-            }
+    transform_json: str | None = (
+        json.dumps(
+            _build_source_master_transform_spec(
+                job.transform_config,
+                convert_cff_to_glyf=job.convert_cff_to_glyf,
+                zero_width_codepoints=mark_codepoints,
+            )
         )
+        if job.transform_config is not None
+        else None
+    )
     out_bytes = native.instantiate_variable_font(
         font_bytes,
         dict(job.axes),
@@ -244,27 +341,98 @@ def instantiate_masters_from_vf(
         vf_path,
         output_dir,
     )
-    futures = []
-    paths: list[Path] = []
-    for output_weight, axes in ordered_master_locations(masters):
-        output_path = output_dir / f"{output_weight}-master{output_suffix}"
-        paths.append(output_path)
-        job = MasterBuildJob(
-            input_path=str(vf_path),
-            output_path=str(output_path),
-            axes=axes,
-            static=True,
-            optimize=False,
-            drop_table_tags=tuple(drop_table_tags),
-            target_upem=target_upem,
-            transform_config=transform_config,
-            convert_cff_to_glyf=convert_cff_to_glyf,
+    master_entries = list(ordered_master_locations(masters))
+    paths = [
+        output_dir / f"{output_weight}-master{output_suffix}"
+        for output_weight, _ in master_entries
+    ]
+    drop_tags = tuple(drop_table_tags)
+    if _try_native_instantiate_masters_batch(
+        vf_path,
+        master_entries,
+        paths,
+        drop_table_tags=drop_tags,
+        target_upem=target_upem,
+        transform_config=transform_config,
+        convert_cff_to_glyf=convert_cff_to_glyf,
+    ):
+        logger.debug("CJK masters ready (native batch): output_dir=%s", output_dir)
+        return cast("tuple[Path, Path, Path]", tuple(paths))
+
+    futures = [
+        process_pool.submit(
+            instantiate_variable_font_job,
+            MasterBuildJob(
+                input_path=str(vf_path),
+                output_path=str(output_path),
+                axes=axes,
+                static=True,
+                optimize=False,
+                drop_table_tags=drop_tags,
+                target_upem=target_upem,
+                transform_config=transform_config,
+                convert_cff_to_glyf=convert_cff_to_glyf,
+            ),
         )
-        futures.append(process_pool.submit(instantiate_variable_font_job, job))
+        for (_, axes), output_path in zip(master_entries, paths, strict=True)
+    ]
     for future in futures:
         future.result()
     logger.debug("CJK masters ready: output_dir=%s", output_dir)
     return cast("tuple[Path, Path, Path]", tuple(paths))
+
+
+def skew_and_save_italic_master_job(
+    font_path: str,
+    italic_angle: float,
+    task: str,
+) -> None:
+    """Skew an already-instantiated static master file in place and update metadata."""
+    set_log_task(task)
+    instance = TTFont(font_path)
+    try:
+        skew_glyphs(instance, italic_angle)
+        update_italic_metadata(instance, italic_angle)
+        recalculate_font_metrics(instance)
+        instance.save(font_path)
+    finally:
+        instance.close()
+
+
+def _try_native_instantiate_italic_masters_batch(
+    vf_path: Path,
+    master_entries: list[tuple[int, dict[str, float]]],
+    paths: list[Path],
+) -> bool:
+    if not master_entries:
+        return False
+    native = load_native_module(allow_download=False)
+    if native is None or not hasattr(
+        native, "instantiate_variable_font_batch_to_files"
+    ):
+        return False
+    has_cff2, _ = _probe_source_font_path_for_native(
+        vf_path,
+        need_cff2=True,
+        need_marks=False,
+    )
+    specs = [
+        {
+            "axes": dict(axes),
+            "optimize": False,
+            "make_static": True,
+            "update_font_names": False,
+            "downgrade_cff2": has_cff2,
+            "remove_overlaps": False,
+        }
+        for _, axes in master_entries
+    ]
+    native.instantiate_variable_font_batch_to_files(
+        str(vf_path),
+        json.dumps(specs),
+        [str(p) for p in paths],
+    )
+    return True
 
 
 def _try_native_instantiate_italic_master_job(job: ItalicMasterJob) -> bool:
@@ -341,19 +509,41 @@ def instantiate_italic_masters_from_vf(
         output_dir,
         italic_angle,
     )
-    futures = []
-    paths: list[Path] = []
-    for output_weight, axes in ordered_master_locations(masters):
-        output_path = output_dir / f"{output_weight}-italic-master.ttf"
-        paths.append(output_path)
-        job = ItalicMasterJob(
-            input_path=str(vf_path),
-            output_path=str(output_path),
-            axes=axes,
-            italic_angle=italic_angle,
-            task=task,
+    master_entries = list(ordered_master_locations(masters))
+    paths = [
+        output_dir / f"{output_weight}-italic-master.ttf"
+        for output_weight, _ in master_entries
+    ]
+    if _try_native_instantiate_italic_masters_batch(vf_path, master_entries, paths):
+        futures = [
+            process_pool.submit(
+                skew_and_save_italic_master_job,
+                str(output_path),
+                italic_angle,
+                task,
+            )
+            for output_path in paths
+        ]
+        for future in futures:
+            future.result()
+        logger.debug(
+            "Italic CJK masters ready (native batch): output_dir=%s", output_dir
         )
-        futures.append(process_pool.submit(instantiate_italic_master_job, job))
+        return cast("tuple[Path, Path, Path]", tuple(paths))
+
+    futures = [
+        process_pool.submit(
+            instantiate_italic_master_job,
+            ItalicMasterJob(
+                input_path=str(vf_path),
+                output_path=str(output_path),
+                axes=axes,
+                italic_angle=italic_angle,
+                task=task,
+            ),
+        )
+        for (_, axes), output_path in zip(master_entries, paths, strict=True)
+    ]
     for future in futures:
         future.result()
     logger.debug("Italic CJK masters ready: output_dir=%s", output_dir)

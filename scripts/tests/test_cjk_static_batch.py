@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
+from scripts.cjk import instances as cjk_instances
 from scripts.cjk.builder import static as cjk_static_builder
 from scripts.cjk.instances import StaticInstanceJob
 from scripts.tests.helpers import scratch
@@ -181,6 +182,87 @@ class CjkStaticBatchTest(unittest.TestCase):
             self.assertEqual(seen_call[0][0], str(vf_path))
             self.assertEqual(seen_call[0][2], [out1, out2])
             self.assertEqual(submitted, [(out1, False), (out2, False)])
+
+    def test_instantiate_masters_from_vf_uses_native_batch_to_files(self) -> None:
+        with scratch() as tmp:
+            vf_path = Path(tmp) / "source.ttf"
+            vf_path.write_bytes(b"vf")
+            out_dir = Path(tmp) / "masters"
+            masters = {
+                100: {"wght": 250.0},
+                400: {"wght": 450.0},
+                800: {"wght": 900.0},
+            }
+            seen: list[tuple[str, list[dict[str, object]], list[str]]] = []
+
+            def fake_batch_to_files(
+                input_path: str, specs_json: str, output_paths: list[str]
+            ) -> None:
+                seen.append((input_path, json.loads(specs_json), output_paths))
+
+            class UnusedExecutor:
+                def submit(self, *_args: object, **_kwargs: object) -> None:
+                    raise AssertionError("process pool should not be used")
+
+            fake_native = SimpleNamespace(
+                instantiate_variable_font_batch_to_files=fake_batch_to_files
+            )
+            with (
+                patch.object(
+                    cjk_instances, "load_native_module", return_value=fake_native
+                ),
+                patch.object(
+                    cjk_instances,
+                    "_probe_source_font_path_for_native",
+                    return_value=(False, []),
+                ),
+            ):
+                paths = cjk_instances.instantiate_masters_from_vf(
+                    vf_path,
+                    out_dir,
+                    masters,
+                    cast("Executor", UnusedExecutor()),
+                    target_upem=1000,
+                )
+
+            self.assertEqual(len(seen), 1)
+            self.assertEqual(seen[0][0], str(vf_path))
+            self.assertEqual(
+                [s["axes"] for s in seen[0][1]],
+                [{"wght": 250.0}, {"wght": 450.0}, {"wght": 900.0}],
+            )
+            self.assertEqual(seen[0][2], [str(p) for p in paths])
+
+    def test_instantiate_masters_from_vf_skips_native_batch_when_cff2_unconverted(
+        self,
+    ) -> None:
+        with scratch() as tmp:
+            vf_path = Path(tmp) / "source.otf"
+            vf_path.write_bytes(b"vf")
+            masters = {
+                100: {"wght": 300.0},
+                400: {"wght": 500.0},
+                800: {"wght": 900.0},
+            }
+            self.assertFalse(
+                cjk_instances._try_native_instantiate_masters_batch(
+                    vf_path,
+                    [
+                        (100, masters[100]),
+                        (400, masters[400]),
+                        (800, masters[800]),
+                    ],
+                    [
+                        Path(tmp) / "100.otf",
+                        Path(tmp) / "400.otf",
+                        Path(tmp) / "800.otf",
+                    ],
+                    drop_table_tags=(),
+                    target_upem=1000,
+                    transform_config=None,
+                    convert_cff_to_glyf=False,
+                )
+            )
 
 
 if __name__ == "__main__":
