@@ -3,6 +3,7 @@ import { For, createSignal } from 'solid-js'
 
 import { NORMAL_PRESET_FEATURES } from '../data/features'
 import { buildPlaygroundPath, useI18n } from '../i18n'
+import { withBase } from '../lib/base-path'
 import { TYPEWRITER_SPEED, TypewriterText } from './TypewriterText'
 import { SectionHeader } from './ui'
 
@@ -106,7 +107,7 @@ export function NormalPresetSection(): JSX.Element {
 
   const handleCopyPrompt = async () => {
     const origin = typeof window === 'undefined' ? '' : window.location.origin
-    const url = `${origin}/custom.md`
+    const url = `${origin}${withBase('/custom.md')}`
     const prompt = t('preset.aiPromptTemplate').replace('{url}', url)
     try {
       await navigator.clipboard.writeText(prompt)
@@ -158,7 +159,7 @@ export function NormalPresetSection(): JSX.Element {
                   <span>{copiedPrompt() ? t('preset.copiedPrompt') : t('preset.copyPrompt')}</span>
                 </button>
                 <a
-                  href="/custom.md"
+                  href={withBase('/custom.md')}
                   target="_blank"
                   rel="noreferrer"
                   class="font-mono text-[11.5px] text-[var(--subtle)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--accent)])"

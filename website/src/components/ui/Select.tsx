@@ -5,6 +5,7 @@ import { For } from 'solid-js'
 export interface SelectOption<T extends string> {
   value: T
   label: string
+  disabled?: boolean
 }
 
 export interface SelectProps<T extends string> {
@@ -55,7 +56,8 @@ export function Select<T extends string>(props: SelectProps<T>): JSX.Element {
                   {(option) => (
                     <BraceSelect.Item
                       value={option.value}
-                      class="relative flex cursor-pointer items-center justify-between gap-3 rounded-[6px] px-2.5 py-1.5 font-mono text-[12.5px] text-[var(--muted)] outline-none select-none transition-colors data-[highlighted]:(bg-[var(--surface)] text-[var(--ink)]) data-[selected]:(font-medium text-[var(--ink)])"
+                      disabled={option.disabled}
+                      class="relative flex cursor-pointer items-center justify-between gap-3 rounded-[6px] px-2.5 py-1.5 font-mono text-[12.5px] text-[var(--muted)] outline-none select-none transition-colors data-[disabled]:(cursor-not-allowed opacity-40) data-[highlighted]:(bg-[var(--surface)] text-[var(--ink)]) data-[selected]:(font-medium text-[var(--ink)])"
                     >
                       <BraceSelect.ItemText>{option.label}</BraceSelect.ItemText>
                       <BraceSelect.ItemIndicator class="flex items-center text-[var(--accent)]">

@@ -3,6 +3,7 @@ import { useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { createContext, createEffect, createMemo, useContext } from 'solid-js'
 
+import { stripBase, withBase } from '../lib/base-path'
 import { dict as enDict, type RawDictionary } from './en'
 import { dict as jaDict } from './ja'
 import { dict as koDict } from './ko'
@@ -52,39 +53,41 @@ const DICTS: Record<Locale, i18n.Flatten<RawDictionary>> = {
 }
 
 export function resolveLocaleFromPathname(pathname: string): Locale {
-  const firstSegment = (pathname.split('/')[1] ?? '').toLowerCase()
+  const normalized = stripBase(pathname)
+  const firstSegment = (normalized.split('/')[1] ?? '').toLowerCase()
   return SLUG_TO_LOCALE[firstSegment] ?? 'en'
 }
 
 export function stripLocalePrefix(pathname: string): string {
-  const parts = pathname.split('/')
+  const normalized = stripBase(pathname)
+  const parts = normalized.split('/')
   const first = (parts[1] ?? '').toLowerCase()
   if (first in SLUG_TO_LOCALE) {
     const rest = `/${parts.slice(2).join('/')}`
     return rest === '/' ? '/' : rest.replace(/\/+$/, '')
   }
-  return pathname === '/' ? '/' : pathname.replace(/\/+$/, '')
+  return normalized === '/' ? '/' : normalized.replace(/\/+$/, '')
 }
 
 export function buildLocalePath(locale: Locale, currentPathname: string): string {
-  const basePath = stripLocalePrefix(currentPathname)
+  const appPath = stripLocalePrefix(currentPathname)
   if (locale === 'en') {
-    return basePath
+    return withBase(appPath)
   }
   const slug = LOCALE_TO_SLUG[locale]
-  return basePath === '/' ? `/${slug}` : `/${slug}${basePath}`
+  return withBase(appPath === '/' ? `/${slug}` : `/${slug}${appPath}`)
 }
 
 export function buildHomePath(locale: Locale): string {
-  return locale === 'en' ? '/' : `/${LOCALE_TO_SLUG[locale]}`
+  return withBase(locale === 'en' ? '/' : `/${LOCALE_TO_SLUG[locale]}`)
 }
 
 export function buildPlaygroundPath(locale: Locale): string {
-  return locale === 'en' ? '/playground' : `/${LOCALE_TO_SLUG[locale]}/playground`
+  return withBase(locale === 'en' ? '/playground' : `/${LOCALE_TO_SLUG[locale]}/playground`)
 }
 
 export function buildChoosePath(locale: Locale): string {
-  return locale === 'en' ? '/choose' : `/${LOCALE_TO_SLUG[locale]}/choose`
+  return withBase(locale === 'en' ? '/choose' : `/${LOCALE_TO_SLUG[locale]}/choose`)
 }
 
 interface I18nContextValue {
@@ -98,7 +101,7 @@ export function getCjkStylesheetHref(locale: Locale): string | null {
   if (locale === 'en') {
     return null
   }
-  return `/fonts/cjk-${LOCALE_TO_SLUG[locale]}.css`
+  return withBase(`/fonts/cjk-${LOCALE_TO_SLUG[locale]}.css`)
 }
 
 export function syncCjkStylesheet(locale: Locale): HTMLLinkElement | null {

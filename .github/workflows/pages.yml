@@ -11,6 +11,10 @@ on:
       - "sources/cjk/*/variable-*.sha256"
       - "scripts/cjk/feature_filter.py"
       - "scripts/feature/**"
+      - "crates/maple-font-core/**"
+      - "crates/maple-font-wasm/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - ".github/workflows/pages.yml"
   pull_request:
     branches:
@@ -22,6 +26,10 @@ on:
       - "sources/cjk/*/variable-*.sha256"
       - "scripts/cjk/feature_filter.py"
       - "scripts/feature/**"
+      - "crates/maple-font-core/**"
+      - "crates/maple-font-wasm/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -45,6 +53,20 @@ jobs:
 
       - name: Sync Python environment
         run: uv sync --locked --no-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install wasm-bindgen CLI and wasm-opt
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends binaryen
+          WBG_VER="$(awk '/name = "wasm-bindgen"/{getline; gsub(/"/, "", $3); print $3; exit}' Cargo.lock)"
+          if ! command -v wasm-bindgen >/dev/null || [ "$(wasm-bindgen --version | awk '{print $2}')" != "$WBG_VER" ]; then
+            cargo install wasm-bindgen-cli --version "$WBG_VER" --locked
+          fi
 
       - uses: pnpm/action-setup@v4
         with:
@@ -97,6 +119,10 @@ jobs:
         working-directory: website
         run: pnpm install --frozen-lockfile
 
+      - name: Build fontoxide WASM bundle
+        working-directory: website
+        run: pnpm run build:wasm
+
       - name: Build fonts for website
         working-directory: website
         run: pnpm run build:fonts
@@ -107,7 +133,7 @@ jobs:
 
       - name: Build website
         working-directory: website
-        run: pnpm exec vite build
+        run: pnpm exec vite build --base=/maple-font/
 
       - name: Add .nojekyll
         run: touch website/dist/client/.nojekyll

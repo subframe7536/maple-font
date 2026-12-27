@@ -3,6 +3,7 @@ import { definePage, defineRoute } from 'solid-file-router'
 import { SiteFooter } from '../components/SiteFooter'
 import { SiteHeader } from '../components/SiteHeader'
 import { useSiteTheme } from '../hooks/use-theme.tsx'
+import { withBase } from '../lib/base-path'
 
 export const route = defineRoute({
   metadata: {
@@ -24,7 +25,7 @@ export default definePage(() => {
         <p class="mt-3 max-w-[40ch] text-[15px] text-[var(--muted)]">
           The page you are looking for does not exist or has moved.
         </p>
-        <a href="/" class="pill-primary mt-8">
+        <a href={withBase('/')} class="pill-primary mt-8">
           Back to Overview
         </a>
       </main>

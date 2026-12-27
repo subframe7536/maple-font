@@ -36,9 +36,11 @@ CFF/CFF2 feature freezing from issue #896 using
       and metric recalculation) and parallel `instantiate_variable_font_batch`
       (`fontoxide-varlib::instancer`, `scale_upem`, `rayon`).
 - `maple-font-wasm`: Thin `wasm-bindgen` wrapper targeting
-  `wasm32-unknown-unknown` with minimal features (`fontoxide-ttlib` with
-  `default-features = false`). Intended for browser-side patching of pre-built
-  GitHub Release fonts.
+  `wasm32-unknown-unknown` with `maple-font-core/woff` (pure-Rust `brotli` +
+  `zopfli`, no C dependencies or `cjk` bloat). Built by
+  `website/scripts/build_wasm.mjs` and bundled into `website/dist/client` for
+  same-origin lazy Web Worker patching of pre-built GitHub Release fonts
+  (including WOFF2 archives).
 - `maple-font-py`: Thin PyO3 (`abi3-py313`) extension built via `maturin` as
   `maple_font_native` (with `cjk` feature enabled). Published by
   `.github/workflows/native-wheels.yml` as rolling precompiled wheels plus

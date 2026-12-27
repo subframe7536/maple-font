@@ -9,6 +9,8 @@ rust-version.workspace = true
 default = []
 # Feature-gated NF/CJK acceleration (compiled into maple-font-py, excluded from WASM).
 cjk = ["fontoxide-ttlib/pathops", "dep:fontoxide-cu2qu", "dep:fontoxide-varlib", "dep:rayon"]
+# Pure-Rust WOFF2 encoding/decoding (enabled in maple-font-wasm for browser patching).
+woff = ["fontoxide-ttlib/woff"]
 
 [dependencies]
 fontoxide-ttlib.workspace = true
