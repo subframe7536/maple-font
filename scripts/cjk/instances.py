@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import json
 import os
 import threading
+import unicodedata
 from dataclasses import dataclass
+from io import BytesIO
+from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, cast
 
 from fontTools.ttLib.scaleUpem import scale_upem
@@ -28,12 +32,12 @@ from scripts.font_ops.variable import (
     recalculate_font_metrics,
 )
 from scripts.utils.logging import logger, set_log_task
+from scripts.utils.native import load_native_module
 from scripts.utils.process import is_ci
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
     from concurrent.futures import Executor
-    from pathlib import Path
 
     from scripts.font_ops.names import FontNameConfig
 
@@ -114,12 +118,79 @@ class StaticFontCache:
             font.close()
 
 
+def _probe_source_font_for_native(
+    font_bytes: bytes,
+    *,
+    need_cff2: bool,
+    need_marks: bool,
+) -> tuple[bool, list[int]]:
+    """Read CFF2 presence and combining-mark codepoints lazily without decompiling outlines."""
+    if not need_cff2 and not need_marks:
+        return False, []
+    with TTFont(BytesIO(font_bytes), lazy=True) as probe:
+        has_cff2 = need_cff2 and "CFF2" in probe
+        marks: set[int] = set()
+        if need_marks and "cmap" in probe:
+            for table in probe["cmap"].tables:
+                if not table.isUnicode():
+                    continue
+                for codepoint in table.cmap:
+                    if (
+                        0x0300 <= codepoint <= 0x036F
+                        or unicodedata.category(chr(codepoint)) == "Mn"
+                    ):
+                        marks.add(int(codepoint))
+        return has_cff2, sorted(marks)
+
+
+def _try_native_instantiate_variable_font_job(job: MasterBuildJob) -> bool:
+    native = load_native_module(allow_download=False)
+    if native is None or not hasattr(native, "instantiate_variable_font"):
+        return False
+    font_bytes = Path(job.input_path).read_bytes()
+    has_cff2, mark_codepoints = _probe_source_font_for_native(
+        font_bytes,
+        need_cff2=job.static and job.convert_cff_to_glyf,
+        need_marks=job.transform_config is not None,
+    )
+    transform_json: str | None = None
+    if job.transform_config is not None:
+        tcfg = job.transform_config.transform
+        transform_json = json.dumps(
+            {
+                "target_advance_width": tcfg.target_advance_width,
+                "x_scale": tcfg.x_scale,
+                "y_scale": tcfg.y_scale,
+                "x_shift": tcfg.x_shift,
+                "y_shift": tcfg.y_shift,
+                "convert_cff_to_glyf": job.convert_cff_to_glyf,
+                "zero_width_codepoints": mark_codepoints,
+            }
+        )
+    out_bytes = native.instantiate_variable_font(
+        font_bytes,
+        dict(job.axes),
+        optimize=job.optimize,
+        make_static=job.static,
+        update_font_names=False,
+        downgrade_cff2=has_cff2,
+        remove_overlaps=False,
+        target_upem=job.target_upem,
+        drop_tables=list(job.drop_table_tags),
+        transform_json=transform_json,
+    )
+    Path(job.output_path).write_bytes(out_bytes)
+    return True
+
+
 def instantiate_variable_font_job(job: MasterBuildJob) -> None:
     """Top-level process-pool entrypoint for source master instantiation."""
     input_path, output_path, axes = job.input_path, job.output_path, job.axes
     static, optimize = job.static, job.optimize
     target_upem, transform_config = job.target_upem, job.transform_config
     set_log_task(transform_config.locale_name.lower() if transform_config else "cjk")
+    if _try_native_instantiate_variable_font_job(job):
+        return
     font = load_font(input_path, decompile=True)
     try:
         logger.debug("Instantiate variable font: path=%s, axes=%s", input_path, axes)

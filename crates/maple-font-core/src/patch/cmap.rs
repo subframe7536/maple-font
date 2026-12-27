@@ -38,6 +38,7 @@ pub fn alias_codepoints(
         let mut full = CmapSubtable::new(12);
         full.platform_id = 3;
         full.plat_enc_id = 10;
+        full.language = Some(0);
         *full.cmap_mut() = best_cmap.clone();
         cmap.tables.push(full);
     }

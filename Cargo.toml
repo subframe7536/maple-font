@@ -15,6 +15,9 @@ rust-version = "1.100"
 [workspace.dependencies]
 fontoxide-ttlib = { version = "0.2.1", default-features = false }
 fontoxide-pens = "0.2.1"
+fontoxide-cu2qu = "0.2.1"
+fontoxide-varlib = { version = "0.2.1", default-features = false }
+rayon = "1.12"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

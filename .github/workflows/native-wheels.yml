@@ -1,0 +1,280 @@
+name: Build Native Accelerator Wheels
+
+on:
+  push:
+    branches:
+      - "variable"
+    paths:
+      - "crates/maple-font-core/**"
+      - "crates/maple-font-py/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/native-wheels.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-font-wheel-${{ github.repository }}
+  cancel-in-progress: false
+
+env:
+  WHEEL_RELEASE_TAG: build-font-wheel
+  MATURIN_MANIFEST: crates/maple-font-py/Cargo.toml
+
+jobs:
+  build:
+    name: Build (${{ matrix.platform_key }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform_key: linux-x86_64-gnu
+            os: ubuntu-latest
+            target: x86_64
+            manylinux: "2014"
+            args: --release --out dist --manifest-path crates/maple-font-py/Cargo.toml
+            smoke_test: true
+          - platform_key: linux-aarch64-gnu
+            os: ubuntu-24.04-arm
+            target: aarch64
+            manylinux: "2014"
+            args: --release --out dist --manifest-path crates/maple-font-py/Cargo.toml
+            smoke_test: true
+          - platform_key: linux-x86_64-musl
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            manylinux: musllinux_1_2
+            args: --release --out dist --manifest-path crates/maple-font-py/Cargo.toml
+            smoke_test: false
+          - platform_key: macos-aarch64
+            os: macos-latest
+            target: aarch64-apple-darwin
+            args: --release --out dist --manifest-path crates/maple-font-py/Cargo.toml
+            smoke_test: true
+          - platform_key: macos-x86_64
+            os: macos-latest
+            target: x86_64-apple-darwin
+            args: --release --out dist --manifest-path crates/maple-font-py/Cargo.toml
+            smoke_test: false
+          - platform_key: windows-x86_64
+            os: windows-latest
+            target: x64
+            args: --release --out dist --manifest-path crates/maple-font-py/Cargo.toml
+            smoke_test: true
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target == 'x86_64-apple-darwin' && 'x86_64-apple-darwin' || matrix.target == 'aarch64-apple-darwin' && 'aarch64-apple-darwin' || matrix.target == 'x86_64-unknown-linux-musl' && 'x86_64-unknown-linux-musl' || '' }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.platform_key }}
+
+      - name: Build wheel with maturin
+        uses: PyO3/maturin-action@v1
+        with:
+          command: build
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux || 'auto' }}
+          args: ${{ matrix.args }}
+
+      - name: Verify single wheel output
+        shell: bash
+        run: |
+          set -euo pipefail
+          count="$(find dist -maxdepth 1 -name '*.whl' | wc -l | tr -d ' ')"
+          test "$count" -eq 1
+          mkdir -p "wheel-out/${{ matrix.platform_key }}"
+          cp dist/*.whl "wheel-out/${{ matrix.platform_key }}/"
+
+      - name: Smoke test installed wheel
+        if: matrix.smoke_test
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv .smoke-venv
+          if [ -f .smoke-venv/bin/python ]; then
+            PY=.smoke-venv/bin/python
+          else
+            PY=.smoke-venv/Scripts/python.exe
+          fi
+          WHEEL="$(find "wheel-out/${{ matrix.platform_key }}" -maxdepth 1 -name '*.whl' | head -n1)"
+          "$PY" -m pip install --no-deps --force-reinstall "$WHEEL"
+          "$PY" - <<'PY'
+          import maple_font_native as m
+
+          expected = (
+              "version",
+              "inspect_font",
+              "patch_font",
+              "merge_ttfonts",
+              "merge_vf",
+              "merge_masters_into_vf",
+              "convert_cff_fonts_to_glyf",
+              "change_glyph_width_or_scale",
+              "remove_overlaps",
+              "instantiate_variable_font",
+              "instantiate_variable_font_batch",
+          )
+          missing = [name for name in expected if not hasattr(m, name)]
+          assert not missing, f"missing exports: {missing}"
+          print("Loaded maple_font_native", m.version())
+          PY
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wheel-${{ matrix.platform_key }}
+          path: wheel-out/${{ matrix.platform_key }}/*.whl
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  publish:
+    name: Replace assets in build-font-wheel
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wheel-*
+          path: wheels-in
+          merge-multiple: false
+
+      - name: Stage wheels and generate manifest.json
+        env:
+          REPO: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p wheel-release
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import shutil
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          tag = os.environ["WHEEL_RELEASE_TAG"]
+          repo = os.environ["REPO"]
+          commit = os.environ["COMMIT_SHA"]
+          in_root = Path("wheels-in")
+          out_dir = Path("wheel-release")
+
+          wheels = {}
+          version = "0.1.0"
+          for entry in sorted(in_root.iterdir()):
+              if not entry.is_dir() or not entry.name.startswith("wheel-"):
+                  continue
+              platform_key = entry.name.removeprefix("wheel-")
+              whl_files = sorted(entry.glob("*.whl"))
+              if len(whl_files) != 1:
+                  raise SystemExit(f"Expected 1 wheel in {entry}, found {len(whl_files)}")
+              src = whl_files[0]
+              dst = out_dir / src.name
+              shutil.copy2(src, dst)
+              parts = src.name.split("-")
+              if len(parts) >= 2:
+                  version = parts[1]
+              sha256 = hashlib.sha256(dst.read_bytes()).hexdigest()
+              wheels[platform_key] = {
+                  "filename": src.name,
+                  "url": f"https://github.com/{repo}/releases/download/{tag}/{src.name}",
+                  "sha256": sha256,
+              }
+
+          if not wheels:
+              raise SystemExit("No wheel artifacts collected")
+
+          manifest = {
+              "tag": tag,
+              "version": version,
+              "commit": commit,
+              "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "wheels": wheels,
+          }
+          (out_dir / "manifest.json").write_text(
+              json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          print(json.dumps(manifest, indent=2, sort_keys=True))
+          PY
+
+      - name: Render release notes
+        run: |
+          UPDATE_TIME="$(date -u +'%Y-%m-%d %H:%M UTC')"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          cat > wheel-release-notes.md <<EOF
+          This is not a regular font release. It holds rolling precompiled \`maple_font_native\` PyO3 wheels used on demand by NF/CJK builds (no Rust toolchain required).
+
+          Assets in this release are replaced in place on every update without creating new tags.
+
+          - Updated at: $UPDATE_TIME
+          - Source commit: \`$SHORT_SHA\`
+          EOF
+
+      - name: Replace assets in fixed release tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          mapfile -t upload_files < <(find wheel-release -maxdepth 1 -type f | sort)
+          mapfile -t expected_names < <(printf '%s\n' "${upload_files[@]}" | xargs -n1 basename | sort)
+
+          if gh release view "$WHEEL_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # Replace existing assets in place.
+            gh release upload "$WHEEL_RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber \
+              "${upload_files[@]}"
+
+            # Remove obsolete wheel assets no longer emitted by the matrix.
+            existing_assets="$(gh release view "$WHEEL_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+            while IFS= read -r asset; do
+              [ -n "$asset" ] || continue
+              if ! printf '%s\n' "${expected_names[@]}" | grep -Fxq "$asset"; then
+                gh release delete-asset "$WHEEL_RELEASE_TAG" "$asset" \
+                  --repo "$GITHUB_REPOSITORY" --yes
+              fi
+            done <<< "$existing_assets"
+
+            gh release edit "$WHEEL_RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Native Accelerator Wheels" \
+              --notes-file wheel-release-notes.md
+          else
+            gh release create "$WHEEL_RELEASE_TAG" \
+              --latest=false \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$DEFAULT_BRANCH" \
+              --title "Native Accelerator Wheels" \
+              --notes-file wheel-release-notes.md \
+              "${upload_files[@]}"
+          fi
+
+      - name: Verify published wheel assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          published="$(gh release view "$WHEEL_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          for file in wheel-release/*; do
+            name="$(basename "$file")"
+            grep -Fxq "$name" <<< "$published"
+          done
