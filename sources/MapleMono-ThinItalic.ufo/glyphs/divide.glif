@@ -3,39 +3,49 @@
   <advance width="600"/>
   <unicode hex="00F7"/>
   <outline>
-    <component base="endash"/>
-    <component base="period" xOffset="18" yOffset="100"/>
-    <component base="period" xOffset="81" yOffset="460"/>
+    <contour>
+      <point x="489" y="305" type="curve" smooth="yes"/>
+      <point x="59" y="305" type="line" smooth="yes"/>
+      <point x="42" y="305"/>
+      <point x="36" y="313"/>
+      <point x="38" y="330" type="curve"/>
+      <point x="42" y="347"/>
+      <point x="51" y="355"/>
+      <point x="68" y="355" type="curve" smooth="yes"/>
+      <point x="498" y="355" type="line" smooth="yes"/>
+      <point x="515" y="355"/>
+      <point x="522" y="347"/>
+      <point x="518" y="330" type="curve"/>
+      <point x="516" y="313"/>
+      <point x="506" y="305"/>
+    </contour>
+    <contour>
+      <point x="187" y="150" type="curve" smooth="yes"/>
+      <point x="193" y="183"/>
+      <point x="224" y="210"/>
+      <point x="257" y="210" type="curve" smooth="yes"/>
+      <point x="290" y="210"/>
+      <point x="313" y="183"/>
+      <point x="307" y="150" type="curve" smooth="yes"/>
+      <point x="301" y="117"/>
+      <point x="269" y="90"/>
+      <point x="236" y="90" type="curve" smooth="yes"/>
+      <point x="203" y="90"/>
+      <point x="181" y="117"/>
+    </contour>
+    <contour>
+      <point x="250" y="510" type="curve" smooth="yes"/>
+      <point x="256" y="543"/>
+      <point x="287" y="570"/>
+      <point x="320" y="570" type="curve" smooth="yes"/>
+      <point x="353" y="570"/>
+      <point x="376" y="543"/>
+      <point x="370" y="510" type="curve" smooth="yes"/>
+      <point x="364" y="477"/>
+      <point x="332" y="450"/>
+      <point x="299" y="450" type="curve" smooth="yes"/>
+      <point x="266" y="450"/>
+      <point x="244" y="477"/>
+    </contour>
   </outline>
-  <lib>
-    <dict>
-      <key>com.schriftgestaltung.Glyphs.ComponentInfo</key>
-      <array>
-        <dict>
-          <key>alignment</key>
-          <integer>-1</integer>
-          <key>index</key>
-          <integer>0</integer>
-          <key>name</key>
-          <string>endash</string>
-        </dict>
-        <dict>
-          <key>alignment</key>
-          <integer>-1</integer>
-          <key>index</key>
-          <integer>1</integer>
-          <key>name</key>
-          <string>period</string>
-        </dict>
-        <dict>
-          <key>alignment</key>
-          <integer>-1</integer>
-          <key>index</key>
-          <integer>2</integer>
-          <key>name</key>
-          <string>period</string>
-        </dict>
-      </array>
-    </dict>
-  </lib>
 </glyph>

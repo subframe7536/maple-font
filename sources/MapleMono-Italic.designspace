@@ -79,11 +79,11 @@
     <dict>
       <key>GSDimensionPlugin.Dimensions</key>
       <dict>
-        <key>05FECC15-B7E5-4FEA-BB11-66BE569C4B1B</key>
+        <key>8C8C8DB5-CD5B-40AF-ABE8-1F90F870FC08</key>
         <dict/>
-        <key>AA78986C-E7A7-4FF0-9C30-05C7A0F25F29</key>
+        <key>A046849E-62ED-42EA-90AC-D2B188F68B60</key>
         <dict/>
-        <key>E3A5540B-574A-441A-9320-D5DA06584DCE</key>
+        <key>D880C67C-A675-40A6-8457-7F0D9DC4FDC5</key>
         <dict/>
       </dict>
       <key>public.skipExportGlyphs</key>

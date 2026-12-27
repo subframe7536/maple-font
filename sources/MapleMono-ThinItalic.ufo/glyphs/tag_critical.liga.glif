@@ -283,7 +283,7 @@
       <point x="-880" y="536" type="curve"/>
       <point x="-984" y="285" type="line"/>
       <point x="-856" y="285" type="line"/>
-      <point x="-870" y="536" type="line" smooth="yes"/>
+      <point x="-870" y="536" type="line"/>
       <point x="-871" y="545"/>
       <point x="-877" y="545"/>
     </contour>

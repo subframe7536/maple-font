@@ -33,14 +33,6 @@
           <string>quotereversed</string>
         </dict>
       </array>
-      <key>com.schriftgestaltung.componentsSmartComponentValues</key>
-      <array>
-        <dict/>
-        <dict>
-          <key>Wt</key>
-          <integer>75</integer>
-        </dict>
-      </array>
     </dict>
   </lib>
 </glyph>

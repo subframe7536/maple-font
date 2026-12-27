@@ -2,28 +2,27 @@
 <glyph name="backslash.liga" format="2">
   <advance width="600"/>
   <outline>
-    <component base="backslash"/>
+    <contour>
+      <point x="234" y="804" type="curve" smooth="yes"/>
+      <point x="405" y="-80" type="line"/>
+      <point x="408" y="-89"/>
+      <point x="408" y="-97"/>
+      <point x="407" y="-103" type="curve" smooth="yes"/>
+      <point x="403" y="-121"/>
+      <point x="389" y="-130"/>
+      <point x="366" y="-130" type="curve" smooth="yes"/>
+      <point x="343" y="-130"/>
+      <point x="332" y="-121"/>
+      <point x="329" y="-104" type="curve" smooth="yes"/>
+      <point x="158" y="780" type="line" smooth="yes"/>
+      <point x="156" y="789"/>
+      <point x="155" y="797"/>
+      <point x="157" y="803" type="curve"/>
+      <point x="160" y="821"/>
+      <point x="174" y="830"/>
+      <point x="197" y="830" type="curve" smooth="yes"/>
+      <point x="220" y="830"/>
+      <point x="231" y="821"/>
+    </contour>
   </outline>
-  <lib>
-    <dict>
-      <key>com.schriftgestaltung.Glyphs.ComponentInfo</key>
-      <array>
-        <dict>
-          <key>alignment</key>
-          <integer>-1</integer>
-          <key>index</key>
-          <integer>0</integer>
-          <key>name</key>
-          <string>backslash</string>
-        </dict>
-      </array>
-      <key>com.schriftgestaltung.componentsSmartComponentValues</key>
-      <array>
-        <dict>
-          <key>Wt</key>
-          <integer>300</integer>
-        </dict>
-      </array>
-    </dict>
-  </lib>
 </glyph>

@@ -35,15 +35,6 @@
           <string>equal_equal.liga</string>
         </dict>
       </array>
-      <key>com.schriftgestaltung.componentsSmartComponentValues</key>
-      <array>
-        <dict>
-          <key>Wt</key>
-          <integer>500</integer>
-        </dict>
-        <dict/>
-        <dict/>
-      </array>
     </dict>
   </lib>
 </glyph>
