@@ -188,7 +188,8 @@ pub fn change_glyph_width_or_scale(
             if factor == 1.0 && tx == 0.0 && active_target_width == width {
                 continue;
             }
-            let thicken_strength = (1.0 - factor) / 3.0;
+            // Match Python `_change_special_cjk_glyph(..., apply_thicken=False)` (#914).
+            let thicken_strength = 0.0;
             if transform_glyph_geometry(
                 &mut font,
                 &order,
