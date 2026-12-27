@@ -164,6 +164,8 @@ export function toPatchConfigJson(options: FontBuildOptions): string {
     options.normalPreset,
     options.ligature,
     options.width,
+    options.nerdFont,
+    options.cjk,
   )
   const payload: Record<string, unknown> = {
     family_name: outputFamily,

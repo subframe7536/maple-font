@@ -131,6 +131,87 @@ export function toFontFeatureSettings(enabled: ReadonlySet<string>): string {
   return parts.join(', ')
 }
 
+export type PlaygroundPresetId =
+  | 'default'
+  | 'normal'
+  | 'minimal'
+  | 'expressive'
+  | 'terminal'
+  | 'reading'
+
+export interface PlaygroundPresetDef {
+  id: PlaygroundPresetId
+  features: readonly string[]
+  width?: FontWidth
+  lineHeight?: number
+  italic?: boolean
+}
+
+export const PLAYGROUND_PRESETS: readonly PlaygroundPresetDef[] = [
+  { id: 'default', features: ['calt'] },
+  { id: 'normal', features: ['calt', ...NORMAL_PRESET_FEATURES] },
+  { id: 'minimal', features: ['zero', 'cv01', 'cv61'] },
+  { id: 'expressive', features: ['calt', 'zero', 'ss03', 'ss08', 'cv05', 'cv47'] },
+  { id: 'terminal', features: ['calt', 'zero', 'cv04', 'cv09', 'ss08'], width: 'narrow' },
+  { id: 'reading', features: ['calt', 'zero', 'cv61', 'cv62', 'cv96', 'cv97', 'cv98'], lineHeight: 1.8 },
+]
+
+export function computeFeatureDiff(
+  current: ReadonlySet<string>,
+  baseline: ReadonlySet<string>,
+): { added: string[]; removed: string[] } {
+  const added: string[] = []
+  const removed: string[] = []
+  for (const id of current) {
+    if (!baseline.has(id)) added.push(id)
+  }
+  for (const id of baseline) {
+    if (!current.has(id)) removed.push(id)
+  }
+  return { added: added.sort(), removed: removed.sort() }
+}
+
+/**
+ * Match an OpenType feature against user search input including tags (`cv01`),
+ * labels, raw sample text, and single characters/operators (`@`, `0`, `=>`, `italic`).
+ */
+export function matchFeatureQuery(
+  feat: OpenTypeFeatureDef,
+  rawQuery: string,
+  extraSearchText?: string,
+): boolean {
+  const q = rawQuery.trim().toLowerCase()
+  if (!q) {
+    return true
+  }
+  if (
+    feat.id.toLowerCase().includes(q) ||
+    feat.label.toLowerCase().includes(q) ||
+    feat.sample.toLowerCase().includes(q)
+  ) {
+    return true
+  }
+  if (extraSearchText && extraSearchText.toLowerCase().includes(q)) {
+    return true
+  }
+  if (q === 'italic' || q === 'cursive') {
+    return Boolean(feat.italicOnly)
+  }
+  if (q === 'cjk' || q === 'cn' || q === 'punctuation') {
+    return Boolean(feat.cnOnly)
+  }
+  if (q === 'arrow' || q === 'arrows') {
+    return feat.id === 'calt' || feat.id === 'cv63' || feat.id === 'cv66' || feat.id === 'ss08'
+  }
+  if (q === 'tag' || q === 'tags') {
+    return feat.id === 'calt' || feat.id === 'ss03'
+  }
+  if (q === 'ligature' || q === 'liga') {
+    return feat.id === 'calt' || feat.category === 'ss'
+  }
+  return false
+}
+
 export function widthFontFamily(width: FontWidth): string {
   if (width === 'narrow') {
     return '"Maple Preview CN CV", "Maple Mono NR VF", "Maple Mono VF", "Maple Mono CJK Subset", "Maple Mono CJK CN", "Maple Mono CJK TC", "Maple Mono CJK JP", "Maple Mono CJK KR", monospace'

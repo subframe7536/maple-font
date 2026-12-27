@@ -45,7 +45,7 @@ export const FEATURE_PREVIEW_TABS: readonly CodeSample[] = [
 ## Checklist
 - [x] Smart ligatures: \`===\`, \`!==\`, \`=>\`, \`>>=\`, \`-|>\`
 - [x] Normalizable symbols: \`@agent\`, \`$HOME\`, \`&\`, \`%\`, \`Q\`, \`0\` (port \`8070\`)
-- [ ] [TODO] Enable browser font builder ([#906](https://github.com/subframe7536/maple-font/issues/906))
+- [x] In-browser font builder powered by WebAssembly
 
 | Variant | Width | Best For                        | Status |
 | ------- | ----- | ------------------------------- | ------ |
@@ -253,7 +253,7 @@ export const PLAYGROUND_SAMPLES: readonly CodeSample[] = [
 // [INFO]  variable axis wght = 100..800
 // [WARN]  narrow width active (550u)
 // [ERROR] fallback glyph requested -> retry
-// [TODO]  plug in in-browser processor (#906)
+// [TODO]  check retry backoff for rate limits (#128)
 // [NOTE]  all tags support calt + ss03 case-insensitive
 export const runAgent = async (prompt: string) => {
   const score = (v: number) => (v >= 0.85 ? "ready" : "retry");
@@ -291,7 +291,7 @@ fn align_cjk(latin: &Cell) -> u16 {
 ## Checklist
 - [x] Smart ligatures: \`===\`, \`!==\`, \`=>\`, \`>>=\`, \`-|>\`
 - [x] Normalizable symbols: \`@agent\`, \`$HOME\`, \`&\`, \`%\`, \`Q\`, \`0\` (port \`8070\`)
-- [ ] [TODO] Enable browser font builder ([#906](https://github.com/subframe7536/maple-font/issues/906))
+- [x] In-browser font builder powered by WebAssembly
 
 | Variant | Width | Best For                        | Status |
 | ------- | ----- | ------------------------------- | ------ |
@@ -388,3 +388,337 @@ export const CJK_ALIGNMENT_ROWS: readonly CjkRow[] = [
     sourceUrl: 'https://github.com/subframe7536/maple-font',
   },
 ]
+
+export type InActionSceneId = 'agent' | 'editor' | 'terminal' | 'markdown' | 'diff'
+
+export const IN_ACTION_AGENT_CODE = `# Refactor the dialog component
+
+- [x] Inspect existing implementation
+- [x] Review accessibility behavior
+- [ ] Update documentation
+
+Running 3 tools in parallel
+
+  Read    src/components/dialog.tsx
+  Search  "createDialog"
+  Bash    pnpm test
+
+✓ 128 tests passed in 1.42s`
+
+export const IN_ACTION_EDITOR_CODE = `// Expressive italics, rounded glyphs, and smart ligatures
+export interface AgentOptions {
+  model: string;
+  temperature?: number; // default 0.2 -> calm output
+}
+
+export const runTask = async (prompt: string, opts: AgentOptions) => {
+  const ready = opts.model !== "" && (opts.temperature ?? 0.2) <= 1.0;
+  if (!ready) return { ok: false, reason: "invalid_config" };
+
+  const result = await invoke({ prompt, ...opts });
+  return result.status === 200
+    ? { ok: true, tokens: result.usage.total } // 0xA12 / 8070
+    : { ok: false, reason: "retry => backoff" };
+};`
+
+export const IN_ACTION_MARKDOWN_CODE = `# Release Notes — Maple Mono
+
+> Rounded monospace for **code**, **terminals**, and **AI conversations**.
+
+## Highlights
+- [x] Smart ligatures: \`===\`, \`!==\`, \`=>\`, \`>>=\`
+- [x] Strict 2:1 CJK alignment across EN / CN / TC / JP / KR
+- [x] Prebuilt static TTF, Variable VF, and Nerd Fonts
+
+| Task     | Status  | Time  |
+| -------- | ------- | ----- |
+| Build    | Success | 1.24s |
+| Typecheck| Passed  | 0.82s |
+| Lint     | Passed  | 0.31s |`
+
+export interface DiffLine {
+  kind: 'context' | 'del' | 'add'
+  oldNum: string
+  newNum: string
+  text: string
+}
+
+export const IN_ACTION_DIFF_LINES: readonly DiffLine[] = [
+  { kind: 'context', oldNum: '12', newNum: '12', text: 'export function resolveWidth(mode: FontWidth) {' },
+  { kind: 'del', oldNum: '13', newNum: '  ', text: '  if (mode == "compact") return 560; // legacy' },
+  { kind: 'add', oldNum: '  ', newNum: '13', text: '  if (mode === "narrow") return 550;' },
+  { kind: 'add', oldNum: '  ', newNum: '14', text: '  if (mode === "slim") return 500;' },
+  { kind: 'context', oldNum: '14', newNum: '15', text: '  return 600;' },
+  { kind: 'context', oldNum: '15', newNum: '16', text: '}' },
+  { kind: 'context', oldNum: '16', newNum: '17', text: '' },
+  { kind: 'del', oldNum: '17', newNum: '  ', text: 'const ratio = (w: number) => w != 0 ? w * 2 : 1200;' },
+  { kind: 'add', oldNum: '  ', newNum: '18', text: '// Exact 2:1 ratio keeps CJK tables aligned' },
+  { kind: 'add', oldNum: '  ', newNum: '19', text: 'const cjkWidth = (w: number) => (w !== 0 ? w * 2 : 1200);' },
+]
+
+export type CjkSceneId = 'table' | 'terminal' | 'code' | 'punctuation'
+export type CjkRegion = 'cn' | 'tc' | 'jp' | 'kr'
+
+export interface CjkSceneSet {
+  table: string
+  terminal: string
+  code: string
+  punctuation: string
+}
+
+export const CJK_MIXED_SCENES: Record<CjkRegion, CjkSceneSet> = {
+  cn: {
+    table: `| Name     | Status  | Time  |
+| -------- | ------- | ----- |
+| 构建任务 | Success | 1.24s |
+| 类型检查 | Passed  | 0.82s |
+| Lint     | Passed  | 0.31s |`,
+    terminal: `NAME          STATUS       TIME
+构建任务      SUCCESS     1.24s
+类型检查      PASSED      0.82s
+Lint          PASSED      0.31s`,
+    code: `// 获取当前用户的配置
+const config = await loadConfig()
+
+// 如果没有配置，则使用默认值
+const width = config.width ?? 600`,
+    punctuation: `「Maple Mono」是一款等宽字体。
+（Hello World）[你好，世界]
+￥100.00 / $100.00`,
+  },
+  tc: {
+    table: `| Name     | Status  | Time  |
+| -------- | ------- | ----- |
+| 建置任務 | Success | 1.24s |
+| 型別檢查 | Passed  | 0.82s |
+| Lint     | Passed  | 0.31s |`,
+    terminal: `NAME          STATUS       TIME
+建置任務      SUCCESS     1.24s
+型別檢查      PASSED      0.82s
+Lint          PASSED      0.31s`,
+    code: `// 取得目前使用者的設定
+const config = await loadConfig()
+
+// 若沒有設定，則使用預設值
+const width = config.width ?? 600`,
+    punctuation: `「Maple Mono」是一款等寬字型。
+（Hello World）[你好，世界]
+NT$100.00 / $100.00`,
+  },
+  jp: {
+    table: `| Name     | Status  | Time  |
+| -------- | ------- | ----- |
+| ビルド   | Success | 1.24s |
+| 型確認   | Passed  | 0.82s |
+| Lint     | Passed  | 0.31s |`,
+    terminal: `NAME          STATUS       TIME
+ビルド        SUCCESS     1.24s
+型確認        PASSED      0.82s
+Lint          PASSED      0.31s`,
+    code: `// 現在のユーザー設定を読み込む
+const config = await loadConfig()
+
+// 未設定なら既定値を使う
+const width = config.width ?? 600`,
+    punctuation: `「Maple Mono」は等幅フォントです。
+（Hello World）[こんにちは]
+¥100.00 / $100.00`,
+  },
+  kr: {
+    table: `| Name     | Status  | Time  |
+| -------- | ------- | ----- |
+| 빌드작업 | Success | 1.24s |
+| 타입검사 | Passed  | 0.82s |
+| Lint     | Passed  | 0.31s |`,
+    terminal: `NAME          STATUS       TIME
+빌드작업      SUCCESS     1.24s
+타입검사      PASSED      0.82s
+Lint          PASSED      0.31s`,
+    code: `// 현재 사용자 설정을 불러옵니다
+const config = await loadConfig()
+
+// 설정이 없으면 기본값을 사용합니다
+const width = config.width ?? 600`,
+    punctuation: `「Maple Mono」는 고정폭 글꼴입니다.
+（Hello World）[안녕하세요]
+₩100.00 / $100.00`,
+  },
+}
+
+export interface NfCatalogIcon {
+  name: string
+  glyph: string
+  codepoint: string
+  category: 'files' | 'git' | 'dev' | 'ui' | 'powerline'
+}
+
+export const NF_ICON_CATALOG: readonly NfCatalogIcon[] = [
+  { name: 'folder', glyph: '\uea83', codepoint: 'U+EA83', category: 'files' },
+  { name: 'folder-nf', glyph: '\uf07b', codepoint: 'U+F07B', category: 'files' },
+  { name: 'folder-open', glyph: '\uf07c', codepoint: 'U+F07C', category: 'files' },
+  { name: 'file-code', glyph: '\ueae9', codepoint: 'U+EAE9', category: 'files' },
+  { name: 'file-text', glyph: '\uf15c', codepoint: 'U+F15C', category: 'files' },
+  { name: 'lock', glyph: '\uf023', codepoint: 'U+F023', category: 'files' },
+  { name: 'python', glyph: '\ue606', codepoint: 'U+E606', category: 'dev' },
+  { name: 'markdown', glyph: '\ue609', codepoint: 'U+E609', category: 'dev' },
+  { name: 'typescript', glyph: '\ue628', codepoint: 'U+E628', category: 'dev' },
+  { name: 'rust', glyph: '\ue7a8', codepoint: 'U+E7A8', category: 'dev' },
+  { name: 'json', glyph: '\ue60b', codepoint: 'U+E60B', category: 'dev' },
+  { name: 'neovim', glyph: '\ue6ae', codepoint: 'U+E6AE', category: 'dev' },
+  { name: 'docker', glyph: '\uf308', codepoint: 'U+F308', category: 'dev' },
+  { name: 'terminal', glyph: '\uea85', codepoint: 'U+EA85', category: 'dev' },
+  { name: 'git-branch', glyph: '\uea68', codepoint: 'U+EA68', category: 'git' },
+  { name: 'git-branch-pl', glyph: '\ue0a0', codepoint: 'U+E0A0', category: 'git' },
+  { name: 'github', glyph: '\uea84', codepoint: 'U+EA84', category: 'git' },
+  { name: 'check', glyph: '\uf00c', codepoint: 'U+F00C', category: 'ui' },
+  { name: 'error', glyph: '\uea87', codepoint: 'U+EA87', category: 'ui' },
+  { name: 'warning', glyph: '\uea6c', codepoint: 'U+EA6C', category: 'ui' },
+  { name: 'info', glyph: '\uea74', codepoint: 'U+EA74', category: 'ui' },
+  { name: 'search', glyph: '\uf002', codepoint: 'U+F002', category: 'ui' },
+  { name: 'settings', glyph: '\uf013', codepoint: 'U+F013', category: 'ui' },
+  { name: 'clock', glyph: '\uf017', codepoint: 'U+F017', category: 'ui' },
+  { name: 'star', glyph: '\uf005', codepoint: 'U+F005', category: 'ui' },
+  { name: 'linux', glyph: '\uf17c', codepoint: 'U+F17C', category: 'dev' },
+  { name: 'apple', glyph: '\uf179', codepoint: 'U+F179', category: 'dev' },
+  { name: 'windows', glyph: '\uf17a', codepoint: 'U+F17A', category: 'dev' },
+  { name: 'pl-right', glyph: '\ue0b0', codepoint: 'U+E0B0', category: 'powerline' },
+  { name: 'pl-left', glyph: '\ue0b2', codepoint: 'U+E0B2', category: 'powerline' },
+  { name: 'pl-round-r', glyph: '\ue0b4', codepoint: 'U+E0B4', category: 'powerline' },
+  { name: 'pl-round-l', glyph: '\ue0b6', codepoint: 'U+E0B6', category: 'powerline' },
+]
+
+export const PLAYGROUND_LOCALIZED_SAMPLES: Record<string, string> = {
+  en: `# Maple Mono
+
+> Rounded monospace for code, terminals, and AI notes.
+
+## Checklist
+
+- [x] Smooth reading rhythm with clear 0 / O and 1 / I / l
+- [x] Smart ligatures => -> <- <=> === !== >= <= >>= ->>
+- [ ] Review tags: [TODO] [INFO] [WARN] [ERROR] [NOTE] [DEBUG]
+
+## Specimens
+
+- Arrows:   |----->  <===|===|===>  <------->  ~~~~~~~~~~~>
+- Symbols:  @agent  $HOME  &  %  Q  0xA12  8070  || && ??
+- Letters:  a g i l r 7 Z z f u y ? . , ;  |  []  {}  rn m
+- Digits:   0123456789  ABCDEFGHIJKLMNOPQRSTUVWXYZ
+
+## Variants
+
+| Width   | Units | Best For                    |
+| ------- | ----- | --------------------------- |
+| Default | 600u  | Daily coding & prose notes  |
+| Narrow  | 550u  | Split editors & diffs       |
+| Slim    | 500u  | Dense terminals & wide logs |
+
+\`\`\`ts
+const ready = (name: string) => name !== '' && name.length >= 2;
+const status = ready('maple') ? 'smooth' : 'retry';
+\`\`\``,
+  'zh-CN': `# Maple Mono
+
+> 为代码、终端与 AI 对话设计的圆角等宽字体。
+
+## 检查清单
+
+- [x] 清晰辨识：0 / O、1 / I / l 与 rn / m
+- [x] 智能连字：=> -> <- <=> === !== >= <= >>= ->>
+- [ ] 状态标签：[TODO] [INFO] [WARN] [ERROR] [NOTE] [DEBUG]
+
+## 字形样例
+
+- 箭头连字：|----->  <===|===|===>  <------->  ~~~~~~~~~~~>
+- 常用符号：@agent  $HOME  &  %  Q  0xA12  8070  || && ??
+- 字符数字：a g i l r 7 Z z f u y  0123456789
+
+## 任务状态
+
+| 任务     | 状态    | 耗时  |
+| -------- | ------- | ----- |
+| 构建任务 | Success | 1.24s |
+| 类型检查 | Passed  | 0.82s |
+
+\`\`\`ts
+const check = (a: number, b: number) => a === b && a !== 0;
+\`\`\``,
+  'zh-TW': `# Maple Mono
+
+> 為程式碼、終端機與 AI 對話設計的圓角等寬字型。
+
+## 檢查清單
+
+- [x] 清晰辨識：0 / O、1 / I / l 與 rn / m
+- [x] 智慧連字：=> -> <- <=> === !== >= <= >>= ->>
+- [ ] 狀態標籤：[TODO] [INFO] [WARN] [ERROR] [NOTE] [DEBUG]
+
+## 字形範例
+
+- 箭頭連字：|----->  <===|===|===>  <------->  ~~~~~~~~~~~>
+- 常用符號：@agent  $HOME  &  %  Q  0xA12  8070  || && ??
+- 字元數字：a g i l r 7 Z z f u y  0123456789
+
+## 任務狀態
+
+| 任務     | 狀態    | 耗時  |
+| -------- | ------- | ----- |
+| 建置任務 | Success | 1.24s |
+| 型別檢查 | Passed  | 0.82s |
+
+\`\`\`ts
+const check = (a: number, b: number) => a === b && a !== 0;
+\`\`\``,
+  ja: `# Maple Mono
+
+> コード・ターミナル・AI 対話のための丸みのある等幅フォント。
+
+## チェックリスト
+
+- [x] 明瞭な識別：0 / O、1 / I / l、rn / m
+- [x] リガチャ：=> -> <- <=> === !== >= <= >>= ->>
+- [ ] タグ：[TODO] [INFO] [WARN] [ERROR] [NOTE] [DEBUG]
+
+## サンプル
+
+- 矢印：|----->  <===|===|===>  <------->  ~~~~~~~~~~~>
+- 記号：@agent  $HOME  &  %  Q  0xA12  8070  || && ??
+- 文字：a g i l r 7 Z z f u y  0123456789
+
+## タスク状況
+
+| タスク   | 状態    | 時間  |
+| -------- | ------- | ----- |
+| ビルド   | Success | 1.24s |
+| 型確認   | Passed  | 0.82s |
+
+\`\`\`ts
+const check = (a: number, b: number) => a === b && a !== 0;
+\`\`\``,
+  ko: `# Maple Mono
+
+> 코드·터미널·AI 대화를 위한 둥근 고정폭 글꼴.
+
+## 체크리스트
+
+- [x] 문자 구별: 0 / O, 1 / I / l, rn / m
+- [x] 합자: => -> <- <=> === !== >= <= >>= ->>
+- [ ] 태그: [TODO] [INFO] [WARN] [ERROR] [NOTE] [DEBUG]
+
+## 샘플
+
+- 화살표: |----->  <===|===|===>  <------->  ~~~~~~~~~~~>
+- 기호:   @agent  $HOME  &  %  Q  0xA12  8070  || && ??
+- 문자:   a g i l r 7 Z z f u y  0123456789
+
+## 작업 상태
+
+| 작업     | 상태    | 시간  |
+| -------- | ------- | ----- |
+| 빌드작업 | Success | 1.24s |
+| 타입검사 | Passed  | 0.82s |
+
+\`\`\`ts
+const check = (a: number, b: number) => a === b && a !== 0;
+\`\`\``,
+}

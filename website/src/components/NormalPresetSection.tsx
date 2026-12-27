@@ -3,9 +3,8 @@ import { For, createSignal } from 'solid-js'
 
 import { NORMAL_PRESET_FEATURES } from '../data/features'
 import { NORMAL_PRESET_LINES } from '../data/showcase'
-import { buildPlaygroundPath, useI18n } from '../i18n'
+import { buildChoosePath, buildPlaygroundPath, useI18n } from '../i18n'
 import { withBase } from '../lib/base-path'
-import { TYPEWRITER_SPEED, TypewriterText } from './TypewriterText'
 import { SectionHeader } from './ui'
 
 const NORMAL_SETTINGS = `"calt" 1, ${NORMAL_PRESET_FEATURES.map((id) => `"${id}" 1`).join(', ')}`
@@ -13,8 +12,8 @@ const NORMAL_SETTINGS = `"calt" 1, ${NORMAL_PRESET_FEATURES.map((id) => `"${id}"
 function PresetDiffCode(props: { variant: 'default' | 'normal'; featureSettings: string }): JSX.Element {
   const highlightClass = () =>
     props.variant === 'default'
-      ? 'rounded-[3px] bg-[var(--diff-default-bg)] text-[var(--diff-default-ink)]'
-      : 'rounded-[3px] bg-[var(--diff-normal-bg)] text-[var(--diff-normal-ink)]'
+      ? 'rounded-xs bg-[var(--diff-default-bg)] text-[var(--diff-default-ink)]'
+      : 'rounded-xs bg-[var(--diff-normal-bg)] text-[var(--diff-normal-ink)]'
 
   return (
     <pre
@@ -72,12 +71,29 @@ export function NormalPresetSection(): JSX.Element {
           />
 
           {/* Highlight prebuilt Maple Mono Normal availability */}
-          <div class="inview-1 mt-6 rounded-[12px] border border-[var(--sage)]/45 bg-[var(--diff-normal-bg)] px-4 py-3 font-mono text-[12px] leading-[1.6] text-[var(--diff-normal-ink)]">
-            <TypewriterText text={t('preset.prebuiltNote')} speed={TYPEWRITER_SPEED.copy} delay={320} caret={false} />
+          <div class="inview-1 mt-6 rounded-md border border-[var(--sage)]/45 bg-[var(--diff-normal-bg)] px-4 py-3 font-mono text-[12px] leading-[1.6] text-[var(--diff-normal-ink)]">
+            {t('preset.prebuiltNote')}
           </div>
 
           <div class="inview-2 mt-6 space-y-4">
-            <div class="rounded-[12px] border border-[var(--border)] bg-[var(--surface)]/80 p-4 space-y-3">
+            <div class="flex flex-wrap items-center gap-3">
+              <a
+                href={`${buildChoosePath(locale())}?st=normal`}
+                class="pill-primary h-9 px-4 text-[12px]"
+              >
+                <span class="i-lucide-download text-[13px]" />
+                <span>{t('preset.getNormal')}</span>
+              </a>
+              <a
+                href={`${buildPlaygroundPath(locale())}?st=normal`}
+                class="pill-secondary h-9 px-4 text-[12px]"
+              >
+                <span>{t('preset.openPlayground')}</span>
+                <span class="i-lucide-arrow-right text-[13px]" />
+              </a>
+            </div>
+
+            <div class="space-y-3 rounded-md border border-[var(--border)] bg-[var(--surface)]/75 p-4">
               <div class="space-y-1">
                 <p class="font-mono text-[12.5px] font-semibold text-[var(--ink)]">
                   {t('preset.aiGuideTitle')}
@@ -107,21 +123,16 @@ export function NormalPresetSection(): JSX.Element {
                   rel="noreferrer"
                   class="font-mono text-[11.5px] text-[var(--subtle)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--accent)])"
                 >
-                  /custom.md
+                  {t('preset.aiGuideLink')}
                 </a>
               </div>
             </div>
-
-            <a href={buildPlaygroundPath(locale())} class="pill-secondary h-9 px-4 text-[12px]">
-              <span>{t('preset.openPlayground')}</span>
-              <span class="i-lucide-arrow-right text-[13px]" />
-            </a>
           </div>
         </div>
 
         {/* Vertical stacked comparison cards with exact Default vs Normal OpenType settings */}
         <div class="flex flex-col gap-5">
-          <div class="inview-1 rounded-[16px] border border-[var(--border)] bg-[var(--surface)]/80 p-6 sm:p-7">
+          <div class="inview-1 rounded-lg border border-[var(--border)] bg-[var(--surface)]/80 p-6 sm:p-7">
             <div class="mb-4 flex items-center justify-between gap-2 border-b border-[var(--border)]/70 pb-3">
               <span class="font-mono text-[13px] font-semibold text-[var(--ink)]">
                 {t('preset.defaultLabel')}
@@ -133,7 +144,7 @@ export function NormalPresetSection(): JSX.Element {
             <PresetDiffCode variant="default" featureSettings='"calt" 1' />
           </div>
 
-          <div class="inview-2 rounded-[16px] border border-[var(--border)] bg-[var(--surface)]/80 p-6 sm:p-7">
+          <div class="inview-2 rounded-lg border border-[var(--border)] bg-[var(--surface)]/80 p-6 sm:p-7">
             <div class="mb-4 flex items-center justify-between gap-2 border-b border-[var(--border)]/70 pb-3">
               <span class="font-mono text-[13px] font-semibold text-[var(--ink)]">
                 {t('preset.normalLabel')}

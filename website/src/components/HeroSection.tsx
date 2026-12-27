@@ -2,7 +2,8 @@ import type { JSX } from '@solidjs/web'
 
 import { useFontStatus } from '../hooks/use-font-ready.tsx'
 import type { Theme } from '../hooks/use-theme.tsx'
-import { buildPlaygroundPath, useI18n } from '../i18n'
+import { buildChoosePath, buildPlaygroundPath, useI18n } from '../i18n'
+import { REPO_RELEASES_URL } from '../lib/release-matrix'
 import { InteractiveGlyphBg } from './InteractiveGlyphBg'
 import { TypewriterText, TYPEWRITER_SPEED } from './TypewriterText'
 
@@ -13,6 +14,14 @@ interface HeroSectionProps {
 export function HeroSection(props: HeroSectionProps): JSX.Element {
   const { locale, t } = useI18n()
   const { ready: fontReady, phase: fontPhase } = useFontStatus()
+
+  const sloganPrefix = () => t('hero.sloganPrefix').trimEnd()
+  const sloganAgent = () => t('hero.sloganAgent')
+  const sloganSuffix = () => t('hero.sloganSuffix').trimStart()
+  const sloganStartDelay = 220
+  const sloganSpeed = TYPEWRITER_SPEED.title
+  const agentDelay = () => sloganStartDelay + (Array.from(sloganPrefix()).length + 1) * sloganSpeed
+  const suffixDelay = () => agentDelay() + (Array.from(sloganAgent()).length + 1) * sloganSpeed
 
   return (
     <section
@@ -118,37 +127,77 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
           </h1>
         </div>
 
-        {/* All-italic slogan with natural single-space flow and terracotta "agent" */}
+        {/* All-italic slogan with typewriter reveal triggered together with subtitle */}
         <p class="mt-8 font-mono text-[clamp(1.25rem,2.5vw,1.75rem)] font-normal italic leading-[1.45] tracking-[-0.015em] text-[var(--ink)]">
-          <span>{t('hero.sloganPrefix').trimEnd()}</span>{' '}
-          <span class="agent-highlight">{t('hero.sloganAgent')}</span>{' '}
-          <span>{t('hero.sloganSuffix').trimStart()}</span>
+          <TypewriterText
+            text={sloganPrefix()}
+            immediate
+            active={fontReady()}
+            delay={sloganStartDelay}
+            speed={sloganSpeed}
+            caret={false}
+          />{' '}
+          <span class="agent-highlight">
+            <TypewriterText
+              text={sloganAgent()}
+              immediate
+              active={fontReady()}
+              delay={agentDelay()}
+              speed={sloganSpeed}
+              caret={false}
+            />
+          </span>{' '}
+          <TypewriterText
+            text={sloganSuffix()}
+            immediate
+            active={fontReady()}
+            delay={suffixDelay()}
+            speed={sloganSpeed}
+            caret
+          />
         </p>
 
-        <p class="mt-6 max-w-[62ch] text-[15px] font-light leading-[1.85] text-[var(--muted)] sm:text-[16px]">
+        <p class="mt-6 max-w-[58ch] text-[15px] font-light leading-[1.82] text-[var(--muted)] sm:text-[16px]">
           <TypewriterText
             text={t('hero.subtitle')}
             immediate
             active={fontReady()}
-            delay={320}
+            delay={sloganStartDelay}
             speed={TYPEWRITER_SPEED.copy}
             caret={false}
           />
         </p>
 
-        <div class="mt-10 flex flex-wrap items-center justify-start gap-3.5">
-          <a
-            href="https://github.com/subframe7536/maple-font/releases"
-            target="_blank"
-            rel="noreferrer"
-            class="pill-primary"
-          >
+        {/* Quiet typographic metadata line instead of marketing badges */}
+        <p
+          data-visible={fontPhase() === 'done' ? 'true' : 'false'}
+          style={{ '--reveal-delay': '420ms' }}
+          class="hero-reveal mt-5 font-mono text-[11.5px] tracking-[0.02em] text-[var(--subtle)]"
+        >
+          {t('hero.metaLine')}
+        </p>
+
+        <div
+          data-visible={fontPhase() === 'done' ? 'true' : 'false'}
+          style={{ '--reveal-delay': '520ms' }}
+          class="hero-reveal mt-9 flex flex-wrap items-center justify-start gap-3.5"
+        >
+          <a href={buildChoosePath(locale())} class="pill-primary">
             <span class="i-lucide-download text-[14px]" />
-            <span>{t('hero.download')}</span>
+            <span>{t('nav.getFont')}</span>
           </a>
           <a href={buildPlaygroundPath(locale())} class="pill-secondary">
             <span>{t('hero.playground')}</span>
             <span class="i-lucide-arrow-right text-[14px]" />
+          </a>
+          <a
+            href={REPO_RELEASES_URL}
+            target="_blank"
+            rel="noreferrer"
+            class="inline-flex items-center gap-1 px-1.5 py-2 font-mono text-[12.5px] text-[var(--muted)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--accent)])"
+          >
+            <span>{t('hero.releasesLink')}</span>
+            <span class="i-lucide-arrow-up-right text-[13px]" />
           </a>
         </div>
         </div>

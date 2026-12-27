@@ -79,7 +79,7 @@ export function LocaleSuggestionBanner(): JSX.Element {
         return (
           <aside
             aria-label={copy().message}
-            class="fixed right-4 bottom-4 z-40 flex max-w-[min(360px,calc(100vw-2rem))] flex-col gap-3 rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-elevated)]/96 p-4 text-[var(--ink)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] backdrop-blur-[6px]"
+            class="fixed right-4 bottom-4 z-40 flex max-w-[min(360px,calc(100vw-2rem))] flex-col gap-3 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)]/96 p-4 text-[var(--ink)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] backdrop-blur-[6px]"
             style={{ 'font-family': LOCALE_FONT_FAMILY[target()] }}
           >
             <div class="flex items-start justify-between gap-3">
@@ -90,7 +90,7 @@ export function LocaleSuggestionBanner(): JSX.Element {
                 type="button"
                 aria-label={copy().stayLabel}
                 onClick={handleDismiss}
-                class="-mt-1 -mr-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-[var(--subtle)] transition-colors hover:(bg-[var(--surface)] text-[var(--ink)])"
+                class="-mt-1 -mr-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-xs text-[var(--subtle)] transition-colors hover:(bg-[var(--surface)] text-[var(--ink)])"
               >
                 <span class="i-lucide-x block size-3.5" />
               </button>

@@ -149,6 +149,13 @@ jobs:
             pnpm run build:fonts --latin-source build
           fi
 
+      - name: Fetch release asset metadata from GitHub API
+        working-directory: website
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/fetch_release_assets.mjs
+
       - name: Typecheck website
         working-directory: website
         run: pnpm run typecheck

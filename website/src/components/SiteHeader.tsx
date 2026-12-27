@@ -3,7 +3,14 @@ import { useLocation } from '@solidjs/router'
 import { For, createSignal } from 'solid-js'
 
 import type { Theme } from '../hooks/use-theme.tsx'
-import { buildHomePath, buildLocalePath, buildPlaygroundPath, LOCALE_OPTIONS, useI18n } from '../i18n'
+import {
+  buildChoosePath,
+  buildHomePath,
+  buildLocalePath,
+  buildPlaygroundPath,
+  LOCALE_OPTIONS,
+  useI18n,
+} from '../i18n'
 import { saveLocalePreference } from '../lib/locale-pref'
 import { DialogContent, DialogRoot, DialogTrigger } from './ui'
 
@@ -11,6 +18,7 @@ interface SiteHeaderProps {
   theme: () => Theme
   toggleTheme: () => void
   isPlayground?: boolean
+  isSubpage?: boolean
 }
 
 const LOCALE_FONT_FAMILY: Record<string, string> = {
@@ -26,25 +34,23 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
   const [menuOpen, setMenuOpen] = createSignal(false)
 
   const homePath = () => buildHomePath(locale())
+  const choosePath = () => buildChoosePath(locale())
   const playgroundPath = () => buildPlaygroundPath(locale())
+  const onSubpage = () => Boolean(props.isPlayground || props.isSubpage)
 
   const navLinkClass =
     'text-[13px] font-mono text-[var(--muted)] transition-colors hover:text-[var(--ink)] whitespace-nowrap'
 
   const navItems = () => [
-    { href: props.isPlayground ? `${homePath()}#why` : '#why', label: t('nav.why'), active: false },
+    { href: onSubpage() ? `${homePath()}#in-action` : '#in-action', label: t('nav.inAction'), active: false },
+    { href: onSubpage() ? `${homePath()}#design` : '#design', label: t('nav.design'), active: false },
     {
-      href: props.isPlayground ? `${homePath()}#arrows` : '#arrows',
+      href: onSubpage() ? `${homePath()}#arrows` : '#arrows',
       label: t('nav.arrows'),
       active: false,
     },
     {
-      href: props.isPlayground ? `${homePath()}#presets` : '#presets',
-      label: t('nav.presets'),
-      active: false,
-    },
-    {
-      href: props.isPlayground ? `${homePath()}#compare` : '#compare',
+      href: onSubpage() ? `${homePath()}#compare` : '#compare',
       label: t('nav.compare'),
       active: false,
     },
@@ -64,7 +70,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
         >
           <span
             aria-hidden="true"
-            class="inline-flex size-6 items-center justify-center rounded-[7px] border border-[var(--border)] bg-[var(--surface-elevated)] font-mono text-[13px] font-bold leading-none text-[var(--accent)]"
+            class="inline-flex size-6 items-center justify-center rounded-sm border border-[var(--border)] bg-[var(--surface-elevated)] font-mono text-[13px] font-bold leading-none text-[var(--accent)]"
           >
             $
           </span>
@@ -148,7 +154,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
           </a>
 
           <a
-            href={props.isPlayground ? `${homePath()}#install` : '#install'}
+            href={choosePath()}
             class="inline-flex h-8 shrink-0 items-center justify-center rounded-full border border-[var(--cta-border)] bg-[var(--cta-bg)] px-3 font-mono text-[11.5px] font-semibold text-[var(--cta-ink)] shadow-sm transition-opacity hover:opacity-90 whitespace-nowrap focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2) sm:px-3.5 sm:text-[12px]"
           >
             {t('nav.getFont')}
@@ -158,7 +164,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
           <DialogRoot open={menuOpen()} onOpenChange={setMenuOpen}>
             <DialogTrigger
               aria-label="Menu"
-              class="inline-flex size-8 cursor-pointer items-center justify-center rounded-[8px] border border-[var(--border)] bg-[var(--surface)]/70 text-[var(--ink)] transition-colors hover:bg-[var(--surface)] lg:hidden"
+              class="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm border border-[var(--border)] bg-[var(--surface)]/70 text-[var(--ink)] transition-colors hover:bg-[var(--surface)] lg:hidden"
             >
               <span class="i-lucide-menu block size-4" />
             </DialogTrigger>
@@ -170,7 +176,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                       <a
                         href={item.href}
                         onClick={() => setMenuOpen(false)}
-                        class={`flex items-center justify-between rounded-[10px] px-3 py-2.5 font-mono text-[14px] transition-colors ${
+                        class={`flex items-center justify-between rounded-md px-3 py-2.5 font-mono text-[14px] transition-colors ${
                           item.active
                             ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
                             : 'text-[var(--ink)] hover:bg-[var(--surface)]'
@@ -202,7 +208,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                               ? { 'font-family': LOCALE_FONT_FAMILY[opt.code] }
                               : undefined
                           }
-                          class={`rounded-[9px] border px-3 py-2 text-center font-mono text-[12px] transition-colors ${
+                          class={`rounded-sm border px-3 py-2 text-center font-mono text-[12px] transition-colors ${
                             locale() === opt.code
                               ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
                               : 'border-[var(--border)] bg-[var(--surface)]/70 text-[var(--muted)] hover:text-[var(--ink)]'

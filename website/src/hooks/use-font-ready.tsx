@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createContext, createEffect, createSignal, onCleanup, useContext } from 'solid-js'
+import { createContext, createEffect, createMemo, createSignal, useContext } from 'solid-js'
 
 import { type Locale, syncCjkStylesheet, useI18n } from '../i18n'
 import { withBase } from '../lib/base-path'
@@ -161,6 +161,63 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
 
   const ready = () => phase() === 'flying' || phase() === 'done'
   const settled = () => phase() === 'done'
+  // Memoize boolean so the scroll-lock effect only runs when lock state actually flips.
+  const scrollLocked = createMemo(() => phase() !== 'done')
+
+  // Lock page scrolling until the curtain + hero wordmark staggered fly animation finishes.
+  createEffect(
+    () => scrollLocked(),
+    (locked) => {
+      if (typeof window === 'undefined' || typeof document === 'undefined' || !locked) {
+        return
+      }
+      const html = document.documentElement
+      const body = document.body
+      const prevHtmlOverflow = html.style.overflow
+      const prevBodyOverflow = body.style.overflow
+      const prevBodyPaddingRight = body.style.paddingRight
+      const prevOverscroll = html.style.overscrollBehavior
+      const scrollbarWidth = Math.max(0, window.innerWidth - html.clientWidth)
+
+      html.style.overflow = 'hidden'
+      body.style.overflow = 'hidden'
+      html.style.overscrollBehavior = 'none'
+      if (scrollbarWidth > 0) {
+        body.style.paddingRight = `${scrollbarWidth}px`
+      }
+
+      const preventScroll = (ev: Event) => {
+        ev.preventDefault()
+      }
+      const preventScrollKeys = (ev: KeyboardEvent) => {
+        if (
+          ev.key === 'ArrowUp' ||
+          ev.key === 'ArrowDown' ||
+          ev.key === 'PageUp' ||
+          ev.key === 'PageDown' ||
+          ev.key === 'Home' ||
+          ev.key === 'End' ||
+          ev.key === ' '
+        ) {
+          ev.preventDefault()
+        }
+      }
+
+      window.addEventListener('wheel', preventScroll, { passive: false })
+      window.addEventListener('touchmove', preventScroll, { passive: false })
+      window.addEventListener('keydown', preventScrollKeys)
+
+      return () => {
+        html.style.overflow = prevHtmlOverflow
+        body.style.overflow = prevBodyOverflow
+        body.style.paddingRight = prevBodyPaddingRight
+        html.style.overscrollBehavior = prevOverscroll
+        window.removeEventListener('wheel', preventScroll)
+        window.removeEventListener('touchmove', preventScroll)
+        window.removeEventListener('keydown', preventScrollKeys)
+      }
+    },
+  )
 
   createEffect(
     () => locale(),
@@ -361,7 +418,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
           targetProgress = 100
         })
 
-      onCleanup(() => {
+      return () => {
         cancelled = true
         abortController.abort()
         if (rafId) {
@@ -377,7 +434,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
         if (flyTimer !== undefined) {
           window.clearTimeout(flyTimer)
         }
-      })
+      }
     },
   )
 

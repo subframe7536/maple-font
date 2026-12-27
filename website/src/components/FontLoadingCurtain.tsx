@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createSignal, onCleanup } from 'solid-js'
+import { Show, createEffect, createSignal } from 'solid-js'
 
 import { MAPLE_WORDMARK_PATH, MAPLE_WORDMARK_VIEWBOX } from '../data/wordmark-path'
 import { CURTAIN_TYPE_SPEED_MS, useFontStatus } from '../hooks/use-font-ready.tsx'
@@ -57,9 +57,9 @@ export function FontLoadingCurtain(): JSX.Element {
       const rafId = requestAnimationFrame(() => {
         setFlyActive(true)
       })
-      onCleanup(() => {
+      return () => {
         cancelAnimationFrame(rafId)
-      })
+      }
     },
   )
 

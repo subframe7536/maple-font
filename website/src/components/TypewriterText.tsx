@@ -1,13 +1,13 @@
 import type { JSX } from '@solidjs/web'
-import { For, createEffect, createMemo, createSignal, onCleanup } from 'solid-js'
+import { For, createEffect, createMemo, createSignal } from 'solid-js'
 
 const CARET_BLINK_COUNT = 3
 const CARET_BLINK_DURATION_S = 0.72
 
 export const TYPEWRITER_SPEED = {
-  eyebrow: 32,
-  title: 26,
-  copy: 14,
+  eyebrow: 30,
+  title: 24,
+  copy: 11,
 } as const
 
 interface TypewriterTextProps {
@@ -77,10 +77,10 @@ export function TypewriterText(props: TypewriterTextProps): JSX.Element {
             observer.disconnect()
           }
         },
-        { threshold: 0.12, rootMargin: '0px 0px -30px 0px' },
+        { threshold: 0.08, rootMargin: '0px 0px -16px 0px' },
       )
       observer.observe(el)
-      onCleanup(() => observer.disconnect())
+      return () => observer.disconnect()
     },
   )
 
@@ -182,14 +182,14 @@ export function TypewriterText(props: TypewriterTextProps): JSX.Element {
 
       rafId = window.requestAnimationFrame(step)
 
-      onCleanup(() => {
+      return () => {
         if (rafId) {
           window.cancelAnimationFrame(rafId)
         }
         if (onBlinkEnd && activeCaretEl) {
           activeCaretEl.removeEventListener('animationend', onBlinkEnd)
         }
-      })
+      }
     },
   )
 

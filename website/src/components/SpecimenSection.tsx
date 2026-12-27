@@ -1,14 +1,16 @@
 import type { JSX } from '@solidjs/web'
-import { For, createSignal } from 'solid-js'
+import { For, createEffect, createMemo, createSignal } from 'solid-js'
 
 import type { FontWidth } from '../data/features'
 import { WIDTH_SAMPLES } from '../data/samples'
-import { useI18n } from '../i18n'
+import { buildChoosePath, buildPlaygroundPath, useI18n } from '../i18n'
+import { buildHrefWithConfig } from '../lib/font-config'
 import { LigatureTextarea, SectionHeader, SegmentedControl, Slider, Switch } from './ui'
 
 const WAVE_TEXT = 'Variable'
 const DEFAULT_SPECIMEN_TEXT = 'Smooth your agent flow -> => !== === [TODO]'
-const WIDTH_COMPARE_SAMPLE = 'const maple = 0123456789 ->'
+const WIDTH_COMPARE_SAMPLE =
+  'export const check = (n: number) => n >= 0 && n !== 8070 ? "ready => 0xA12" : "retry";'
 
 const SPECIMEN_FONT_BY_WIDTH: Record<FontWidth, string> = {
   default:
@@ -24,14 +26,40 @@ const WIDTH_FAMILY_NAME: Record<FontWidth, string> = {
   slim: 'Maple Mono SL',
 }
 
+const WIDTH_DESC_KEY = {
+  default: 'specimen.widthDefaultDesc',
+  narrow: 'specimen.widthNarrowDesc',
+  slim: 'specimen.widthSlimDesc',
+} as const
+
 export function SpecimenSection(): JSX.Element {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const [weight, setWeight] = createSignal(400)
   const [fontSize, setFontSize] = createSignal(28)
   const [width, setWidth] = createSignal<FontWidth>('default')
   const [italic, setItalic] = createSignal(false)
   const [ligatures, setLigatures] = createSignal(true)
   const [text, setText] = createSignal(DEFAULT_SPECIMEN_TEXT)
+  const [rowWidthPx, setRowWidthPx] = createSignal(640)
+  const [compareBoxEl, setCompareBoxEl] = createSignal<HTMLDivElement | undefined>()
+
+  createEffect(
+    () => compareBoxEl(),
+    (el) => {
+      if (typeof window === 'undefined' || !el) return
+      const update = () => {
+        setRowWidthPx(Math.max(200, el.clientWidth))
+      }
+      update()
+      const ro = new ResizeObserver(update)
+      ro.observe(el)
+      return () => ro.disconnect()
+    },
+  )
+
+  const compareFontSize = 14
+  const colsForWidth = (units: number) =>
+    Math.max(16, Math.floor(rowWidthPx() / (compareFontSize * (units / 1000))))
 
   const specimenStyle = () => ({
     'font-family': SPECIMEN_FONT_BY_WIDTH[width()],
@@ -44,27 +72,53 @@ export function SpecimenSection(): JSX.Element {
 
   const compareRowStyle = (id: FontWidth) => ({
     'font-family': SPECIMEN_FONT_BY_WIDTH[id],
+    'font-size': `${compareFontSize}px`,
     'font-weight': String(weight()),
     'font-variation-settings': `"wght" ${weight()}`,
     'font-style': italic() ? 'italic' : 'normal',
     'font-feature-settings': ligatures() ? '"calt" 1' : '"calt" 0',
   })
 
-  return (
-    <section id="variable" class="editorial-rule py-24 sm:py-32">
-      <div class="section-shell space-y-14">
-        {/* Section 01 Header */}
-        <SectionHeader
-          eyebrow={t('specimen.eyebrow')}
-          title={t('specimen.title')}
-          copy={t('specimen.copy')}
-          class="max-w-[58ch]"
-          copyClass="max-w-[56ch]"
-        />
+  const chooseHref = createMemo(() =>
+    buildHrefWithConfig(buildChoosePath(locale()), {
+      selection: { width: width(), ligature: ligatures() },
+      preview: { weight: weight(), italic: italic() },
+    }),
+  )
+  const playgroundHref = createMemo(() =>
+    buildHrefWithConfig(buildPlaygroundPath(locale()), {
+      selection: { width: width(), ligature: ligatures() },
+      preview: { weight: weight(), italic: italic() },
+    }),
+  )
 
-        {/* Exact maple-font-page animated wave-weight "Variable" display — zero scrollbar */}
-        <div class="inview-1 flex overflow-hidden py-3">
-          <div class="flex whitespace-nowrap font-mono text-[clamp(2.5rem,9.4vw,8.2rem)] leading-[1.08] tracking-[-0.02em] text-[var(--accent)]">
+  return (
+    <section id="variable" class="editorial-rule py-24 sm:py-28">
+      <div class="section-shell space-y-12">
+        <div class="flex flex-wrap items-end justify-between gap-6">
+          <SectionHeader
+            eyebrow={t('specimen.eyebrow')}
+            title={t('specimen.title')}
+            copy={t('specimen.copy')}
+            class="max-w-[58ch]"
+            copyClass="max-w-[56ch]"
+          />
+
+          <div class="inview-1 flex flex-wrap items-center gap-3">
+            <a href={playgroundHref()} class="pill-secondary h-9 px-4 text-[12px]">
+              <span>{t('inAction.openPlayground')}</span>
+              <span class="i-lucide-arrow-right text-[13px]" />
+            </a>
+            <a href={chooseHref()} class="pill-primary h-9 px-4 text-[12px]">
+              <span class="i-lucide-download text-[13px]" />
+              <span>{t('specimen.useThisWidth')}</span>
+            </a>
+          </div>
+        </div>
+
+        {/* Animated wave-weight "Variable" display */}
+        <div class="inview-2 flex overflow-hidden py-2">
+          <div class="flex whitespace-nowrap font-mono text-[clamp(2.5rem,9vw,7.4rem)] leading-[1.06] tracking-[-0.02em] text-[var(--accent)]">
             <For each={WAVE_TEXT.split('')}>
               {(char, index) => (
                 <span
@@ -78,8 +132,8 @@ export function SpecimenSection(): JSX.Element {
           </div>
         </div>
 
-        {/* Single-line editable live specimen (Weight + Size sliders, zero scrollbars) */}
-        <div class="inview-2 specimen-card overflow-hidden">
+        {/* Live specimen + synchronized 3-width column & wrap density comparison */}
+        <div class="inview-3 specimen-card overflow-hidden">
           <div class="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-b border-[var(--border)] bg-[var(--surface-elevated)]/80 px-6 py-4">
             <div class="flex flex-wrap items-center gap-x-7 gap-y-4">
               <div class="flex items-center gap-3">
@@ -156,7 +210,7 @@ export function SpecimenSection(): JSX.Element {
             </div>
           </div>
 
-          <div class="overflow-hidden px-6 py-8 sm:px-9 sm:py-10">
+          <div class="overflow-hidden px-6 py-7 sm:px-9 sm:py-9">
             <LigatureTextarea
               mode="auto"
               rows={1}
@@ -175,34 +229,43 @@ export function SpecimenSection(): JSX.Element {
             </div>
           </div>
 
+          {/* Synchronized 3-width line-wrap & real column capacity comparison */}
           <div class="divide-y divide-[var(--border)] border-t border-[var(--border)] bg-[var(--bg)]/45">
             <For each={WIDTH_SAMPLES}>
-              {(item) => (
+              {(item, idx) => (
                 <button
                   type="button"
                   onClick={() => setWidth(item.id)}
-                  class={`flex w-full flex-col gap-1.5 px-6 py-3.5 text-left transition-colors hover:bg-[var(--surface-elevated)]/60 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-9 ${
-                    width() === item.id ? 'bg-[var(--surface-elevated)]/80' : ''
+                  class={`flex w-full cursor-pointer flex-col gap-2 px-6 py-4 text-left transition-colors hover:bg-[var(--surface-elevated)]/60 sm:flex-row sm:items-start sm:gap-6 sm:px-9 ${
+                    width() === item.id ? 'bg-[var(--surface-elevated)]/85' : ''
                   }`}
                 >
-                  <div class="flex shrink-0 items-baseline gap-2.5 sm:w-52">
-                    <span
-                      class={`font-mono text-[13px] font-semibold ${
-                        width() === item.id ? 'text-[var(--accent)]' : 'text-[var(--ink)]'
-                      }`}
-                    >
-                      {WIDTH_FAMILY_NAME[item.id]}
-                    </span>
-                    <span class="font-mono text-[11px] tabular-nums text-[var(--muted)]">
-                      {t(item.labelKey)} · {item.units}u
+                  <div class="flex shrink-0 flex-col gap-0.5 sm:w-52">
+                    <div class="flex items-baseline justify-between gap-2 sm:justify-start">
+                      <span
+                        class={`font-mono text-[13px] font-semibold ${
+                          width() === item.id ? 'text-[var(--accent)]' : 'text-[var(--ink)]'
+                        }`}
+                      >
+                        {WIDTH_FAMILY_NAME[item.id]}
+                      </span>
+                      <span class="font-mono text-[11px] font-semibold tabular-nums text-[var(--accent)]">
+                        ~{colsForWidth(item.units)} cols
+                      </span>
+                    </div>
+                    <span class="font-mono text-[11px] text-[var(--subtle)]">
+                      {t(WIDTH_DESC_KEY[item.id])}
                     </span>
                   </div>
-                  <span
-                    class="overflow-hidden whitespace-nowrap text-[14px] leading-[1.4] text-[var(--ink)] sm:text-[17px]"
+                  <div
+                    ref={(el) => {
+                      if (idx() === 0) setCompareBoxEl(el)
+                    }}
+                    class="min-w-0 flex-1 whitespace-pre-wrap break-words leading-[1.6] text-[var(--ink)]"
                     style={compareRowStyle(item.id)}
                   >
                     {WIDTH_COMPARE_SAMPLE}
-                  </span>
+                  </div>
                 </button>
               )}
             </For>

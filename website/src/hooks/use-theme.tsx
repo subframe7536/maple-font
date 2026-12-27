@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createContext, createEffect, createSignal, onCleanup, useContext } from 'solid-js'
+import { createContext, createSignal, onSettled, useContext } from 'solid-js'
 
 export type Theme = 'light' | 'dark'
 
@@ -22,25 +22,22 @@ export function ThemeProvider(props: { children?: JSX.Element }): JSX.Element {
   const [theme, setTheme] = createSignal<Theme>('light')
 
   // Always follow OS preference on load and on live system changes; never persist manual override.
-  createEffect(
-    () => true,
-    () => {
-      if (typeof window === 'undefined') {
-        return
-      }
-      const media = window.matchMedia('(prefers-color-scheme: dark)')
-      const sync = (isDark: boolean) => {
-        const next: Theme = isDark ? 'dark' : 'light'
-        setTheme(next)
-        applyTheme(next)
-      }
-      sync(media.matches)
+  onSettled(() => {
+    if (typeof window === 'undefined') {
+      return
+    }
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const sync = (isDark: boolean) => {
+      const next: Theme = isDark ? 'dark' : 'light'
+      setTheme(next)
+      applyTheme(next)
+    }
+    sync(media.matches)
 
-      const handleChange = (event: MediaQueryListEvent) => sync(event.matches)
-      media.addEventListener('change', handleChange)
-      onCleanup(() => media.removeEventListener('change', handleChange))
-    },
-  )
+    const handleChange = (event: MediaQueryListEvent) => sync(event.matches)
+    media.addEventListener('change', handleChange)
+    return () => media.removeEventListener('change', handleChange)
+  })
 
   const toggleTheme = () => {
     const next: Theme = theme() === 'dark' ? 'light' : 'dark'

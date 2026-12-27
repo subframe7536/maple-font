@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { For, createEffect, createSignal, onCleanup } from 'solid-js'
+import { For, createSignal, onSettled } from 'solid-js'
 
 import { FOOTER_BUILT_WITH, FOOTER_INSPIRED_BY } from '../data/samples'
 import { buildPlaygroundPath, useI18n } from '../i18n'
@@ -11,26 +11,23 @@ export function SiteFooter(): JSX.Element {
   let footerRef: HTMLElement | undefined
   const [entered, setEntered] = createSignal(false)
 
-  createEffect(
-    () => true,
-    () => {
-      if (typeof window === 'undefined' || !footerRef || entered()) {
-        return
-      }
-      const el = footerRef
-      const observer = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((entry) => entry.isIntersecting)) {
-            setEntered(true)
-            observer.disconnect()
-          }
-        },
-        { threshold: 0.05 },
-      )
-      observer.observe(el)
-      onCleanup(() => observer.disconnect())
-    },
-  )
+  onSettled(() => {
+    if (typeof window === 'undefined' || !footerRef || entered()) {
+      return
+    }
+    const el = footerRef
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setEntered(true)
+          observer.disconnect()
+        }
+      },
+      { threshold: 0.05 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  })
 
   return (
     <footer ref={footerRef} class="editorial-rule bg-[var(--bg)] py-16">

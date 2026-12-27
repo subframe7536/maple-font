@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect, onCleanup } from 'solid-js'
+import { createEffect } from 'solid-js'
 
 import type { Theme } from '../hooks/use-theme.tsx'
 
@@ -261,7 +261,7 @@ export function InteractiveGlyphBg(props: InteractiveGlyphBgProps): JSX.Element 
       document.addEventListener('pointerleave', handlePointerLeave)
       window.addEventListener('resize', handleResize, { passive: true })
 
-      onCleanup(() => {
+      return () => {
         if (rafId) {
           cancelAnimationFrame(rafId)
         }
@@ -271,7 +271,7 @@ export function InteractiveGlyphBg(props: InteractiveGlyphBgProps): JSX.Element 
         window.removeEventListener('pointermove', handlePointerMove)
         document.removeEventListener('pointerleave', handlePointerLeave)
         window.removeEventListener('resize', handleResize)
-      })
+      }
     },
   )
 

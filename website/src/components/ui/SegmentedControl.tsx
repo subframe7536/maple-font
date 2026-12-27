@@ -17,8 +17,15 @@ export interface SegmentedControlProps<T extends string> {
   class?: string
 }
 
+const GRID_COLS_CLASS: Record<number, string> = {
+  2: 'grid-cols-2',
+  3: 'grid-cols-3',
+  4: 'grid-cols-4',
+  5: 'grid-cols-5',
+}
+
 export function SegmentedControl<T extends string>(props: SegmentedControlProps<T>): JSX.Element {
-  const colsClass = () => (props.options.length === 2 ? 'grid-cols-2' : 'grid-cols-3')
+  const colsClass = () => GRID_COLS_CLASS[props.options.length] ?? 'grid-flow-col auto-cols-fr'
 
   return (
     <BraceSegmentedControl.Root

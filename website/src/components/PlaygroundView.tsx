@@ -1,18 +1,28 @@
 import { Resizable } from 'brace-ui/resizable'
 import type { JSX } from '@solidjs/web'
-import { For, Show, createEffect, createMemo, createSignal, onCleanup } from 'solid-js'
+import { For, Show, createMemo, createSignal, onSettled } from 'solid-js'
 
 import {
   type CjkLocale,
+  computeFeatureDiff,
   type FontWidth,
+  matchFeatureQuery,
   NORMAL_PRESET_FEATURES,
   OPENTYPE_FEATURES,
   type OpenTypeFeatureDef,
+  PLAYGROUND_PRESETS,
+  type PlaygroundPresetId,
   toFontFeatureSettings,
   widthFontFamily,
 } from '../data/features'
-import { PLAYGROUND_SAMPLES } from '../data/samples'
+import { PLAYGROUND_LOCALIZED_SAMPLES, PLAYGROUND_SAMPLES } from '../data/samples'
 import { useI18n } from '../i18n'
+import { resolveAcquisitionPlan } from '../lib/acquisition'
+import {
+  loadCustomTextDraft,
+  saveCustomTextDraft,
+  type UnifiedFontConfig,
+} from '../lib/font-config'
 import {
   DEFAULT_WEIGHT_MAPPING,
   type FontBuildOptions,
@@ -37,7 +47,6 @@ import {
   LigatureTextarea,
   SegmentedControl,
   Slider,
-  Switch,
 } from './ui'
 
 type FeatureFilter = 'all' | 'active' | OpenTypeFeatureDef['category']
@@ -100,6 +109,7 @@ interface FeaturesPanelProps {
   filter: () => FeatureFilter
   setFilter: (value: FeatureFilter) => void
   enabledFeatures: () => Set<string>
+  setHoveredFeature: (feat: OpenTypeFeatureDef | null) => void
   italic: () => boolean
   italicNotice: () => string | null
   onEnableItalic: () => void
@@ -110,7 +120,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
   const { t } = useI18n()
 
   const filteredGroups = createMemo(() => {
-    const q = props.query().trim().toLowerCase()
+    const q = props.query()
     const currentFilter = props.filter()
     const enabled = props.enabledFeatures()
 
@@ -125,14 +135,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
         if (currentFilter === 'active' && !enabled.has(feat.id)) {
           return false
         }
-        if (!q) {
-          return true
-        }
-        return (
-          feat.id.toLowerCase().includes(q) ||
-          feat.label.toLowerCase().includes(q) ||
-          feat.sample.toLowerCase().includes(q)
-        )
+        return matchFeatureQuery(feat, q)
       })
       return { category, items }
     }).filter((group) => group.items.length > 0)
@@ -163,14 +166,14 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
             onInput={(e) => props.setQuery(e.currentTarget.value)}
             placeholder={t('playground.searchPlaceholder')}
             aria-label={t('playground.searchPlaceholder')}
-            class="h-8.5 w-full rounded-[9px] border border-[var(--border)] bg-[var(--bg)]/80 pl-8.5 pr-8 font-mono text-[12px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--subtle)] focus:(border-[var(--accent)] ring-2 ring-[var(--accent-soft)])"
+            class="h-8.5 w-full rounded-sm border border-[var(--border)] bg-[var(--bg)]/80 pl-8.5 pr-8 font-mono text-[12px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--subtle)] focus:(border-[var(--accent)] ring-2 ring-[var(--accent-soft)])"
           />
           <Show when={props.query()}>
             <button
               type="button"
               onClick={() => props.setQuery('')}
               aria-label="Clear search"
-              class="absolute right-2 flex size-5 cursor-pointer items-center justify-center rounded-[5px] text-[var(--subtle)] hover:(bg-[var(--surface-elevated)] text-[var(--ink)])"
+              class="absolute right-2 flex size-5 cursor-pointer items-center justify-center rounded-xs text-[var(--subtle)] hover:(bg-[var(--surface-elevated)] text-[var(--ink)])"
             >
               <span class="i-lucide-x size-3" />
             </button>
@@ -206,7 +209,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
         </div>
 
         <Show when={showItalicHint()}>
-          <div class="flex items-center justify-between gap-2 rounded-[8px] bg-[var(--accent-soft)] px-3 py-1.5 font-mono text-[11px] text-[var(--accent)]">
+          <div class="flex items-center justify-between gap-2 rounded-sm bg-[var(--accent-soft)] px-3 py-1.5 font-mono text-[11px] text-[var(--accent)]">
             <span class="truncate">{t('playground.italicHint')}</span>
             <button
               type="button"
@@ -219,14 +222,14 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
         </Show>
 
         <Show when={props.italicNotice() && props.italic()}>
-          <div class="rounded-[8px] bg-[var(--diff-normal-bg)] px-3 py-1.5 font-mono text-[11px] text-[var(--diff-normal-ink)]">
+          <div class="rounded-sm bg-[var(--diff-normal-bg)] px-3 py-1.5 font-mono text-[11px] text-[var(--diff-normal-ink)]">
             {props.italicNotice()}
           </div>
         </Show>
       </div>
 
       {/* Scrollable 2-column compact feature grid */}
-      <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-3.5">
+      <div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         <Show
           when={filteredGroups().length > 0}
           fallback={
@@ -237,11 +240,11 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
         >
           <For each={filteredGroups()}>
             {(group) => (
-              <div class="space-y-2">
-                <h3 class="px-0.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-[var(--subtle)]">
+              <div class="space-y-1.5">
+                <h3 class="px-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--subtle)]">
                   {t(group.category.labelKey)}
                 </h3>
-                <div class="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-2">
+                <div class="grid grid-cols-[repeat(auto-fill,minmax(148px,1fr))] gap-1.5">
                   <For each={group.items}>
                     {(feat) => {
                       const active = () => props.enabledFeatures().has(feat.id)
@@ -250,43 +253,47 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                           type="button"
                           title={feat.label}
                           aria-pressed={active() ? 'true' : 'false'}
+                          onPointerEnter={() => props.setHoveredFeature(feat)}
+                          onPointerLeave={() => props.setHoveredFeature(null)}
+                          onFocus={() => props.setHoveredFeature(feat)}
+                          onBlur={() => props.setHoveredFeature(null)}
                           onClick={() => props.onToggleFeature(feat)}
-                          class={`flex min-w-0 cursor-pointer flex-col gap-2 rounded-[10px] border p-2.5 text-left transition-colors ${
+                          class={[
+                            'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-md border p-2 text-left transition-colors',
                             active()
                               ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--ink)]'
-                              : 'border-[var(--border)]/80 bg-[var(--bg)]/55 text-[var(--muted)] hover:(border-[var(--border-strong)] bg-[var(--surface-elevated)] text-[var(--ink)])'
-                          }`}
+                              : 'border-[var(--border)]/80 bg-[var(--bg)]/55 text-[var(--muted)] hover:(border-[var(--border-strong)] bg-[var(--surface-elevated)] text-[var(--ink)])',
+                          ]}
                         >
                           <div class="flex w-full items-center justify-between gap-1.5">
-                            <div class="flex min-w-0 items-center gap-1.5">
-                              <span
-                                class={`rounded-[5px] px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none ${
-                                  active()
-                                    ? 'bg-[var(--accent)] text-white'
-                                    : 'bg-[var(--surface-elevated)] text-[var(--muted)]'
-                                }`}
-                              >
-                                {feat.id}
-                              </span>
-                              <span class="font-mono text-[9.5px] font-medium tabular-nums leading-none text-[var(--subtle)]">
-                                {feat.since}
-                              </span>
-                            </div>
                             <span
-                              class={`size-1.5 shrink-0 rounded-full ${
-                                active() ? 'bg-[var(--accent)]' : 'bg-[var(--border-strong)]'
-                              }`}
+                              class={[
+                                'rounded-xs px-1.5 py-0.5 font-mono text-[10.5px] font-bold leading-none',
+                                active()
+                                  ? 'bg-[var(--accent)] text-white'
+                                  : 'bg-[var(--surface-elevated)] text-[var(--muted)]',
+                              ]}
+                            >
+                              {feat.id}
+                            </span>
+                            <span
+                              class={[
+                                'size-1.5 shrink-0 rounded-full',
+                                active() ? 'bg-[var(--accent)]' : 'bg-[var(--border-strong)]',
+                              ]}
                             />
                           </div>
                           <div
-                            class={`w-full truncate rounded-[7px] px-2 py-1.5 font-mono text-[14.5px] font-medium leading-[1.3] text-[var(--ink)] ${
-                              active() ? 'bg-[var(--bg)]/65' : 'bg-[var(--surface)]/80'
-                            } ${feat.italicOnly ? 'italic' : ''}`}
+                            class={[
+                              'w-full truncate rounded-sm px-2 py-1 font-mono text-[13.5px] font-medium leading-[1.3] text-[var(--ink)]',
+                              active() ? 'bg-[var(--bg)]/65' : 'bg-[var(--surface)]/80',
+                              feat.italicOnly && 'italic',
+                            ]}
                             style={parseFeatureSampleStyle(feat)}
                           >
                             {feat.sample}
                           </div>
-                          <p class="truncate font-mono text-[10px] leading-[1.3] text-[var(--subtle)]">
+                          <p class="truncate font-mono text-[10px] leading-[1.25] text-[var(--subtle)]">
                             {feat.label}
                           </p>
                         </button>
@@ -327,8 +334,8 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
   return (
     <div class="specimen-card flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* Unified typography header */}
-      <div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5 border-b border-[var(--border)] bg-[var(--surface-elevated)]/80 px-4 py-3">
-        <div class="flex w-full flex-wrap items-center gap-x-6 gap-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-[var(--border)] bg-[var(--surface-elevated)]/80 px-5 py-4">
+        <div class="flex w-full flex-wrap items-center gap-x-6 gap-y-3">
           <div class="flex min-w-[180px] max-w-[320px] flex-1 items-center gap-2.5">
             <span class="shrink-0 font-mono text-[11.5px] text-[var(--muted)]">
               {t('specimen.weight')}
@@ -429,17 +436,6 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
               class="w-36"
             />
           </div>
-
-          <label class="flex shrink-0 cursor-pointer items-center gap-2.5">
-            <span class="font-mono text-[11.5px] text-[var(--muted)]">
-              {t('playground.normalPreset')}
-            </span>
-            <Switch
-              checked={props.normalPreset()}
-              tone="sage"
-              onCheckedChange={props.onToggleNormal}
-            />
-          </label>
         </div>
       </div>
 
@@ -464,13 +460,24 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
   )
 }
 
+interface PlaygroundSnapshot {
+  features: string[]
+  width: FontWidth
+  weight: number
+  lineHeight: number
+  italic: boolean
+}
+
 interface PlaygroundViewProps {
   processor?: FontProcessor
 }
 
 export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const processor = props.processor ?? createWasmFontProcessor()
+
+  const defaultSampleForLocale = (loc: string) =>
+    PLAYGROUND_LOCALIZED_SAMPLES[loc] ?? PLAYGROUND_LOCALIZED_SAMPLES.en ?? DEFAULT_PLAYGROUND_CODE
 
   const [weight, setWeight] = createSignal(400)
   const [fontSize, setFontSize] = createSignal(16)
@@ -494,8 +501,19 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
   const [customMirror, setCustomMirror] = createSignal('')
   const [localFile, setLocalFile] = createSignal<File | null>(null)
   const [enabledFeatures, setEnabledFeatures] = createSignal<Set<string>>(new Set(['calt']))
+  const [activePreset, setActivePreset] = createSignal<PlaygroundPresetId>('default')
+  const [hoveredFeature, setHoveredFeature] = createSignal<OpenTypeFeatureDef | null>(null)
+  const [slotA, setSlotA] = createSignal<PlaygroundSnapshot | null>(null)
+  const [slotB, setSlotB] = createSignal<PlaygroundSnapshot | null>(null)
+  const [abDiffOpen, setAbDiffOpen] = createSignal(false)
 
-  const [code, setCode] = createSignal(DEFAULT_PLAYGROUND_CODE)
+  const [sampleMode, setSampleMode] = createSignal<'localized' | 'en'>(() =>
+    locale() === 'en' ? 'en' : 'localized',
+  )
+  const [codeDraft, setCodeDraft] = createSignal<string | null>(null)
+  const code = createMemo(
+    () => codeDraft() ?? (sampleMode() === 'en' ? defaultSampleForLocale('en') : defaultSampleForLocale(locale())),
+  )
   const [isDesktop, setIsDesktop] = createSignal(true)
   const [copiedKey, setCopiedKey] = createSignal<string | null>(null)
   const [building, setBuilding] = createSignal(false)
@@ -539,7 +557,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     noticeTimer = window.setTimeout(() => setItalicNotice(null), 2600)
   }
 
-  onCleanup(() => {
+  onSettled(() => () => {
     if (noticeTimer !== undefined) {
       window.clearTimeout(noticeTimer)
     }
@@ -547,27 +565,22 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
   })
 
   // Track desktop breakpoint so only one editor textarea is mounted at a time.
-  createEffect(
-    () => true,
-    () => {
-      if (typeof window === 'undefined') {
-        return
-      }
-      const mq = window.matchMedia('(min-width: 1024px)')
-      setIsDesktop(mq.matches)
-      const onChange = (ev: MediaQueryListEvent) => setIsDesktop(ev.matches)
-      mq.addEventListener('change', onChange)
-      onCleanup(() => mq.removeEventListener('change', onChange))
-    },
-  )
+  onSettled(() => {
+    if (typeof window === 'undefined') {
+      return
+    }
+    const mq = window.matchMedia('(min-width: 1024px)')
+    setIsDesktop(mq.matches)
+    const onChange = (ev: MediaQueryListEvent) => setIsDesktop(ev.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  })
 
   // Hydrate shareable playground state from URL query params after mount (SSR-safe).
-  createEffect(
-    () => true,
-    () => {
-      if (typeof window === 'undefined') {
-        return
-      }
+  onSettled(() => {
+    if (typeof window === 'undefined') {
+      return
+    }
       const params = new URLSearchParams(window.location.search)
       const w = Number(params.get('w'))
       if (Number.isFinite(w) && w >= 100) {
@@ -623,18 +636,134 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
         setFamilyName(nameParam)
       }
       const fParam = params.get('f')
+      const stParam = params.get('st')
+      const ligaParam = params.get('liga')
       if (fParam !== null) {
-        const parsed = fParam
-          .split(',')
-          .map((id) => id.trim())
-          .filter((id) => VALID_FEATURE_IDS.has(id))
-        setEnabledFeatures(new Set(parsed))
+        const parsed = new Set(
+          fParam
+            .split(',')
+            .map((id) => id.trim())
+            .filter((id) => VALID_FEATURE_IDS.has(id)),
+        )
+        if (stParam === 'normal') {
+          for (const id of NORMAL_PRESET_FEATURES) parsed.add(id)
+        }
+        if (ligaParam === '0') parsed.delete('calt')
+        if (ligaParam === '1') parsed.add('calt')
+        setEnabledFeatures(parsed)
+      } else if (stParam === 'normal' || ligaParam === '0') {
+        const next = new Set<string>(ligaParam === '0' ? [] : ['calt'])
+        if (stParam === 'normal') {
+          for (const id of NORMAL_PRESET_FEATURES) next.add(id)
+        }
+        setEnabledFeatures(next)
       }
-    },
-  )
+  })
+
+  // Hydrate custom draft from sessionStorage (never overwrites with empty).
+  onSettled(() => {
+    const draft = loadCustomTextDraft()
+    if (draft && draft.trim().length > 0) {
+      setCodeDraft(draft)
+    }
+  })
+
+  const handleCodeInput = (value: string) => {
+    setCodeDraft(value)
+    saveCustomTextDraft(value)
+  }
 
   const normalPreset = createMemo(() => isNormalFeatureSet(enabledFeatures()))
-  const featureSettings = createMemo(() => toFontFeatureSettings(enabledFeatures()))
+  const effectivePreviewFeatures = createMemo(() => {
+    const hovered = hoveredFeature()
+    const base = enabledFeatures()
+    if (!hovered) return base
+    const next = new Set(base)
+    if (next.has(hovered.id)) next.delete(hovered.id)
+    else next.add(hovered.id)
+    return next
+  })
+  const featureSettings = createMemo(() => toFontFeatureSettings(effectivePreviewFeatures()))
+
+  const activePresetDef = createMemo(
+    () => PLAYGROUND_PRESETS.find((p) => p.id === activePreset()) ?? PLAYGROUND_PRESETS[0]!,
+  )
+  const presetDiff = createMemo(() =>
+    computeFeatureDiff(enabledFeatures(), new Set(activePresetDef().features)),
+  )
+  const isPresetModified = createMemo(
+    () => presetDiff().added.length > 0 || presetDiff().removed.length > 0,
+  )
+
+  const applyPreset = (id: PlaygroundPresetId) => {
+    const preset = PLAYGROUND_PRESETS.find((p) => p.id === id)
+    if (!preset) return
+    setActivePreset(id)
+    setEnabledFeatures(new Set(preset.features))
+    if (preset.width) applySelection({ width: preset.width })
+    if (preset.lineHeight) setLineHeight(preset.lineHeight)
+    if (preset.italic !== undefined) setItalic(preset.italic)
+  }
+
+  const captureSnapshot = (): PlaygroundSnapshot => ({
+    features: Array.from(enabledFeatures()).sort(),
+    width: width(),
+    weight: weight(),
+    lineHeight: lineHeight(),
+    italic: italic(),
+  })
+
+  const restoreSnapshot = (snap: PlaygroundSnapshot) => {
+    setEnabledFeatures(new Set(snap.features))
+    applySelection({ width: snap.width })
+    setWeight(snap.weight)
+    setLineHeight(snap.lineHeight)
+    setItalic(snap.italic)
+  }
+
+  const abDiff = createMemo(() => {
+    const a = slotA()
+    const b = slotB()
+    if (!a || !b) return null
+    return computeFeatureDiff(new Set(b.features), new Set(a.features))
+  })
+
+  const unifiedConfig = createMemo<UnifiedFontConfig>(() => {
+    const current = enabledFeatures()
+    const isNorm = isNormalFeatureSet(current)
+    const extras = Array.from(current).filter((id) => {
+      if (id === 'calt') return false
+      if (isNorm && (NORMAL_PRESET_FEATURES as readonly string[]).includes(id)) return false
+      return true
+    })
+    return {
+      selection: {
+        style: isNorm ? 'normal' : 'default',
+        width: width(),
+        cjk: cjk(),
+        nerdFont: nerdFont(),
+        ligature: current.has('calt'),
+      },
+      extraFeatures: extras.sort(),
+      preview: {
+        weight: weight(),
+        fontSize: fontSize(),
+        lineHeight: lineHeight(),
+        italic: italic(),
+      },
+      build: {
+        format: format(),
+        hinted: hinted(),
+        familyName: familyName().trim() || 'Maple Mono',
+        fontLineHeight: fontLineHeight(),
+      },
+      exportTarget: 'desktop',
+    }
+  })
+
+  const acquisitionPlan = createMemo(() =>
+    resolveAcquisitionPlan(unifiedConfig(), releaseTag().trim() || DEFAULT_RELEASE_TAG),
+  )
 
   const toggleFeature = (feat: OpenTypeFeatureDef) => {
     let turningOn = false
@@ -656,9 +785,9 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
 
   const applyNormalToggle = (checked: boolean) => {
     if (checked) {
-      setEnabledFeatures(new Set(['calt', ...NORMAL_PRESET_FEATURES]))
+      applyPreset('normal')
     } else {
-      setEnabledFeatures(new Set(['calt']))
+      applyPreset('default')
     }
   }
 
@@ -681,6 +810,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     setWeightMapping({ ...DEFAULT_WEIGHT_MAPPING })
     setLocalFile(null)
     setEnabledFeatures(new Set(['calt']))
+    setActivePreset('default')
     setFeatureQuery('')
     setFeatureFilter('all')
     setBuildProgress(null)
@@ -834,20 +964,107 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     t('playground.activeCount').replace('{n}', String(enabledFeatures().size))
 
   return (
-    <div class="playground-shell-h flex w-full flex-col gap-3 px-4 py-3.5 sm:px-6 lg:overflow-hidden lg:px-7">
+    <div class="playground-shell-h flex w-full flex-col gap-4 px-5 py-4 sm:px-6 lg:overflow-hidden lg:px-7">
       {/* Compact single-row workbench header */}
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex min-w-0 items-center gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-3 py-0.5">
+        <div class="flex min-w-0 flex-wrap items-center gap-3">
           <span class="size-2 shrink-0 rounded-full bg-[var(--accent)]" />
           <h1 class="m-0 truncate font-mono text-[16px] font-bold tracking-[-0.02em] text-[var(--ink)] sm:text-[18px]">
             {t('playground.title')}
           </h1>
-          <span class="hidden rounded-full bg-[var(--surface)] px-2.5 py-0.5 font-mono text-[11px] tabular-nums text-[var(--muted)] sm:inline-flex">
-            {activeCountLabel()}
-          </span>
+
+          {/* Quick presets bar */}
+          <div class="hidden items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)]/70 p-0.5 md:flex">
+            <For each={PLAYGROUND_PRESETS}>
+              {(preset) => (
+                <button
+                  type="button"
+                  aria-pressed={activePreset() === preset.id ? 'true' : 'false'}
+                  onClick={() => applyPreset(preset.id)}
+                  class={`cursor-pointer rounded-full px-2.5 py-0.5 font-mono text-[11px] capitalize transition-colors ${
+                    activePreset() === preset.id
+                      ? 'bg-[var(--pill-active-bg)] font-semibold text-[var(--ink)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
+                      : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {t(`playground.preset_${preset.id}` as 'playground.preset_default')}
+                </button>
+              )}
+            </For>
+          </div>
+
+          <Show when={isPresetModified()}>
+            <button
+              type="button"
+              onClick={() => applyPreset(activePreset())}
+              title={`+${presetDiff().added.join(',')} -${presetDiff().removed.join(',')}`}
+              class="hidden cursor-pointer items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-mono text-[10.5px] font-medium text-[var(--accent)] hover:underline sm:inline-flex"
+            >
+              <span>
+                {t('playground.presetModified')
+                  .replace('{a}', String(presetDiff().added.length))
+                  .replace('{r}', String(presetDiff().removed.length))}
+              </span>
+            </button>
+          </Show>
         </div>
 
         <div class="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap sm:gap-2">
+          {/* Compact A/B comparison slots */}
+          <div class="hidden items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)]/70 px-1 py-0.5 font-mono text-[11px] xl:flex">
+            <button
+              type="button"
+              onClick={() => {
+                if (slotA()) restoreSnapshot(slotA()!)
+                else setSlotA(captureSnapshot())
+              }}
+              onDblClick={() => setSlotA(captureSnapshot())}
+              title={t('playground.abSaveHint')}
+              class={`cursor-pointer rounded-full px-2 py-0.5 ${
+                slotA() ? 'bg-[var(--surface-elevated)] font-semibold text-[var(--ink)]' : 'text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              {slotA() ? 'A' : '+A'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (slotB()) restoreSnapshot(slotB()!)
+                else setSlotB(captureSnapshot())
+              }}
+              onDblClick={() => setSlotB(captureSnapshot())}
+              title={t('playground.abSaveHint')}
+              class={`cursor-pointer rounded-full px-2 py-0.5 ${
+                slotB() ? 'bg-[var(--surface-elevated)] font-semibold text-[var(--ink)]' : 'text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              {slotB() ? 'B' : '+B'}
+            </button>
+            <Show when={slotA() && slotB()}>
+              <button
+                type="button"
+                onClick={() => setAbDiffOpen((v) => !v)}
+                class="cursor-pointer rounded-full px-1.5 py-0.5 text-[var(--accent)] hover:underline"
+              >
+                diff
+              </button>
+            </Show>
+          </div>
+
+          <Show when={locale() !== 'en'}>
+            <button
+              type="button"
+              onClick={() => {
+                const next = sampleMode() === 'localized' ? 'en' : 'localized'
+                setSampleMode(next)
+                setCodeDraft(null)
+              }}
+              class="pill-secondary hidden h-8.5 cursor-pointer px-2.5 text-[11px] sm:inline-flex"
+            >
+              <span>{sampleMode() === 'localized' ? 'EN' : locale().toUpperCase()}</span>
+            </button>
+          </Show>
+
           {/* Mobile features drawer trigger */}
           <DialogRoot>
             <DialogTrigger class="pill-secondary h-9 cursor-pointer px-2.5 text-[11px] sm:h-8.5 sm:px-3 sm:text-[12px] lg:hidden">
@@ -866,6 +1083,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
                   filter={featureFilter}
                   setFilter={setFeatureFilter}
                   enabledFeatures={enabledFeatures}
+                  setHoveredFeature={setHoveredFeature}
                   italic={italic}
                   italicNotice={italicNotice}
                   onEnableItalic={() => setItalic(true)}
@@ -941,6 +1159,8 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
                 localFile={localFile}
                 setLocalFile={setLocalFile}
                 resolvedArchive={resolvedArchive}
+                unifiedConfig={unifiedConfig}
+                acquisitionPlan={acquisitionPlan}
                 buildOptions={buildOptions}
                 configJson={configJson}
                 cliCommand={cliCommand}
@@ -958,6 +1178,43 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
           </DialogRoot>
         </div>
       </div>
+
+      <Show when={abDiffOpen() && abDiff()}>
+        {(diff) => (
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 font-mono text-[11.5px] text-[var(--muted)]">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="font-semibold text-[var(--ink)]">A → B</span>
+              <span>+{diff().added.join(', ') || '—'}</span>
+              <span>-{diff().removed.join(', ') || '—'}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const a = slotA()
+                  const b = slotB()
+                  setSlotA(b)
+                  setSlotB(a)
+                }}
+                class="cursor-pointer text-[var(--accent)] hover:underline"
+              >
+                A ⇄ B
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSlotA(null)
+                  setSlotB(null)
+                  setAbDiffOpen(false)
+                }}
+                class="cursor-pointer text-[var(--subtle)] hover:text-[var(--ink)]"
+              >
+                {t('playground.localFileClear')}
+              </button>
+            </div>
+          </div>
+        )}
+      </Show>
 
       {/* Main full-height resizable split workbench */}
       <Show
@@ -978,7 +1235,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
               normalPreset={normalPreset}
               onToggleNormal={applyNormalToggle}
               code={code}
-              setCode={setCode}
+              setCode={handleCodeInput}
               featureSettings={featureSettings}
             />
           </div>
@@ -986,7 +1243,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
       >
         <Resizable.Root
           orientation="horizontal"
-          defaultValue={{ editor: 68, features: 32 }}
+          defaultValue={{ editor: 64, features: 36 }}
           class="flex min-h-0 w-full flex-1"
         >
           <Resizable.Panel id="editor" min={40} max={80} class="flex min-h-0 min-w-0 flex-col">
@@ -1004,7 +1261,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
               normalPreset={normalPreset}
               onToggleNormal={applyNormalToggle}
               code={code}
-              setCode={setCode}
+              setCode={handleCodeInput}
               featureSettings={featureSettings}
             />
           </Resizable.Panel>
@@ -1027,6 +1284,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
                 filter={featureFilter}
                 setFilter={setFeatureFilter}
                 enabledFeatures={enabledFeatures}
+                setHoveredFeature={setHoveredFeature}
                 italic={italic}
                 italicNotice={italicNotice}
                 onEnableItalic={() => setItalic(true)}

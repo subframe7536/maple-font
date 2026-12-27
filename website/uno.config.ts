@@ -66,6 +66,12 @@ export default defineConfig({
     },
   ],
   theme: {
+    borderRadius: {
+      xs: 'var(--radius-xs)',
+      sm: 'var(--radius-sm)',
+      md: 'var(--radius-md)',
+      lg: 'var(--radius-lg)',
+    },
     fontFamily: {
       mono: '"Maple Mono VF", "Maple Mono CJK Subset", "Maple Mono CJK CN", "Maple Mono CJK TC", "Maple Mono CJK JP", "Maple Mono CJK KR", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Hiragino Maru Gothic ProN", "PingFang SC", "PingFang TC", "Hiragino Sans", "Apple SD Gothic Neo", "Microsoft YaHei", monospace',
       'mono-nr':
@@ -118,7 +124,7 @@ export default defineConfig({
       'pill-secondary':
         'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg)]/80 px-5 font-mono text-[13px] font-medium text-[var(--ink)] backdrop-blur-[2px] transition-colors hover:(bg-[var(--surface)] border-[var(--ink)]/30) focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2)',
       'specimen-card':
-        'rounded-[16px] border border-[var(--border)] bg-[var(--surface)]/92 shadow-[0_1px_0_rgba(0,0,0,0.02)] backdrop-blur-[2px]',
+        'rounded-lg border border-[var(--border)] bg-[var(--surface)]/92 shadow-[0_1px_0_rgba(0,0,0,0.02)] backdrop-blur-[2px]',
       'pill-track':
         'relative isolate inline-flex items-center rounded-full border border-[var(--pill-track-border)] bg-[var(--pill-track-bg)] p-1',
       'pill-tab':
@@ -132,8 +138,11 @@ export default defineConfig({
     },
     [
       /^inview-(\d+)$/,
-      ([, index]) =>
-        `opacity-0 transition-opacity duration-600 delay-[${Number(index) * 90}ms] ease-out inview:opacity-100`,
+      ([, index]) => {
+        const n = Math.max(1, Number(index))
+        const delayMs = 140 + (n - 1) * 110
+        return `opacity-0 transition-opacity duration-620 delay-[${delayMs}ms] ease-[cubic-bezier(0.22,1,0.36,1)] inview:opacity-100`
+      },
     ],
   ],
 })

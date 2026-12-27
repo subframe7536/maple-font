@@ -1,0 +1,1372 @@
+import { Stepper } from 'brace-ui/stepper'
+import type { JSX } from '@solidjs/web'
+import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
+
+import {
+  type CjkLocale,
+  type FontWidth,
+  NORMAL_PRESET_FEATURES,
+  toFontFeatureSettings,
+  widthFontFamily,
+} from '../../data/features'
+import { buildPackageRecipes } from '../../data/install-recipes'
+import { CJK_MIXED_SCENES, IN_ACTION_AGENT_CODE } from '../../data/samples'
+import { buildPlaygroundPath, useI18n } from '../../i18n'
+import { resolveAcquisitionPlan } from '../../lib/acquisition'
+import {
+  buildEffectiveFeatureSet,
+  buildHrefWithConfig,
+  getRecommendedConfig,
+  hasConfigParams,
+  parseFontConfigFromParams,
+  saveSessionConfig,
+  serializeFontConfigToParams,
+  type UnifiedFontConfig,
+} from '../../lib/font-config'
+import {
+  type ExportFontFormat,
+  formatFileSize,
+  REPO_RELEASES_URL,
+  resolveExactFamilyName,
+} from '../../lib/release-matrix'
+import { AppConfigCard } from '../AppConfigCard'
+import { CodeHighlight } from '../CodeHighlight'
+import { PillTab, PillTabsList, Switch, TabsPanel, TabsRoot } from '../ui'
+
+type ChooseStepId = 'welcome' | 'style' | 'width' | 'language' | 'icons' | 'details' | 'get'
+type PreviewMode = 'code' | 'agent' | 'terminal' | 'cjk'
+type GetTab = 'download' | 'package' | 'apps' | 'manual'
+
+const STEPS: readonly ChooseStepId[] = [
+  'welcome',
+  'style',
+  'width',
+  'language',
+  'icons',
+  'details',
+  'get',
+]
+
+const WIDTH_ITEMS: readonly { id: FontWidth; units: number; emRatio: number }[] = [
+  { id: 'default', units: 600, emRatio: 0.6 },
+  { id: 'narrow', units: 550, emRatio: 0.55 },
+  { id: 'slim', units: 500, emRatio: 0.5 },
+]
+
+const LANGUAGE_ITEMS: readonly { id: CjkLocale; label: string; sample: string; code: string }[] = [
+  { id: 'none', label: 'Latin Only', sample: 'Hello, Maple Mono! => 0123', code: 'EN' },
+  { id: 'cn', label: '简体中文', sample: '你好，世界！2:1 对齐', code: 'CN' },
+  { id: 'tc', label: '繁體中文', sample: '你好，世界！2:1 對齊', code: 'TC' },
+  { id: 'jp', label: '日本語', sample: 'こんにちは世界！2:1 整列', code: 'JP' },
+  { id: 'kr', label: '한국어', sample: '안녕하세요! 2:1 정렬', code: 'KR' },
+]
+
+const DETAIL_TOGGLES: readonly {
+  id: string
+  sample: string
+  acquisition: 'prebuilt' | 'app-config' | 'custom'
+  italicOnly?: boolean
+}[] = [
+  { id: 'zero', sample: '0 0xA12 8070', acquisition: 'app-config' },
+  { id: 'cv01', sample: '@ $ & % Q ->', acquisition: 'app-config' },
+  { id: 'cv02', sample: 'alpha data', acquisition: 'app-config' },
+  { id: 'cv04', sample: 'list loop 1Il', acquisition: 'app-config' },
+  { id: 'cv05', sample: 'glyph grid', acquisition: 'app-config' },
+  { id: 'ss01', sample: '== === !==', acquisition: 'app-config' },
+  { id: 'ss08', sample: '>>= -<< ->>', acquisition: 'app-config' },
+  { id: 'ss06', sample: 'all ill ull', acquisition: 'app-config', italicOnly: true },
+]
+
+const WIDTH_SAMPLE_LINE =
+  'export const render = (msg: string) => msg.trim().length > 0 ? msg : "ready => 0xA12";'
+
+const PREVIEW_CODE_SAMPLE = `// @agent $HOME & % Q — 0xA12 / 8070
+export const greet = (name: string) => {
+  const ready = name !== "" && name.length >= 2;
+  return ready ? \`hello, \${name} =>\` : "retry";
+};`
+
+const PREVIEW_CJK_FONT: Record<Exclude<CjkLocale, 'none'>, string> = {
+  cn: '"Maple Mono CJK CN", "Maple Mono CJK Subset", ',
+  tc: '"Maple Mono CJK TC", "Maple Mono CJK Subset", ',
+  jp: '"Maple Mono CJK JP", "Maple Mono CJK Subset", ',
+  kr: '"Maple Mono CJK KR", "Maple Mono CJK Subset", ',
+}
+
+export function ChooseView(): JSX.Element {
+  const { locale, t } = useI18n()
+  const [step, setStep] = createSignal<ChooseStepId>('welcome')
+  const [direction, setDirection] = createSignal<'none' | 'forward' | 'backward'>('none')
+  const [config, setConfig] = createSignal<UnifiedFontConfig>(() => getRecommendedConfig(locale()))
+  const [previewMode, setPreviewMode] = createSignal<PreviewMode>('code')
+  const [previewLockedByUser, setPreviewLockedByUser] = createSignal(false)
+  const [mobilePreviewOpen, setMobilePreviewOpen] = createSignal(false)
+  const [getTab, setGetTab] = createSignal<GetTab>('download')
+  const [advancedFormatOpen, setAdvancedFormatOpen] = createSignal(false)
+  const [copiedKey, setCopiedKey] = createSignal<string | null>(null)
+  const [widthMeasurePx, setWidthMeasurePx] = createSignal(420)
+  const [widthBoxEl, setWidthBoxEl] = createSignal<HTMLDivElement | undefined>()
+
+  // Hydrate once from URL params when arriving from Homepage / Playground / share link.
+  onSettled(() => {
+    if (typeof window === 'undefined') return
+    const params = new URLSearchParams(window.location.search)
+    if (hasConfigParams(params)) {
+      setConfig(parseFontConfigFromParams(params, getRecommendedConfig(locale())))
+      const stepParam = params.get('step') as ChooseStepId | null
+      if (stepParam && STEPS.includes(stepParam)) {
+        setStep(stepParam)
+      }
+    }
+  })
+
+  // Save config locally on change for continuity across pages.
+  createEffect(
+    () => config(),
+    (cfg) => {
+      saveSessionConfig(cfg)
+    },
+  )
+
+  // Measure available width container for dynamic column count calculation.
+  createEffect(
+    () => widthBoxEl(),
+    (el) => {
+      if (typeof window === 'undefined' || !el) return
+      const update = () => {
+        setWidthMeasurePx(Math.max(180, el.clientWidth - 32))
+      }
+      update()
+      const ro = new ResizeObserver(update)
+      ro.observe(el)
+      return () => ro.disconnect()
+    },
+  )
+
+  // Sync default preview mode to active question unless user manually selected one.
+  const goToStep = (next: ChooseStepId) => {
+    const prevIdx = STEPS.indexOf(step())
+    const nextIdx = STEPS.indexOf(next)
+    if (prevIdx !== nextIdx) {
+      setDirection(nextIdx > prevIdx ? 'forward' : 'backward')
+    }
+    setStep(next)
+    if (!previewLockedByUser()) {
+      if (next === 'language') setPreviewMode('cjk')
+      else if (next === 'icons') setPreviewMode('terminal')
+      else if (next === 'welcome') setPreviewMode(config().selection.cjk !== 'none' ? 'cjk' : 'code')
+      else setPreviewMode('code')
+    }
+  }
+
+  const stepIndex = createMemo(() => STEPS.indexOf(step()))
+  const plan = createMemo(() => resolveAcquisitionPlan(config()))
+  const welcomeCards = createMemo(() => {
+    const base = getRecommendedConfig(locale())
+    const latinConfig: UnifiedFontConfig = {
+      ...base,
+      selection: { ...base.selection, cjk: 'none', nerdFont: 'none' },
+      build: { ...base.build, format: 'ttf', hinted: false },
+    }
+    const nfConfig: UnifiedFontConfig = {
+      ...base,
+      selection: { ...base.selection, nerdFont: 'default' },
+      build: { ...base.build, format: 'ttf', hinted: false },
+    }
+    const latinPlan = resolveAcquisitionPlan(latinConfig)
+    const nfPlan = resolveAcquisitionPlan(nfConfig)
+    const isCjk = base.selection.cjk !== 'none'
+    const cjkReason = () => {
+      if (base.selection.cjk === 'cn') return t('choose.recReasonCn')
+      if (base.selection.cjk === 'tc') return t('choose.recReasonTc')
+      if (base.selection.cjk === 'jp') return t('choose.recReasonJp')
+      if (base.selection.cjk === 'kr') return t('choose.recReasonKr')
+      return t('choose.recReasonNf')
+    }
+    return [
+      {
+        id: 'latin' as const,
+        primary: !isCjk,
+        family: resolveExactFamilyName({
+          baseFamily: 'Maple Mono',
+          style: 'default',
+          ligature: true,
+          width: 'default',
+          nerdFont: 'none',
+          cjk: 'none',
+        }),
+        reason: t('choose.recReasonLatin'),
+        plan: latinPlan,
+        sizeLabel: latinPlan.prebuilt.sizeBytes ? formatFileSize(latinPlan.prebuilt.sizeBytes) : null,
+      },
+      {
+        id: 'nf' as const,
+        primary: isCjk,
+        family: resolveExactFamilyName({
+          baseFamily: 'Maple Mono',
+          style: 'default',
+          ligature: true,
+          width: 'default',
+          nerdFont: 'default',
+          cjk: base.selection.cjk,
+        }),
+        reason: cjkReason(),
+        plan: nfPlan,
+        sizeLabel: nfPlan.prebuilt.sizeBytes ? formatFileSize(nfPlan.prebuilt.sizeBytes) : null,
+      },
+    ]
+  })
+  const recipes = createMemo(() => buildPackageRecipes(config()))
+  const effectiveFeatures = createMemo(() => buildEffectiveFeatureSet(config()))
+  const featureSettings = createMemo(() => toFontFeatureSettings(effectiveFeatures()))
+  const exactFamily = createMemo(() =>
+    resolveExactFamilyName({
+      baseFamily: config().build.familyName,
+      style: config().selection.style,
+      ligature: config().selection.ligature,
+      width: config().selection.width,
+      nerdFont: config().selection.nerdFont,
+      cjk: config().selection.cjk,
+    }),
+  )
+  const playgroundHref = createMemo(() => buildHrefWithConfig(buildPlaygroundPath(locale()), config()))
+
+  const previewFontFamily = createMemo(() => {
+    const cfg = config()
+    const cjkPrefix = cfg.selection.cjk !== 'none' ? PREVIEW_CJK_FONT[cfg.selection.cjk] : ''
+    const nfPrefix =
+      cfg.selection.nerdFont !== 'none' || cfg.selection.cjk !== 'none'
+        ? '"Maple Preview NF", '
+        : ''
+    return `${nfPrefix}${cjkPrefix}${widthFontFamily(cfg.selection.width)}`
+  })
+
+  const updateSelection = (partial: Partial<UnifiedFontConfig['selection']>) => {
+    setConfig((prev) => {
+      const nextSel = { ...prev.selection, ...partial }
+      if (partial.cjk !== undefined && partial.cjk !== 'none') {
+        nextSel.nerdFont = 'default'
+      }
+      if (partial.cjk === 'none' && prev.selection.cjk !== 'none' && partial.nerdFont === undefined) {
+        nextSel.nerdFont = 'none'
+      }
+      return { ...prev, selection: nextSel }
+    })
+  }
+
+  const updateBuild = (partial: Partial<UnifiedFontConfig['build']>) => {
+    setConfig((prev) => ({
+      ...prev,
+      build: { ...prev.build, ...partial },
+    }))
+  }
+
+  const toggleExtraFeature = (id: string) => {
+    setConfig((prev) => {
+      const set = new Set(prev.extraFeatures)
+      if (set.has(id)) set.delete(id)
+      else set.add(id)
+      return { ...prev, extraFeatures: Array.from(set).sort() }
+    })
+  }
+
+  const copyText = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedKey(key)
+      window.setTimeout(() => {
+        setCopiedKey((curr) => (curr === key ? null : curr))
+      }, 1600)
+    } catch {
+      // Ignore clipboard failures.
+    }
+  }
+
+  const handleShare = async () => {
+    if (typeof window === 'undefined') return
+    const params = serializeFontConfigToParams(config())
+    params.set('step', 'get')
+    const url = `${window.location.origin}${window.location.pathname}?${params.toString()}`
+    await copyText('share', url)
+  }
+
+  const resetConfig = () => {
+    setConfig(getRecommendedConfig(locale()))
+    setPreviewLockedByUser(false)
+    goToStep('welcome')
+  }
+
+  const calcCols = (emRatio: number, fontSizePx = 13) =>
+    Math.max(12, Math.floor(widthMeasurePx() / (fontSizePx * emRatio)))
+
+  const sizeLabel = createMemo(() => formatFileSize(plan().prebuilt.sizeBytes))
+
+  const stepLabel = (id: ChooseStepId) => {
+    switch (id) {
+      case 'welcome':
+        return t('choose.stepWelcome')
+      case 'style':
+        return t('choose.stepStyle')
+      case 'width':
+        return t('choose.stepWidth')
+      case 'language':
+        return t('choose.stepLanguage')
+      case 'icons':
+        return t('choose.stepIcons')
+      case 'details':
+        return t('choose.stepDetails')
+      case 'get':
+        return t('choose.stepGet')
+    }
+  }
+
+  const formatLabel = (fmt: ExportFontFormat, hinted: boolean) => {
+    if (fmt === 'ttf') return hinted ? 'TTF (Hinted)' : 'TTF (Unhinted)'
+    if (fmt === 'variable') return 'Variable (VF)'
+    if (fmt === 'otf') return 'OTF'
+    return 'WOFF2'
+  }
+
+  const renderLivePreview = () => {
+    const mode = previewMode()
+    const rawCjk = config().selection.cjk
+    const cjkKey = rawCjk === 'none' ? 'cn' : rawCjk
+    const mixedTable = CJK_MIXED_SCENES[cjkKey].table
+    return (
+      <div class="specimen-card flex flex-col overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-elevated)]/85 px-4 py-2.5">
+          <div class="flex items-center gap-1 overflow-x-auto">
+            <For
+              each={
+                [
+                  { id: 'code', label: t('choose.previewCode') },
+                  { id: 'agent', label: t('choose.previewAgent') },
+                  { id: 'terminal', label: t('choose.previewTerminal') },
+                  { id: 'cjk', label: t('choose.previewCjk') },
+                ] as const
+              }
+            >
+              {(item) => (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreviewLockedByUser(true)
+                    setPreviewMode(item.id)
+                  }}
+                  class={`shrink-0 cursor-pointer rounded-full px-2.5 py-1 font-mono text-[11px] transition-colors ${
+                    mode === item.id
+                      ? 'bg-[var(--pill-active-bg)] font-semibold text-[var(--ink)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
+                      : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              )}
+            </For>
+          </div>
+        </div>
+
+        <div
+          class="min-h-[240px] overflow-x-auto p-5 text-[13.5px] leading-[1.7] text-[var(--ink)] sm:p-6"
+          style={{
+            'font-family': previewFontFamily(),
+            'font-feature-settings': featureSettings(),
+          }}
+        >
+          <Show when={mode === 'code'}>
+            <CodeHighlight
+              code={PREVIEW_CODE_SAMPLE}
+              style={{
+                'font-family': previewFontFamily(),
+                'font-feature-settings': featureSettings(),
+              }}
+            />
+          </Show>
+          <Show when={mode === 'agent'}>
+            <CodeHighlight
+              code={IN_ACTION_AGENT_CODE}
+              lang="markdown"
+              style={{
+                'font-family': previewFontFamily(),
+                'font-feature-settings': featureSettings(),
+              }}
+            />
+          </Show>
+          <Show when={mode === 'terminal'}>
+            <pre
+              class="m-0 whitespace-pre font-mono text-[13px] leading-[1.75]"
+              style={{
+                'font-family': previewFontFamily(),
+                'font-feature-settings': featureSettings(),
+              }}
+            >
+              <span class="font-semibold text-[var(--syn-type)]">subf</span>
+              <span class="text-[var(--muted)]"> in </span>
+              <span class="font-semibold text-[var(--syn-func)]">
+                {config().selection.nerdFont !== 'none' || config().selection.cjk !== 'none'
+                  ? '\uf07b maple-font'
+                  : 'maple-font'}
+              </span>
+              <span class="text-[var(--muted)]"> on </span>
+              <span class="font-semibold text-[var(--syn-string)]">
+                {config().selection.nerdFont !== 'none' || config().selection.cjk !== 'none'
+                  ? '\uea68 main'
+                  : 'main'}
+              </span>
+              {'\n'}
+              <span class="font-bold text-[var(--syn-string)]">&gt;</span>{' '}
+              <span>ls -la</span>
+              {'\n'}
+              <span class="text-[var(--syn-func)]">
+                {config().selection.nerdFont !== 'none' || config().selection.cjk !== 'none'
+                  ? '\uf07b src'
+                  : 'src/'}
+              </span>
+              {'\n'}
+              <span>
+                {config().selection.nerdFont !== 'none' || config().selection.cjk !== 'none'
+                  ? '\ueae9 index.ts'
+                  : 'index.ts'}
+              </span>
+              {'\n'}
+              <span>
+                {config().selection.nerdFont !== 'none' || config().selection.cjk !== 'none'
+                  ? '\ue609 README.md'
+                  : 'README.md'}
+              </span>
+              {'\n'}
+              <span class="text-[var(--syn-string)]">
+                {config().selection.nerdFont !== 'none' || config().selection.cjk !== 'none'
+                  ? '\uf00c 128 passed'
+                  : 'ok 128 passed'}
+              </span>
+            </pre>
+          </Show>
+          <Show when={mode === 'cjk'}>
+            <pre
+              class="m-0 whitespace-pre font-mono text-[13px] leading-[1.75]"
+              style={{
+                'font-family': previewFontFamily(),
+                'font-feature-settings': featureSettings(),
+              }}
+            >
+              {mixedTable}
+            </pre>
+            <Show when={config().selection.cjk === 'none'}>
+              <p class="mt-3 font-mono text-[11px] text-[var(--subtle)]">
+                {t('choose.cjkOffPreviewNote')}
+              </p>
+            </Show>
+          </Show>
+        </div>
+
+        {/* Dynamic matched archive bar */}
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--bg)]/70 px-4 py-3 sm:px-5">
+          <div class="min-w-0 space-y-0.5">
+            <div class="flex items-center gap-2">
+              <span class="truncate font-mono text-[12px] font-semibold text-[var(--ink)]">
+                {plan().prebuilt.archiveName}
+              </span>
+              <span
+                class={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.04em] ${
+                  plan().prebuilt.channel === 'beta'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'bg-[var(--sage-soft)] text-[var(--sage)]'
+                }`}
+              >
+                {plan().prebuilt.channel}
+              </span>
+            </div>
+            <p class="font-mono text-[11px] text-[var(--subtle)]">
+              {plan().prebuilt.releaseTag}
+              {sizeLabel() ? ` · ${sizeLabel()}` : ''}
+              {' · '}
+              {formatLabel(plan().prebuilt.normalized.format, plan().prebuilt.normalized.hinted)}
+            </p>
+          </div>
+          <a
+            href={plan().prebuilt.githubUrl}
+            target="_blank"
+            rel="noreferrer"
+            class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 font-mono text-[11.5px] font-medium text-[var(--ink)] transition-colors hover:(border-[var(--accent)] text-[var(--accent)])"
+          >
+            <span class="i-lucide-download text-[13px]" />
+            <span>{t('choose.downloadZip')}</span>
+          </a>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <section class="py-10 sm:py-14 lg:py-16">
+      <Stepper.Root
+        value={step()}
+        onValueChange={(value) => {
+          const next = String(value) as ChooseStepId
+          if (STEPS.includes(next)) {
+            goToStep(next)
+          }
+        }}
+        class="section-shell space-y-8"
+      >
+        {/* Stepper bar */}
+        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
+          <Stepper.List
+            aria-label={t('choose.stepsAria')}
+            class="flex items-center gap-1 overflow-x-auto pb-0.5"
+          >
+            <For each={STEPS}>
+              {(id, idx) => (
+                <Stepper.Item value={id} class="group flex shrink-0 items-center">
+                  <Stepper.Trigger class="flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-2 py-1 font-mono text-[11.5px] text-[var(--muted)] outline-none transition-colors hover:text-[var(--ink)] focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2) data-[active]:(font-semibold text-[var(--ink)]) data-[status=completed]:text-[var(--ink)]">
+                    <Stepper.Indicator class="flex size-5 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg)] font-mono text-[10px] font-medium tabular-nums text-[var(--muted)] transition-colors duration-200 group-data-[active]:(border-[var(--cta-bg)] bg-[var(--cta-bg)] text-[var(--cta-ink)]) group-data-[status=completed]:(border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)])">
+                      {idx() < stepIndex() ? (
+                        <span class="i-lucide-check text-[11px]" />
+                      ) : (
+                        idx()
+                      )}
+                    </Stepper.Indicator>
+                    <Stepper.Title class="whitespace-nowrap">{stepLabel(id)}</Stepper.Title>
+                  </Stepper.Trigger>
+                  <Show when={idx() < STEPS.length - 1}>
+                    <Stepper.Separator class="mx-1 h-[1px] w-4 shrink-0 bg-[var(--border)] transition-colors duration-250 data-[status=completed]:bg-[var(--accent)]/60 sm:w-5" />
+                  </Show>
+                </Stepper.Item>
+              )}
+            </For>
+          </Stepper.List>
+
+          <div class="flex items-center gap-3 font-mono text-[11.5px]">
+            <button
+              type="button"
+              onClick={resetConfig}
+              class="cursor-pointer text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
+            >
+              {t('choose.restart')}
+            </button>
+            <button
+              type="button"
+              onClick={handleShare}
+              class="inline-flex cursor-pointer items-center gap-1 text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
+            >
+              <span
+                class={copiedKey() === 'share' ? 'i-lucide-check text-[var(--sage)]' : 'i-lucide-link'}
+              />
+              <span>{copiedKey() === 'share' ? t('playground.sharedBtn') : t('playground.shareBtn')}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile collapsible preview */}
+        <div class="lg:hidden">
+          <button
+            type="button"
+            onClick={() => setMobilePreviewOpen((v) => !v)}
+            class="flex w-full cursor-pointer items-center justify-between rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-3 font-mono text-[12px] text-[var(--ink)]"
+          >
+            <span class="truncate font-semibold">
+              {exactFamily()} · {plan().prebuilt.archiveName}
+            </span>
+            <span
+              class={`i-lucide-chevron-down shrink-0 transition-transform ${
+                mobilePreviewOpen() ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+          <Show when={mobilePreviewOpen()}>
+            <div class="mt-3">{renderLivePreview()}</div>
+          </Show>
+        </div>
+
+        {/* Main 2-column desktop split */}
+        <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:gap-12">
+          {/* Left: conversational step panel */}
+          <div class="min-w-0 space-y-6 pb-20 lg:pb-4">
+            {/* Step 0: Welcome */}
+            <Stepper.Content value="welcome" data-dir={direction()} class="choose-step-panel outline-none">
+              <div class="space-y-6">
+                <div class="space-y-3">
+                  <p class="section-eyebrow">
+                    <span class="size-1.5 rounded-full bg-[var(--accent)]" />
+                    <span>{t('choose.eyebrow')}</span>
+                  </p>
+                  <h1 class="section-title mt-0 text-[clamp(2rem,3.6vw,2.7rem)]">
+                    {t('choose.welcomeTitle')}
+                  </h1>
+                  <p class="max-w-[54ch] text-[15px] font-light leading-[1.75] text-[var(--muted)]">
+                    {t('choose.welcomeCopy')}
+                  </p>
+                </div>
+
+                {/* Side-by-side static unhinted TTF recommendations: Maple Mono & Maple Mono NF */}
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <For each={welcomeCards()}>
+                    {(card) => (
+                      <div
+                        class={[
+                          'specimen-card flex flex-col justify-between gap-4 p-5',
+                          card.primary
+                            ? 'border-[var(--accent)]/45 bg-[var(--surface-elevated)]'
+                            : 'border-[var(--border)] bg-[var(--surface)]/90',
+                        ]}
+                      >
+                        <div class="space-y-3">
+                          <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span
+                              class={[
+                                'rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em]',
+                                card.primary
+                                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                                  : 'bg-[var(--sage-soft)] text-[var(--sage)]',
+                              ]}
+                            >
+                              {card.primary ? t('choose.recommendedBadge') : t('choose.nfBadge')}
+                            </span>
+                            <span class="font-mono text-[10.5px] tabular-nums text-[var(--subtle)]">
+                              {card.plan.prebuilt.releaseTag}
+                              {card.sizeLabel ? ` · ${card.sizeLabel}` : ''}
+                            </span>
+                          </div>
+                          <div class="space-y-1.5">
+                            <h2 class="font-mono text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+                              {card.family}
+                            </h2>
+                            <p class="font-mono text-[12.5px] font-light leading-[1.65] text-[var(--muted)]">
+                              {card.reason}
+                            </p>
+                            <p class="truncate font-mono text-[11px] text-[var(--subtle)]">
+                              {card.plan.prebuilt.archiveName}
+                            </p>
+                          </div>
+                        </div>
+
+                        <a
+                          href={card.plan.prebuilt.githubUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          class={[
+                            card.primary ? 'pill-primary' : 'pill-secondary',
+                            'h-9 w-full justify-center px-4 text-[12px]',
+                          ]}
+                        >
+                          <span class="i-lucide-download text-[13.5px]" />
+                          <span>{t('choose.downloadZip')}</span>
+                        </a>
+                      </div>
+                    )}
+                  </For>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-4 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => goToStep('style')}
+                    class="pill-secondary cursor-pointer"
+                  >
+                    <span>{t('choose.configureBtn')}</span>
+                    <span class="i-lucide-arrow-right text-[14px]" />
+                  </button>
+                  <div class="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[12.5px] text-[var(--muted)]">
+                    <a
+                      href={playgroundHref()}
+                      class="inline-flex items-center gap-1.5 underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--accent)])"
+                    >
+                      <span class="i-lucide-sliders-horizontal text-[13px]" />
+                      <span>{t('choose.advancedPlayground')}</span>
+                    </a>
+                    <a
+                      href={REPO_RELEASES_URL}
+                      target="_blank"
+                      rel="noreferrer"
+                      class="inline-flex items-center gap-1.5 underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--accent)])"
+                    >
+                      <span>{t('choose.allReleases')}</span>
+                      <span class="i-lucide-arrow-up-right text-[13px]" />
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </Stepper.Content>
+
+            {/* Step 1: Style */}
+            <Stepper.Content value="style" data-dir={direction()} class="choose-step-panel outline-none">
+              <div class="space-y-6">
+                <div class="space-y-2">
+                  <h2 class="section-title mt-0">{t('choose.styleQuestion')}</h2>
+                  <p class="text-[14px] font-light leading-[1.7] text-[var(--muted)]">
+                    {t('choose.styleHelp')}
+                  </p>
+                </div>
+
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <For
+                    each={
+                      [
+                        {
+                          id: 'default' as const,
+                          title: 'Default',
+                          desc: t('choose.styleDefaultDesc'),
+                          settings: '"calt" 1',
+                        },
+                        {
+                          id: 'normal' as const,
+                          title: 'Normal',
+                          desc: t('choose.styleNormalDesc'),
+                          settings: `"calt" 1, ${NORMAL_PRESET_FEATURES.map((id) => `"${id}" 1`).join(', ')}`,
+                        },
+                      ] as const
+                    }
+                  >
+                    {(opt) => {
+                      const active = () => config().selection.style === opt.id
+                      return (
+                        <button
+                          type="button"
+                          aria-pressed={active() ? 'true' : 'false'}
+                          onClick={() => updateSelection({ style: opt.id })}
+                          class={`flex cursor-pointer flex-col gap-3 rounded-md border p-5 text-left transition-colors ${
+                            active()
+                              ? 'border-[var(--accent)] bg-[var(--accent-soft)]/55'
+                              : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]'
+                          }`}
+                        >
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="font-mono text-[16px] font-bold text-[var(--ink)]">
+                              {opt.title}
+                            </span>
+                            <span
+                              class={`size-4 rounded-full border ${
+                                active()
+                                  ? 'border-[var(--accent)] bg-[var(--accent)]'
+                                  : 'border-[var(--border-strong)]'
+                              }`}
+                            />
+                          </div>
+                          <div
+                            class="space-y-1 rounded-sm bg-[var(--bg)]/80 p-3 font-mono text-[17px] leading-[1.4] text-[var(--ink)]"
+                            style={{ 'font-feature-settings': opt.settings }}
+                          >
+                            <div>@ $ &amp; % Q 0 7</div>
+                            <div class="italic text-[var(--accent)]">a g i l r f</div>
+                          </div>
+                          <p class="font-mono text-[12px] font-light leading-[1.6] text-[var(--muted)]">
+                            {opt.desc}
+                          </p>
+                        </button>
+                      )
+                    }}
+                  </For>
+                </div>
+
+                <p class="rounded-md border border-[var(--border)] bg-[var(--surface)]/70 px-4 py-3 font-mono text-[12px] text-[var(--muted)]">
+                  {t('choose.normalVsRegularNote')}
+                </p>
+              </div>
+            </Stepper.Content>
+
+            {/* Step 2: Width */}
+            <Stepper.Content value="width" data-dir={direction()} class="choose-step-panel outline-none">
+              <div class="space-y-6">
+                <div class="space-y-2">
+                  <h2 class="section-title mt-0">{t('choose.widthQuestion')}</h2>
+                  <p class="text-[14px] font-light leading-[1.7] text-[var(--muted)]">
+                    {t('choose.widthHelp')}
+                  </p>
+                </div>
+
+                <div ref={setWidthBoxEl} class="space-y-3">
+                  <For each={WIDTH_ITEMS}>
+                    {(item) => {
+                      const active = () => config().selection.width === item.id
+                      const label = () =>
+                        item.id === 'default'
+                          ? t('specimen.widthDefault')
+                          : item.id === 'narrow'
+                            ? t('specimen.widthNarrow')
+                            : t('specimen.widthSlim')
+                      const desc = () =>
+                        item.id === 'default'
+                          ? t('choose.widthDefaultDesc')
+                          : item.id === 'narrow'
+                            ? t('choose.widthNarrowDesc')
+                            : t('choose.widthSlimDesc')
+                      return (
+                        <button
+                          type="button"
+                          aria-pressed={active() ? 'true' : 'false'}
+                          onClick={() => updateSelection({ width: item.id })}
+                          class={`flex w-full cursor-pointer flex-col gap-2.5 rounded-md border p-4 text-left transition-colors sm:p-5 ${
+                            active()
+                              ? 'border-[var(--accent)] bg-[var(--accent-soft)]/55'
+                              : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]'
+                          }`}
+                        >
+                          <div class="flex flex-wrap items-baseline justify-between gap-2">
+                            <div class="flex items-baseline gap-2.5">
+                              <span class="font-mono text-[15px] font-bold text-[var(--ink)]">
+                                {label()}
+                              </span>
+                              <span class="font-mono text-[11.5px] text-[var(--subtle)]">
+                                {desc()}
+                              </span>
+                            </div>
+                            <span class="rounded-full bg-[var(--bg)]/85 px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[var(--accent)]">
+                              ~{calcCols(item.emRatio)} cols
+                            </span>
+                          </div>
+                          <div
+                            class="overflow-hidden rounded-sm bg-[var(--bg)]/80 px-3 py-2 font-mono text-[13px] leading-[1.55] text-[var(--ink)]"
+                            style={{ 'font-family': widthFontFamily(item.id) }}
+                          >
+                            {WIDTH_SAMPLE_LINE}
+                          </div>
+                        </button>
+                      )
+                    }}
+                  </For>
+                </div>
+              </div>
+            </Stepper.Content>
+
+            {/* Step 3: Languages */}
+            <Stepper.Content value="language" data-dir={direction()} class="choose-step-panel outline-none">
+              <div class="space-y-6">
+                <div class="space-y-2">
+                  <h2 class="section-title mt-0">{t('choose.langQuestion')}</h2>
+                  <p class="text-[14px] font-light leading-[1.7] text-[var(--muted)]">
+                    {t('choose.langHelp')}
+                  </p>
+                </div>
+
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <For each={LANGUAGE_ITEMS}>
+                    {(item) => {
+                      const active = () => config().selection.cjk === item.id
+                      const font = () =>
+                        item.id === 'none'
+                          ? widthFontFamily(config().selection.width)
+                          : `${PREVIEW_CJK_FONT[item.id]}${widthFontFamily(config().selection.width)}`
+                      return (
+                        <button
+                          type="button"
+                          aria-pressed={active() ? 'true' : 'false'}
+                          onClick={() => updateSelection({ cjk: item.id })}
+                          class={`flex cursor-pointer flex-col gap-2 rounded-md border p-4 text-left transition-colors ${
+                            active()
+                              ? 'border-[var(--accent)] bg-[var(--accent-soft)]/55'
+                              : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]'
+                          }`}
+                        >
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="font-mono text-[14px] font-bold text-[var(--ink)]">
+                              {item.label}
+                            </span>
+                            <span class="font-mono text-[10.5px] font-semibold text-[var(--subtle)]">
+                              {item.code}
+                            </span>
+                          </div>
+                          <span
+                            class="font-mono text-[13.5px] text-[var(--muted)]"
+                            style={{ 'font-family': font() }}
+                          >
+                            {item.sample}
+                          </span>
+                        </button>
+                      )
+                    }}
+                  </For>
+                </div>
+
+                <Show when={config().selection.cjk !== 'none'}>
+                  <p class="rounded-md border border-[var(--sage)]/40 bg-[var(--sage-soft)]/50 px-4 py-3 font-mono text-[12px] text-[var(--ink)]">
+                    {config().selection.width === 'default'
+                      ? t('choose.cjkNoteDefaultWidth')
+                      : t('choose.cjkNoteCompactWidth')}
+                  </p>
+                </Show>
+              </div>
+            </Stepper.Content>
+
+            {/* Step 4: Icons */}
+            <Stepper.Content value="icons" data-dir={direction()} class="choose-step-panel outline-none">
+              <div class="space-y-6">
+                <div class="space-y-2">
+                  <h2 class="section-title mt-0">{t('choose.iconsQuestion')}</h2>
+                  <p class="text-[14px] font-light leading-[1.7] text-[var(--muted)]">
+                    {t('choose.iconsHelp')}
+                  </p>
+                </div>
+
+                <Show when={config().selection.cjk !== 'none'}>
+                  <div class="rounded-md border border-[var(--sage)]/45 bg-[var(--sage-soft)]/55 px-4 py-3 font-mono text-[12px] text-[var(--ink)]">
+                    {t('choose.cjkIncludesNfNote')}
+                  </div>
+                </Show>
+
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    disabled={config().selection.cjk !== 'none'}
+                    aria-pressed={config().selection.nerdFont === 'none' ? 'true' : 'false'}
+                    onClick={() => updateSelection({ nerdFont: 'none' })}
+                    class={`flex flex-col gap-3 rounded-md border p-5 text-left transition-colors disabled:(cursor-not-allowed opacity-45) ${
+                      config().selection.nerdFont === 'none'
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)]/55'
+                        : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]'
+                    }`}
+                  >
+                    <span class="font-mono text-[15px] font-bold text-[var(--ink)]">
+                      {t('choose.iconsOffTitle')}
+                    </span>
+                    <div class="rounded-sm bg-[var(--bg)]/80 px-3 py-2.5 font-mono text-[12.5px] text-[var(--ink)]">
+                      maple-font / main / index.ts
+                    </div>
+                    <p class="font-mono text-[12px] font-light text-[var(--muted)]">
+                      {t('choose.iconsOffDesc')}
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={config().selection.nerdFont !== 'none' ? 'true' : 'false'}
+                    onClick={() =>
+                      updateSelection({
+                        nerdFont:
+                          config().selection.nerdFont === 'none'
+                            ? 'default'
+                            : config().selection.nerdFont,
+                      })
+                    }
+                    class={`flex cursor-pointer flex-col gap-3 rounded-md border p-5 text-left transition-colors ${
+                      config().selection.nerdFont !== 'none'
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)]/55'
+                        : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]'
+                    }`}
+                  >
+                    <span class="font-mono text-[15px] font-bold text-[var(--ink)]">
+                      {t('choose.iconsOnTitle')}
+                    </span>
+                    <div
+                      class="rounded-sm bg-[var(--bg)]/80 px-3 py-2.5 font-mono text-[12.5px] text-[var(--ink)]"
+                      style={{ 'font-family': '"Maple Preview NF", "Maple Mono VF", monospace' }}
+                    >
+                      {'\uf07b maple-font  \uea68 main  \ueae9 index.ts'}
+                    </div>
+                    <p class="font-mono text-[12px] font-light text-[var(--muted)]">
+                      {t('choose.iconsOnDesc')}
+                    </p>
+                  </button>
+                </div>
+
+                <Show
+                  when={
+                    config().selection.cjk === 'none' &&
+                    config().selection.nerdFont !== 'none' &&
+                    config().selection.width === 'default'
+                  }
+                >
+                  <div class="flex flex-wrap gap-2">
+                    <For
+                      each={
+                        [
+                          { id: 'default' as const, label: 'NF (Default)' },
+                          { id: 'mono' as const, label: 'NF Mono' },
+                          { id: 'propo' as const, label: 'NF Propo' },
+                        ] as const
+                      }
+                    >
+                      {(v) => (
+                        <button
+                          type="button"
+                          onClick={() => updateSelection({ nerdFont: v.id })}
+                          class={`cursor-pointer rounded-full border px-3 py-1.5 font-mono text-[11.5px] transition-colors ${
+                            config().selection.nerdFont === v.id
+                              ? 'border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                              : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)]'
+                          }`}
+                        >
+                          {v.label}
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                </Show>
+              </div>
+            </Stepper.Content>
+
+            {/* Step 5: Details */}
+            <Stepper.Content value="details" data-dir={direction()} class="choose-step-panel outline-none">
+              <div class="space-y-6">
+                <div class="space-y-2">
+                  <h2 class="section-title mt-0">{t('choose.detailsQuestion')}</h2>
+                  <p class="text-[14px] font-light leading-[1.7] text-[var(--muted)]">
+                    {t('choose.detailsHelp')}
+                  </p>
+                </div>
+
+                <div class="flex items-center justify-between rounded-md border border-[var(--border)] bg-[var(--surface)] px-5 py-4">
+                  <div class="space-y-1">
+                    <div class="flex items-center gap-2">
+                      <span class="font-mono text-[14px] font-bold text-[var(--ink)]">
+                        {t('choose.ligaturesLabel')}
+                      </span>
+                      <span class="rounded-xs bg-[var(--surface-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--subtle)]">
+                        calt
+                      </span>
+                    </div>
+                    <p
+                      class="font-mono text-[13px] text-[var(--muted)]"
+                      style={{
+                        'font-feature-settings': config().selection.ligature ? '"calt" 1' : '"calt" 0',
+                      }}
+                    >
+                      {'=>  ->  !==  ===  >=  <='}
+                    </p>
+                  </div>
+                  <Switch
+                    checked={config().selection.ligature}
+                    onCheckedChange={(checked) => updateSelection({ ligature: checked })}
+                    ariaLabel={t('choose.ligaturesLabel')}
+                  />
+                </div>
+
+                <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <For each={DETAIL_TOGGLES}>
+                    {(feat) => {
+                      const active = () => effectiveFeatures().has(feat.id)
+                      return (
+                        <button
+                          type="button"
+                          aria-pressed={active() ? 'true' : 'false'}
+                          onClick={() => toggleExtraFeature(feat.id)}
+                          class={[
+                            'flex cursor-pointer flex-col gap-2 rounded-md border p-3.5 text-left transition-colors',
+                            active()
+                              ? 'border-[var(--accent)]/70 bg-[var(--accent-soft)]/50'
+                              : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]',
+                          ]}
+                        >
+                          <div class="flex items-center justify-between gap-2">
+                            <div class="flex min-w-0 items-center gap-2">
+                              <span class="truncate font-mono text-[12px] font-semibold text-[var(--ink)]">
+                                {t(`choose.feat_${feat.id}` as 'choose.feat_zero')}
+                              </span>
+                              <span
+                                class={[
+                                  'shrink-0 rounded-xs px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none',
+                                  active()
+                                    ? 'bg-[var(--accent)] text-white'
+                                    : 'bg-[var(--bg)]/85 text-[var(--subtle)]',
+                                ]}
+                              >
+                                {feat.id}
+                              </span>
+                            </div>
+                            <span
+                              class={[
+                                'size-1.5 shrink-0 rounded-full',
+                                active() ? 'bg-[var(--accent)]' : 'bg-[var(--border-strong)]',
+                              ]}
+                            />
+                          </div>
+                          <span
+                            class={[
+                              'font-mono text-[15px] text-[var(--ink)]',
+                              feat.italicOnly && 'italic',
+                            ]}
+                            style={{
+                              'font-feature-settings': active()
+                                ? `"calt" 1, "${feat.id}" 1`
+                                : `"calt" 1, "${feat.id}" 0`,
+                            }}
+                          >
+                            {feat.sample}
+                          </span>
+                        </button>
+                      )
+                    }}
+                  </For>
+                </div>
+
+                <a
+                  href={playgroundHref()}
+                  class="inline-flex items-center gap-1.5 font-mono text-[12.5px] font-medium text-[var(--accent)] underline decoration-[var(--accent)]/40 underline-offset-4 hover:decoration-[var(--accent)]"
+                >
+                  <span>{t('choose.customizeAllFeatures')}</span>
+                  <span class="i-lucide-arrow-right text-[13px]" />
+                </a>
+              </div>
+            </Stepper.Content>
+
+            {/* Step 6: Get It */}
+            <Stepper.Content value="get" data-dir={direction()} class="choose-step-panel outline-none">
+              <div class="space-y-6">
+                <div class="space-y-2">
+                  <h2 class="section-title mt-0">{t('choose.getTitle')}</h2>
+                  <p class="text-[14px] font-light leading-[1.7] text-[var(--muted)]">
+                    {t('choose.getCopy')}
+                  </p>
+                </div>
+
+                {/* Result summary card */}
+                <div class="specimen-card space-y-4 p-5 sm:p-6">
+                  <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="space-y-1">
+                      <div class="flex items-center gap-2">
+                        <h3 class="font-mono text-[20px] font-bold text-[var(--ink)]">
+                          {exactFamily()}
+                        </h3>
+                        <span
+                          class={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                            plan().prebuilt.channel === 'beta'
+                              ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                              : 'bg-[var(--sage-soft)] text-[var(--sage)]'
+                          }`}
+                        >
+                          {plan().prebuilt.channel}
+                        </span>
+                      </div>
+                      <p class="font-mono text-[12px] text-[var(--subtle)]">
+                        {plan().prebuilt.archiveName} · {plan().prebuilt.releaseTag}
+                        {sizeLabel() ? ` · ${sizeLabel()}` : ''}
+                      </p>
+                    </div>
+
+                    <a
+                      href={plan().prebuilt.githubUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      class="pill-primary shrink-0"
+                    >
+                      <span class="i-lucide-download text-[14px]" />
+                      <span>{t('choose.downloadNow')}</span>
+                    </a>
+                  </div>
+
+                  {/* Summary tags */}
+                  <div class="flex flex-wrap gap-2 border-t border-[var(--border)] pt-3 font-mono text-[11px] text-[var(--muted)]">
+                    <span class="rounded-full bg-[var(--bg)] px-2.5 py-1">
+                      Style: {config().selection.style === 'normal' ? 'Normal' : 'Default'}
+                    </span>
+                    <span class="rounded-full bg-[var(--bg)] px-2.5 py-1">
+                      Width: {config().selection.width}
+                    </span>
+                    <span class="rounded-full bg-[var(--bg)] px-2.5 py-1">
+                      CJK: {config().selection.cjk === 'none' ? 'None' : config().selection.cjk.toUpperCase()}
+                    </span>
+                    <span class="rounded-full bg-[var(--bg)] px-2.5 py-1">
+                      Icons: {config().selection.nerdFont === 'none' ? 'Off' : config().selection.nerdFont}
+                    </span>
+                    <span class="rounded-full bg-[var(--bg)] px-2.5 py-1">
+                      Format: {formatLabel(plan().prebuilt.normalized.format, plan().prebuilt.normalized.hinted)}
+                    </span>
+                  </div>
+
+                  <Show when={plan().remainingFeatures.length > 0}>
+                    <div class="rounded-md border border-[var(--accent)]/35 bg-[var(--accent-soft)]/50 px-3.5 py-2.5 font-mono text-[12px] text-[var(--ink)]">
+                      {t('choose.extraFeaturesNote').replace('{list}', plan().remainingFeatures.join(', '))}
+                    </div>
+                  </Show>
+                </div>
+
+                {/* Delivery tabs */}
+                <TabsRoot
+                  value={getTab()}
+                  onValueChange={(v) => setGetTab(v as GetTab)}
+                  class="space-y-4"
+                >
+                  <div class="overflow-x-auto pb-0.5">
+                    <PillTabsList>
+                      <PillTab value="download">{t('choose.tabDownload')}</PillTab>
+                      <PillTab value="package">{t('choose.tabPackage')}</PillTab>
+                      <PillTab value="apps">{t('choose.tabApps')}</PillTab>
+                      <PillTab value="manual">{t('choose.tabManual')}</PillTab>
+                    </PillTabsList>
+                  </div>
+
+                  <TabsPanel value="download" class="space-y-4 [[hidden]]:hidden">
+                    <div class="flex flex-wrap items-center gap-3">
+                      <a
+                        href={plan().prebuilt.githubUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        class="pill-primary"
+                      >
+                        <span class="i-lucide-download text-[14px]" />
+                        <span>{plan().prebuilt.archiveName}</span>
+                      </a>
+                      <a href={playgroundHref()} class="pill-secondary">
+                        <span class="i-lucide-sliders-horizontal text-[14px]" />
+                        <span>{t('choose.openInPlayground')}</span>
+                      </a>
+                    </div>
+
+                    {/* Advanced format overrides (static TTF remains default!) */}
+                    <div class="rounded-md border border-[var(--border)] bg-[var(--surface)]/65">
+                      <button
+                        type="button"
+                        onClick={() => setAdvancedFormatOpen((v) => !v)}
+                        class="flex w-full cursor-pointer items-center justify-between px-4 py-3 font-mono text-[12px] font-medium text-[var(--muted)] hover:text-[var(--ink)]"
+                      >
+                        <span>{t('choose.advancedFormatTitle')}</span>
+                        <span
+                          class={`i-lucide-chevron-down transition-transform ${
+                            advancedFormatOpen() ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                      <Show when={advancedFormatOpen()}>
+                        <div class="space-y-3 border-t border-[var(--border)] px-4 py-3.5">
+                          <div class="flex flex-wrap gap-2">
+                            <For
+                              each={
+                                [
+                                  { fmt: 'ttf' as const, hinted: true, label: 'TTF (Hinted)' },
+                                  { fmt: 'ttf' as const, hinted: false, label: 'TTF (Unhinted)' },
+                                  { fmt: 'otf' as const, hinted: false, label: 'OTF' },
+                                  { fmt: 'woff2' as const, hinted: false, label: 'WOFF2' },
+                                  { fmt: 'variable' as const, hinted: false, label: 'Variable (VF)' },
+                                ] as const
+                              }
+                            >
+                              {(opt) => {
+                                const active = () =>
+                                  config().build.format === opt.fmt &&
+                                  (opt.fmt !== 'ttf' || config().build.hinted === opt.hinted)
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateBuild({ format: opt.fmt, hinted: opt.hinted })
+                                    }
+                                    class={`cursor-pointer rounded-full border px-3 py-1.5 font-mono text-[11.5px] transition-colors ${
+                                      active()
+                                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                                        : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--ink)]'
+                                    }`}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                )
+                              }}
+                            </For>
+                          </div>
+                          <p class="font-mono text-[11px] text-[var(--subtle)]">
+                            {t('choose.formatConstraintHint')}
+                          </p>
+                        </div>
+                      </Show>
+                    </div>
+                  </TabsPanel>
+
+                  <TabsPanel value="package" class="space-y-3 [[hidden]]:hidden">
+                    <For each={recipes()}>
+                      {(recipe) => (
+                        <div class="flex flex-col justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--surface)] p-4 sm:flex-row sm:items-center">
+                          <div class="min-w-0 space-y-1">
+                            <div class="flex items-center gap-2 font-mono text-[12px]">
+                              <span class="font-semibold text-[var(--ink)]">{recipe.label}</span>
+                              <span class="text-[var(--subtle)]">{recipe.platform}</span>
+                              <Show when={!recipe.exactSupport}>
+                                <span class="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] text-[var(--accent)]">
+                                  {t('choose.pkgFallbackBadge')}
+                                </span>
+                              </Show>
+                            </div>
+                            <pre class="m-0 overflow-x-auto font-mono text-[12.5px] text-[var(--ink)]">
+                              <code>{recipe.command}</code>
+                            </pre>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => copyText(recipe.id, recipe.command)}
+                            class="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 self-start rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 font-mono text-[11.5px] text-[var(--ink)] sm:self-center"
+                          >
+                            <span
+                              class={
+                                copiedKey() === recipe.id
+                                  ? 'i-lucide-check text-[13px] text-[var(--sage)]'
+                                  : 'i-lucide-copy text-[13px]'
+                              }
+                            />
+                            <span>
+                              {copiedKey() === recipe.id
+                                ? t('install.copiedBtn')
+                                : t('install.copyBtn')}
+                            </span>
+                          </button>
+                        </div>
+                      )}
+                    </For>
+                  </TabsPanel>
+
+                  <TabsPanel value="apps" class="[[hidden]]:hidden">
+                    <AppConfigCard config={config} />
+                  </TabsPanel>
+
+                  <TabsPanel value="manual" class="space-y-3 [[hidden]]:hidden">
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div class="rounded-md border border-[var(--border)] bg-[var(--surface)] p-4 space-y-1.5">
+                        <h4 class="font-mono text-[13px] font-bold text-[var(--ink)]">macOS</h4>
+                        <p class="font-mono text-[12px] font-light leading-[1.6] text-[var(--muted)]">
+                          {t('choose.manualMac')}
+                        </p>
+                      </div>
+                      <div class="rounded-md border border-[var(--border)] bg-[var(--surface)] p-4 space-y-1.5">
+                        <h4 class="font-mono text-[13px] font-bold text-[var(--ink)]">Windows</h4>
+                        <p class="font-mono text-[12px] font-light leading-[1.6] text-[var(--muted)]">
+                          {t('choose.manualWin')}
+                        </p>
+                      </div>
+                      <div class="rounded-md border border-[var(--border)] bg-[var(--surface)] p-4 space-y-1.5">
+                        <h4 class="font-mono text-[13px] font-bold text-[var(--ink)]">Linux</h4>
+                        <p class="font-mono text-[12px] font-light leading-[1.6] text-[var(--muted)]">
+                          {t('choose.manualLinux')}
+                        </p>
+                      </div>
+                    </div>
+                  </TabsPanel>
+                </TabsRoot>
+              </div>
+            </Stepper.Content>
+
+            {/* Step footer navigation (desktop inline, mobile sticky) */}
+            <div class="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--bg)]/94 px-4 py-3 backdrop-blur-md lg:static lg:border-t lg:bg-transparent lg:px-0 lg:pt-5 lg:pb-0 lg:backdrop-blur-none">
+              <Stepper.Previous class="pill-secondary h-9 cursor-pointer px-4 text-[12px] disabled:(cursor-not-allowed opacity-40)">
+                <span class="i-lucide-arrow-left text-[13px]" />
+                <span>{t('choose.prevBtn')}</span>
+              </Stepper.Previous>
+
+              <div class="flex items-center gap-2.5">
+                <Show when={step() !== 'get' && step() !== 'welcome'}>
+                  <button
+                    type="button"
+                    onClick={() => goToStep('get')}
+                    class="cursor-pointer font-mono text-[12px] text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
+                  >
+                    {t('choose.skipToGet')}
+                  </button>
+                </Show>
+
+                <Show when={step() !== 'get'}>
+                  <Stepper.Next class="pill-primary h-9 cursor-pointer px-4 text-[12px]">
+                    <span>
+                      {step() === 'welcome' ? t('choose.configureBtn') : t('choose.nextBtn')}
+                    </span>
+                    <span class="i-lucide-arrow-right text-[13px]" />
+                  </Stepper.Next>
+                </Show>
+              </div>
+            </div>
+          </div>
+
+          {/* Right: sticky live preview on desktop */}
+          <div class="hidden lg:sticky lg:top-[calc(var(--header-height)+24px)] lg:block">
+            {renderLivePreview()}
+          </div>
+        </div>
+      </Stepper.Root>
+    </section>
+  )
+}

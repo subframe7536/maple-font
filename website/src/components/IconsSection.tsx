@@ -1,12 +1,35 @@
 import type { JSX } from '@solidjs/web'
-import { For } from 'solid-js'
+import { For, createSignal } from 'solid-js'
 
 import { type NerdFontIconSample, NERD_FONT_ICON_SAMPLES } from '../data/showcase'
 import { useI18n } from '../i18n'
 import { TYPEWRITER_SPEED, TypewriterText } from './TypewriterText'
-import { SectionHeader } from './ui'
+import { SectionHeader, Switch } from './ui'
 
-type TermIconKind = 'text' | 'python' | 'markdown' | 'folder' | 'scripts' | 'lock'
+type TermIconKind = 'text' | 'python' | 'markdown' | 'folder' | 'scripts' | 'lock' | 'rust' | 'json' | 'ts'
+
+interface TerminalPaneProps {
+  title: string
+  class?: string
+  children: JSX.Element
+}
+
+function TerminalPane(props: TerminalPaneProps): JSX.Element {
+  return (
+    <div class={['specimen-card flex flex-col overflow-hidden', props.class]}>
+      <div class="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-elevated)]/85 px-4 py-2">
+        <div aria-hidden="true" class="flex items-center gap-1.5">
+          <span class="size-2.5 rounded-full bg-[var(--border-strong)]" />
+          <span class="size-2.5 rounded-full bg-[var(--border-strong)]" />
+          <span class="size-2.5 rounded-full bg-[var(--border-strong)]" />
+        </div>
+        <span class="font-mono text-[11px] text-[var(--subtle)]">{props.title}</span>
+        <span class="w-10" />
+      </div>
+      <div class="flex-1 overflow-x-auto">{props.children}</div>
+    </div>
+  )
+}
 
 interface TerminalRow {
   perms: string
@@ -17,20 +40,19 @@ interface TerminalRow {
   isDir?: boolean
 }
 
-// Body listing copied from the user's terminal screenshot with duplicate README_* entries removed
 const TERMINAL_ROWS: readonly TerminalRow[] = [
-  { perms: '.rw-r--r--', size: '4.3 KB', date: '2025-01-23 20:04:25', icon: 'text', name: 'OFL.txt' },
-  { perms: '.rw-r--r--', size: '2.0 KB', date: '2026-12-23 21:12:05', icon: 'python', name: 'pyproject.toml' },
-  { perms: '.rw-r--r--', size: '11 KB', date: '2026-11-14 11:33:58', icon: 'markdown', name: 'README.md' },
-  { perms: '.rw-r--r--', size: '4.7 KB', date: '2026-12-23 21:12:05', icon: 'python', name: 'requirements.txt' },
-  { perms: 'drwxr-xr-x', size: '352 B', date: '2026-08-09 23:37:16', icon: 'folder', name: 'resources', isDir: true },
-  { perms: 'drwxr-xr-x', size: '480 B', date: '2026-12-25 18:40:49', icon: 'scripts', name: 'scripts', isDir: true },
-  { perms: 'drwxr-xr-x', size: '832 B', date: '2026-12-23 21:12:05', icon: 'folder', name: 'sources', isDir: true },
-  { perms: '.rw-r--r--', size: '93 B', date: '2026-08-09 23:37:17', icon: 'python', name: 'task.py' },
-  { perms: '.rw-r--r--', size: '5.9 KB', date: '2026-12-25 00:11:34', icon: 'markdown', name: 'todo.md' },
-  { perms: '.rw-r--r--', size: '209 KB', date: '2026-12-23 21:12:05', icon: 'lock', name: 'uv.lock' },
-  { perms: 'drwxr-xr-x', size: '608 B', date: '2026-12-26 00:09:21', icon: 'folder', name: 'website', isDir: true },
-  { perms: 'drwxr-xr-x', size: '128 B', date: '2026-11-22 22:49:39', icon: 'folder', name: 'woff2', isDir: true },
+  { perms: '.rw-r--r--', size: '4.3K', date: '01-23', icon: 'text', name: 'OFL.txt' },
+  { perms: '.rw-r--r--', size: '1.1K', date: '12-24', icon: 'rust', name: 'Cargo.toml' },
+  { perms: '.rw-r--r--', size: '3.4K', date: '12-23', icon: 'json', name: 'config.json' },
+  { perms: '.rw-r--r--', size: '2.0K', date: '12-23', icon: 'python', name: 'pyproject.toml' },
+  { perms: '.rw-r--r--', size: '1.8K', date: '12-26', icon: 'python', name: 'build.py' },
+  { perms: '.rw-r--r--', size: '1.2K', date: '12-26', icon: 'python', name: 'task.py' },
+  { perms: '.rw-r--r--', size: ' 11K', date: '11-14', icon: 'markdown', name: 'README.md' },
+  { perms: 'drwxr-xr-x', size: '384B', date: '12-25', icon: 'folder', name: 'crates', isDir: true },
+  { perms: 'drwxr-xr-x', size: '480B', date: '12-25', icon: 'scripts', name: 'scripts', isDir: true },
+  { perms: 'drwxr-xr-x', size: '832B', date: '12-23', icon: 'folder', name: 'sources', isDir: true },
+  { perms: '.rw-r--r--', size: '209K', date: '12-23', icon: 'lock', name: 'uv.lock' },
+  { perms: 'drwxr-xr-x', size: '608B', date: '12-26', icon: 'folder', name: 'website', isDir: true },
 ]
 
 const TERM_NF_GLYPHS: Record<TermIconKind, string> = {
@@ -40,6 +62,9 @@ const TERM_NF_GLYPHS: Record<TermIconKind, string> = {
   folder: '\uf07b',
   scripts: '\uea85',
   lock: '\uf023',
+  rust: '\ue7a8',
+  json: '\ue60b',
+  ts: '\ue628',
 }
 
 interface VariantRow {
@@ -100,10 +125,6 @@ const TERM_FONT_STYLE: JSX.CSSProperties = {
   'font-variation-settings': 'normal',
 }
 
-const EMOJI_STYLE: JSX.CSSProperties = {
-  'font-family': '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif',
-}
-
 function permCharClass(ch: string): string {
   if (ch === 'd') return 'text-[var(--syn-func)] font-semibold'
   if (ch === 'r') return 'text-[var(--syn-type)]'
@@ -114,6 +135,9 @@ function permCharClass(ch: string): string {
 
 export function IconsSection(): JSX.Element {
   const { t } = useI18n()
+  const [iconsOn, setIconsOn] = createSignal(true)
+
+  const iconChar = (glyph: string) => (iconsOn() ? glyph : '□')
 
   const descFor = (id: VariantRow['id']) => {
     if (id === 'default') return t('icons.nfDefaultDesc')
@@ -122,76 +146,167 @@ export function IconsSection(): JSX.Element {
   }
 
   return (
-    <section id="icons" class="editorial-rule py-24 sm:py-32">
-      <div class="section-shell space-y-14">
-        <SectionHeader
-          eyebrow={t('icons.eyebrow')}
-          title={t('icons.title')}
-          copy={t('icons.copy')}
-          class="max-w-[58ch]"
-          copyClass="max-w-[56ch]"
-        />
+    <section id="icons" class="editorial-rule py-24 sm:py-28">
+      <div class="section-shell space-y-12">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <SectionHeader
+            eyebrow={t('icons.eyebrow')}
+            title={t('icons.title')}
+            copy={t('icons.copy')}
+            class="max-w-[58ch]"
+            copyClass="max-w-[56ch]"
+          />
 
-        {/* Terminal preview laid out purely with natural font character widths */}
-        <div class="inview-1">
-          <div class="specimen-card overflow-hidden">
-            <div class="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-elevated)]/85 px-4 py-2.5">
-              <div aria-hidden="true" class="flex items-center gap-1.5">
-                <span class="size-2.5 rounded-full bg-[var(--border-strong)]" />
-                <span class="size-2.5 rounded-full bg-[var(--border-strong)]" />
-                <span class="size-2.5 rounded-full bg-[var(--border-strong)]" />
-              </div>
-              <span class="font-mono text-[11px] text-[var(--subtle)]">maple-font — zsh</span>
-              <span class="w-10" />
+          <label class="inview-1 flex cursor-pointer items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)]/80 px-3.5 py-1.5 font-mono text-[12px] text-[var(--muted)]">
+            <Switch
+              checked={iconsOn()}
+              onCheckedChange={setIconsOn}
+              ariaLabel={t('icons.toggleIcons')}
+            />
+            <span>{iconsOn() ? t('icons.iconsOn') : t('icons.iconsOff')}</span>
+          </label>
+        </div>
+
+        {/* Multi-window Nerd Font terminal showcase (unified 12px font size, tight gaps, no horizontal scrollbars) */}
+        <div class="inview-1 space-y-6">
+          {/* Row 1: Agent CLI (left) + Prompt & ls (right) */}
+          <div class="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1.18fr)_minmax(0,1fr)]">
+            <TerminalPane title="maple-agent — cli">
+              <pre
+                class="m-0 whitespace-pre p-4 font-mono text-[12px] leading-[1.6]"
+                style={TERM_FONT_STYLE}
+              >
+                <span class="text-[var(--subtle)]">{'╭────────────────────────────────────────────╮\n│ '}</span>
+                <span class="font-semibold text-[var(--accent)]">{iconChar('\uf013')}</span>
+                <span class="font-semibold text-[var(--ink)]">{' maple-agent'}</span>
+                <span class="text-[var(--subtle)]">{' · '}</span>
+                <span class="text-[var(--syn-string)]">{`${iconChar('\ue0a0')} variable`}</span>
+                <span class="text-[var(--subtle)]">{' · '}</span>
+                <span class="text-[var(--syn-func)]">{`${iconChar('\uf017')} 0.82s`}</span>
+                <span class="text-[var(--subtle)]">{'       │\n╰────────────────────────────────────────────╯\n\n'}</span>
+                <span class="font-bold text-[var(--accent)]">{'❯ '}</span>
+                <span class="font-semibold text-[var(--ink)]">{'Tighten statusline icon spacing\n\n'}</span>
+                <span class="text-[var(--syn-func)]">{`  ▸ ${iconChar('\uf15c')} Read    `}</span>
+                <span class="text-[var(--muted)]">{'components/IconsSection.tsx\n'}</span>
+                <span class="text-[var(--syn-type)]">{`  ▸ ${iconChar('\uf002')} Search  `}</span>
+                <span class="text-[var(--muted)]">{'"statusline" (3 matches)\n'}</span>
+                <span class="text-[var(--syn-keyword)]">{`  ▸ ${iconChar('\ue628')} Edit    `}</span>
+                <span class="text-[var(--ink)]">{'IconsSection.tsx '}</span>
+                <span class="text-[var(--syn-string)]">{'(+13 '}</span>
+                <span class="text-[var(--syn-keyword)]">{'-24)'}</span>
+                {'\n'}
+                <span class="text-[var(--syn-string)]">{`  ▸ ${iconChar('\uf013')} Run     `}</span>
+                <span class="text-[var(--muted)]">{'pnpm run typecheck && build\n\n'}</span>
+                <span class="font-semibold text-[var(--syn-string)]">{`  ${iconChar('\uf00c')} Build passed`}</span>
+                <span class="text-[var(--muted)]">{' · 19 routes in 1.42s\n'}</span>
+                <span class="text-[var(--syn-type)]">{`  ${iconChar('\uea74')} 0 errors`}</span>
+                <span class="text-[var(--subtle)]">{' · '}</span>
+                <span class="text-[var(--syn-string)]">{'git diff --check clean\n\n'}</span>
+                <span class="text-[var(--border-strong)]">{'──────────────────────────────────────────────\n'}</span>
+                <span class="font-bold text-[var(--accent)]">{'❯ '}</span>
+                <span class="text-[var(--subtle)]">{'Ask anything…                         '}</span>
+                <span class="text-[var(--syn-func)]">{'/model\n'}</span>
+                <span class="text-[var(--border-strong)]">{'──────────────────────────────────────────────'}</span>
+              </pre>
+            </TerminalPane>
+
+            <TerminalPane title="maple-font — zsh">
+              <pre
+                class="m-0 whitespace-pre bg-transparent p-4 font-mono text-[12px] leading-[1.6]"
+                style={TERM_FONT_STYLE}
+              >
+                <span class="font-semibold text-[var(--syn-type)]">subf</span>
+                <span class="text-[var(--muted)]">{' in '}</span>
+                <span class="font-semibold text-[var(--syn-func)]">{`${iconChar('\uf07b')} maple-font`}</span>
+                <span class="text-[var(--muted)]">{' on '}</span>
+                <span class="font-semibold text-[var(--syn-string)]">{`${iconChar('\uea68')} variable`}</span>
+                <span class="text-[var(--muted)]">{' v8.0'}</span>
+                {'\n'}
+                <span class="font-bold text-[var(--syn-string)]">&gt;</span>
+                <span class="text-[var(--syn-string)]">{' ll'}</span>
+                {'\n\n'}
+                <For each={TERMINAL_ROWS}>
+                  {(row, idx) => (
+                    <>
+                      <For each={Array.from(row.perms)}>
+                        {(ch) => <span class={permCharClass(ch)}>{ch}</span>}
+                      </For>
+                      <span class="text-[var(--syn-type)]">{` ${row.size}`}</span>
+                      <span class="text-[var(--syn-string)]">{` ${row.date}`}</span>
+                      <span
+                        class={
+                          row.isDir
+                            ? 'font-semibold text-[var(--syn-func)]'
+                            : 'text-[var(--ink)]'
+                        }
+                      >
+                        {` ${iconChar(TERM_NF_GLYPHS[row.icon])} ${row.name}`}
+                      </span>
+                      {idx() < TERMINAL_ROWS.length - 1 ? '\n' : ''}
+                    </>
+                  )}
+                </For>
+              </pre>
+            </TerminalPane>
+          </div>
+
+          {/* Row 2: File tree + (Statusline & Box/Progress stacked) */}
+          <div class="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,0.4fr)_minmax(0,0.6fr)]">
+            <TerminalPane title="tree">
+              <pre
+                class="m-0 whitespace-pre p-4 font-mono text-[12px] leading-[1.6]"
+                style={TERM_FONT_STYLE}
+              >
+                <span class="font-semibold text-[var(--syn-func)]">{`${iconChar('\uf07c')} maple-font`}</span>
+                {'\n'}
+                {`├── `}<span class="text-[var(--syn-func)]">{`${iconChar('\uf07b')} crates`}</span>{'\n'}
+                {`│   └── `}<span class="text-[var(--syn-accent)]">{`${iconChar('\ue7a8')} maple-font-core`}</span>{'\n'}
+                {`├── `}<span class="text-[var(--syn-func)]">{`${iconChar('\uf07b')} website`}</span>{'\n'}
+                {`│   ├── `}<span class="text-[var(--syn-type)]">{`${iconChar('\ue628')} ChooseView.tsx`}</span>{'\n'}
+                {`│   ├── `}<span class="text-[var(--syn-type)]">{`${iconChar('\ue60b')} package.json`}</span>{'\n'}
+                {`│   └── `}<span class="text-[var(--ink)]">{`${iconChar('\ue609')} README.md`}</span>{'\n'}
+                {`├── `}<span class="text-[var(--syn-string)]">{`${iconChar('\ue606')} build.py`}</span>{'\n'}
+                {`└── `}<span class="text-[var(--muted)]">{`${iconChar('\uf023')} uv.lock`}</span>
+              </pre>
+            </TerminalPane>
+
+            <div class="flex flex-col gap-6">
+              <TerminalPane title="nvim — statusline">
+                <div class="flex items-center p-4">
+                  <pre
+                    class="m-0 inline-flex whitespace-pre rounded-xs bg-[var(--bg)] font-mono text-[12px] leading-[1.32]"
+                    style={TERM_FONT_STYLE}
+                  >
+                    <span class="bg-[var(--accent)] font-semibold text-white">{` ${iconChar('\ue6ae')} NORMAL `}</span>
+                    <span class="bg-[var(--surface-elevated)] text-[var(--accent)]">{iconChar('\ue0b0')}</span>
+                    <span class="bg-[var(--surface-elevated)] text-[var(--ink)]">{` ${iconChar('\ue0a0')} variable `}</span>
+                    <span class="bg-[var(--surface-elevated)] text-[var(--syn-string)]">{`${iconChar('\uf00c')} 0 `}</span>
+                    <span class="bg-[var(--surface-elevated)] text-[var(--syn-type)]">{`${iconChar('\uea6c')} 1 `}</span>
+                    <span class="bg-[var(--bg)] text-[var(--surface-elevated)]">{iconChar('\ue0b0')}</span>
+                    <span class="bg-[var(--bg)] text-[var(--muted)]">{` ${iconChar('\ue628')} App.tsx `}</span>
+                  </pre>
+                </div>
+              </TerminalPane>
+
+              <TerminalPane title="build — progress" class="flex-1">
+                <pre
+                  class="m-0 whitespace-pre p-4 font-mono text-[12px] leading-[1.6]"
+                  style={TERM_FONT_STYLE}
+                >
+                  {`┌─────────────────────────────────────┐\n`}
+                  {`│ `}<span class="text-[var(--syn-string)]">{`${iconChar('\uf00c')} Build complete`}</span>{`             1.42s  │\n`}
+                  {`├─────────────────────────────────────┤\n`}
+                  {`│ Latin   ██████████████████   100%   │\n`}
+                  {`│ CJK CN  ██████████████░░░░    80%   │\n`}
+                  {`│ Nerd    ██████████████████   100%   │\n`}
+                  {`└─────────────────────────────────────┘`}
+                </pre>
+              </TerminalPane>
             </div>
-
-            <pre
-              class="m-0 overflow-x-auto whitespace-pre bg-transparent p-4 font-mono text-[11.5px] leading-[1.62] sm:p-7 sm:text-[14.5px]"
-              style={TERM_FONT_STYLE}
-            >
-              {/* Starship prompt header rendered with natural monospace spaces */}
-              <span class="font-semibold text-[var(--syn-type)]">subf</span>
-              <span class="text-[var(--muted)]">{' in '}</span>
-              <span class="font-semibold text-[var(--syn-func)]">{'\uf07b maple-font'}</span>
-              <span class="text-[var(--muted)]">{' on '}</span>
-              <span class="font-semibold text-[var(--syn-string)]">{'\uea68 variable'}</span>
-              <span class="text-[var(--muted)]">{' is '}</span>
-              <span aria-hidden="true" style={EMOJI_STYLE}>{'📦 '}</span>
-              <span class="font-semibold text-[var(--accent)]">v8.0</span>
-              <span class="text-[var(--muted)]">{' via '}</span>
-              <span aria-hidden="true" style={EMOJI_STYLE}>{'🐍 '}</span>
-              <span class="font-semibold text-[var(--syn-type)]">v3.13.18 (maple-font)</span>
-              {'\n'}
-              <span class="font-bold text-[var(--syn-string)]">&gt;</span>
-              <span class="text-[var(--syn-string)]">{' ll'}</span>
-              {'\n\n'}
-              {/* File listing body aligned purely with padded monospace spaces */}
-              <For each={TERMINAL_ROWS}>
-                {(row, idx) => (
-                  <>
-                    <For each={Array.from(row.perms)}>
-                      {(ch) => <span class={permCharClass(ch)}>{ch}</span>}
-                    </For>
-                    <span class="text-[var(--syn-type)]">{` ${row.size.padStart(6, ' ')}`}</span>
-                    <span class="text-[var(--syn-string)]">{` ${row.date}`}</span>
-                    <span
-                      class={
-                        row.isDir
-                          ? 'font-semibold text-[var(--syn-func)]'
-                          : 'text-[var(--ink)]'
-                      }
-                    >
-                      {` ${TERM_NF_GLYPHS[row.icon]} ${row.name}`}
-                    </span>
-                    {idx() < TERMINAL_ROWS.length - 1 ? '\n' : ''}
-                  </>
-                )}
-              </For>
-            </pre>
           </div>
         </div>
 
-        {/* Variant comparison using genuine NF subset fonts & natural inline flow */}
+        {/* Variant comparison (NF / NF Mono / NF Propo) */}
         <div class="space-y-5">
           <h3 class="font-mono text-[17px] font-bold text-[var(--ink)]">
             <TypewriterText text={t('icons.variantsTitle')} speed={TYPEWRITER_SPEED.title} caret />
@@ -210,28 +325,10 @@ export function IconsSection(): JSX.Element {
                     </p>
                   </div>
 
-                  {/* Natural font-width inline specimen using the exact NF variant font */}
-                  <div
-                    class="flex flex-wrap gap-x-4 gap-y-1 rounded-[10px] border border-[var(--border)] bg-[var(--bg)]/65 px-3.5 py-2.5 text-[13px] leading-[1.6] text-[var(--ink)] sm:px-4 sm:text-[15px]"
-                    style={{
-                      'font-family': row.inlineFontFamily,
-                      'font-feature-settings': 'normal',
-                      'font-variation-settings': 'normal',
-                    }}
-                  >
-                    <span class="whitespace-nowrap">{'\uea83 maple-font'}</span>
-                    <span class="whitespace-nowrap">{'\ueae9 index.ts'}</span>
-                    <span class="whitespace-nowrap">{'\uea85 zsh'}</span>
-                    <span class="whitespace-nowrap">{'\uea68 variable'}</span>
-                    <span class="whitespace-nowrap">{'\uea84 GitHub'}</span>
-                    <span class="whitespace-nowrap">{'\uf023 uv.lock'}</span>
-                  </div>
-
                   <div class="grid grid-cols-3 gap-x-4 gap-y-6 [--nf-px:clamp(54px,11vw,76px)] md:gap-x-5 lg:grid-cols-6 lg:[--nf-px:62px]">
                     <For each={NERD_FONT_ICON_SAMPLES}>
                       {(item) => (
                         <figure class="m-0 space-y-2">
-                          {/* Exact .vscode/preview/preview-nerd-fonts.html geometry scaled responsively with --nf-px */}
                           <div class="relative flex h-[calc(var(--nf-px)+18px)] w-full items-end justify-start border-b border-[var(--border-strong)]">
                             <div
                               class={`absolute bottom-0 left-0 flex h-[calc(var(--nf-px)+10px)] items-end justify-start border-x border-dashed ${row.borderClass}`}
@@ -251,7 +348,6 @@ export function IconsSection(): JSX.Element {
                             </div>
                           </div>
 
-                          {/* Ink width meter scaled 1:1 with the em-square (1000u) */}
                           <div
                             class="relative h-1.5 border-t border-[var(--border-strong)]"
                             style={{ width: 'var(--nf-px)' }}

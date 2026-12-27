@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createMemo, createSignal, onCleanup } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal } from 'solid-js'
 
 export interface LigatureTextareaProps {
   value: string
@@ -70,7 +70,7 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
         return
       }
       const raf = window.requestAnimationFrame(syncMirror)
-      onCleanup(() => window.cancelAnimationFrame(raf))
+      return () => window.cancelAnimationFrame(raf)
     },
   )
 
@@ -86,10 +86,10 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
       observer.observe(textarea)
       const onScroll = () => syncMirror()
       textarea.addEventListener('scroll', onScroll, { passive: true })
-      onCleanup(() => {
+      return () => {
         observer.disconnect()
         textarea.removeEventListener('scroll', onScroll)
-      })
+      }
     },
   )
 

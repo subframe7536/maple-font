@@ -44,7 +44,35 @@ NF_SRC_DIR = REPO_ROOT / "sources"
 I18N_DIR = WEBSITE_DIR / "src" / "i18n"
 
 NF_PREVIEW_CODEPOINTS: tuple[int, ...] = (0xEA83, 0xEAE9, 0xEA85, 0xEA68, 0xEA84)
-NF_TERMINAL_CODEPOINTS: tuple[int, ...] = (0xF07B, 0xF15C, 0xE606, 0xE609, 0xF023)
+NF_TERMINAL_CODEPOINTS: tuple[int, ...] = (
+    0xE0A0,  # git-branch-pl
+    0xE0B0,  # pl-right
+    0xE0B2,  # pl-left
+    0xE0B4,  # pl-round-r
+    0xE0B6,  # pl-round-l
+    0xE606,  # python
+    0xE609,  # markdown
+    0xE60B,  # json
+    0xE628,  # typescript
+    0xE6AE,  # neovim
+    0xE7A8,  # rust
+    0xEA6C,  # warning
+    0xEA74,  # info
+    0xEA87,  # error
+    0xF002,  # search
+    0xF005,  # star
+    0xF00C,  # check
+    0xF013,  # settings
+    0xF017,  # clock
+    0xF023,  # lock
+    0xF07B,  # folder-nf
+    0xF07C,  # folder-open
+    0xF15C,  # file-text
+    0xF179,  # apple
+    0xF17A,  # windows
+    0xF17C,  # linux
+    0xF308,  # docker
+)
 NF_VARIANT_EXTRA_CODEPOINTS: tuple[int, ...] = (0xF023,)
 NF_PREVIEW_SPECS: tuple[tuple[str, str, tuple[int, ...]], ...] = (
     (
@@ -127,6 +155,22 @@ ALIGNMENT_ROW_RE = re.compile(
     r"code:\s*'(CN|TC|JP|KR)'.*?cells:\s*\[([^\]]*)\]",
     re.DOTALL,
 )
+CJK_SCENE_BLOCK_RE = re.compile(
+    r"export const CJK_MIXED_SCENES\b.*?=\s*\{(.*?)\n\}",
+    re.DOTALL,
+)
+CJK_REGION_BLOCK_RE = re.compile(
+    r"^\s*(cn|tc|jp|kr):\s*\{(.*?)^\s*\},",
+    re.DOTALL | re.MULTILINE,
+)
+PG_SAMPLES_BLOCK_RE = re.compile(
+    r"export const PLAYGROUND_LOCALIZED_SAMPLES\b.*?=\s*\{(.*?)\n\}",
+    re.DOTALL,
+)
+PG_LOCALE_SAMPLE_RE = re.compile(
+    r"^\s*'?(zh-CN|zh-TW|ja|ko)'?:\s*`(.*?)`,",
+    re.DOTALL | re.MULTILINE,
+)
 LOCALE_OPT_RE = re.compile(
     r"code:\s*'(zh-CN|zh-TW|ja|ko)'[^}]*?short:\s*'([^']*)'[^}]*?label:\s*'([^']*)'",
     re.DOTALL,
@@ -189,14 +233,15 @@ def classify_shared_line(line: str, ch: str) -> str:
         "繁中" in line
         or "昭源" in line
         or "'TC'" in line
+        or "'tc'" in line
         or ("TC" in line and "繁" in line)
     ):
         return "tc"
-    if "日本語" in line or "源泉" in line or "'JP'" in line:
+    if "日本語" in line or "源泉" in line or "'JP'" in line or "'jp'" in line:
         return "jp"
-    if "한국어" in line or "'KR'" in line:
+    if "한국어" in line or "'KR'" in line or "'kr'" in line:
         return "kr"
-    if "简中" in line or "文渊" in line or "'CN'" in line:
+    if "简中" in line or "文渊" in line or "'CN'" in line or "'cn'" in line:
         return "cn"
     return "cn"
 
@@ -212,8 +257,24 @@ def scan_shared_codepoints() -> dict[str, list[int]]:
         for match in ALIGNMENT_ROW_RE.finditer(text):
             region = LOCALE_CODE_TO_REGION[match.group(1)]
             buckets[region].update(collect_codepoints(match.group(2)))
+        # Regional CJK mixed-layout scenes (Markdown table, terminal, code, punctuation)
+        scene_block_match = CJK_SCENE_BLOCK_RE.search(text)
+        if scene_block_match:
+            for region_match in CJK_REGION_BLOCK_RE.finditer(
+                scene_block_match.group(1)
+            ):
+                region = region_match.group(1)
+                buckets[region].update(collect_codepoints(region_match.group(2)))
+        # Regional Playground default samples
+        pg_block_match = PG_SAMPLES_BLOCK_RE.search(text)
+        if pg_block_match:
+            for pg_match in PG_LOCALE_SAMPLE_RE.finditer(pg_block_match.group(1)):
+                region = LOCALE_CODE_TO_REGION[pg_match.group(1)]
+                buckets[region].update(collect_codepoints(pg_match.group(2)))
         # Remaining CJK lines in samples.ts (e.g. markdown table labels)
-        without_rows = ALIGNMENT_ROW_RE.sub("", text)
+        without_rows = PG_SAMPLES_BLOCK_RE.sub(
+            "", CJK_SCENE_BLOCK_RE.sub("", ALIGNMENT_ROW_RE.sub("", text))
+        )
         for line in without_rows.splitlines():
             for ch in line:
                 if is_cjk_or_extended(ch):
@@ -656,11 +717,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--latin-source",
         choices=("copy", "build", "keep"),
-        default="copy",
+        default="build",
         help=(
             "How to provide Latin variable WOFF2 fonts: "
-            "'copy' from woff2/variable/ (default), "
-            "'build' fresh from sources/, or "
+            "'build' fresh from sources/ (default), "
+            "'copy' from woff2/variable/, or "
             "'keep' existing files in website/public/fonts/."
         ),
     )

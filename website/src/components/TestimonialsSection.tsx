@@ -116,14 +116,14 @@ export function TestimonialsSection(): JSX.Element {
             </Carousel.Track>
           </Carousel.Viewport>
 
-          <div class="flex items-center justify-between gap-4">
-            <Carousel.IndicatorGroup class="flex items-center gap-2">
+          <div class="inview-2 flex items-center justify-between gap-4">
+            <Carousel.IndicatorGroup class="flex items-center gap-1.5">
               <For each={items()}>
                 {(_, idx) => (
                   <Carousel.Indicator
                     index={idx()}
                     aria-label={`Slide ${idx() + 1}`}
-                    class="h-2 w-2 cursor-pointer rounded-full border border-[var(--border-strong)] bg-transparent transition-all duration-200 hover:border-[var(--accent)] data-[active]:(w-6 border-[var(--accent)] bg-[var(--accent)])"
+                    class="relative h-2 w-2 cursor-pointer rounded-full border border-[var(--border-strong)] bg-[var(--border-strong)]/25 [transition-property:width,background-color,border-color,transform] duration-320 ease-[cubic-bezier(0.22,1,0.36,1)] hover:(scale-110 border-[var(--accent)]/70) data-[active]:(w-7 scale-100 border-[var(--accent)] bg-[var(--accent)])"
                   />
                 )}
               </For>
@@ -132,13 +132,13 @@ export function TestimonialsSection(): JSX.Element {
             <div class="flex items-center gap-2">
               <Carousel.Previous
                 aria-label="Previous testimonial"
-                class="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)] transition-colors hover:(border-[var(--accent)] text-[var(--accent)]) disabled:(cursor-not-allowed opacity-40)"
+                class="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)] [transition-property:border-color,color,transform,opacity] duration-180 ease-out hover:(border-[var(--accent)] text-[var(--accent)]) active:scale-95 disabled:(cursor-not-allowed opacity-40)"
               >
                 <span class="i-lucide-chevron-left block size-4" />
               </Carousel.Previous>
               <Carousel.Next
                 aria-label="Next testimonial"
-                class="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)] transition-colors hover:(border-[var(--accent)] text-[var(--accent)]) disabled:(cursor-not-allowed opacity-40)"
+                class="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)] [transition-property:border-color,color,transform,opacity] duration-180 ease-out hover:(border-[var(--accent)] text-[var(--accent)]) active:scale-95 disabled:(cursor-not-allowed opacity-40)"
               >
                 <span class="i-lucide-chevron-right block size-4" />
               </Carousel.Next>

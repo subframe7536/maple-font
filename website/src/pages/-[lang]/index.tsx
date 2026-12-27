@@ -1,21 +1,21 @@
-import { createEffect, onCleanup } from 'solid-js'
+import { createEffect } from 'solid-js'
 import { definePage, defineRoute } from 'solid-file-router'
 import { useInView } from 'unocss-preset-inview/runtime'
 
 import { ArrowsSection } from '../../components/ArrowsSection'
 import { CjkSection } from '../../components/CjkSection'
+import { DesignSection } from '../../components/DesignSection'
 import { FaqSection } from '../../components/FaqSection'
 import { FeaturesSection } from '../../components/FeaturesSection'
-import { GlyphsSection } from '../../components/GlyphsSection'
 import { HeroSection } from '../../components/HeroSection'
 import { IconsSection } from '../../components/IconsSection'
+import { InActionSection } from '../../components/InActionSection'
 import { InstallSection } from '../../components/InstallSection'
 import { NormalPresetSection } from '../../components/NormalPresetSection'
 import { SiteFooter } from '../../components/SiteFooter'
 import { SiteHeader } from '../../components/SiteHeader'
 import { SpecimenSection } from '../../components/SpecimenSection'
 import { TestimonialsSection } from '../../components/TestimonialsSection'
-import { WhySection } from '../../components/WhySection'
 import { useFontReady } from '../../hooks/use-font-ready.tsx'
 import { useSiteTheme } from '../../hooks/use-theme.tsx'
 
@@ -38,9 +38,9 @@ export default definePage(() => {
       if (typeof document === 'undefined' || !ready) {
         return
       }
-      const [start, stop] = useInView({ once: true, threshold: 0.08 })
+      const [start, stop] = useInView({ once: true, threshold: 0.04 })
       start('[class*="inview-"]')
-      onCleanup(stop)
+      return stop
     },
   )
 
@@ -48,29 +48,28 @@ export default definePage(() => {
     <div class="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
       <SiteHeader theme={theme} toggleTheme={toggleTheme} />
       <main>
-        {/* 1. Hero */}
+        {/* 01. Hero */}
         <HeroSection theme={theme} />
-        {/* 2. Why Another Font? */}
-        <WhySection />
-        {/* 3. Distinct Glyphs, Smooth Design (01) */}
-        <GlyphsSection />
-        {/* 4. Variable Weight, Three Widths (02) */}
+        {/* 02. In Action */}
+        <InActionSection />
+        {/* 02. Design (anatomy, distinction & glyph explorer) */}
+        <DesignSection />
+        {/* 04. Weight & Width */}
         <SpecimenSection />
-        {/* 5. Smart Ligatures, Large Variety (incl. Special & Infinite Arrows) */}
+        {/* 05. Ligatures */}
         <ArrowsSection />
-        {/* 6. Beautiful Icons, Embrace Modernity */}
-        <IconsSection />
-        {/* 7. 2:1 CJK Alignment */}
+        {/* 06. CJK */}
         <CjkSection />
-        {/* 8. Your Favor, Your Font (incl. Normal Preset) */}
+        {/* 07. Nerd Fonts */}
+        <IconsSection />
+        {/* 08. Customize */}
         <NormalPresetSection />
-        {/* 9. Comparison & Live Preview */}
+        {/* 09. Compare */}
         <FeaturesSection />
-        {/* 10. Testimonials */}
+        {/* 10. Community & FAQ */}
         <TestimonialsSection />
-        {/* 11. FAQ */}
         <FaqSection />
-        {/* Get Font quick install anchor */}
+        {/* 11. Get Font */}
         <InstallSection />
       </main>
       <SiteFooter />
