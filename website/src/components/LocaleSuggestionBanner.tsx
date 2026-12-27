@@ -100,7 +100,7 @@ export function LocaleSuggestionBanner(): JSX.Element {
                 href={buildLocalePath(target(), location.pathname)}
                 lang={target()}
                 onClick={() => saveLocalePreference(target())}
-                class="inline-flex h-8 flex-1 items-center justify-center rounded-full border border-[var(--accent)]/85 bg-[var(--accent)] px-3.5 font-mono text-[12px] font-semibold text-[#faf8f4] transition-opacity hover:opacity-90 whitespace-nowrap"
+                class="inline-flex h-8 flex-1 items-center justify-center rounded-full border border-[var(--cta-border)] bg-[var(--cta-bg)] px-3.5 font-mono text-[12px] font-semibold text-[var(--cta-ink)] transition-opacity hover:opacity-90 whitespace-nowrap"
               >
                 {copy().switchLabel}
               </a>

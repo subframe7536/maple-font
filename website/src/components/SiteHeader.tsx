@@ -149,7 +149,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
 
           <a
             href={props.isPlayground ? `${homePath()}#install` : '#install'}
-            class="inline-flex h-8 shrink-0 items-center justify-center rounded-full border border-[var(--accent)]/85 bg-[var(--accent)] px-3 font-mono text-[11.5px] font-semibold text-[#faf8f4] shadow-sm transition-opacity hover:opacity-90 whitespace-nowrap focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2) sm:px-3.5 sm:text-[12px]"
+            class="inline-flex h-8 shrink-0 items-center justify-center rounded-full border border-[var(--cta-border)] bg-[var(--cta-bg)] px-3 font-mono text-[11.5px] font-semibold text-[var(--cta-ink)] shadow-sm transition-opacity hover:opacity-90 whitespace-nowrap focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2) sm:px-3.5 sm:text-[12px]"
           >
             {t('nav.getFont')}
           </a>

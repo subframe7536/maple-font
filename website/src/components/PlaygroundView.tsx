@@ -147,7 +147,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
   const filterChipClass = (active: boolean) =>
     `shrink-0 cursor-pointer rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors whitespace-nowrap ${
       active
-        ? 'border-[var(--ink)] bg-[var(--ink)] font-medium text-[var(--bg)]'
+        ? 'border-[var(--cta-border)] bg-[var(--cta-bg)] font-medium text-[var(--cta-ink)]'
         : 'border-[var(--border)] bg-[var(--bg)]/60 text-[var(--muted)] hover:(border-[var(--border-strong)] text-[var(--ink)])'
     }`
 

@@ -7,17 +7,11 @@ export interface SliderProps {
   step?: number
   value: number
   onValueChange: (value: number) => void
-  tone?: 'accent' | 'ink'
   ariaLabel?: string
   class?: string
 }
 
 export function Slider(props: SliderProps): JSX.Element {
-  const tone = () => props.tone ?? 'accent'
-  const indicatorClass = () => (tone() === 'ink' ? 'bg-[var(--ink)]' : 'bg-[var(--accent)]')
-  const thumbBorderClass = () =>
-    tone() === 'ink' ? 'border-[var(--ink)]' : 'border-[var(--accent)]'
-
   return (
     <BraceSlider.Root
       min={props.min}
@@ -32,10 +26,10 @@ export function Slider(props: SliderProps): JSX.Element {
     >
       <BraceSlider.Control class="flex touch-none items-center py-2 select-none">
         <BraceSlider.Track class="relative h-[2px] w-full rounded-full bg-[var(--border-strong)]">
-          <BraceSlider.Indicator class={`rounded-full ${indicatorClass()}`} />
+          <BraceSlider.Indicator class="rounded-full bg-[var(--accent)]" />
           <BraceSlider.Thumb
             aria-label={props.ariaLabel}
-            class={`size-3.5 cursor-grab rounded-full border bg-[var(--surface-elevated)] shadow-sm active:cursor-grabbing focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2) ${thumbBorderClass()}`}
+            class="size-3.5 cursor-grab rounded-full border border-[var(--accent)] bg-[var(--surface-elevated)] shadow-sm active:cursor-grabbing focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2)"
           />
         </BraceSlider.Track>
       </BraceSlider.Control>

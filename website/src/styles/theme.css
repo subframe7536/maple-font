@@ -52,10 +52,10 @@
   --pill-active-bg: #fdfbf7;
   --pill-active-border: #c5bdb0;
 
-  /* Calm primary button contrast */
-  --cta-bg: #2f2c27;
-  --cta-ink: #f7f5f0;
-  --cta-border: #2f2c27;
+  /* Unified primary accent action button */
+  --cta-bg: var(--accent);
+  --cta-ink: #faf8f4;
+  --cta-border: var(--accent);
 
   --header-height: 64px;
   color-scheme: light;
@@ -115,10 +115,10 @@
   --pill-active-bg: #36312b;
   --pill-active-border: #524b42;
 
-  /* Calm primary button contrast */
-  --cta-bg: #36312a;
-  --cta-ink: #f0ece3;
-  --cta-border: #5a5146;
+  /* Unified primary accent action button */
+  --cta-bg: var(--accent);
+  --cta-ink: #faf8f4;
+  --cta-border: var(--accent);
 
   color-scheme: dark;
 }

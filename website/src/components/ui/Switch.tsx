@@ -4,7 +4,7 @@ import type { JSX } from '@solidjs/web'
 export interface SwitchProps {
   checked: boolean
   onCheckedChange: (checked: boolean) => void
-  tone?: 'accent' | 'sage' | 'ink'
+  tone?: 'accent' | 'sage'
   surface?: 'bg' | 'surface'
   ariaLabel?: string
   class?: string
@@ -13,13 +13,11 @@ export interface SwitchProps {
 const CHECKED_CLASS: Record<NonNullable<SwitchProps['tone']>, string> = {
   accent: 'data-checked:(border-[var(--accent)] bg-[var(--accent)])',
   sage: 'data-checked:(border-[var(--sage)] bg-[var(--sage)])',
-  ink: 'data-checked:(border-[var(--ink)] bg-[var(--ink)])',
 }
 
 const THUMB_CHECKED_CLASS: Record<NonNullable<SwitchProps['tone']>, string> = {
   accent: 'data-checked:(translate-x-4 bg-white)',
   sage: 'data-checked:(translate-x-4 bg-white)',
-  ink: 'data-checked:(translate-x-4 bg-[var(--bg)])',
 }
 
 export function Switch(props: SwitchProps): JSX.Element {

@@ -110,7 +110,6 @@ export function SpecimenSection(): JSX.Element {
                   step={1}
                   value={fontSize()}
                   onValueChange={setFontSize}
-                  tone="ink"
                   ariaLabel={t('specimen.size')}
                   class="w-32 sm:w-40"
                 />
@@ -150,7 +149,6 @@ export function SpecimenSection(): JSX.Element {
                 <Switch
                   checked={ligatures()}
                   onCheckedChange={setLigatures}
-                  tone="ink"
                   surface="surface"
                 />
                 <span>{t('specimen.ligatures')}</span>
