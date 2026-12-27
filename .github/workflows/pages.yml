@@ -44,9 +44,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           python-version: "3.13"
@@ -63,11 +63,11 @@ jobs:
       - name: Install wasm-opt
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends binaryen
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 12
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
           cache: "pnpm"
@@ -75,7 +75,7 @@ jobs:
 
       - name: Cache CJK variable base fonts
         id: cjk-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             sources/cjk/cn/MapleMono-CN-VF.ttf
@@ -135,7 +135,7 @@ jobs:
 
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: website/dist/client
 
@@ -152,4 +152,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
