@@ -13,8 +13,9 @@ pub mod transform;
 pub mod variable;
 
 pub use instances::{
-    InstanceSpec, SourceMasterTransform, instantiate_variable_font,
-    instantiate_variable_font_batch, instantiate_variable_font_batch_to_files,
+    InstanceSpec, SourceMasterTransform, instantiate_cff2_masters_to_glyf_files,
+    instantiate_variable_font, instantiate_variable_font_batch,
+    instantiate_variable_font_batch_to_files,
 };
 pub use merge::{MergeFileResult, MergeResult, merge_ttfonts, merge_ttfonts_files};
 pub use outlines::convert_cff_fonts_to_glyf;

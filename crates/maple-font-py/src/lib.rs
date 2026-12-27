@@ -4,7 +4,9 @@ use std::path::{Path, PathBuf};
 use maple_font_core::cjk::{
     CjkTransformConfig, InstanceSpec, SourceMasterTransform,
     change_glyph_width_or_scale as core_change_cjk_width_or_scale,
-    convert_cff_fonts_to_glyf as core_convert_cff, instantiate_variable_font as core_instantiate,
+    convert_cff_fonts_to_glyf as core_convert_cff,
+    instantiate_cff2_masters_to_glyf_files as core_instantiate_cff2_masters_to_glyf_files,
+    instantiate_variable_font as core_instantiate,
     instantiate_variable_font_batch as core_instantiate_batch,
     instantiate_variable_font_batch_to_files as core_instantiate_batch_to_files,
     merge_masters_into_vf as core_merge_masters_into_vf,
@@ -184,6 +186,36 @@ fn instantiate_variable_font_batch_to_files(
 }
 
 #[pyfunction]
+#[pyo3(signature = (input_path, master_axes, output_paths, target_upem=None, transform_json=None))]
+fn instantiate_cff2_masters_to_glyf_files(
+    py: Python<'_>,
+    input_path: &str,
+    master_axes: Vec<BTreeMap<String, f64>>,
+    output_paths: Vec<String>,
+    target_upem: Option<u16>,
+    transform_json: Option<&str>,
+) -> PyResult<()> {
+    let transform: Option<SourceMasterTransform> = match transform_json {
+        Some(raw) => Some(
+            serde_json::from_str(raw)
+                .map_err(|e| PyValueError::new_err(format!("invalid source transform: {e}")))?,
+        ),
+        None => None,
+    };
+    let paths: Vec<PathBuf> = output_paths.into_iter().map(PathBuf::from).collect();
+    py.detach(|| {
+        core_instantiate_cff2_masters_to_glyf_files(
+            Path::new(input_path),
+            &master_axes,
+            &paths,
+            target_upem,
+            transform.as_ref(),
+        )
+    })
+    .map_err(|e| PyValueError::new_err(e.to_string()))
+}
+
+#[pyfunction]
 fn merge_vf<'py>(
     py: Python<'py>,
     base_bytes: &[u8],
@@ -322,5 +354,6 @@ fn maple_font_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
         instantiate_variable_font_batch_to_files,
         m
     )?)?;
+    m.add_function(wrap_pyfunction!(instantiate_cff2_masters_to_glyf_files, m)?)?;
     Ok(())
 }

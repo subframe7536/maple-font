@@ -7,9 +7,10 @@ use fontoxide_ttlib::tables::{Cmap, Fvar, Head, Hhea, Hmtx, Os2};
 use fontoxide_ttlib::{Font, ReadOptions, Tag};
 use maple_font_core::cjk::{
     CjkTransformConfig, InstanceSpec, SourceMasterTransform, change_glyph_width_or_scale,
-    convert_cff_fonts_to_glyf, instantiate_variable_font, instantiate_variable_font_batch,
-    instantiate_variable_font_batch_to_files, merge_masters_into_vf, merge_masters_into_vf_files,
-    merge_ttfonts, merge_ttfonts_files, merge_vf, merge_vf_files,
+    convert_cff_fonts_to_glyf, instantiate_cff2_masters_to_glyf_files, instantiate_variable_font,
+    instantiate_variable_font_batch, instantiate_variable_font_batch_to_files,
+    merge_masters_into_vf, merge_masters_into_vf_files, merge_ttfonts, merge_ttfonts_files,
+    merge_vf, merge_vf_files,
 };
 
 fn read_fixture(rel: &str) -> Vec<u8> {
@@ -327,6 +328,80 @@ fn file_backed_apis_match_in_memory_and_fuse_transform() {
     )
     .expect("merge_masters_into_vf_files");
     assert!(masters_res.bytes.is_none() && masters_out.is_file());
+
+    let _ = std::fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn instantiate_cff2_masters_to_glyf_preserves_multi_master_topology() {
+    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let cff2_path = repo_root.join("sources/cjk/variable-source/ResourceHanRoundedJP-VF.otf");
+    if !cff2_path.is_file() {
+        eprintln!(
+            "skipping CFF2 multi-master test: {} not present",
+            cff2_path.display()
+        );
+        return;
+    }
+
+    let tmp = std::env::temp_dir().join(format!("maple-cff2-masters-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).expect("create temp dir");
+
+    let master_axes: Vec<BTreeMap<String, f64>> = [300.0, 500.0, 900.0]
+        .into_iter()
+        .map(|w| {
+            let mut m = BTreeMap::new();
+            m.insert("wght".into(), w);
+            m.insert("ROND".into(), 100.0);
+            m
+        })
+        .collect();
+    let out_paths: Vec<PathBuf> = ["100", "400", "800"]
+        .into_iter()
+        .map(|name| tmp.join(format!("{name}-master.ttf")))
+        .collect();
+
+    let raw = std::fs::read(&cff2_path).expect("read jp cff2");
+    let mut stripped_font = Font::read(raw, ReadOptions::default()).expect("parse jp cff2");
+    for tag in [
+        b"BASE", b"GDEF", b"GPOS", b"GSUB", b"HVAR", b"MVAR", b"VORG", b"VVAR", b"vhea", b"vmtx",
+    ] {
+        stripped_font.remove(Tag::new(tag));
+    }
+    let stripped_path = tmp.join("jp-stripped.otf");
+    let stripped_bytes = stripped_font
+        .write(&fontoxide_ttlib::WriteOptions::default())
+        .expect("write stripped jp cff2");
+    std::fs::write(&stripped_path, stripped_bytes).expect("save stripped jp cff2");
+
+    let transform = SourceMasterTransform {
+        target_advance_width: 1200,
+        x_scale: 1.03,
+        y_scale: 1.05,
+        x_shift: 100,
+        y_shift: -25,
+        convert_cff_to_glyf: false,
+        zero_width_codepoints: Vec::new(),
+    };
+    instantiate_cff2_masters_to_glyf_files(
+        &stripped_path,
+        &master_axes,
+        &out_paths,
+        Some(1000),
+        Some(&transform),
+    )
+    .expect("instantiate cff2 masters to glyf");
+
+    for path in &out_paths {
+        let bytes = std::fs::read(path).expect("read output master");
+        let mut font = Font::read(bytes, ReadOptions::default()).expect("parse master");
+        assert!(font.contains(Tag::new(b"glyf")));
+        assert!(!font.contains(Tag::new(b"CFF2")));
+        assert!(!font.contains(Tag::new(b"CFF ")));
+        let hhea = font.get::<Hhea>().expect("hhea").expect("has hhea").clone();
+        assert_eq!(hhea.advance_width_max, 1200);
+    }
 
     let _ = std::fs::remove_dir_all(&tmp);
 }

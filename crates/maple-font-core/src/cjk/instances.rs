@@ -14,6 +14,7 @@ use fontoxide_varlib::instancer::{
     AxisLimits, AxisTriple, InstancerOptions, OverlapMode,
     instantiate_variable_font as varlib_instantiate,
 };
+use fontoxide_varlib::mutator::instantiate_variable_font as mutator_instantiate;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -141,6 +142,66 @@ pub fn instantiate_variable_font_batch_to_files(
         .zip(output_paths.par_iter())
         .try_for_each(|(spec, output_path)| {
             let bytes = instantiate_from_arc(Arc::clone(&shared), spec)?;
+            crate::cjk::write_bytes_atomic(output_path, &bytes)
+        })
+}
+
+/// Read a CFF2 variable font once, instantiate all requested masters in parallel
+/// via `fontoxide_varlib::mutator` (preserving exact unspecialized charstring
+/// topology across masters), convert all masters jointly to `glyf` in memory via
+/// `Cu2QuMultiPen`, optionally transform, and save each `.ttf` atomically.
+pub fn instantiate_cff2_masters_to_glyf_files(
+    input_path: &Path,
+    master_axes: &[BTreeMap<String, f64>],
+    output_paths: &[PathBuf],
+    target_upem: Option<u16>,
+    transform: Option<&SourceMasterTransform>,
+) -> Result<(), PatchError> {
+    if master_axes.len() != output_paths.len() {
+        return Err(PatchError::InvalidConfig(format!(
+            "master_axes ({}) and output_paths ({}) length mismatch",
+            master_axes.len(),
+            output_paths.len()
+        )));
+    }
+    if master_axes.is_empty() {
+        return Ok(());
+    }
+    let raw = fs::read(input_path).map_err(|e| {
+        PatchError::InvalidConfig(format!("failed to read {}: {e}", input_path.display()))
+    })?;
+    let shared: Arc<[u8]> = Arc::from(raw);
+
+    let mut fonts: Vec<Font> = master_axes
+        .par_iter()
+        .map(|axes| {
+            let mut read_opts = ReadOptions::default();
+            read_opts.recalc_timestamp = false;
+            let mut font = Font::read(Arc::clone(&shared), read_opts)?;
+            let location: Vec<(String, f64)> =
+                axes.iter().map(|(tag, &val)| (tag.clone(), val)).collect();
+            mutator_instantiate(&mut font, &location, true)
+                .map_err(|e| PatchError::InvalidConfig(format!("mutator failed: {e}")))?;
+            if let Some(upem) = target_upem {
+                let current_upem = font.get::<Head>()?.map(|h| h.units_per_em);
+                if current_upem != Some(upem) {
+                    scale_upem(&mut font, upem)?;
+                }
+            }
+            Ok(font)
+        })
+        .collect::<Result<Vec<_>, PatchError>>()?;
+
+    convert_fonts_to_glyf_in_place(&mut fonts)?;
+
+    fonts
+        .par_iter_mut()
+        .zip(output_paths.par_iter())
+        .try_for_each(|(font, output_path)| {
+            if let Some(t) = transform {
+                apply_source_master_pipeline(font, t)?;
+            }
+            let bytes = font.write(&WriteOptions::default())?;
             crate::cjk::write_bytes_atomic(output_path, &bytes)
         })
 }
