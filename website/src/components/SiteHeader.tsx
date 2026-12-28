@@ -106,7 +106,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                     </span>
                   )}
                   <a
-                    href={buildLocalePath(opt.code, location.pathname)}
+                    href={`${buildLocalePath(opt.code, location.pathname)}${location.search}`}
                     title={opt.label}
                     lang={opt.code}
                     aria-current={locale() === opt.code ? 'true' : undefined}
@@ -197,7 +197,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                     <For each={LOCALE_OPTIONS}>
                       {(opt) => (
                         <a
-                          href={buildLocalePath(opt.code, location.pathname)}
+                          href={`${buildLocalePath(opt.code, location.pathname)}${location.search}`}
                           lang={opt.code}
                           onClick={() => {
                             saveLocalePreference(opt.code)

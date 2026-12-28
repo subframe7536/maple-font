@@ -1,3 +1,4 @@
+import { useLocation, useNavigate } from '@solidjs/router'
 import { Resizable } from 'brace-ui/resizable'
 import type { JSX } from '@solidjs/web'
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js'
@@ -19,8 +20,11 @@ import { PLAYGROUND_LOCALIZED_SAMPLES, PLAYGROUND_SAMPLES } from '../data/sample
 import { useI18n } from '../i18n'
 import { resolveAcquisitionPlan } from '../lib/acquisition'
 import {
+  buildEffectiveFeatureSet,
   loadCustomTextDraft,
+  parseFontConfigFromParams,
   saveCustomTextDraft,
+  serializeFontConfigToParams,
   type UnifiedFontConfig,
 } from '../lib/font-config'
 import {
@@ -51,7 +55,6 @@ import {
 
 type FeatureFilter = 'all' | 'active' | OpenTypeFeatureDef['category']
 
-const VALID_FEATURE_IDS = new Set(OPENTYPE_FEATURES.map((f) => f.id))
 const DEFAULT_PLAYGROUND_CODE =
   PLAYGROUND_SAMPLES.find((s) => s.id === 'custom')?.code ?? PLAYGROUND_SAMPLES[0]?.code ?? ''
 const NORMAL_SET = new Set<string>(['calt', ...NORMAL_PRESET_FEATURES])
@@ -82,10 +85,6 @@ function isNormalFeatureSet(set: ReadonlySet<string>): boolean {
     }
   }
   return true
-}
-
-function clamp(num: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, num))
 }
 
 function parseFeatureSampleStyle(feat: OpenTypeFeatureDef): JSX.CSSProperties {
@@ -473,26 +472,80 @@ interface PlaygroundViewProps {
   processor?: FontProcessor
 }
 
+const PLAYGROUND_DEFAULT_CONFIG: UnifiedFontConfig = {
+  selection: {
+    style: 'default',
+    width: 'default',
+    cjk: 'none',
+    nerdFont: 'default',
+    ligature: true,
+  },
+  extraFeatures: [],
+  preview: {
+    weight: 400,
+    fontSize: 16,
+    lineHeight: 1.7,
+    italic: false,
+  },
+  build: {
+    format: 'variable',
+    hinted: false,
+    familyName: 'Maple Mono',
+    fontLineHeight: 1.0,
+  },
+  exportTarget: 'desktop',
+}
+
 export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
   const { locale, t } = useI18n()
+  const location = useLocation()
+  const navigate = useNavigate()
   const processor = props.processor ?? createWasmFontProcessor()
 
   const defaultSampleForLocale = (loc: string) =>
     PLAYGROUND_LOCALIZED_SAMPLES[loc] ?? PLAYGROUND_LOCALIZED_SAMPLES.en ?? DEFAULT_PLAYGROUND_CODE
 
-  const [weight, setWeight] = createSignal(400)
-  const [fontSize, setFontSize] = createSignal(16)
+  // Reactive URL hydration: explicit URL params take precedence over defaults across
+  // SPA navigation, full-URL load, reload, and browser Back/Forward.
+  const urlConfig = createMemo<UnifiedFontConfig>(() => {
+    const params = new URLSearchParams(location.search)
+    const parsed = parseFontConfigFromParams(params, PLAYGROUND_DEFAULT_CONFIG)
+    const normalized = normalizeArchiveSelection({
+      width: parsed.selection.width,
+      format: parsed.build.format,
+      hinted: parsed.build.hinted,
+      cjk: parsed.selection.cjk,
+      nerdFont: parsed.selection.nerdFont,
+    })
+    return {
+      ...parsed,
+      selection: {
+        ...parsed.selection,
+        width: normalized.width,
+        cjk: normalized.cjk,
+        nerdFont: normalized.nerdFont,
+      },
+      build: {
+        ...parsed.build,
+        format: normalized.format,
+        hinted: normalized.hinted,
+      },
+    }
+  })
+
+  const [weight, setWeight] = createSignal(() => urlConfig().preview.weight)
+  const [fontSize, setFontSize] = createSignal(() => urlConfig().preview.fontSize)
   // Editor CSS line-height (preview only).
-  const [lineHeight, setLineHeight] = createSignal(1.7)
+  const [lineHeight, setLineHeight] = createSignal(() => urlConfig().preview.lineHeight)
   // Font vertical-metrics multiplier written into patched font tables (`1.0` = default).
-  const [fontLineHeight, setFontLineHeight] = createSignal(1.0)
-  const [italic, setItalic] = createSignal(false)
-  const [width, setWidth] = createSignal<FontWidth>('default')
-  const [format, setFormat] = createSignal<ExportFontFormat>('variable')
-  const [hinted, setHinted] = createSignal(false)
-  const [cjk, setCjk] = createSignal<CjkLocale>('none')
-  const [nerdFont, setNerdFont] = createSignal<NerdFontVariant>('default')
-  const [familyName, setFamilyName] = createSignal('Maple Mono')
+  const [fontLineHeight, setFontLineHeight] = createSignal(() => urlConfig().build.fontLineHeight)
+  const [italic, setItalic] = createSignal(() => urlConfig().preview.italic)
+  const [width, setWidth] = createSignal<FontWidth>(() => urlConfig().selection.width)
+  const [format, setFormat] = createSignal<ExportFontFormat>(() => urlConfig().build.format)
+  const [hinted, setHinted] = createSignal(() => urlConfig().build.hinted)
+  const [cjk, setCjk] = createSignal<CjkLocale>(() => urlConfig().selection.cjk)
+  const [nerdFont, setNerdFont] = createSignal<NerdFontVariant>(() => urlConfig().selection.nerdFont)
+  const [familyName, setFamilyName] = createSignal(() => urlConfig().build.familyName)
   const [standardZero, setStandardZero] = createSignal(false)
   const [legacyThinWeight, setLegacyThinWeight] = createSignal(false)
   const [weightMapping, setWeightMapping] = createSignal<Record<string, number>>({
@@ -501,8 +554,12 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
   const [releaseTag, setReleaseTag] = createSignal(DEFAULT_RELEASE_TAG)
   const [customMirror, setCustomMirror] = createSignal('')
   const [localFile, setLocalFile] = createSignal<File | null>(null)
-  const [enabledFeatures, setEnabledFeatures] = createSignal<Set<string>>(new Set(['calt']))
-  const [activePreset, setActivePreset] = createSignal<PlaygroundPresetId>('default')
+  const [enabledFeatures, setEnabledFeatures] = createSignal<Set<string>>(() =>
+    buildEffectiveFeatureSet(urlConfig()),
+  )
+  const [activePreset, setActivePreset] = createSignal<PlaygroundPresetId>(() =>
+    urlConfig().selection.style === 'normal' ? 'normal' : 'default',
+  )
   const [hoveredFeature, setHoveredFeature] = createSignal<OpenTypeFeatureDef | null>(null)
   const [slotA, setSlotA] = createSignal<PlaygroundSnapshot | null>(null)
   const [slotB, setSlotB] = createSignal<PlaygroundSnapshot | null>(null)
@@ -575,90 +632,6 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     const onChange = (ev: MediaQueryListEvent) => setIsDesktop(ev.matches)
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
-  })
-
-  // Hydrate shareable playground state from URL query params after mount (SSR-safe).
-  onSettled(() => {
-    if (typeof window === 'undefined') {
-      return
-    }
-      const params = new URLSearchParams(window.location.search)
-      const w = Number(params.get('w'))
-      if (Number.isFinite(w) && w >= 100) {
-        setWeight(clamp(Math.round(w / 10) * 10, 100, 800))
-      }
-      const s = Number(params.get('s'))
-      if (Number.isFinite(s) && s > 0) {
-        setFontSize(clamp(Math.round(s), 12, 28))
-      }
-      const lh = Number(params.get('lh'))
-      if (Number.isFinite(lh) && lh > 0) {
-        setLineHeight(clamp(Math.round(lh * 10) / 10, 1.2, 2.2))
-      }
-      const flh = Number(params.get('flh'))
-      if (Number.isFinite(flh) && flh > 0) {
-        setFontLineHeight(clamp(Math.round(flh * 20) / 20, 0.8, 1.6))
-      }
-      const wd = params.get('wd')
-      const nextWidth: FontWidth =
-        wd === 'narrow' || wd === 'slim' || wd === 'default' ? wd : width()
-      const i = params.get('i')
-      if (i === '1' || i === '0') {
-        setItalic(i === '1')
-      }
-      const fmt = params.get('fmt')
-      const nextFormat: ExportFontFormat =
-        fmt === 'variable' || fmt === 'ttf' || fmt === 'otf' || fmt === 'woff2' ? fmt : format()
-      const cjkParam = params.get('cjk')
-      const nextCjk: CjkLocale =
-        cjkParam === 'none' ||
-        cjkParam === 'cn' ||
-        cjkParam === 'tc' ||
-        cjkParam === 'jp' ||
-        cjkParam === 'kr'
-          ? cjkParam
-          : cjk()
-      const nfParam = params.get('nf')
-      const nextNf: NerdFontVariant =
-        nfParam === 'none' || nfParam === 'default' || nfParam === 'mono' || nfParam === 'propo'
-          ? nfParam
-          : nerdFont()
-      const hintedParam = params.get('h')
-      const nextHinted = hintedParam === '1' ? true : hintedParam === '0' ? false : hinted()
-      applySelection({
-        width: nextWidth,
-        format: nextFormat,
-        cjk: nextCjk,
-        nerdFont: nextNf,
-        hinted: nextHinted,
-      })
-      const nameParam = params.get('name')
-      if (nameParam) {
-        setFamilyName(nameParam)
-      }
-      const fParam = params.get('f')
-      const stParam = params.get('st')
-      const ligaParam = params.get('liga')
-      if (fParam !== null) {
-        const parsed = new Set(
-          fParam
-            .split(',')
-            .map((id) => id.trim())
-            .filter((id) => VALID_FEATURE_IDS.has(id)),
-        )
-        if (stParam === 'normal') {
-          for (const id of NORMAL_PRESET_FEATURES) parsed.add(id)
-        }
-        if (ligaParam === '0') parsed.delete('calt')
-        if (ligaParam === '1') parsed.add('calt')
-        setEnabledFeatures(parsed)
-      } else if (stParam === 'normal' || ligaParam === '0') {
-        const next = new Set<string>(ligaParam === '0' ? [] : ['calt'])
-        if (stParam === 'normal') {
-          for (const id of NORMAL_PRESET_FEATURES) next.add(id)
-        }
-        setEnabledFeatures(next)
-      }
   })
 
   // Hydrate custom draft from sessionStorage (never overwrites with empty).
@@ -762,8 +735,15 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     }
   })
 
+  const hasCustomWeightMapping = createMemo(() =>
+    Object.entries(DEFAULT_WEIGHT_MAPPING).some(([k, v]) => weightMapping()[k] !== v),
+  )
+
   const acquisitionPlan = createMemo(() =>
-    resolveAcquisitionPlan(unifiedConfig(), releaseTag().trim() || DEFAULT_RELEASE_TAG),
+    resolveAcquisitionPlan(unifiedConfig(), releaseTag().trim() || DEFAULT_RELEASE_TAG, {
+      hasAdvancedOverride:
+        standardZero() || legacyThinWeight() || hasCustomWeightMapping() || localFile() !== null,
+    }),
   )
 
   const toggleFeature = (feat: OpenTypeFeatureDef) => {
@@ -818,31 +798,17 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     setBuildError(null)
     setBuildWarnings([])
     setDoneSummary(null)
-    if (typeof window !== 'undefined' && window.location.search) {
-      window.history.replaceState(null, '', window.location.pathname)
+    if (location.search) {
+      navigate(location.pathname, { replace: true })
     }
   }
 
   const buildShareUrl = (): string => {
-    const params = new URLSearchParams()
-    params.set('w', String(weight()))
-    params.set('s', String(fontSize()))
-    params.set('lh', lineHeight().toFixed(1))
-    if (Math.abs(fontLineHeight() - 1.0) > 0.001) {
-      params.set('flh', fontLineHeight().toFixed(2))
-    }
-    params.set('wd', width())
-    params.set('i', italic() ? '1' : '0')
-    params.set('fmt', format())
-    if (hinted()) params.set('h', '1')
-    params.set('cjk', cjk())
-    params.set('nf', nerdFont())
-    const trimmedName = familyName().trim()
-    if (trimmedName && trimmedName !== 'Maple Mono') {
-      params.set('name', trimmedName)
-    }
-    params.set('f', Array.from(enabledFeatures()).sort().join(','))
-    return `${window.location.origin}${window.location.pathname}?${params.toString()}`
+    const params = serializeFontConfigToParams(unifiedConfig())
+    const qs = params.toString()
+    return qs
+      ? `${window.location.origin}${window.location.pathname}?${qs}`
+      : `${window.location.origin}${window.location.pathname}`
   }
 
   const copyText = async (key: string, text: string) => {

@@ -38,9 +38,15 @@ const APP_SUPPORTS_FEATURES: Record<UnifiedFontConfig['exportTarget'], boolean> 
  * 3. In-browser WASM build to freeze features/metrics/name (`browser-build`)
  * 4. Local CLI build guidance (`cli-build`)
  */
+export interface AcquisitionPlanOptions {
+  /** True when user enabled WASM-only build overrides (standardZero, legacyThinWeight, custom weightMapping, or local base file). */
+  hasAdvancedOverride?: boolean
+}
+
 export function resolveAcquisitionPlan(
   config: UnifiedFontConfig,
   tag: string = DEFAULT_RELEASE_TAG,
+  options?: AcquisitionPlanOptions,
 ): AcquisitionPlan {
   const prebuilt = resolvePrebuiltArchive(
     {
@@ -70,7 +76,8 @@ export function resolveAcquisitionPlan(
   const trimmedName = config.build.familyName.trim()
   const hasNameOverride = trimmedName.length > 0 && trimmedName.toLowerCase() !== 'maple mono'
   const hasLineHeightOverride = Math.abs(config.build.fontLineHeight - 1.0) > 0.001
-  const hasMetricOrNameOverride = hasNameOverride || hasLineHeightOverride
+  const hasAdvancedOverride = Boolean(options?.hasAdvancedOverride)
+  const hasMetricOrNameOverride = hasNameOverride || hasLineHeightOverride || hasAdvancedOverride
   const canApplyViaAppConfig = APP_SUPPORTS_FEATURES[config.exportTarget]
   const canBuildInBrowser = true
 

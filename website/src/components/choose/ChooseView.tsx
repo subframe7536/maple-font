@@ -1,3 +1,4 @@
+import { useLocation } from '@solidjs/router'
 import { Stepper } from 'brace-ui/stepper'
 import type { JSX } from '@solidjs/web'
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
@@ -95,9 +96,24 @@ const PREVIEW_CJK_FONT: Record<Exclude<CjkLocale, 'none'>, string> = {
 
 export function ChooseView(): JSX.Element {
   const { locale, t } = useI18n()
-  const [step, setStep] = createSignal<ChooseStepId>('welcome')
+  const location = useLocation()
+  const urlHydration = createMemo(() => {
+    const params = new URLSearchParams(location.search)
+    const active = hasConfigParams(params)
+    const stepParam = params.get('step') as ChooseStepId | null
+    const nextStep: ChooseStepId = active
+      ? stepParam && stepParam !== 'welcome' && STEPS.includes(stepParam)
+        ? stepParam
+        : 'get'
+      : 'welcome'
+    const nextConfig = active
+      ? parseFontConfigFromParams(params, getRecommendedConfig('en'))
+      : getRecommendedConfig(locale())
+    return { active, step: nextStep, config: nextConfig }
+  })
+  const [step, setStep] = createSignal<ChooseStepId>(() => urlHydration().step)
   const [direction, setDirection] = createSignal<'none' | 'forward' | 'backward'>('none')
-  const [config, setConfig] = createSignal<UnifiedFontConfig>(getRecommendedConfig('en'))
+  const [config, setConfig] = createSignal<UnifiedFontConfig>(() => urlHydration().config)
   const [previewMode, setPreviewMode] = createSignal<PreviewMode>('code')
   const [previewLockedByUser, setPreviewLockedByUser] = createSignal(false)
   const [mobilePreviewOpen, setMobilePreviewOpen] = createSignal(false)
@@ -136,16 +152,7 @@ export function ChooseView(): JSX.Element {
     }
   })
 
-  // Hydrate once from URL params when arriving from Homepage / Playground / share link.
-  onSettled(() => {
-    if (typeof window === 'undefined') return
-    const params = new URLSearchParams(window.location.search)
-    if (hasConfigParams(params)) {
-      setConfig(parseFontConfigFromParams(params, getRecommendedConfig('en')))
-      const stepParam = params.get('step') as ChooseStepId | null
-      setStep(stepParam && stepParam !== 'welcome' && STEPS.includes(stepParam) ? stepParam : 'get')
-    }
-  })
+
 
   // Save config locally on change for continuity across pages.
   createEffect(
