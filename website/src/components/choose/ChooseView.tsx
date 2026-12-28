@@ -517,15 +517,17 @@ export function ChooseView(): JSX.Element {
               {formatLabel(plan().prebuilt.normalized.format, plan().prebuilt.normalized.hinted)}
             </p>
           </div>
-          <a
-            href={plan().prebuilt.githubUrl}
-            target="_blank"
-            rel="noreferrer"
-            class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 font-mono text-[11.5px] font-medium text-[var(--ink)] transition-colors hover:(border-[var(--accent)] text-[var(--accent)])"
-          >
-            <span class="i-lucide-download text-[13px]" />
-            <span>{t('choose.downloadZip')}</span>
-          </a>
+          <Show when={step() !== 'welcome' && step() !== 'get'}>
+            <a
+              href={plan().prebuilt.githubUrl}
+              target="_blank"
+              rel="noreferrer"
+              class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 font-mono text-[11.5px] font-medium text-[var(--ink)] transition-colors hover:(border-[var(--accent)] text-[var(--accent)])"
+            >
+              <span class="i-lucide-download text-[13px]" />
+              <span>{t('choose.downloadZip')}</span>
+            </a>
+          </Show>
         </div>
       </div>
     )
@@ -657,9 +659,16 @@ export function ChooseView(): JSX.Element {
                             >
                               {card.primary ? t('choose.recommendedBadge') : t('choose.nfBadge')}
                             </span>
-                            <span class="font-mono text-[10.5px] tabular-nums text-[var(--subtle)]">
-                              {card.plan.prebuilt.releaseTag}
-                              {card.sizeLabel ? ` · ${card.sizeLabel}` : ''}
+                            <span class="inline-flex items-center gap-1.5 font-mono text-[10.5px] tabular-nums text-[var(--subtle)]">
+                              <Show when={card.plan.prebuilt.channel === 'beta'}>
+                                <span class="rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 text-[9.5px] font-semibold uppercase text-[var(--accent)]">
+                                  {t('choose.beta')}
+                                </span>
+                              </Show>
+                              <span>
+                                {card.plan.prebuilt.releaseTag}
+                                {card.sizeLabel ? ` · ${card.sizeLabel}` : ''}
+                              </span>
                             </span>
                           </div>
                           <div class="space-y-1.5">
@@ -1197,21 +1206,14 @@ export function ChooseView(): JSX.Element {
             {/* Step 6: Get It */}
             <Stepper.Content value="get" data-dir={direction()} class="choose-step-panel outline-none">
               <div class="space-y-6">
-                <div class="space-y-2">
-                  <h2 class="section-title mt-0">{t('choose.getTitle')}</h2>
-                  <p class="text-[14px] font-light leading-[1.7] text-[var(--muted)]">
-                    {t('choose.getCopy')}
-                  </p>
-                </div>
-
-                {/* Result summary card */}
+                {/* Result summary card — actual font family name as heading + single primary download CTA */}
                 <div class="specimen-card space-y-4 p-5 sm:p-6">
-                  <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div class="space-y-1">
-                      <div class="flex items-center gap-2">
-                        <h3 class="font-mono text-[20px] font-bold text-[var(--ink)]">
+                  <div class="flex flex-wrap items-start justify-between gap-4">
+                    <div class="min-w-0 space-y-1.5">
+                      <div class="flex flex-wrap items-center gap-2.5">
+                        <h2 class="m-0 font-mono text-[clamp(1.35rem,2.6vw,1.85rem)] font-bold tracking-[-0.025em] text-[var(--ink)]">
                           {exactFamily()}
-                        </h3>
+                        </h2>
                         <span
                           class={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
                             plan().prebuilt.channel === 'beta'
@@ -1222,7 +1224,7 @@ export function ChooseView(): JSX.Element {
                           {plan().prebuilt.channel === 'beta' ? t('choose.beta') : t('choose.stable')}
                         </span>
                       </div>
-                      <p class="font-mono text-[12px] text-[var(--subtle)]">
+                      <p class="m-0 font-mono text-[12px] tabular-nums text-[var(--subtle)]">
                         {plan().prebuilt.archiveName} · {plan().prebuilt.releaseTag}
                         {sizeLabel() ? ` · ${sizeLabel()}` : ''}
                       </p>
@@ -1284,15 +1286,6 @@ export function ChooseView(): JSX.Element {
 
                   <TabsPanel value="download" class="space-y-4 [[hidden]]:hidden">
                     <div class="flex flex-wrap items-center gap-3">
-                      <a
-                        href={plan().prebuilt.githubUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        class="pill-primary"
-                      >
-                        <span class="i-lucide-download text-[14px]" />
-                        <span>{plan().prebuilt.archiveName}</span>
-                      </a>
                       <a href={playgroundHref()} class="pill-secondary">
                         <span class="i-lucide-sliders-horizontal text-[14px]" />
                         <span>{t('choose.openInPlayground')}</span>
@@ -1424,6 +1417,7 @@ export function ChooseView(): JSX.Element {
             </Stepper.Content>
 
             </div></div>
+            <Show when={step() !== 'welcome'}>
             <div class="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border)] bg-[var(--bg)]/94 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md">
               <div class="section-shell flex items-center justify-between gap-3">
               <Stepper.Previous class="pill-secondary h-9 cursor-pointer px-4 text-[12px] disabled:(cursor-not-allowed opacity-40)">
@@ -1453,6 +1447,7 @@ export function ChooseView(): JSX.Element {
               </div>
               </div>
             </div>
+            </Show>
           </div>
 
           {/* Right: sticky live preview on desktop */}
