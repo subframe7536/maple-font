@@ -439,10 +439,6 @@ samp {
   }
 }
 
-.maple-flying-wordmark .maple-typewriter-caret {
-  display: none;
-}
-
 .hero-metric-line {
   transform-origin: left center;
   transform: scaleX(0);

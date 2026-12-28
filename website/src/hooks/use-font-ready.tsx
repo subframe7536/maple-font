@@ -4,7 +4,7 @@ import { createContext, createEffect, createMemo, createSignal, useContext } fro
 import { getCjkStylesheetHref, useI18n } from '../i18n'
 import { loadSiteFonts } from '../lib/site-fonts'
 
-export type FontLoadingPhase = 'loading' | 'failed' | 'fadingOut' | 'typing' | 'flying' | 'done'
+export type FontLoadingPhase = 'loading' | 'failed' | 'exiting' | 'done'
 
 interface FontStatusContextValue {
   ready: () => boolean
@@ -16,8 +16,7 @@ interface FontStatusContextValue {
 
 const FontStatusContext = createContext<FontStatusContextValue>()
 
-export const CURTAIN_TYPE_SPEED_MS = 72
-const CURTAIN_EXIT_MS = 220
+export const CURTAIN_EXIT_MS = 220
 
 export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Element {
   const { locale } = useI18n()
@@ -28,12 +27,12 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
     if (phase() === 'failed') setAttempt((value) => value + 1)
   }
 
-  const ready = () => phase() === 'flying' || phase() === 'done'
+  const ready = () => phase() === 'exiting' || phase() === 'done'
   const settled = () => phase() === 'done'
   // Memoize boolean so the scroll-lock effect only runs when lock state actually flips.
   const scrollLocked = createMemo(() => phase() === 'loading' || phase() === 'failed')
 
-  // Lock page scrolling until the curtain + hero wordmark staggered fly animation finishes.
+  // Release the scroll lock as soon as the curtain starts to fade.
   createEffect(
     () => scrollLocked(),
     (locked) => {
@@ -66,7 +65,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
           ev.key === 'PageDown' ||
           ev.key === 'Home' ||
           ev.key === 'End' ||
-          ev.key === ' '
+          (ev.key === ' ' && !(ev.target instanceof HTMLButtonElement))
         ) {
           ev.preventDefault()
         }
@@ -128,7 +127,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
         }
 
         // Release interaction immediately once fonts hit 100% and fade out cleanly.
-        setPhase('flying')
+        setPhase('exiting')
         exitTimer = window.setTimeout(() => {
           if (!cancelled) {
             setPhase('done')
