@@ -76,7 +76,7 @@ const DETAIL_TOGGLES: readonly {
   { id: 'cv04', sample: 'list 1Il', acquisition: 'app-config' },
   { id: 'cv05', sample: 'glyph', acquisition: 'app-config' },
   { id: 'ss01', sample: '== === !==', acquisition: 'app-config', requiresCalt: true },
-  { id: 'ss08', sample: '>>= -<<', acquisition: 'app-config', requiresCalt: true },
+  { id: 'ss08', sample: '>>= -<<', acquisition: 'app-config' },
   { id: 'ss06', sample: 'all ill', acquisition: 'app-config', italicOnly: true, requiresCalt: true },
 ]
 
