@@ -526,14 +526,19 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
   const location = useLocation()
   const navigate = useNavigate()
   const processor = props.processor ?? createWasmFontProcessor()
+  const [hydrated, setHydrated] = createSignal(false)
+  onSettled(() => {
+    setHydrated(true)
+  })
 
   const defaultSampleForLocale = (loc: string) =>
     PLAYGROUND_LOCALIZED_SAMPLES[loc] ?? PLAYGROUND_LOCALIZED_SAMPLES.en ?? DEFAULT_PLAYGROUND_CODE
 
-  // Reactive URL hydration: explicit URL params take precedence over defaults across
+  // Reactive URL hydration: wait for client hydration to settle so SSG-prerendered
+  // HTML matches cleanly, then explicit URL params take precedence over defaults across
   // SPA navigation, full-URL load, reload, and browser Back/Forward.
   const urlConfig = createMemo<UnifiedFontConfig>(() => {
-    const params = new URLSearchParams(location.search)
+    const params = new URLSearchParams(hydrated() ? location.search : '')
     const parsed = parseFontConfigFromParams(params, PLAYGROUND_DEFAULT_CONFIG)
     const normalized = normalizeArchiveSelection({
       width: parsed.selection.width,

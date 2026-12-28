@@ -98,8 +98,12 @@ const PREVIEW_CJK_FONT: Record<Exclude<CjkLocale, 'none'>, string> = {
 export function ChooseView(): JSX.Element {
   const { locale, t } = useI18n()
   const location = useLocation()
+  const [hydrated, setHydrated] = createSignal(false)
+  onSettled(() => {
+    setHydrated(true)
+  })
   const urlHydration = createMemo(() => {
-    const params = new URLSearchParams(location.search)
+    const params = new URLSearchParams(hydrated() ? location.search : '')
     const active = hasConfigParams(params)
     const stepParam = params.get('step') as ChooseStepId | null
     const nextStep: ChooseStepId = active
@@ -157,9 +161,9 @@ export function ChooseView(): JSX.Element {
 
   // Save config locally on change for continuity across pages.
   createEffect(
-    () => config(),
+    () => (hydrated() ? config() : null),
     (cfg) => {
-      saveSessionConfig(cfg)
+      if (cfg) saveSessionConfig(cfg)
     },
   )
 
