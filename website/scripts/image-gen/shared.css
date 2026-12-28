@@ -1,6 +1,6 @@
 @font-face {
   font-family: 'Maple Mono VF';
-  src: url('../public/fonts/MapleMono[wght]-VF.woff2') format('woff2');
+  src: url('../../public/fonts/MapleMono[wght]-VF.woff2') format('woff2');
   font-weight: 100 800;
   font-style: normal;
   font-display: block;
@@ -8,7 +8,7 @@
 
 @font-face {
   font-family: 'Maple Mono VF';
-  src: url('../public/fonts/MapleMono-Italic[wght]-VF.woff2') format('woff2');
+  src: url('../../public/fonts/MapleMono-Italic[wght]-VF.woff2') format('woff2');
   font-weight: 100 800;
   font-style: italic;
   font-display: block;
@@ -16,7 +16,7 @@
 
 @font-face {
   font-family: 'Maple Mono NR VF';
-  src: url('../public/fonts/MapleMonoNR[wght]-VF.woff2') format('woff2');
+  src: url('../../public/fonts/MapleMonoNR[wght]-VF.woff2') format('woff2');
   font-weight: 100 800;
   font-style: normal;
   font-display: block;
@@ -24,7 +24,7 @@
 
 @font-face {
   font-family: 'Maple Mono SL VF';
-  src: url('../public/fonts/MapleMonoSL[wght]-VF.woff2') format('woff2');
+  src: url('../../public/fonts/MapleMonoSL[wght]-VF.woff2') format('woff2');
   font-weight: 100 800;
   font-style: normal;
   font-display: block;
@@ -32,7 +32,7 @@
 
 @font-face {
   font-family: 'Maple Preview NF';
-  src: url('../public/fonts/MapleMono-NF-preview.woff2') format('woff2');
+  src: url('../../public/fonts/MapleMono-NF-preview.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: block;
@@ -40,7 +40,7 @@
 
 @font-face {
   font-family: 'Maple Preview NF Mono';
-  src: url('../public/fonts/MapleMono-NF-Mono-preview.woff2') format('woff2');
+  src: url('../../public/fonts/MapleMono-NF-Mono-preview.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: block;
@@ -48,7 +48,7 @@
 
 @font-face {
   font-family: 'Maple Preview NF Propo';
-  src: url('../public/fonts/MapleMono-NF-Propo-preview.woff2') format('woff2');
+  src: url('../../public/fonts/MapleMono-NF-Propo-preview.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: block;
@@ -56,7 +56,7 @@
 
 @font-face {
   font-family: 'Maple Mono CJK CN';
-  src: url('../public/fonts/MapleMono-CN-shared-subset.woff2') format('woff2');
+  src: url('../../public/fonts/MapleMono-CN-shared-subset.woff2') format('woff2');
   font-weight: 100 800;
   font-style: normal;
   font-display: block;
@@ -64,7 +64,7 @@
 
 @font-face {
   font-family: 'Maple Mono CJK TC';
-  src: url('../public/fonts/MapleMono-TC-shared-subset.woff2') format('woff2');
+  src: url('../../public/fonts/MapleMono-TC-shared-subset.woff2') format('woff2');
   font-weight: 100 800;
   font-style: normal;
   font-display: block;
@@ -72,7 +72,7 @@
 
 @font-face {
   font-family: 'Maple Mono CJK JP';
-  src: url('../public/fonts/MapleMono-JP-shared-subset.woff2') format('woff2');
+  src: url('../../public/fonts/MapleMono-JP-shared-subset.woff2') format('woff2');
   font-weight: 100 800;
   font-style: normal;
   font-display: block;
@@ -80,7 +80,7 @@
 
 @font-face {
   font-family: 'Maple Mono CJK KR';
-  src: url('../public/fonts/MapleMono-KR-shared-subset.woff2') format('woff2');
+  src: url('../../public/fonts/MapleMono-KR-shared-subset.woff2') format('woff2');
   font-weight: 100 800;
   font-style: normal;
   font-display: block;

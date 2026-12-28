@@ -38,7 +38,7 @@ CFF/CFF2 feature freezing from issue #896 using
       (`fontoxide-varlib::instancer`, `scale_upem`, `rayon`).
 - `maple-font-wasm`: Thin raw C ABI wrapper (no `wasm-bindgen`) targeting
   `wasm32-unknown-unknown` (no `cjk` bloat). Built by
-  `website/scripts/build_wasm.mjs` using `--profile wasm-release` (`opt-level = "z"`,
+  `website/scripts/build-wasm.ts` using `--profile wasm-release` (`opt-level = "z"`,
   `strip = true`, `panic = "abort"`) into two lazy-loaded Vite `?init` bundles:
   - `maple_font_wasm.wasm`: core TTF/OTF/VF build (`--no-default-features`).
   - `maple_font_wasm_woff2.wasm`: superset build with `woff` (`brotli` +

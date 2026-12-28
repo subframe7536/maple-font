@@ -6,12 +6,13 @@ This file extends the repository root [AGENTS.md](../AGENTS.md) with frontend- a
 
 ## Commands
 
-Run from `website/` (or prefix with `pnpm --dir website`):
+Use Node.js 24 as in CI. Node runs the TypeScript scripts directly, so use erasable TypeScript syntax and explicit `.ts` extensions for local script imports. Run from `website/` (or prefix pnpm commands with `pnpm --dir website`):
 
 - `pnpm run dev` — Build local font subsets (`predev`) and start Vite dev server.
 - `pnpm run build:fonts` — Rebuild Latin/CJK/NF preview subsets and `cjk-*.css` via `website/scripts/build_fonts.py`. Pass `--latin-source copy|build|keep`.
 - `pnpm run build:wasm` — Rebuild `src/wasm/*.wasm` (gitignored) from `crates/maple-font-wasm/`.
 - `pnpm run fetch:releases` — Fetch release asset metadata (`tag`, `channel`, exact `.zip` sizes) from the GitHub API into `src/data/release-assets.json` (used in CI; skips gracefully when offline).
+- `node scripts/render.ts header.html` — Render one showcase image after building fonts. Omit the filename to render all targets. Set `CHROME_PATH` if Chrome or Chromium is not detected.
 - `pnpm run typecheck` — `tsrs --noEmit --fast`.
 - `pnpm run build` — Run `build:fonts` (`prebuild`) and build root `/` SSG output.
 - `pnpm exec vite build --base=/maple-font/` — Build GitHub Pages subpath SSG output (must stay clean alongside `/`).
@@ -24,9 +25,12 @@ Before finishing any `website/` change, run `pnpm run typecheck` and verify `pnp
 website/
 ├── scripts/
 │   ├── build_fonts.py             # Scans source chars -> preview WOFF2 subsets & cjk-*.css
-│   ├── build_wasm.mjs             # Compiles maple-font-wasm into src/wasm/
-│   ├── fetch_release_assets.mjs   # CI GitHub API sync -> src/data/release-assets.json
-│   └── prerender_server.mjs       # SSG prerender entry
+│   ├── build-wasm.ts              # Compiles maple-font-wasm into src/wasm/
+│   ├── fetch-release-assets.ts    # CI GitHub API sync -> src/data/release-assets.json
+│   ├── prerender-server.ts        # SSG prerender entry
+│   ├── repo-assets.ts             # Vite plugin for static assets and sitemap.xml
+│   ├── render.ts                  # Renders showcase images into repository resources/
+│   └── image-gen/                 # Generated HTML and shared.css for the renderer
 ├── src/
 │   ├── pages/                     # solid-file-router pages (`-[lang]/{index,choose,playground}.tsx`)
 │   ├── components/                # Page sections, Playground, AppConfigCard, FontLoadingCurtain
@@ -36,7 +40,7 @@ website/
 │   ├── hooks/                     # `use-font-ready.tsx`, `use-theme.tsx`
 │   ├── i18n/                      # 5 locales: `en` (schema source), `zh-CN`, `zh-TW`, `ja`, `ko`
 │   ├── lib/                       # Unified config, release matrix, acquisition, WASM worker, font probe
-│   └── styles/                    # `fonts.css`, `theme.css` (light/dark CSS custom properties)
+│   └── styles/                    # `theme.css` (light/dark CSS custom properties)
 └── uno.config.ts                  # UnoCSS (`presetWind3`, `presetIcons`, `presetInView`)
 ```
 

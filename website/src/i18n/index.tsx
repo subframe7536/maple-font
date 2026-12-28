@@ -104,30 +104,6 @@ export function getCjkStylesheetHref(locale: Locale): string | null {
   return withBase(`/fonts/cjk-${LOCALE_TO_SLUG[locale]}.css`)
 }
 
-export function syncCjkStylesheet(locale: Locale): HTMLLinkElement | null {
-  if (typeof document === 'undefined') {
-    return null
-  }
-  const href = getCjkStylesheetHref(locale)
-  const existing = document.getElementById('maple-cjk-subset') as HTMLLinkElement | null
-  if (!href) {
-    existing?.remove()
-    return null
-  }
-  if (existing && existing.getAttribute('href') === href) {
-    return existing
-  }
-  // Replace the <link> node rather than mutating href so `link.sheet` stays null
-  // until the new locale stylesheet actually finishes loading.
-  existing?.remove()
-  const link = document.createElement('link')
-  link.id = 'maple-cjk-subset'
-  link.rel = 'stylesheet'
-  link.href = href
-  document.head.appendChild(link)
-  return link
-}
-
 export function I18nProvider(props: { children?: JSX.Element }): JSX.Element {
   const location = useLocation()
   const locale = createMemo<Locale>(() => resolveLocaleFromPathname(location.pathname))
@@ -137,7 +113,6 @@ export function I18nProvider(props: { children?: JSX.Element }): JSX.Element {
     (active) => {
       if (typeof document !== 'undefined') {
         document.documentElement.lang = active
-        syncCjkStylesheet(active)
       }
     },
   )

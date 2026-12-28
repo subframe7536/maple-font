@@ -1,6 +1,18 @@
 import { copyFileSync, createReadStream, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import type { Plugin, PreviewServer, ViteDevServer } from 'vite'
+
+export interface SitemapLocale {
+  hreflang: string
+  slug: string
+}
+
+export interface SitemapOptions {
+  siteUrl: string
+  pages: readonly string[]
+  locales: readonly SitemapLocale[]
+}
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
@@ -19,7 +31,7 @@ const REPO_STATIC_ASSETS = [
   },
 ]
 
-function normalizeBase(raw) {
+function normalizeBase(raw: string) {
   const value = (raw ?? '/').trim()
   if (!value || value === '/') {
     return '/'
@@ -28,14 +40,14 @@ function normalizeBase(raw) {
   return withLeading.endsWith('/') ? withLeading : `${withLeading}/`
 }
 
-function localizedPath(slug, page) {
+function localizedPath(slug: string, page: string) {
   if (!slug) {
     return page
   }
   return page === '/' ? `/${slug}` : `/${slug}${page}`
 }
 
-function buildSitemapXml({ siteUrl, pages, locales }) {
+function buildSitemapXml({ siteUrl, pages, locales }: SitemapOptions) {
   const origin = siteUrl.replace(/\/+$/, '')
   const lines = [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -65,12 +77,12 @@ function buildSitemapXml({ siteUrl, pages, locales }) {
   return lines.join('\n')
 }
 
-export function copyRepoStaticAssets(sitemapOptions) {
+export function copyRepoStaticAssets(sitemapOptions?: SitemapOptions): Plugin {
   let base = '/'
   let outDir = ''
   const sitemapXml = sitemapOptions ? buildSitemapXml(sitemapOptions) : null
 
-  const registerMiddleware = (server) => {
+  const registerMiddleware = (server: ViteDevServer | PreviewServer) => {
     const prefix = base === '/' ? '' : base.slice(0, -1)
     server.middlewares.use((req, res, next) => {
       const pathname = (req.url ?? '').split('?')[0]

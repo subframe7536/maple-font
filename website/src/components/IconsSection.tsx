@@ -11,10 +11,13 @@ type TermIconKind = 'text' | 'python' | 'markdown' | 'folder' | 'scripts' | 'loc
 interface TerminalPaneProps {
   title: string
   class?: string
-  children: JSX.Element
+  children: (iconChar: (glyph: string) => string) => JSX.Element
 }
 
 function TerminalPane(props: TerminalPaneProps): JSX.Element {
+  const { t } = useI18n()
+  const [iconsOn, setIconsOn] = createSignal(true)
+  const iconChar = (glyph: string) => (iconsOn() ? glyph : '□')
   return (
     <div class={['specimen-card flex flex-col overflow-hidden', props.class]}>
       <div class="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-elevated)]/85 px-4 py-2">
@@ -24,9 +27,13 @@ function TerminalPane(props: TerminalPaneProps): JSX.Element {
           <span class="size-2.5 rounded-full bg-[var(--border-strong)]" />
         </div>
         <span class="font-mono text-[11px] text-[var(--subtle)]">{props.title}</span>
-        <span class="w-10" />
+        <Switch
+          checked={iconsOn()}
+          onCheckedChange={setIconsOn}
+          ariaLabel={`${props.title}: ${t('icons.toggleIcons')}`}
+        />
       </div>
-      <div class="flex-1 overflow-x-auto">{props.children}</div>
+      <div class="flex-1 overflow-x-auto">{props.children(iconChar)}</div>
     </div>
   )
 }
@@ -135,9 +142,6 @@ function permCharClass(ch: string): string {
 
 export function IconsSection(): JSX.Element {
   const { t } = useI18n()
-  const [iconsOn, setIconsOn] = createSignal(true)
-
-  const iconChar = (glyph: string) => (iconsOn() ? glyph : '□')
 
   const descFor = (id: VariantRow['id']) => {
     if (id === 'default') return t('icons.nfDefaultDesc')
@@ -148,30 +152,20 @@ export function IconsSection(): JSX.Element {
   return (
     <section id="icons" class="editorial-rule py-24 sm:py-28">
       <div class="section-shell space-y-12">
-        <div class="flex flex-wrap items-end justify-between gap-4">
-          <SectionHeader
-            eyebrow={t('icons.eyebrow')}
-            title={t('icons.title')}
-            copy={t('icons.copy')}
-            class="max-w-[58ch]"
-            copyClass="max-w-[56ch]"
-          />
-
-          <label class="inview-1 flex cursor-pointer items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)]/80 px-3.5 py-1.5 font-mono text-[12px] text-[var(--muted)]">
-            <Switch
-              checked={iconsOn()}
-              onCheckedChange={setIconsOn}
-              ariaLabel={t('icons.toggleIcons')}
-            />
-            <span>{iconsOn() ? t('icons.iconsOn') : t('icons.iconsOff')}</span>
-          </label>
-        </div>
+        <SectionHeader
+          eyebrow={t('icons.eyebrow')}
+          title={t('icons.title')}
+          copy={t('icons.copy')}
+          class="max-w-[58ch]"
+          copyClass="max-w-[56ch]"
+        />
 
         {/* Multi-window Nerd Font terminal showcase (unified 12px font size, tight gaps, no horizontal scrollbars) */}
         <div class="inview-1 space-y-6">
           {/* Row 1: Agent CLI (left) + Prompt & ls (right) */}
           <div class="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1.18fr)_minmax(0,1fr)]">
             <TerminalPane title="maple-agent — cli">
+              {(iconChar) => (
               <pre
                 class="m-0 whitespace-pre p-4 font-mono text-[12px] leading-[1.6]"
                 style={TERM_FONT_STYLE}
@@ -208,9 +202,11 @@ export function IconsSection(): JSX.Element {
                 <span class="text-[var(--syn-func)]">{'/model\n'}</span>
                 <span class="text-[var(--border-strong)]">{'──────────────────────────────────────────────'}</span>
               </pre>
+              )}
             </TerminalPane>
 
             <TerminalPane title="maple-font — zsh">
+              {(iconChar) => (
               <pre
                 class="m-0 whitespace-pre bg-transparent p-4 font-mono text-[12px] leading-[1.6]"
                 style={TERM_FONT_STYLE}
@@ -247,12 +243,14 @@ export function IconsSection(): JSX.Element {
                   )}
                 </For>
               </pre>
+              )}
             </TerminalPane>
           </div>
 
           {/* Row 2: File tree + (Statusline & Box/Progress stacked) */}
           <div class="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,0.4fr)_minmax(0,0.6fr)]">
             <TerminalPane title="tree">
+              {(iconChar) => (
               <pre
                 class="m-0 whitespace-pre p-4 font-mono text-[12px] leading-[1.6]"
                 style={TERM_FONT_STYLE}
@@ -268,10 +266,12 @@ export function IconsSection(): JSX.Element {
                 {`├── `}<span class="text-[var(--syn-string)]">{`${iconChar('\ue606')} build.py`}</span>{'\n'}
                 {`└── `}<span class="text-[var(--muted)]">{`${iconChar('\uf023')} uv.lock`}</span>
               </pre>
+              )}
             </TerminalPane>
 
             <div class="flex flex-col gap-6">
               <TerminalPane title="nvim — statusline">
+                {(iconChar) => (
                 <div class="flex items-center p-4">
                   <pre
                     class="m-0 inline-flex whitespace-pre rounded-xs bg-[var(--bg)] font-mono text-[12px] leading-[1.32]"
@@ -286,9 +286,11 @@ export function IconsSection(): JSX.Element {
                     <span class="bg-[var(--bg)] text-[var(--muted)]">{` ${iconChar('\ue628')} App.tsx `}</span>
                   </pre>
                 </div>
+                )}
               </TerminalPane>
 
               <TerminalPane title="build — progress" class="flex-1">
+                {(iconChar) => (
                 <pre
                   class="m-0 whitespace-pre p-4 font-mono text-[12px] leading-[1.6]"
                   style={TERM_FONT_STYLE}
@@ -301,6 +303,7 @@ export function IconsSection(): JSX.Element {
                   {`│ Nerd    ██████████████████   100%   │\n`}
                   {`└─────────────────────────────────────┘`}
                 </pre>
+                )}
               </TerminalPane>
             </div>
           </div>

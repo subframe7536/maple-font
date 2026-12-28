@@ -76,23 +76,6 @@ export function NormalPresetSection(): JSX.Element {
           </div>
 
           <div class="inview-2 mt-6 space-y-4">
-            <div class="flex flex-wrap items-center gap-3">
-              <a
-                href={`${buildChoosePath(locale())}?st=normal`}
-                class="pill-primary h-9 px-4 text-[12px]"
-              >
-                <span class="i-lucide-download text-[13px]" />
-                <span>{t('preset.getNormal')}</span>
-              </a>
-              <a
-                href={`${buildPlaygroundPath(locale())}?st=normal`}
-                class="pill-secondary h-9 px-4 text-[12px]"
-              >
-                <span>{t('preset.openPlayground')}</span>
-                <span class="i-lucide-arrow-right text-[13px]" />
-              </a>
-            </div>
-
             <div class="space-y-3 rounded-md border border-[var(--border)] bg-[var(--surface)]/75 p-4">
               <div class="space-y-1">
                 <p class="font-mono text-[12.5px] font-semibold text-[var(--ink)]">
@@ -126,6 +109,23 @@ export function NormalPresetSection(): JSX.Element {
                   {t('preset.aiGuideLink')}
                 </a>
               </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <a
+                href={`${buildChoosePath(locale())}?st=normal`}
+                class="pill-primary h-9 px-4 text-[12px]"
+              >
+                <span class="i-lucide-download text-[13px]" />
+                <span>{t('preset.getNormal')}</span>
+              </a>
+              <a
+                href={`${buildPlaygroundPath(locale())}?st=normal`}
+                class="pill-secondary h-9 px-4 text-[12px]"
+              >
+                <span>{t('preset.openPlayground')}</span>
+                <span class="i-lucide-arrow-right text-[13px]" />
+              </a>
             </div>
           </div>
         </div>

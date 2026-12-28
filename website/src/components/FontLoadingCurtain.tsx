@@ -3,6 +3,7 @@ import { Show, createEffect, createSignal } from 'solid-js'
 
 import { MAPLE_WORDMARK_PATH, MAPLE_WORDMARK_VIEWBOX } from '../data/wordmark-path'
 import { CURTAIN_TYPE_SPEED_MS, useFontStatus } from '../hooks/use-font-ready.tsx'
+import { useI18n } from '../i18n'
 import { TypewriterText } from './TypewriterText'
 
 const WORDMARK_TEXT = 'Maple Mono'
@@ -11,7 +12,8 @@ const CHAR_FLY_DURATION_MS = 620
 const CHAR_FLY_STAGGER_MS = 32
 
 export function FontLoadingCurtain(): JSX.Element {
-  const { phase, progress } = useFontStatus()
+  const { phase, progress, retry } = useFontStatus()
+  const { t } = useI18n()
   let typedWrapRef: HTMLDivElement | undefined
 
   const [flyDelta, setFlyDelta] = createSignal<{ dx: number; dy: number }>({ dx: 0, dy: 0 })
@@ -75,12 +77,16 @@ export function FontLoadingCurtain(): JSX.Element {
     }
   }
 
-  const showOutline = () => phase() === 'loading' || phase() === 'fadingOut'
+  const showOutline = () => phase() === 'loading' || phase() === 'fadingOut' || phase() === 'failed'
   const showTyped = () => phase() === 'typing' || phase() === 'flying'
 
   return (
     <Show when={phase() !== 'done'}>
-      <div aria-hidden="true" class="pointer-events-auto fixed inset-0 z-50">
+      <div
+        aria-hidden={phase() === 'failed' ? 'false' : 'true'}
+        class="maple-curtain pointer-events-auto fixed inset-0 z-50"
+        data-phase={phase()}
+      >
         {/* Background veil fades out smoothly only after Maple Mono finishes typing */}
         <div
           class={`fixed inset-0 bg-[var(--bg)] transition-opacity duration-[920ms] ease-out ${
@@ -88,9 +94,29 @@ export function FontLoadingCurtain(): JSX.Element {
           }`}
         />
 
+        <Show when={phase() === 'failed'}>
+          <div class="maple-load-error fixed inset-0 z-1 flex flex-col items-center justify-center gap-6 px-6 text-center text-[var(--ink)]">
+            <div role="alert">
+              <div class="flex items-center justify-center gap-2.5 text-xl font-semibold">
+                <span aria-hidden="true" class="i-lucide-wifi-off shrink-0 text-[var(--accent)]" />
+                {t('fontLoadError')}
+              </div>
+              <p class="mt-2 text-sm leading-relaxed text-[var(--muted)]">{t('fontLoadHint')}</p>
+            </div>
+            <button
+              type="button"
+              class="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[var(--ink)] px-6 py-3 text-sm font-medium text-[var(--bg)] hover:opacity-85 focus-visible:(outline-2 outline-offset-4 outline-[var(--accent)])"
+              onClick={retry}
+            >
+              <span aria-hidden="true" class="i-lucide-refresh-cw" />
+              {t('playground.retryBtn')}
+            </button>
+          </div>
+        </Show>
+
         {/* Phase 1 & 2: calmly pulsing hollow vector Maple Mono SVG that fades out smoothly (no re-blink) */}
         <Show when={showOutline()}>
-          <div class="pointer-events-none fixed inset-0 flex flex-col items-center justify-center px-6">
+          <div aria-hidden="true" class="maple-load-progress pointer-events-none fixed inset-0 flex flex-col items-center justify-center px-6">
             <div
               class={`flex flex-col items-center gap-8 transition-opacity duration-[420ms] ease-out ${
                 phase() === 'fadingOut' ? 'opacity-0' : 'opacity-100'

@@ -19,8 +19,8 @@
     "noUncheckedIndexedAccess": true,
     "jsx": "preserve",
     "jsxImportSource": "@solidjs/web",
-    "types": ["vite/client", "solid-file-router/client"]
+    "types": ["node", "vite/client", "solid-file-router/client"]
   },
-  "include": ["App.tsx", "Document.tsx", "routes.d.ts", "*.config.ts", "build/**/*.ts", "src/**/*.ts", "src/**/*.tsx"],
+  "include": ["App.tsx", "Document.tsx", "routes.d.ts", "*.config.ts", "scripts/**/*.ts", "src/**/*.ts", "src/**/*.tsx"],
   "exclude": ["dist", "node_modules"]
 }

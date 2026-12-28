@@ -378,6 +378,43 @@ samp {
   animation: maple-outline-pulse 1.8s ease-in-out infinite;
 }
 
+.maple-load-error {
+  font-family: system-ui, sans-serif;
+}
+
+.maple-curtain[data-phase='failed'] .maple-load-progress {
+  opacity: 0;
+}
+
+.maple-curtain[data-phase='failed'] .maple-outline-pulse {
+  animation-play-state: paused;
+}
+
+@keyframes maple-load-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .maple-load-progress {
+    transition: opacity 180ms ease-out, transform 180ms ease-out;
+  }
+
+  .maple-curtain[data-phase='failed'] .maple-load-progress {
+    transform: translateY(-8px);
+  }
+
+  .maple-load-error > * {
+    animation: maple-load-enter 260ms ease-out 180ms backwards;
+  }
+
+  .maple-load-error > button {
+    animation-delay: 280ms;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .maple-outline-pulse {
     animation: none;

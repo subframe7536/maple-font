@@ -56,7 +56,7 @@ function positionCaret(
 export function TypewriterText(props: TypewriterTextProps): JSX.Element {
   let hostRef: HTMLSpanElement | undefined
   let caretRef: HTMLSpanElement | undefined
-  let charEls: Array<HTMLSpanElement | undefined> = []
+  let textRef: HTMLSpanElement | undefined
 
   const [hasEntered, setHasEntered] = createSignal(Boolean(props.immediate))
 
@@ -64,9 +64,9 @@ export function TypewriterText(props: TypewriterTextProps): JSX.Element {
   const isReady = createMemo(() => hasEntered() && (props.active ?? true))
 
   createEffect(
-    () => props.immediate,
-    (immediate) => {
-      if (typeof window === 'undefined' || immediate || hasEntered() || !hostRef) {
+    () => !props.immediate && !hasEntered(),
+    (shouldObserve) => {
+      if (typeof window === 'undefined' || !shouldObserve || !hostRef) {
         return
       }
       const el = hostRef
@@ -74,7 +74,6 @@ export function TypewriterText(props: TypewriterTextProps): JSX.Element {
         (entries) => {
           if (entries.some((entry) => entry.isIntersecting)) {
             setHasEntered(true)
-            observer.disconnect()
           }
         },
         { threshold: 0.08, rootMargin: '0px 0px -16px 0px' },
@@ -87,10 +86,11 @@ export function TypewriterText(props: TypewriterTextProps): JSX.Element {
   createEffect(
     () => [chars(), isReady(), props.speed ?? 26, props.delay ?? 0, Boolean(props.caret)] as const,
     ([list, ready, speed, delay, caretEnabled]) => {
-      if (typeof window === 'undefined') {
+      if (typeof window === 'undefined' || !textRef) {
         return
       }
-      charEls.length = list.length
+      // Reused characters can move when the locale changes. Follow live DOM order.
+      const charEls = textRef.getElementsByTagName('span')
 
       const hideAll = () => {
         for (let i = 0; i < list.length; i += 1) {
@@ -195,18 +195,9 @@ export function TypewriterText(props: TypewriterTextProps): JSX.Element {
 
   return (
     <span ref={hostRef} aria-label={props.text} class={`relative inline-block align-baseline ${props.class ?? ''}`}>
-      <span aria-hidden="true">
-        <For each={chars()}>
-          {(ch, idx) => (
-            <span
-              ref={(el) => {
-                charEls[idx()] = el
-              }}
-              class="maple-tw-char"
-            >
-              {ch}
-            </span>
-          )}
+      <span ref={textRef} aria-hidden="true">
+        <For each={chars()} keyed={false}>
+          {(ch) => <span class="maple-tw-char">{ch()}</span>}
         </For>
       </span>
       {Boolean(props.caret) && (

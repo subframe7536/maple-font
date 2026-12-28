@@ -93,7 +93,7 @@ The downloaded `FontPatcher/` tool are intentionally excluded from root Python R
 - **Build configuration or pipeline changes:** Start with `uv run build.py --dry`. Use `--debug`, `--format ttf`, and `--least-styles` before attempting a full build.
 - **CJK changes:** Avoid full CJK builds unless required; they may download large source archives and take a long time.
 - **Rust / native accelerator changes (`crates/`):** Run `cargo fmt --check`, `cargo check --workspace`, `cargo test -p maple-font-core --features woff,cjk`, and `cargo check -p maple-font-wasm --target wasm32-unknown-unknown`. When touching CFF/CFF2 patching, verify `TopDict.fd_select.gid_array` and `ots-sanitize` on the fixtures in `crates/maple-font-core/tests/fixtures/`.
-- **Website / WASM changes (`website/`):** Run `pnpm run build:wasm` (when `crates/maple-font-wasm` or `crates/maple-font-core` changes), `pnpm run typecheck`, and verify both default `/` and subpath `pnpm exec vite build --base=/maple-font/` produce full prerendered HTML (handled via `website/scripts/prerender_server.mjs`).
+- **Website / WASM changes (`website/`):** Run `pnpm run build:wasm` (when `crates/maple-font-wasm` or `crates/maple-font-core` changes), `pnpm run typecheck`, and verify both default `/` and subpath `pnpm exec vite build --base=/maple-font/` produce full prerendered HTML (handled via `website/scripts/prerender-server.ts`).
 
 ## Safe Auto-fix Workflow
 

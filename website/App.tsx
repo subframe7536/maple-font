@@ -1,5 +1,4 @@
 import 'uno.css'
-import './src/styles/fonts.css'
 import './src/styles/theme.css'
 
 import type { JSX } from '@solidjs/web'

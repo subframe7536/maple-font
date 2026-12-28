@@ -17,14 +17,23 @@ const REPO = process.env.GITHUB_REPOSITORY || 'subframe7536/maple-font'
 const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || ''
 const REQUESTED_TAG = (process.env.RELEASE_TAG || process.env.VITE_MAPLE_RELEASE_TAG || '').trim()
 
-function detectChannel(tag, prerelease) {
+interface Release {
+  tag_name: string
+  draft: boolean
+  prerelease: boolean
+  published_at: string | null
+  html_url: string
+  assets: { name: string; size: number }[]
+}
+
+function detectChannel(tag: string, prerelease: boolean) {
   if (prerelease || /-(alpha|beta|rc)/i.test(tag)) {
     return 'beta'
   }
   return 'stable'
 }
 
-function readExisting() {
+function readExisting(): { tag?: string } | null {
   if (!existsSync(OUT_PATH)) {
     return null
   }
@@ -35,8 +44,8 @@ function readExisting() {
   }
 }
 
-async function fetchJson(url) {
-  const headers = {
+async function fetchJson<T>(url: string): Promise<T> {
+  const headers: Record<string, string> = {
     Accept: 'application/vnd.github+json',
     'User-Agent': 'maple-font-website-build',
     'X-GitHub-Api-Version': '2022-11-28',
@@ -48,24 +57,24 @@ async function fetchJson(url) {
   if (!response.ok) {
     throw new Error(`GitHub API returned ${response.status} for ${url}`)
   }
-  return response.json()
+  return response.json() as Promise<T>
 }
 
-async function resolveRelease() {
+async function resolveRelease(): Promise<Release> {
   const existing = readExisting()
   const targetTag = REQUESTED_TAG || existing?.tag || ''
 
   if (targetTag) {
     try {
-      return await fetchJson(
+      return await fetchJson<Release>(
         `https://api.github.com/repos/${REPO}/releases/tags/${encodeURIComponent(targetTag)}`,
       )
     } catch (error) {
-      console.warn(`[release-assets] Tag lookup for ${targetTag} failed: ${error.message}`)
+      console.warn(`[release-assets] Tag lookup for ${targetTag} failed: ${String(error)}`)
     }
   }
 
-  const releases = await fetchJson(`https://api.github.com/repos/${REPO}/releases?per_page=15`)
+  const releases = await fetchJson<Release[]>(`https://api.github.com/repos/${REPO}/releases?per_page=15`)
   if (!Array.isArray(releases)) {
     throw new Error('Unexpected response shape from GitHub releases list')
   }
@@ -88,7 +97,7 @@ async function main() {
   const existing = readExisting()
   try {
     const release = await resolveRelease()
-    const assets = {}
+    const assets: Record<string, number> = {}
     for (const asset of release.assets || []) {
       if (
         asset &&

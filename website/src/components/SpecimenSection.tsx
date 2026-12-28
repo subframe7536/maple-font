@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { For, createEffect, createMemo, createSignal } from 'solid-js'
+import { For, createMemo, createSignal } from 'solid-js'
 
 import type { FontWidth } from '../data/features'
 import { WIDTH_SAMPLES } from '../data/samples'
@@ -8,9 +8,12 @@ import { buildHrefWithConfig } from '../lib/font-config'
 import { LigatureTextarea, SectionHeader, SegmentedControl, Slider, Switch } from './ui'
 
 const WAVE_TEXT = 'Variable'
-const DEFAULT_SPECIMEN_TEXT = 'Smooth your agent flow -> => !== === [TODO]'
-const WIDTH_COMPARE_SAMPLE =
-  'export const check = (n: number) => n >= 0 && n !== 8070 ? "ready => 0xA12" : "retry";'
+const DEFAULT_SPECIMEN_TEXT = `const tasks = ["build", "test", "deploy"];
+const queue = tasks.filter(task => task !== "deploy");
+
+if (queue.length >= 1 && queue.length <= 3) {
+  console.log("[TODO] " + queue.join(" -> "));
+}`
 
 const SPECIMEN_FONT_BY_WIDTH: Record<FontWidth, string> = {
   default:
@@ -20,18 +23,6 @@ const SPECIMEN_FONT_BY_WIDTH: Record<FontWidth, string> = {
   slim: '"Maple Mono SL VF", "Maple Mono VF", "Maple Mono CJK Subset", "Maple Mono CJK CN", "Maple Mono CJK TC", "Maple Mono CJK JP", "Maple Mono CJK KR", monospace',
 }
 
-const WIDTH_FAMILY_NAME: Record<FontWidth, string> = {
-  default: 'Maple Mono',
-  narrow: 'Maple Mono NR',
-  slim: 'Maple Mono SL',
-}
-
-const WIDTH_DESC_KEY = {
-  default: 'specimen.widthDefaultDesc',
-  narrow: 'specimen.widthNarrowDesc',
-  slim: 'specimen.widthSlimDesc',
-} as const
-
 export function SpecimenSection(): JSX.Element {
   const { locale, t } = useI18n()
   const [weight, setWeight] = createSignal(400)
@@ -40,39 +31,10 @@ export function SpecimenSection(): JSX.Element {
   const [italic, setItalic] = createSignal(false)
   const [ligatures, setLigatures] = createSignal(true)
   const [text, setText] = createSignal(DEFAULT_SPECIMEN_TEXT)
-  const [rowWidthPx, setRowWidthPx] = createSignal(640)
-  const [compareBoxEl, setCompareBoxEl] = createSignal<HTMLDivElement | undefined>()
-
-  createEffect(
-    () => compareBoxEl(),
-    (el) => {
-      if (typeof window === 'undefined' || !el) return
-      const update = () => {
-        setRowWidthPx(Math.max(200, el.clientWidth))
-      }
-      update()
-      const ro = new ResizeObserver(update)
-      ro.observe(el)
-      return () => ro.disconnect()
-    },
-  )
-
-  const compareFontSize = 14
-  const colsForWidth = (units: number) =>
-    Math.max(16, Math.floor(rowWidthPx() / (compareFontSize * (units / 1000))))
 
   const specimenStyle = () => ({
     'font-family': SPECIMEN_FONT_BY_WIDTH[width()],
     'font-size': `${fontSize()}px`,
-    'font-weight': String(weight()),
-    'font-variation-settings': `"wght" ${weight()}`,
-    'font-style': italic() ? 'italic' : 'normal',
-    'font-feature-settings': ligatures() ? '"calt" 1' : '"calt" 0',
-  })
-
-  const compareRowStyle = (id: FontWidth) => ({
-    'font-family': SPECIMEN_FONT_BY_WIDTH[id],
-    'font-size': `${compareFontSize}px`,
     'font-weight': String(weight()),
     'font-variation-settings': `"wght" ${weight()}`,
     'font-style': italic() ? 'italic' : 'normal',
@@ -132,7 +94,6 @@ export function SpecimenSection(): JSX.Element {
           </div>
         </div>
 
-        {/* Live specimen + synchronized 3-width column & wrap density comparison */}
         <div class="inview-3 specimen-card overflow-hidden">
           <div class="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-b border-[var(--border)] bg-[var(--surface-elevated)]/80 px-6 py-4">
             <div class="flex flex-wrap items-center gap-x-7 gap-y-4">
@@ -221,59 +182,6 @@ export function SpecimenSection(): JSX.Element {
               class="leading-[1.45]"
               style={specimenStyle()}
             />
-            <div class="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 font-mono text-[11px] font-light text-[var(--subtle)]">
-              <p class="m-0">{t('specimen.editableHint')}</p>
-              <p class="m-0 tabular-nums">
-                {WIDTH_FAMILY_NAME[width()]} · {WIDTH_SAMPLES.find((s) => s.id === width())?.units}u
-              </p>
-            </div>
-          </div>
-
-          {/* Synchronized 3-width line-wrap & real column capacity comparison */}
-          <div class="divide-y divide-[var(--border)] border-t border-[var(--border)] bg-[var(--bg)]/45">
-            <For each={WIDTH_SAMPLES}>
-              {(item, idx) => (
-                <button
-                  type="button"
-                  onClick={() => setWidth(item.id)}
-                  class={`flex w-full cursor-pointer flex-col gap-2 px-6 py-4 text-left transition-colors hover:bg-[var(--surface-elevated)]/60 sm:flex-row sm:items-start sm:gap-6 sm:px-9 ${
-                    width() === item.id ? 'bg-[var(--surface-elevated)]/85' : ''
-                  }`}
-                >
-                  <div class="flex shrink-0 flex-col gap-0.5 sm:w-52">
-                    <div class="flex items-baseline justify-between gap-2 sm:justify-start">
-                      <span
-                        class={`font-mono text-[13px] font-semibold ${
-                          width() === item.id ? 'text-[var(--accent)]' : 'text-[var(--ink)]'
-                        }`}
-                      >
-                        {WIDTH_FAMILY_NAME[item.id]}
-                      </span>
-                      <span class="font-mono text-[11px] font-semibold tabular-nums text-[var(--accent)]">
-                        ~{colsForWidth(item.units)} cols
-                      </span>
-                    </div>
-                    <span class="font-mono text-[11px] text-[var(--subtle)]">
-                      {t(WIDTH_DESC_KEY[item.id])}
-                    </span>
-                  </div>
-                  <div
-                    ref={(el) => {
-                      if (idx() === 0) setCompareBoxEl(el)
-                    }}
-                    class="min-w-0 flex-1 whitespace-pre-wrap break-words leading-[1.6] text-[var(--ink)]"
-                    style={compareRowStyle(item.id)}
-                  >
-                    {WIDTH_COMPARE_SAMPLE}
-                  </div>
-                </button>
-              )}
-            </For>
-          </div>
-          <div class="border-t border-[var(--border)] bg-[var(--surface-elevated)]/55 px-6 py-2.5 sm:px-9">
-            <p class="m-0 font-mono text-[11px] font-light text-[var(--muted)]">
-              {t('specimen.widthNote')}
-            </p>
           </div>
         </div>
       </div>

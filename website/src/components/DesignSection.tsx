@@ -304,9 +304,9 @@ export function DesignSection(): JSX.Element {
                   return (
                     <TabsPanel
                       value={group.id}
-                      class="h-[480px] overflow-y-auto p-4 sm:h-[580px] sm:p-5 lg:h-[632px] [[hidden]]:hidden"
+                      class="h-[480px] overflow-y-auto p-4 sm:h-[580px] sm:p-5 lg:h-auto lg:overflow-visible [[hidden]]:hidden"
                     >
-                      <div class="grid grid-cols-7 gap-1.5 sm:grid-cols-9 md:grid-cols-10">
+                      <div class="grid grid-cols-7 gap-1.5 sm:grid-cols-9 md:grid-cols-10 lg:aspect-square lg:content-start">
                         <For each={group.chars}>
                           {(glyph) => {
                             const isActive = () => selected().glyph === glyph

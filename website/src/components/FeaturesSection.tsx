@@ -1,6 +1,6 @@
 import { Combobox } from 'brace-ui/combobox'
 import type { JSX } from '@solidjs/web'
-import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 
 import { FEATURE_PREVIEW_TABS } from '../data/samples'
 import { buildPlaygroundPath, useI18n } from '../i18n'
@@ -13,7 +13,7 @@ import {
   loadRemoteFont,
 } from '../lib/remote-fonts'
 import { CodeHighlight } from './CodeHighlight'
-import { PillTab, PillTabsList, SectionHeader, SegmentedControl, Slider, Switch, TabsPanel, TabsRoot } from './ui'
+import { SectionHeader, SegmentedControl, Select, Slider, Switch } from './ui'
 
 type CompareMode = 'split' | 'side' | 'toggle'
 
@@ -222,6 +222,10 @@ export function FeaturesSection(): JSX.Element {
   const [localFonts, setLocalFonts] = createSignal<FontCompareOption[]>([])
   const [localFontError, setLocalFontError] = createSignal<string | null>(null)
   const [activeTab, setActiveTab] = createSignal('markdown')
+  const sampleOptions = createMemo(() => [
+    { value: 'custom', label: t('features.customTab') },
+    ...FEATURE_PREVIEW_TABS.map(({ id, label }) => ({ value: id, label })),
+  ])
   const [customCode, setCustomCode] = createSignal(DEFAULT_CUSTOM_CODE)
   const [mode, setMode] = createSignal<CompareMode>('split')
   const [toggleShowsOther, setToggleShowsOther] = createSignal(false)
@@ -445,23 +449,9 @@ export function FeaturesSection(): JSX.Element {
           </a>
         </div>
 
-        <TabsRoot
-          value={activeTab()}
-          onValueChange={setActiveTab}
-          class="inview-2 specimen-card w-full overflow-hidden"
-        >
-          {/* Top toolbar: snippet tabs + font selector + local upload */}
-          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-elevated)]/80 px-4 py-3 sm:px-5">
-            <div class="max-w-full overflow-x-auto pb-0.5">
-              <PillTabsList>
-                <PillTab value="custom">{t('features.customTab')}</PillTab>
-                <For each={FEATURE_PREVIEW_TABS}>
-                  {(tab) => <PillTab value={tab.id}>{tab.label}</PillTab>}
-                </For>
-              </PillTabsList>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2">
+        <div class="inview-2 specimen-card w-full overflow-hidden">
+          <div class="grid grid-cols-1 items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-elevated)]/80 p-4 sm:px-5 min-[540px]:grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[auto_minmax(0,1fr)]">
+            <div class="flex min-w-0 items-center gap-2 min-[540px]:col-span-2 lg:col-span-1">
               <Combobox.Root<FontCompareOption>
                 items={allOptions()}
                 value={activeFont()}
@@ -476,7 +466,7 @@ export function FeaturesSection(): JSX.Element {
                 itemToStringValue={(item) => item.value}
                 isItemEqualToValue={(a, b) => a.value === b.value}
               >
-                <Combobox.InputGroup class="relative flex h-9 w-48 items-center rounded-full border border-[var(--pill-track-border)] bg-[var(--pill-track-bg)] px-3 shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-colors focus-within:(border-[var(--accent)] ring-2 ring-[var(--accent-soft)]) sm:w-56">
+                <Combobox.InputGroup class="relative flex h-9 min-w-0 flex-1 items-center rounded-sm border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 transition-colors focus-within:(border-[var(--accent)] ring-2 ring-[var(--accent-soft)]) sm:w-56 sm:flex-none">
                   <Combobox.Input
                     placeholder={t('features.fontPlaceholder')}
                     aria-label={t('features.fontPlaceholder')}
@@ -526,10 +516,10 @@ export function FeaturesSection(): JSX.Element {
                 type="button"
                 onClick={() => localFontInputRef?.click()}
                 title={t('features.localFontHint')}
-                class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg)] px-3 font-mono text-[11.5px] text-[var(--muted)] transition-colors hover:(border-[var(--accent)] text-[var(--ink)])"
+                class="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm px-2 font-mono text-[12px] text-[var(--muted)] transition-colors hover:(bg-[var(--surface)] text-[var(--ink)])"
               >
                 <span class="i-lucide-upload text-[13px]" />
-                <span class="hidden sm:inline">{t('features.localFontBtn')}</span>
+                <span>{t('features.localFontBtn')}</span>
               </button>
               <input
                 ref={localFontInputRef}
@@ -542,22 +532,25 @@ export function FeaturesSection(): JSX.Element {
                 }}
               />
             </div>
-          </div>
-
-          {/* Fair comparison controls strip */}
-          <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 border-b border-[var(--border)] bg-[var(--bg)]/50 px-4 py-2.5 sm:px-5">
-            <SegmentedControl<CompareMode>
-              ariaLabel="Comparison mode"
-              value={mode()}
-              onValueChange={setMode}
-              options={[
-                { value: 'split', label: t('features.modeSplit') },
-                { value: 'side', label: t('features.modeSide') },
-                { value: 'toggle', label: t('features.modeToggle') },
-              ]}
+            <Select
+              class="min-w-0 lg:row-start-2 lg:w-56"
+              value={activeTab()}
+              options={sampleOptions()}
+              onChange={setActiveTab}
             />
-
-            <div class="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11.5px] text-[var(--muted)]">
+            <div class="max-w-full overflow-x-auto min-[540px]:justify-self-end lg:col-start-2 lg:row-start-1">
+              <SegmentedControl<CompareMode>
+                ariaLabel="Comparison mode"
+                value={mode()}
+                onValueChange={setMode}
+                options={[
+                  { value: 'split', label: t('features.modeSplit') },
+                  { value: 'side', label: t('features.modeSide') },
+                  { value: 'toggle', label: t('features.modeToggle') },
+                ]}
+              />
+            </div>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-3 font-mono text-[12px] text-[var(--muted)] min-[540px]:col-span-2 lg:col-span-1 lg:justify-end">
               <label class="flex cursor-pointer items-center gap-2">
                 <Switch checked={matchXHeight()} onCheckedChange={setMatchXHeight} ariaLabel={t('features.matchXHeight')} />
                 <span>{t('features.matchXHeight')}</span>
@@ -574,7 +567,7 @@ export function FeaturesSection(): JSX.Element {
               </label>
 
               <div class="flex items-center gap-2">
-                <span>w</span>
+                <span>{t('specimen.weight')}</span>
                 <Slider
                   min={200}
                   max={700}
@@ -824,12 +817,7 @@ export function FeaturesSection(): JSX.Element {
             </Show>
           </div>
 
-          {/* Hidden tab panels to keep brace-ui TabsRoot accessible state clean */}
-          <TabsPanel value="custom" class="hidden" />
-          <For each={FEATURE_PREVIEW_TABS}>
-            {(tab) => <TabsPanel value={tab.id} class="hidden" />}
-          </For>
-        </TabsRoot>
+        </div>
       </div>
     </section>
   )

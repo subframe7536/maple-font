@@ -184,28 +184,6 @@ export function InActionSection(): JSX.Element {
 
           {/* Real-font rendered surface */}
           <div class={`overflow-hidden rounded-lg border transition-colors ${frameThemeClass()}`}>
-            <div class="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-elevated)]/70 px-4 py-2.5">
-              <div aria-hidden="true" class="flex items-center gap-1.5">
-                <span class="size-2.5 rounded-full bg-[var(--border-strong)]" />
-                <span class="size-2.5 rounded-full bg-[var(--border-strong)]" />
-                <span class="size-2.5 rounded-full bg-[var(--border-strong)]" />
-              </div>
-              <span class="font-mono text-[11px] text-[var(--subtle)]">
-                {scene() === 'agent'
-                  ? 'agent-session.md'
-                  : scene() === 'editor'
-                    ? 'run-task.ts'
-                    : scene() === 'terminal'
-                      ? 'maple-font — zsh'
-                      : scene() === 'markdown'
-                        ? 'NOTES.md'
-                        : 'resolve-width.diff'}
-              </span>
-              <span class="font-mono text-[10.5px] tabular-nums text-[var(--subtle)]">
-                {width() === 'default' ? '600u' : width() === 'narrow' ? '550u' : '500u'} · w{weight()}
-              </span>
-            </div>
-
             <TabsPanel value="agent" class="overflow-x-auto p-5 sm:p-7 [[hidden]]:hidden">
               <div class="space-y-1 text-[13.5px] leading-[1.78] sm:text-[14.5px]" style={fontStyle()}>
                 <pre class="m-0 whitespace-pre bg-transparent" style={fontStyle()}>

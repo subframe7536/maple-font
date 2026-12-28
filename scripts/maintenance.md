@@ -130,7 +130,16 @@ Before handing off a release, verify the draft contains the generated release ma
 ## Native accelerator wheels and website deployment
 
 - **Native wheels (`build-font-wheel`)**: Pushing changes under `crates/maple-font-core/**`, `crates/maple-font-py/**`, `Cargo.toml`, `Cargo.lock`, or `.github/workflows/native-wheels.yml` on `variable` triggers **Build Native Accelerator Wheels**. It builds six `abi3-py313` wheels and replaces assets in place under the fixed `build-font-wheel` GitHub release tag (with a rolling `manifest.json`, never marked as latest). Local builds download the matching wheel on demand only for NF/CJK outputs (`MAPLE_NO_NATIVE=1` disables it and falls back to pure Python).
-- **Website & WASM (`/playground`)**: Pushing changes under `website/`, `crates/maple-font-core/`, `crates/maple-font-wasm/`, `sources/features/`, or `woff2/variable/` on `variable` triggers **Deploy Website to GitHub Pages**. It compiles `maple-font-wasm` with `wasm-opt -Oz` into `website/src/wasm/` (gitignored), builds font subsets (`website/scripts/build_fonts.py`), and runs `pnpm exec vite build --base=/maple-font/` with `website/scripts/prerender_server.mjs` handling subpath SSR prerendering.
+- **Website & WASM (`/playground`)**: Pushing changes under `website/`, `crates/maple-font-core/`, `crates/maple-font-wasm/`, `sources/features/`, or `woff2/variable/` on `variable` triggers **Deploy Website to GitHub Pages**. It compiles `maple-font-wasm` with `wasm-opt -Oz` into `website/src/wasm/` (gitignored), builds font subsets (`website/scripts/build_fonts.py`), and runs `pnpm exec vite build --base=/maple-font/` with `website/scripts/prerender-server.ts` handling subpath SSR prerendering.
+
+### Website scripts
+
+Run commands from `website/` with Node.js 24 and pnpm. The TypeScript entry points in `scripts/` run directly under Node. `pnpm run typecheck` covers these scripts as well as the application.
+
+- `pnpm run build:fonts` runs `scripts/build_fonts.py` through uv. Missing CJK variable pairs are restored from local archives or downloaded and verified. The `GITHUB` environment variable takes precedence over `github_mirror` in the repository's `config.json`.
+- `pnpm run build:wasm` runs `scripts/build-wasm.ts`. `pnpm run fetch:releases` runs `scripts/fetch-release-assets.ts` to refresh the release snapshot.
+- Vite loads `scripts/repo-assets.ts` for the license, social preview and sitemap. `scripts/prerender-server.ts` adapts requests to the deployment base after the SSR bundle is built.
+- After building fonts, run `node scripts/render.ts header.html` for the header or omit the filename for all showcase images. Set `CHROME_PATH` to the Chrome or Chromium executable if needed. The renderer writes HTML under `scripts/image-gen/` and images under `../resources/`. Edit `scripts/render.ts` and `scripts/image-gen/shared.css` to change the artwork.
 
 ## Validation baseline
 

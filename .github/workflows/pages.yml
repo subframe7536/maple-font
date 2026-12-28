@@ -154,7 +154,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: node scripts/fetch_release_assets.mjs
+        run: pnpm run fetch:releases
 
       - name: Typecheck website
         working-directory: website

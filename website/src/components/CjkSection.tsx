@@ -83,8 +83,32 @@ export function CjkSection(): JSX.Element {
           copyClass="max-w-[56ch]"
         />
 
+        {/* Classic 24-cell multi-language 2:1 alignment overview */}
+        <div class="inview-1 specimen-card overflow-x-auto p-4 sm:p-7 lg:p-8">
+          <div class="space-y-1.5 font-mono sm:space-y-2">
+            <For each={CJK_ALIGNMENT_ROWS}>
+              {(row) => (
+                <div class="flex items-center gap-2.5 sm:gap-4">
+                  <span class="w-7 shrink-0 text-[10.5px] font-medium tracking-[0.06em] text-[var(--subtle)] sm:w-9 sm:text-[12px]">
+                    {row.code}
+                  </span>
+                  <span
+                    class="cjk-ruler text-[15px] leading-[1.2] text-[var(--ink)] md:text-[19px] lg:text-[26px] xl:text-[30px]"
+                    style={{
+                      'font-family': ROW_FONT_FAMILY[row.code] ?? REGION_MAPLE_FONT.cn,
+                      ...(row.code === 'SYM' ? { 'font-feature-settings': '"calt" 0' } : {}),
+                    }}
+                  >
+                    {row.cells.join('')}
+                  </span>
+                </div>
+              )}
+            </For>
+          </div>
+        </div>
+
         {/* Real mixed-layout comparison scenes (all 4 CJK regions combined in one box) */}
-        <div class="inview-1 specimen-card overflow-hidden">
+        <div class="inview-2 specimen-card overflow-hidden">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-elevated)]/80 px-4 py-3 sm:px-6">
             <div class="max-w-full overflow-x-auto pb-0.5">
               <TabsRoot
@@ -136,29 +160,6 @@ export function CjkSection(): JSX.Element {
           </div>
         </div>
 
-        {/* Classic 24-cell multi-language 2:1 alignment overview */}
-        <div class="inview-2 specimen-card overflow-x-auto p-4 sm:p-7 lg:p-8">
-          <div class="space-y-1.5 font-mono sm:space-y-2">
-            <For each={CJK_ALIGNMENT_ROWS}>
-              {(row) => (
-                <div class="flex items-center gap-2.5 sm:gap-4">
-                  <span class="w-7 shrink-0 text-[10.5px] font-medium tracking-[0.06em] text-[var(--subtle)] sm:w-9 sm:text-[12px]">
-                    {row.code}
-                  </span>
-                  <span
-                    class="cjk-ruler text-[15px] leading-[1.2] text-[var(--ink)] md:text-[19px] lg:text-[26px] xl:text-[30px]"
-                    style={{
-                      'font-family': ROW_FONT_FAMILY[row.code] ?? REGION_MAPLE_FONT.cn,
-                      ...(row.code === 'SYM' ? { 'font-feature-settings': '"calt" 0' } : {}),
-                    }}
-                  >
-                    {row.cells.join('')}
-                  </span>
-                </div>
-              )}
-            </For>
-          </div>
-        </div>
       </div>
     </section>
   )

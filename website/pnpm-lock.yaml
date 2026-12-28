@@ -25,7 +25,7 @@ importers:
         version: 0.8.4
       solid-file-router:
         specifier: ^1.1.0
-        version: 1.1.0(@solidjs/router@2.0.1(@solidjs/web@2.0.5(solid-js@2.0.6))(solid-js@2.0.6))(@solidjs/web@2.0.5(solid-js@2.0.6))(satteri@0.11.7)(solid-js@2.0.6)(vite@8.4.6(jiti@2.7.0)(yaml@2.9.1))(yaml@2.9.1)
+        version: 1.1.0(@solidjs/router@2.0.1(@solidjs/web@2.0.5(solid-js@2.0.6))(solid-js@2.0.6))(@solidjs/web@2.0.5(solid-js@2.0.6))(satteri@0.11.7)(solid-js@2.0.6)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1))(yaml@2.9.1)
       solid-js:
         specifier: ^2.0.6
         version: 2.0.6
@@ -35,7 +35,10 @@ importers:
         version: 1.2.169
       '@solidjs/vite-plugin':
         specifier: ^3.0.1
-        version: 3.0.1(@solidjs/web@2.0.5(solid-js@2.0.6))(solid-js@2.0.6)(vite@8.4.6(jiti@2.7.0)(yaml@2.9.1))
+        version: 3.0.1(@solidjs/web@2.0.5(solid-js@2.0.6))(solid-js@2.0.6)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1))
+      '@types/node':
+        specifier: ^24.19.5
+        version: 24.19.5
       satteri:
         specifier: ^0.11.7
         version: 0.11.7
@@ -44,13 +47,13 @@ importers:
         version: 7.1.0
       unocss:
         specifier: ^66.15.0
-        version: 66.15.0(@oxc-project/types@0.164.0)(cac@7.1.1)(rolldown@1.6.0)(srvx@1.0.11)(vite@8.4.6(jiti@2.7.0)(yaml@2.9.1))
+        version: 66.15.0(@oxc-project/types@0.164.0)(cac@7.1.1)(rolldown@1.6.0)(srvx@1.0.11)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1))
       unocss-preset-inview:
         specifier: ^0.1.3
         version: 0.1.3(@unocss/core@66.15.0)
       vite:
         specifier: ^8.4.6
-        version: 8.4.6(jiti@2.7.0)(yaml@2.9.1)
+        version: 8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1)
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -552,6 +555,9 @@ packages:
   '@types/mdast@4.0.4':
     resolution: {integrity: sha512-kGaNbPh1k7AFzgpud/gMdvIm5xuECykRR+JnWKQno9TAXVa6WIVCGTPvYGekIDL4uwCZQSYbUxNBSb1aUo79oA==}
 
+  '@types/node@24.19.5':
+    resolution: {integrity: sha512-ec/rFZqAUZi/EC7ULlCz+5PA1LhVyJRuKosNWxIwxqmTBl2s3HrNfHePxJboPKzzjPl4POoSp1b0bSyrjz2sRQ==}
+
   '@types/unist@3.0.3':
     resolution: {integrity: sha512-ko/gIFJRv177XgZsZcBwnqJN5x/Gien8qNOn0D5bQU/zAzVf9Zt3BlcUiLqhV9y4ARk0GbT3tnUiPNgnTXzc/Q==}
 
@@ -982,6 +988,9 @@ packages:
   unconfig@7.5.0:
     resolution: {integrity: sha512-oi8Qy2JV4D3UQ0PsopR28CzdQ3S/5A1zwsUwp/rosSbfhJ5z7b90bIyTwi/F7hCLD4SGcZVjDzd4XoUQcEanvA==}
 
+  undici-types@7.24.6:
+    resolution: {integrity: sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg==}
+
   unocss-preset-inview@0.1.3:
     resolution: {integrity: sha512-iZGHEz0dY0j9gyUL/HEuzK94YtBmKlCsiJBwGXjXSZW69GYDqZNSw5NG3nu+oE0+0ewcd3gPr998kazhQYY6BA==}
     peerDependencies:
@@ -1327,7 +1336,7 @@ snapshots:
 
   '@solidjs/signals@2.0.6': {}
 
-  '@solidjs/vite-plugin@3.0.1(@solidjs/web@2.0.5(solid-js@2.0.6))(solid-js@2.0.6)(vite@8.4.6(jiti@2.7.0)(yaml@2.9.1))':
+  '@solidjs/vite-plugin@3.0.1(@solidjs/web@2.0.5(solid-js@2.0.6))(solid-js@2.0.6)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       '@ampproject/remapping': 2.3.0
       '@solidjs/compiler': 2.0.5
@@ -1335,8 +1344,8 @@ snapshots:
       magic-string: 0.30.21
       merge-anything: 5.1.7
       solid-js: 2.0.6
-      vite: 8.4.6(jiti@2.7.0)(yaml@2.9.1)
-      vitefu: 1.1.4(vite@8.4.6(jiti@2.7.0)(yaml@2.9.1))
+      vite: 8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1)
+      vitefu: 1.1.4(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1))
 
   '@solidjs/web@2.0.5(solid-js@2.0.6)':
     dependencies:
@@ -1386,6 +1395,10 @@ snapshots:
     dependencies:
       '@types/unist': 3.0.3
 
+  '@types/node@24.19.5':
+    dependencies:
+      undici-types: 7.24.6
+
   '@types/unist@3.0.3': {}
 
   '@unocss/autocomplete@66.15.0':
@@ -1427,7 +1440,7 @@ snapshots:
     dependencies:
       '@unocss/core': 66.15.0
 
-  '@unocss/inspector@66.15.0(cac@7.1.1)(srvx@1.0.11)(vite@8.4.6(jiti@2.7.0)(yaml@2.9.1))':
+  '@unocss/inspector@66.15.0(cac@7.1.1)(srvx@1.0.11)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/remapping': 2.3.5
       '@unocss/autocomplete': 66.15.0
@@ -1440,7 +1453,7 @@ snapshots:
       tinyglobby: 0.2.17
       unplugin-utils: 0.3.2
     optionalDependencies:
-      vite: 8.4.6(jiti@2.7.0)(yaml@2.9.1)
+      vite: 8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@devframes/agentic'
       - cac
@@ -1543,18 +1556,18 @@ snapshots:
     dependencies:
       '@unocss/core': 66.15.0
 
-  '@unocss/vite@66.15.0(cac@7.1.1)(srvx@1.0.11)(vite@8.4.6(jiti@2.7.0)(yaml@2.9.1))':
+  '@unocss/vite@66.15.0(cac@7.1.1)(srvx@1.0.11)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/remapping': 2.3.5
       '@unocss/config': 66.15.0
       '@unocss/core': 66.15.0
-      '@unocss/inspector': 66.15.0(cac@7.1.1)(srvx@1.0.11)(vite@8.4.6(jiti@2.7.0)(yaml@2.9.1))
+      '@unocss/inspector': 66.15.0(cac@7.1.1)(srvx@1.0.11)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1))
       chokidar: 5.0.0
       magic-string: 1.5.3
       pathe: 2.0.3
       tinyglobby: 0.2.17
       unplugin-utils: 0.3.2
-      vite: 8.4.6(jiti@2.7.0)(yaml@2.9.1)
+      vite: 8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@devframes/agentic'
       - cac
@@ -1754,9 +1767,9 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.3.0
 
-  prerender-crawler@0.3.0(vite@8.4.6(jiti@2.7.0)(yaml@2.9.1)):
+  prerender-crawler@0.3.0(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1)):
     optionalDependencies:
-      vite: 8.4.6(jiti@2.7.0)(yaml@2.9.1)
+      vite: 8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1)
 
   quansync@1.0.0: {}
 
@@ -1813,17 +1826,17 @@ snapshots:
 
   seroval@1.9.6: {}
 
-  solid-file-router@1.1.0(@solidjs/router@2.0.1(@solidjs/web@2.0.5(solid-js@2.0.6))(solid-js@2.0.6))(@solidjs/web@2.0.5(solid-js@2.0.6))(satteri@0.11.7)(solid-js@2.0.6)(vite@8.4.6(jiti@2.7.0)(yaml@2.9.1))(yaml@2.9.1):
+  solid-file-router@1.1.0(@solidjs/router@2.0.1(@solidjs/web@2.0.5(solid-js@2.0.6))(solid-js@2.0.6))(@solidjs/web@2.0.5(solid-js@2.0.6))(satteri@0.11.7)(solid-js@2.0.6)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1))(yaml@2.9.1):
     dependencies:
       '@solidjs/router': 2.0.1(@solidjs/web@2.0.5(solid-js@2.0.6))(solid-js@2.0.6)
       '@solidjs/web': 2.0.5(solid-js@2.0.6)
       magic-string: 1.5.3
       picomatch: 4.0.7
-      prerender-crawler: 0.3.0(vite@8.4.6(jiti@2.7.0)(yaml@2.9.1))
+      prerender-crawler: 0.3.0(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1))
       radix3: 1.1.2
       solid-js: 2.0.6
       tinyglobby: 0.2.17
-      vite: 8.4.6(jiti@2.7.0)(yaml@2.9.1)
+      vite: 8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1)
     optionalDependencies:
       satteri: 0.11.7
       yaml: 2.9.1
@@ -1874,11 +1887,13 @@ snapshots:
       quansync: 1.0.0
       unconfig-core: 7.5.0
 
+  undici-types@7.24.6: {}
+
   unocss-preset-inview@0.1.3(@unocss/core@66.15.0):
     dependencies:
       '@unocss/core': 66.15.0
 
-  unocss@66.15.0(@oxc-project/types@0.164.0)(cac@7.1.1)(rolldown@1.6.0)(srvx@1.0.11)(vite@8.4.6(jiti@2.7.0)(yaml@2.9.1)):
+  unocss@66.15.0(@oxc-project/types@0.164.0)(cac@7.1.1)(rolldown@1.6.0)(srvx@1.0.11)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1)):
     dependencies:
       '@unocss/cli': 66.15.0
       '@unocss/core': 66.15.0
@@ -1897,7 +1912,7 @@ snapshots:
       '@unocss/transformer-compile-class': 66.15.0
       '@unocss/transformer-directives': 66.15.0
       '@unocss/transformer-variant-group': 66.15.0
-      '@unocss/vite': 66.15.0(cac@7.1.1)(srvx@1.0.11)(vite@8.4.6(jiti@2.7.0)(yaml@2.9.1))
+      '@unocss/vite': 66.15.0(cac@7.1.1)(srvx@1.0.11)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1))
     transitivePeerDependencies:
       - '@devframes/agentic'
       - '@oxc-project/types'
@@ -1913,7 +1928,7 @@ snapshots:
       pathe: 2.0.3
       picomatch: 4.0.7
 
-  vite@8.4.6(jiti@2.7.0)(yaml@2.9.1):
+  vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -1921,13 +1936,14 @@ snapshots:
       rolldown: 1.6.0
       tinyglobby: 0.2.17
     optionalDependencies:
+      '@types/node': 24.19.5
       fsevents: 2.3.3
       jiti: 2.7.0
       napi-windows-process-start-time: 0.1.0
       yaml: 2.9.1
 
-  vitefu@1.1.4(vite@8.4.6(jiti@2.7.0)(yaml@2.9.1)):
+  vitefu@1.1.4(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1)):
     optionalDependencies:
-      vite: 8.4.6(jiti@2.7.0)(yaml@2.9.1)
+      vite: 8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1)
 
   yaml@2.9.1: {}

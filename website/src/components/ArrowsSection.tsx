@@ -24,6 +24,10 @@ export function ArrowsSection(): JSX.Element {
   const [calt, setCalt] = createSignal<'1' | '0'>('1')
   const [tagOn, setTagOn] = createSignal(true)
   const [connOn, setConnOn] = createSignal(true)
+  const connectionClass = () => [
+    'rounded-xs transition-colors',
+    connOn() && 'bg-[var(--accent-soft)] text-[var(--accent)]',
+  ]
   const [gtsOn, setGtsOn] = createSignal(true)
 
   return (
@@ -135,10 +139,13 @@ export function ArrowsSection(): JSX.Element {
                 />
               </div>
               <div
-                class="font-mono text-[18px] italic text-[var(--accent)] sm:text-[19px]"
+                class="font-mono text-[18px] italic text-[var(--ink)] sm:text-[19px]"
                 style={{ 'font-feature-settings': connOn() ? '"calt" 1' : '"calt" 0' }}
               >
-                all class ultra suffix
+                <span class={connectionClass()}>all</span>{' '}
+                <span class={connectionClass()}>cl</span>ass{' '}
+                <span class={connectionClass()}>ul</span>tra{' '}
+                su<span class={connectionClass()}>ff</span>ix
               </div>
               <p class="font-mono text-[12px] font-light leading-[1.65] text-[var(--muted)]">
                 {t('arrows.specialConnDesc')}

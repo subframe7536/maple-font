@@ -800,7 +800,7 @@ try {
     if (filter.size > 0 && !filter.has(target.out) && !filter.has(target.html)) {
       continue
     }
-    const htmlPath = resolve(__dirname, target.html)
+    const htmlPath = resolve(__dirname, 'image-gen', target.html)
     writeFileSync(htmlPath, target.renderHtml(), 'utf-8')
 
     const htmlUrl = pathToFileURL(htmlPath).href

@@ -10,7 +10,7 @@ import {
   buildSoftwareApplicationJsonLd,
 } from './src/lib/seo'
 
-const THEME_INIT = `(function(){try{var d=window.matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light';var base=${JSON.stringify(BASE_PATH)};var rbase=${JSON.stringify(ROUTER_BASE)};var p=location.pathname||'/';if(rbase&&(p===rbase||p===base)){p='/'}else if(rbase&&p.indexOf(base)===0){p='/'+p.slice(base.length)}var seg=(p.split('/')[1]||'').toLowerCase();var map={'zh-cn':'zh-CN','zh-tw':'zh-TW','ja':'ja','ko':'ko','en':'en'};var lang=map[seg]||'en';document.documentElement.lang=lang;if(lang!=='en'){var link=document.createElement('link');link.id='maple-cjk-subset';link.rel='stylesheet';link.href=base+'fonts/cjk-'+seg+'.css';document.head.appendChild(link)}}catch(e){}})()`
+const THEME_INIT = `(function(){try{var d=window.matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light';var base=${JSON.stringify(BASE_PATH)};var rbase=${JSON.stringify(ROUTER_BASE)};var p=location.pathname||'/';if(rbase&&(p===rbase||p===base)){p='/'}else if(rbase&&p.indexOf(base)===0){p='/'+p.slice(base.length)}var seg=(p.split('/')[1]||'').toLowerCase();var map={'zh-cn':'zh-CN','zh-tw':'zh-TW','ja':'ja','ko':'ko','en':'en'};document.documentElement.lang=map[seg]||'en'}catch(e){}})()`
 
 const SOFTWARE_APP_JSON_LD = buildSoftwareApplicationJsonLd()
 
@@ -29,21 +29,6 @@ export default function Document(props: { children?: JSX.Element }): JSX.Element
         <For each={HREFLANG_LINKS}>
           {(item) => <link rel="alternate" hreflang={item.hreflang} href={`${SITE_URL}${item.path}`} />}
         </For>
-        <link
-          rel="preload"
-          href={withBase('/fonts/MapleMono[wght]-VF.woff2')}
-          as="font"
-          type="font/woff2"
-          crossorigin="anonymous"
-        />
-        <link
-          rel="preload"
-          href={withBase('/fonts/MapleMono-Italic[wght]-VF.woff2')}
-          as="font"
-          type="font/woff2"
-          crossorigin="anonymous"
-        />
-        <link rel="stylesheet" href={withBase('/fonts/cjk-shared.css')} />
         <title>{SITE_TITLE}</title>
         <script type="application/ld+json" innerHTML={SOFTWARE_APP_JSON_LD} />
         <script>{THEME_INIT}</script>

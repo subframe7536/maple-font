@@ -43,7 +43,7 @@ const BUILDS = [
   },
 ]
 
-function run(command, args, cwd = repoRoot) {
+function run(command: string, args: string[], cwd = repoRoot): void {
   const result = spawnSync(command, args, {
     cwd,
     stdio: 'inherit',
@@ -56,12 +56,12 @@ function run(command, args, cwd = repoRoot) {
   }
 }
 
-function hasCommand(command) {
+function hasCommand(command: string): boolean {
   const result = spawnSync(command, ['--version'], { stdio: 'ignore' })
   return !result.error && result.status === 0
 }
 
-function formatMiB(filePath) {
+function formatMiB(filePath: string): string {
   return `${(statSync(filePath).size / 1024 / 1024).toFixed(2)} MiB`
 }
 

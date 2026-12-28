@@ -97,26 +97,53 @@ export function ChooseView(): JSX.Element {
   const { locale, t } = useI18n()
   const [step, setStep] = createSignal<ChooseStepId>('welcome')
   const [direction, setDirection] = createSignal<'none' | 'forward' | 'backward'>('none')
-  const [config, setConfig] = createSignal<UnifiedFontConfig>(() => getRecommendedConfig(locale()))
+  const [config, setConfig] = createSignal<UnifiedFontConfig>(getRecommendedConfig('en'))
   const [previewMode, setPreviewMode] = createSignal<PreviewMode>('code')
   const [previewLockedByUser, setPreviewLockedByUser] = createSignal(false)
   const [mobilePreviewOpen, setMobilePreviewOpen] = createSignal(false)
+  const recipes = createMemo(() => buildPackageRecipes(config()).filter((recipe) => recipe.exactSupport))
   const [getTab, setGetTab] = createSignal<GetTab>('download')
   const [advancedFormatOpen, setAdvancedFormatOpen] = createSignal(false)
   const [copiedKey, setCopiedKey] = createSignal<string | null>(null)
   const [widthMeasurePx, setWidthMeasurePx] = createSignal(420)
   const [widthBoxEl, setWidthBoxEl] = createSignal<HTMLDivElement | undefined>()
+  let stepBody: HTMLDivElement | undefined
+
+  onSettled(() => {
+    const body = stepBody
+    const frame = body?.parentElement
+    if (!body || !frame || typeof ResizeObserver === 'undefined') return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let height = body.offsetHeight
+    let animation: Animation | undefined
+    const observer = new ResizeObserver(() => {
+      const next = body.offsetHeight
+      if (!next || next === height) return
+      const from = animation?.playState === 'running' ? frame.getBoundingClientRect().height : height
+      animation?.cancel()
+      height = next
+      if (!reduced.matches && from) {
+        animation = frame.animate(
+          [{ height: `${from}px`, overflow: 'clip' }, { height: `${next}px`, overflow: 'clip' }],
+          { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+        )
+      }
+    })
+    observer.observe(body)
+    return () => {
+      observer.disconnect()
+      animation?.cancel()
+    }
+  })
 
   // Hydrate once from URL params when arriving from Homepage / Playground / share link.
   onSettled(() => {
     if (typeof window === 'undefined') return
     const params = new URLSearchParams(window.location.search)
     if (hasConfigParams(params)) {
-      setConfig(parseFontConfigFromParams(params, getRecommendedConfig(locale())))
+      setConfig(parseFontConfigFromParams(params, getRecommendedConfig('en')))
       const stepParam = params.get('step') as ChooseStepId | null
-      if (stepParam && STEPS.includes(stepParam)) {
-        setStep(stepParam)
-      }
+      setStep(stepParam && stepParam !== 'welcome' && STEPS.includes(stepParam) ? stepParam : 'get')
     }
   })
 
@@ -175,7 +202,6 @@ export function ChooseView(): JSX.Element {
     }
     const latinPlan = resolveAcquisitionPlan(latinConfig)
     const nfPlan = resolveAcquisitionPlan(nfConfig)
-    const isCjk = base.selection.cjk !== 'none'
     const cjkReason = () => {
       if (base.selection.cjk === 'cn') return t('choose.recReasonCn')
       if (base.selection.cjk === 'tc') return t('choose.recReasonTc')
@@ -186,7 +212,7 @@ export function ChooseView(): JSX.Element {
     return [
       {
         id: 'latin' as const,
-        primary: !isCjk,
+        primary: true,
         family: resolveExactFamilyName({
           baseFamily: 'Maple Mono',
           style: 'default',
@@ -201,7 +227,7 @@ export function ChooseView(): JSX.Element {
       },
       {
         id: 'nf' as const,
-        primary: isCjk,
+        primary: false,
         family: resolveExactFamilyName({
           baseFamily: 'Maple Mono',
           style: 'default',
@@ -216,7 +242,6 @@ export function ChooseView(): JSX.Element {
       },
     ]
   })
-  const recipes = createMemo(() => buildPackageRecipes(config()))
   const effectiveFeatures = createMemo(() => buildEffectiveFeatureSet(config()))
   const featureSettings = createMemo(() => toFontFeatureSettings(effectiveFeatures()))
   const exactFamily = createMemo(() =>
@@ -291,7 +316,7 @@ export function ChooseView(): JSX.Element {
   }
 
   const resetConfig = () => {
-    setConfig(getRecommendedConfig(locale()))
+    setConfig(getRecommendedConfig('en'))
     setPreviewLockedByUser(false)
     goToStep('welcome')
   }
@@ -321,8 +346,8 @@ export function ChooseView(): JSX.Element {
   }
 
   const formatLabel = (fmt: ExportFontFormat, hinted: boolean) => {
-    if (fmt === 'ttf') return hinted ? 'TTF (Hinted)' : 'TTF (Unhinted)'
-    if (fmt === 'variable') return 'Variable (VF)'
+    if (fmt === 'ttf') return hinted ? t('choose.ttfHinted') : t('choose.ttfUnhinted')
+    if (fmt === 'variable') return t('choose.variable')
     if (fmt === 'otf') return 'OTF'
     return 'WOFF2'
   }
@@ -474,7 +499,7 @@ export function ChooseView(): JSX.Element {
                     : 'bg-[var(--sage-soft)] text-[var(--sage)]'
                 }`}
               >
-                {plan().prebuilt.channel}
+                {plan().prebuilt.channel === 'beta' ? t('choose.beta') : t('choose.stable')}
               </span>
             </div>
             <p class="font-mono text-[11px] text-[var(--subtle)]">
@@ -582,7 +607,8 @@ export function ChooseView(): JSX.Element {
         {/* Main 2-column desktop split */}
         <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:gap-12">
           {/* Left: conversational step panel */}
-          <div class="min-w-0 space-y-6 pb-20 lg:pb-4">
+          <div class="min-w-0 pb-20">
+            <div><div ref={stepBody} class="flow-root">
             {/* Step 0: Welcome */}
             <Stepper.Content value="welcome" data-dir={direction()} class="choose-step-panel outline-none">
               <div class="space-y-6">
@@ -705,13 +731,13 @@ export function ChooseView(): JSX.Element {
                       [
                         {
                           id: 'default' as const,
-                          title: 'Default',
+                          title: t('choose.defaultStyle'),
                           desc: t('choose.styleDefaultDesc'),
                           settings: '"calt" 1',
                         },
                         {
                           id: 'normal' as const,
-                          title: 'Normal',
+                          title: t('choose.normalStyle'),
                           desc: t('choose.styleNormalDesc'),
                           settings: `"calt" 1, ${NORMAL_PRESET_FEATURES.map((id) => `"${id}" 1`).join(', ')}`,
                         },
@@ -860,7 +886,7 @@ export function ChooseView(): JSX.Element {
                         >
                           <div class="flex items-center justify-between gap-2">
                             <span class="font-mono text-[14px] font-bold text-[var(--ink)]">
-                              {item.label}
+                              {item.id === 'none' ? t('choose.latinOnly') : item.label}
                             </span>
                             <span class="font-mono text-[10.5px] font-semibold text-[var(--subtle)]">
                               {item.code}
@@ -970,7 +996,7 @@ export function ChooseView(): JSX.Element {
                     <For
                       each={
                         [
-                          { id: 'default' as const, label: 'NF (Default)' },
+                          { id: 'default' as const, label: `NF (${t('choose.defaultStyle')})` },
                           { id: 'mono' as const, label: 'NF Mono' },
                           { id: 'propo' as const, label: 'NF Propo' },
                         ] as const
@@ -1124,7 +1150,7 @@ export function ChooseView(): JSX.Element {
                               : 'bg-[var(--sage-soft)] text-[var(--sage)]'
                           }`}
                         >
-                          {plan().prebuilt.channel}
+                          {plan().prebuilt.channel === 'beta' ? t('choose.beta') : t('choose.stable')}
                         </span>
                       </div>
                       <p class="font-mono text-[12px] text-[var(--subtle)]">
@@ -1147,19 +1173,19 @@ export function ChooseView(): JSX.Element {
                   {/* Summary tags */}
                   <div class="flex flex-wrap gap-2 border-t border-[var(--border)] pt-3 font-mono text-[11px] text-[var(--muted)]">
                     <span class="rounded-full bg-[var(--bg)] px-2.5 py-1">
-                      Style: {config().selection.style === 'normal' ? 'Normal' : 'Default'}
+                      {t('choose.stepStyle')}: {config().selection.style === 'normal' ? t('choose.normalStyle') : t('choose.defaultStyle')}
                     </span>
                     <span class="rounded-full bg-[var(--bg)] px-2.5 py-1">
-                      Width: {config().selection.width}
+                      {t('choose.stepWidth')}: {config().selection.width === 'default' ? t('specimen.widthDefault') : config().selection.width === 'narrow' ? t('specimen.widthNarrow') : t('specimen.widthSlim')}
                     </span>
                     <span class="rounded-full bg-[var(--bg)] px-2.5 py-1">
-                      CJK: {config().selection.cjk === 'none' ? 'None' : config().selection.cjk.toUpperCase()}
+                      {t('choose.stepLanguage')}: {config().selection.cjk === 'none' ? t('choose.latinOnly') : config().selection.cjk.toUpperCase()}
                     </span>
                     <span class="rounded-full bg-[var(--bg)] px-2.5 py-1">
-                      Icons: {config().selection.nerdFont === 'none' ? 'Off' : config().selection.nerdFont}
+                      {t('choose.stepIcons')}: {config().selection.nerdFont === 'none' ? t('choose.noIcons') : config().selection.nerdFont === 'default' ? 'NF' : `NF ${config().selection.nerdFont}`}
                     </span>
                     <span class="rounded-full bg-[var(--bg)] px-2.5 py-1">
-                      Format: {formatLabel(plan().prebuilt.normalized.format, plan().prebuilt.normalized.hinted)}
+                      {t('playground.format')}: {formatLabel(plan().prebuilt.normalized.format, plan().prebuilt.normalized.hinted)}
                     </span>
                   </div>
 
@@ -1172,14 +1198,16 @@ export function ChooseView(): JSX.Element {
 
                 {/* Delivery tabs */}
                 <TabsRoot
-                  value={getTab()}
+                  value={getTab() === 'package' && !recipes().length ? 'download' : getTab()}
                   onValueChange={(v) => setGetTab(v as GetTab)}
                   class="space-y-4"
                 >
                   <div class="overflow-x-auto pb-0.5">
                     <PillTabsList>
                       <PillTab value="download">{t('choose.tabDownload')}</PillTab>
-                      <PillTab value="package">{t('choose.tabPackage')}</PillTab>
+                      <Show when={recipes().length > 0}>
+                        <PillTab value="package">{t('choose.tabPackage')}</PillTab>
+                      </Show>
                       <PillTab value="apps">{t('choose.tabApps')}</PillTab>
                       <PillTab value="manual">{t('choose.tabManual')}</PillTab>
                     </PillTabsList>
@@ -1222,11 +1250,11 @@ export function ChooseView(): JSX.Element {
                             <For
                               each={
                                 [
-                                  { fmt: 'ttf' as const, hinted: true, label: 'TTF (Hinted)' },
-                                  { fmt: 'ttf' as const, hinted: false, label: 'TTF (Unhinted)' },
-                                  { fmt: 'otf' as const, hinted: false, label: 'OTF' },
-                                  { fmt: 'woff2' as const, hinted: false, label: 'WOFF2' },
-                                  { fmt: 'variable' as const, hinted: false, label: 'Variable (VF)' },
+                                  { fmt: 'ttf', hinted: true },
+                                  { fmt: 'ttf', hinted: false },
+                                  { fmt: 'otf', hinted: false },
+                                  { fmt: 'woff2', hinted: false },
+                                  { fmt: 'variable', hinted: false },
                                 ] as const
                               }
                             >
@@ -1246,7 +1274,7 @@ export function ChooseView(): JSX.Element {
                                         : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--ink)]'
                                     }`}
                                   >
-                                    {opt.label}
+                                    {formatLabel(opt.fmt, opt.hinted)}
                                   </button>
                                 )
                               }}
@@ -1268,11 +1296,6 @@ export function ChooseView(): JSX.Element {
                             <div class="flex items-center gap-2 font-mono text-[12px]">
                               <span class="font-semibold text-[var(--ink)]">{recipe.label}</span>
                               <span class="text-[var(--subtle)]">{recipe.platform}</span>
-                              <Show when={!recipe.exactSupport}>
-                                <span class="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] text-[var(--accent)]">
-                                  {t('choose.pkgFallbackBadge')}
-                                </span>
-                              </Show>
                             </div>
                             <pre class="m-0 overflow-x-auto font-mono text-[12.5px] text-[var(--ink)]">
                               <code>{recipe.command}</code>
@@ -1331,8 +1354,9 @@ export function ChooseView(): JSX.Element {
               </div>
             </Stepper.Content>
 
-            {/* Step footer navigation (desktop inline, mobile sticky) */}
-            <div class="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--bg)]/94 px-4 py-3 backdrop-blur-md lg:static lg:border-t lg:bg-transparent lg:px-0 lg:pt-5 lg:pb-0 lg:backdrop-blur-none">
+            </div></div>
+            <div class="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border)] bg-[var(--bg)]/94 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md">
+              <div class="section-shell flex items-center justify-between gap-3">
               <Stepper.Previous class="pill-secondary h-9 cursor-pointer px-4 text-[12px] disabled:(cursor-not-allowed opacity-40)">
                 <span class="i-lucide-arrow-left text-[13px]" />
                 <span>{t('choose.prevBtn')}</span>
@@ -1357,6 +1381,7 @@ export function ChooseView(): JSX.Element {
                     <span class="i-lucide-arrow-right text-[13px]" />
                   </Stepper.Next>
                 </Show>
+              </div>
               </div>
             </div>
           </div>

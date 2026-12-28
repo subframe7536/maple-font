@@ -1,4 +1,8 @@
+import { OPENTYPE_FEATURES } from '../data/features'
+
 export const dict = {
+  fontLoadError: 'Fonts failed to load',
+  fontLoadHint: 'Check your network connection and try again.',
   nav: {
     overview: 'Overview',
     why: 'Why',
@@ -195,78 +199,78 @@ export const dict = {
   },
   testimonials: {
     eyebrow: '08 / Community',
-    title: 'What People Say',
-    copy: 'Hear what Maple Mono users have to say',
+    title: 'What developers say',
+    copy: 'How Maple Mono fits into everyday work, from terminals to notebooks.',
     items: [
       {
         content:
-          'Switched from JetBrains Mono to Maple Mono in Neovim last week. The cursive italics for comments and keywords look incredible, and having Nerd Font icons bundled out of the box saved me a ton of patching.',
+          'Last week I switched from JetBrains Mono to Maple Mono in Neovim. I love the cursive comments and keywords. With the NF edition, I didn’t have to patch in the icons myself.',
         author: 'r/neovim Community',
         platform: 'Reddit',
       },
       {
         content:
-          'Maple Mono CN completely solves CJK/Latin alignment. The strict 2:1 width ratio feels super comfortable in Markdown tables and terminal output, and the rounded style looks great on macOS HiDPI displays.',
+          'Maple Mono CN gives each Chinese character exactly two Latin columns. My Markdown tables and terminal output finally line up, and the rounded strokes look great on my Mac’s Retina display.',
         author: 'V2EX Developer',
         platform: 'V2EX',
       },
       {
         content:
-          'The v7 update is a massive leap in polish. The rounded terminals give it a warm, approachable vibe without sacrificing sharpness or legibility during long coding sessions.',
+          'The little details stand out in v7. The rounded stroke ends soften the letters, but I can still read my code easily after hours at the keyboard.',
         author: 'HN Community',
         platform: 'Hacker News',
       },
       {
         content:
-          'Being able to customize ligatures, stylistic sets, and normal vs. rounded variants directly through the build options makes Maple Mono one of the most thoughtfully engineered open-source coding fonts out there.',
+          'I can pick the ligatures, stylistic sets and letterforms I want at build time. That kind of control is rare in an open-source coding font.',
         author: 'GitHub Community',
         platform: 'GitHub',
       },
       {
         content:
-          "Finally found a monospace font with personality that doesn't feel distracting. The ligatures for arrows and tags like [TODO] are subtle and genuinely useful.",
+          'I wanted a font with a little character that wouldn’t distract me. The arrows and [TODO] ligatures are just noticeable enough to help me scan the code.',
         author: 'X Developer',
         platform: 'Twitter',
       },
       {
         content:
-          'Switched from Fira Code and never looked back. The clear contrast between cursive italics and regular text makes code hierarchy obvious at a glance, and tuning the variable weight is effortless.',
+          'I switched from Fira Code and stayed. The cursive italics make it easy to pick out different parts of the code, and I can dial in the exact weight I like.',
         author: 'Juejin Developer',
         platform: 'Juejin',
       },
       {
         content:
-          'Discovered Maple Mono on Xiaohongshu and switched immediately — VS Code instantly looked way cleaner! The rounded letterforms feel gentle and stay easy on the eyes even after a full day of coding.',
+          'I found Maple Mono on Xiaohongshu and tried it in VS Code right away. The editor looks cleaner, and the rounded letters are easy on my eyes even at the end of the day.',
         author: 'Xiaohongshu Frontend Dev',
         platform: 'Xiaohongshu',
       },
       {
         content:
-          'Followed a setup guide and installed Maple Mono NF CN right away. Terminal icons, Chinese comments, and English code finally line up seamlessly — pure bliss for perfectionists.',
+          'I followed a setup guide and installed Maple Mono NF CN. Seeing terminal icons, Chinese comments and English code all line up is so satisfying.',
         author: 'Bilibili Neovim User',
         platform: 'Bilibili',
       },
       {
         content:
-          'Saw tons of recommendations on Linux.do and gave it a try — genuinely impressed. With italic ligatures enabled, comments and keywords pop with great visual hierarchy, and it is free, open source, and actively maintained.',
+          'After seeing Maple Mono recommended on Linux.do, I tried it with italic ligatures on. Comments and keywords really stand out. I also like that it’s free, open source and actively maintained.',
         author: 'Linux.do Community',
         platform: 'Linux.do',
       },
       {
         content:
-          'Switched my Ghostty and Zed setup to Maple Mono today. The rounded aesthetics paired with cursive italics hit a really nice sweet spot between playful and professional.',
+          'I switched both Ghostty and Zed to Maple Mono today. The rounded letters and cursive italics give it a playful touch that still feels right for work.',
         author: 'Mastodon Developer',
         platform: 'Mastodon',
       },
       {
         content:
-          "Every time I share my terminal ricing video, half the comments ask what font I'm using. Maple Mono with ligatures enabled just makes every code snippet look clean on screen.",
+          'Half the comments on my terminal setup videos ask what font I use. With ligatures on, even short snippets look clean on screen.',
         author: 'YouTube Tech Creator',
         platform: 'YouTube',
       },
       {
         content:
-          'As a heavy Obsidian user, I switched all code blocks and inline code to Maple Mono. Its rounded forms pair harmoniously with body text and look much easier on the eyes than rigid monospace fonts.',
+          'I use Maple Mono for both inline code and code blocks in Obsidian. The rounded shapes sit nicely alongside the body text, so switching between prose and code feels natural.',
         author: 'Zhihu Productivity User',
         platform: 'Zhihu',
       },
@@ -358,6 +362,7 @@ export const dict = {
     builtWith: 'Built with',
     note: 'V8 Preview · Crafted for comfortable reading',
   },
+  featureLabels: Object.fromEntries(OPENTYPE_FEATURES.map(({ id, label }) => [id, label])),
   playground: {
     eyebrow: 'Interactive Lab',
     title: 'Playground',
@@ -445,6 +450,15 @@ export const dict = {
     copiedBtn: 'Copied',
   },
   choose: {
+    variable: 'Variable (VF)',
+    ttfUnhinted: 'TTF (Unhinted)',
+    ttfHinted: 'TTF (Hinted)',
+    beta: 'Beta',
+    stable: 'Stable',
+    noIcons: 'Off',
+    latinOnly: 'Latin only',
+    normalStyle: 'Normal',
+    defaultStyle: 'Default',
     eyebrow: 'Choose & Get',
     stepsAria: 'Font selection steps',
     stepWelcome: 'Start',
@@ -506,7 +520,7 @@ export const dict = {
     feat_ss06: 'Break italic connections',
     customizeAllFeatures: 'Customize all OpenType features in Playground',
     getTitle: 'Here’s your Maple Mono.',
-    getCopy: 'Download your matched static release, install with a package manager, or copy ready-to-paste editor config.',
+    getCopy: 'Download your edition and copy the settings for your editor or terminal.',
     downloadNow: 'Download Zip',
     downloadZip: 'Download',
     openInPlayground: 'Customize / Build in Playground',
@@ -515,8 +529,8 @@ export const dict = {
     tabPackage: 'Package Manager',
     tabApps: 'App Config',
     tabManual: 'Manual Install',
-    advancedFormatTitle: 'Other formats (Hinted, OTF, WOFF2, Variable)',
-    formatConstraintHint: 'Static unhinted TTF is recommended by default. Variable (VF) and OTF/WOFF2 availability depends on the selected CJK / Nerd Font combination.',
+    advancedFormatTitle: 'Other font formats',
+    formatConstraintHint: 'Static TTF without hinting is the default. Available formats depend on CJK and Nerd Fonts support.',
     pkgFallbackBadge: 'Closest match',
     familyNameLabel: 'Internal font family name',
     appNeedsBakeNote: 'This app cannot toggle individual OpenType tags natively. Open Playground to bake them into the font file.',

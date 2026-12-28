@@ -118,6 +118,7 @@ interface FeaturesPanelProps {
 
 function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
   const { t } = useI18n()
+  const featureLabel = (feat: OpenTypeFeatureDef) => t(`featureLabels.${feat.id}`)
 
   const filteredGroups = createMemo(() => {
     const q = props.query()
@@ -135,7 +136,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
         if (currentFilter === 'active' && !enabled.has(feat.id)) {
           return false
         }
-        return matchFeatureQuery(feat, q)
+        return matchFeatureQuery(feat, q, featureLabel(feat))
       })
       return { category, items }
     }).filter((group) => group.items.length > 0)
@@ -251,7 +252,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                       return (
                         <button
                           type="button"
-                          title={feat.label}
+                          title={featureLabel(feat)}
                           aria-pressed={active() ? 'true' : 'false'}
                           onPointerEnter={() => props.setHoveredFeature(feat)}
                           onPointerLeave={() => props.setHoveredFeature(null)}
@@ -294,7 +295,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                             {feat.sample}
                           </div>
                           <p class="truncate font-mono text-[10px] leading-[1.25] text-[var(--subtle)]">
-                            {feat.label}
+                            {featureLabel(feat)}
                           </p>
                         </button>
                       )

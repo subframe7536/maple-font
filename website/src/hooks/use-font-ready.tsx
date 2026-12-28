@@ -1,163 +1,35 @@
 import type { JSX } from '@solidjs/web'
 import { createContext, createEffect, createMemo, createSignal, useContext } from 'solid-js'
 
-import { type Locale, syncCjkStylesheet, useI18n } from '../i18n'
-import { withBase } from '../lib/base-path'
+import { getCjkStylesheetHref, useI18n } from '../i18n'
+import { loadSiteFonts } from '../lib/site-fonts'
 
-export type FontLoadingPhase = 'loading' | 'fadingOut' | 'typing' | 'flying' | 'done'
+export type FontLoadingPhase = 'loading' | 'failed' | 'fadingOut' | 'typing' | 'flying' | 'done'
 
 interface FontStatusContextValue {
   ready: () => boolean
   settled: () => boolean
   phase: () => FontLoadingPhase
   progress: () => number
+  retry: () => void
 }
 
 const FontStatusContext = createContext<FontStatusContextValue>()
-
-interface FontFileSpec {
-  url: string
-  /** Fallback byte size until Content-Length header arrives. */
-  estimatedBytes: number
-  descriptors: readonly string[]
-  sample?: string
-}
-
-const LATIN_FONT_FILES: readonly FontFileSpec[] = [
-  {
-    url: '/fonts/MapleMono[wght]-VF.woff2',
-    estimatedBytes: 183_400,
-    descriptors: ['400 16px "Maple Mono VF"', '700 16px "Maple Mono VF"'],
-  },
-  {
-    url: '/fonts/MapleMono-Italic[wght]-VF.woff2',
-    estimatedBytes: 209_688,
-    descriptors: ['italic 400 16px "Maple Mono VF"'],
-  },
-  {
-    url: '/fonts/MapleMono-NF-preview.woff2',
-    estimatedBytes: 3_192,
-    descriptors: ['400 16px "Maple Preview NF"'],
-  },
-  {
-    url: '/fonts/MapleMono-CN-shared-subset.woff2',
-    estimatedBytes: 41_796,
-    descriptors: ['400 16px "Maple Mono CJK CN"'],
-    sample: '优',
-  },
-  {
-    url: '/fonts/MapleMono-TC-shared-subset.woff2',
-    estimatedBytes: 28_776,
-    descriptors: ['400 16px "Maple Mono CJK TC"'],
-    sample: '優',
-  },
-  {
-    url: '/fonts/MapleMono-JP-shared-subset.woff2',
-    estimatedBytes: 31_156,
-    descriptors: ['400 16px "Maple Mono CJK JP"'],
-    sample: 'あ',
-  },
-  {
-    url: '/fonts/MapleMono-KR-shared-subset.woff2',
-    estimatedBytes: 11_732,
-    descriptors: ['400 16px "Maple Mono CJK KR"'],
-    sample: '아',
-  },
-]
-
-const CJK_FONT_META: Partial<
-  Record<
-    Locale,
-    {
-      prefix: string
-      normalBytes: number
-      italicBytes: number
-    }
-  >
-> = {
-  'zh-CN': { prefix: 'CN', normalBytes: 332_660, italicBytes: 7_940 },
-  'zh-TW': { prefix: 'TC', normalBytes: 465_744, italicBytes: 8_980 },
-  ja: { prefix: 'JP', normalBytes: 313_948, italicBytes: 7_528 },
-  ko: { prefix: 'KR', normalBytes: 116_088, italicBytes: 4_164 },
-}
 
 // Matches FontLoadingCurtain TypewriterText timing: 10 chars * 72ms + brief admire pause.
 export const CURTAIN_TYPE_SPEED_MS = 72
 const CURTAIN_FADE_OUT_MS = 440
 const CURTAIN_TYPE_TOTAL_MS = 10 * CURTAIN_TYPE_SPEED_MS + 300
 const CURTAIN_FLY_MS = 920
-const DOWNLOAD_PROGRESS_SHARE = 90
-
-function waitForStylesheet(link: HTMLLinkElement): Promise<void> {
-  if (link.sheet) {
-    return Promise.resolve()
-  }
-  return new Promise((resolve) => {
-    const onDone = () => {
-      link.removeEventListener('load', onDone)
-      link.removeEventListener('error', onDone)
-      resolve()
-    }
-    link.addEventListener('load', onDone, { once: true })
-    link.addEventListener('error', onDone, { once: true })
-  })
-}
-
-async function downloadWithProgress(
-  url: string,
-  estimatedBytes: number,
-  onProgress: (loaded: number, total: number) => void,
-  signal: AbortSignal,
-): Promise<void> {
-  // Match default same-origin cache key used by CSS @font-face rules to avoid double fetches.
-  const response = await fetch(url, {
-    credentials: 'same-origin',
-    signal,
-  })
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status} loading ${url}`)
-  }
-
-  const contentEncoding = response.headers.get('content-encoding')
-  const contentLength = response.headers.get('content-length')
-  const parsedTotal =
-    !contentEncoding && contentLength ? Number.parseInt(contentLength, 10) : Number.NaN
-  let total = Number.isFinite(parsedTotal) && parsedTotal > 0 ? parsedTotal : estimatedBytes
-
-  if (!response.body) {
-    const bytes = await response.arrayBuffer()
-    const size = Math.max(bytes.byteLength, 1)
-    onProgress(size, size)
-    return
-  }
-
-  const reader = response.body.getReader()
-  let loaded = 0
-  try {
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) {
-        break
-      }
-      if (value && value.byteLength > 0) {
-        loaded += value.byteLength
-        if (loaded > total) {
-          total = loaded
-        }
-        onProgress(loaded, total)
-      }
-    }
-  } finally {
-    reader.releaseLock()
-  }
-  const finalSize = Math.max(loaded, total, 1)
-  onProgress(finalSize, finalSize)
-}
 
 export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Element {
-  const { locale, t } = useI18n()
+  const { locale } = useI18n()
   const [phase, setPhase] = createSignal<FontLoadingPhase>('loading')
   const [progress, setProgress] = createSignal(0)
+  const [attempt, setAttempt] = createSignal(0)
+  const retry = () => {
+    if (phase() === 'failed') setAttempt((value) => value + 1)
+  }
 
   const ready = () => phase() === 'flying' || phase() === 'done'
   const settled = () => phase() === 'done'
@@ -220,11 +92,11 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
   )
 
   createEffect(
-    () => locale(),
-    (activeLocale) => {
-      if (typeof document === 'undefined' || !('fonts' in document)) {
-        setProgress(100)
-        setPhase('done')
+    () => ({ localeUrl: getCjkStylesheetHref(locale()), attempt: attempt() }),
+    ({ localeUrl }) => {
+      if (typeof document === 'undefined') return
+      if (!document.fonts || typeof FontFace === 'undefined') {
+        setPhase('failed')
         return
       }
 
@@ -235,38 +107,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
       setProgress(0)
       delete document.documentElement.dataset.fontsReady
 
-      const cjkLink = syncCjkStylesheet(activeLocale)
-      const normalSample = t('hero.subtitle').slice(0, 16) || '中'
-      const italicSample =
-        `${t('hero.sloganPrefix')}${t('hero.sloganAgent')}${t('hero.sloganSuffix')}`.trim() || '中'
-
-      const cjkMeta = cjkLink ? CJK_FONT_META[activeLocale] : undefined
-      const fontFiles: FontFileSpec[] = [...LATIN_FONT_FILES]
-      if (cjkMeta) {
-        fontFiles.push(
-          {
-            url: `/fonts/MapleMono-${cjkMeta.prefix}-subset.woff2`,
-            estimatedBytes: cjkMeta.normalBytes,
-            descriptors: ['400 16px "Maple Mono CJK Subset"'],
-            sample: normalSample,
-          },
-          {
-            url: `/fonts/MapleMono-${cjkMeta.prefix}-Italic-subset.woff2`,
-            estimatedBytes: cjkMeta.italicBytes,
-            descriptors: ['italic 400 16px "Maple Mono CJK Subset"'],
-            sample: italicSample,
-          },
-        )
-      }
-
-      const loadedByFile = new Array<number>(fontFiles.length).fill(0)
-      const totalByFile = fontFiles.map((file) => file.estimatedBytes)
-      const fontLoadSpecs = fontFiles.flatMap((file) =>
-        file.descriptors.map((desc) => ({ desc, sample: file.sample })),
-      )
-      const totalFontFaces = Math.max(fontLoadSpecs.length, 1)
-      let activatedFontFaces = 0
-
+      let registered: FontFace[] = []
       let targetProgress = 0
       let displayedProgress = 0
       let allLoaded = false
@@ -279,26 +120,6 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
       let flyTimer: number | undefined
       const startTime = lastFrameTime
       const minLoadingMs = prefersReduced ? 0 : 320
-
-      const recomputeProgress = () => {
-        if (cancelled) {
-          return
-        }
-        let sumLoaded = 0
-        let sumTotal = 0
-        for (let i = 0; i < fontFiles.length; i += 1) {
-          sumLoaded += loadedByFile[i] ?? 0
-          sumTotal += totalByFile[i] ?? 1
-        }
-        if (sumTotal <= 0) {
-          return
-        }
-        const byteRatio = Math.min(1, sumLoaded / sumTotal)
-        const activationRatio = Math.min(1, activatedFontFaces / totalFontFaces)
-        const combined =
-          byteRatio * DOWNLOAD_PROGRESS_SHARE + activationRatio * (100 - DOWNLOAD_PROGRESS_SHARE)
-        targetProgress = Math.max(targetProgress, Math.min(99, combined))
-      }
 
       const startExitSequence = () => {
         if (cancelled || startedExit) {
@@ -365,66 +186,41 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
 
       rafId = window.requestAnimationFrame(tickProgress)
 
-      // Safety fallback so slow or offline networks never block the site.
-      const fallbackTimer = window.setTimeout(() => {
+      const failLoading = () => {
+        if (cancelled || allLoaded) return
+        cancelled = true
+        window.clearTimeout(timeoutTimer)
+        window.cancelAnimationFrame(rafId)
         abortController.abort()
-        allLoaded = true
-        targetProgress = 100
-      }, 8000)
+        setPhase('failed')
+      }
+      const timeoutTimer = window.setTimeout(failLoading, 8000)
 
-      const downloadTasks = fontFiles.map((file, index) =>
-        downloadWithProgress(
-          withBase(file.url),
-          file.estimatedBytes,
-          (loaded, total) => {
-            loadedByFile[index] = loaded
-            totalByFile[index] = total
-            recomputeProgress()
-          },
-          abortController.signal,
-        ).catch(() => {
-          // Ensure progress reaches completion even if fetch fails (font API fallback still runs).
-          loadedByFile[index] = totalByFile[index] ?? file.estimatedBytes
-          recomputeProgress()
-        }),
-      )
-
-      const sheetReady = cjkLink ? waitForStylesheet(cjkLink) : Promise.resolve()
-
-      Promise.all([Promise.allSettled(downloadTasks), sheetReady])
-        .then(() =>
-          Promise.allSettled(
-            fontLoadSpecs.map(({ desc, sample }) =>
-              document.fonts.load(desc, sample).finally(() => {
-                activatedFontFaces += 1
-                recomputeProgress()
-              }),
-            ),
-          ),
-        )
-        .then(() => document.fonts.ready)
-        .then(() => {
-          if (cancelled) {
-            return
-          }
+      loadSiteFonts(localeUrl, abortController.signal, (percent) => {
+        if (!cancelled) targetProgress = Math.min(99, percent)
+      })
+        .then((faces) => {
+          if (cancelled) return
+          registered = faces
+          for (const face of faces) document.fonts.add(face)
+          window.clearTimeout(timeoutTimer)
           allLoaded = true
           targetProgress = 100
         })
-        .catch(() => {
-          if (cancelled) {
-            return
-          }
-          allLoaded = true
-          targetProgress = 100
+        .catch((error) => {
+          if (cancelled) return
+          console.error('Font loading failed:', error)
+          failLoading()
         })
 
       return () => {
         cancelled = true
         abortController.abort()
+        for (const face of registered) document.fonts.delete(face)
         if (rafId) {
           window.cancelAnimationFrame(rafId)
         }
-        window.clearTimeout(fallbackTimer)
+        window.clearTimeout(timeoutTimer)
         if (fadeTimer !== undefined) {
           window.clearTimeout(fadeTimer)
         }
@@ -439,7 +235,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
   )
 
   return (
-    <FontStatusContext value={{ ready, settled, phase, progress }}>
+    <FontStatusContext value={{ ready, settled, phase, progress, retry }}>
       {props.children}
     </FontStatusContext>
   )
