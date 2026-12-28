@@ -364,7 +364,7 @@ export const dict: RawDictionary = {
   },
   featureLabels: {
     calt: '코드와 화살표 합자',
-    zero: '빗금이 있는 숫자 0',
+    zero: '점이 있는 숫자 0 (기본값은 빗금 0)',
     cv01: '기본형 @ $ & % Q => ->',
     cv02: '위쪽에 곡선이 있는 a',
     cv03: 'i 왼쪽 아래 가로획 제거',
@@ -578,6 +578,7 @@ export const dict: RawDictionary = {
     feat_ss01: '분리된 === / !==',
     feat_ss08: '양방향·역방향 화살표',
     feat_ss06: '이탤릭 연결 해제',
+    requiresLigatures: '합자 필요',
     customizeAllFeatures: '플레이그라운드에서 모든 OpenType 기능 조정',
     getTitle: '맞춤 Maple Mono가 준비되었습니다.',
     getCopy: '선택한 버전을 다운로드하고 편집기나 터미널에 맞는 설정을 복사하세요.',

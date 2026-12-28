@@ -364,7 +364,7 @@ export const dict: RawDictionary = {
   },
   featureLabels: {
     calt: '程式碼與箭頭連字',
-    zero: '帶斜線的數字 0',
+    zero: '點狀數字 0（預設為斜線 0）',
     cv01: '標準字形 @ $ & % Q => ->',
     cv02: '頂端帶弧線的 a',
     cv03: '移除 i 左下方的橫線',
@@ -578,6 +578,7 @@ export const dict: RawDictionary = {
     feat_ss01: '斷開 === / !==',
     feat_ss08: '雙向與反向箭頭',
     feat_ss06: '斷開斜體連筆',
+    requiresLigatures: '需開啟連字',
     customizeAllFeatures: '於演練場自訂全部 OpenType 特性',
     getTitle: '這就是你的 Maple Mono。',
     getCopy: '下載選取的版本，再複製適用於編輯器或終端機的設定。',

@@ -518,6 +518,7 @@ export const dict = {
     feat_ss01: 'Broken === / !==',
     feat_ss08: 'Reverse & double arrows',
     feat_ss06: 'Break italic connections',
+    requiresLigatures: 'Requires ligatures',
     customizeAllFeatures: 'Customize all OpenType features in Playground',
     getTitle: 'Here’s your Maple Mono.',
     getCopy: 'Download your edition and copy the settings for your editor or terminal.',

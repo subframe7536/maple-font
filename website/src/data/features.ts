@@ -46,7 +46,7 @@ export const OPENTYPE_FEATURES: readonly OpenTypeFeatureDef[] = [
     id: 'zero',
     category: 'core',
     since: 'v7.0',
-    label: 'Slashed zero style variant',
+    label: 'Dotted zero style variant (default is slashed)',
     sample: '0 0xA12 1024',
     featured: true,
   },

@@ -364,7 +364,7 @@ export const dict: RawDictionary = {
   },
   featureLabels: {
     calt: 'コードと矢印の合字',
-    zero: '斜線付きの 0',
+    zero: 'ドット付きの 0（既定は斜線付き）',
     cv01: '標準形の @ $ & % Q => ->',
     cv02: '上部に弧のある a',
     cv03: 'i の左下の横棒を省く',
@@ -578,6 +578,7 @@ export const dict: RawDictionary = {
     feat_ss01: '分割された === / !==',
     feat_ss08: '双方向・逆向き矢印',
     feat_ss06: 'イタリック連結を解除',
+    requiresLigatures: '合字が必要',
     customizeAllFeatures: 'プレイグラウンドですべての OpenType 機能を調整',
     getTitle: 'おすすめの Maple Mono が決まりました。',
     getCopy: '選んだフォントをダウンロードして、エディターやターミナルの設定をコピーできます。',

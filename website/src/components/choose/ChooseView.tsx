@@ -67,15 +67,16 @@ const DETAIL_TOGGLES: readonly {
   sample: string
   acquisition: 'prebuilt' | 'app-config' | 'custom'
   italicOnly?: boolean
+  requiresCalt?: boolean
 }[] = [
-  { id: 'zero', sample: '0 0xA12 8070', acquisition: 'app-config' },
-  { id: 'cv01', sample: '@ $ & % Q ->', acquisition: 'app-config' },
-  { id: 'cv02', sample: 'alpha data', acquisition: 'app-config' },
-  { id: 'cv04', sample: 'list loop 1Il', acquisition: 'app-config' },
-  { id: 'cv05', sample: 'glyph grid', acquisition: 'app-config' },
-  { id: 'ss01', sample: '== === !==', acquisition: 'app-config' },
-  { id: 'ss08', sample: '>>= -<< ->>', acquisition: 'app-config' },
-  { id: 'ss06', sample: 'all ill ull', acquisition: 'app-config', italicOnly: true },
+  { id: 'zero', sample: '0 0xA12', acquisition: 'app-config' },
+  { id: 'cv01', sample: '@ $ & % Q', acquisition: 'app-config' },
+  { id: 'cv02', sample: 'alpha', acquisition: 'app-config' },
+  { id: 'cv04', sample: 'list 1Il', acquisition: 'app-config' },
+  { id: 'cv05', sample: 'glyph', acquisition: 'app-config' },
+  { id: 'ss01', sample: '== === !==', acquisition: 'app-config', requiresCalt: true },
+  { id: 'ss08', sample: '>>= -<<', acquisition: 'app-config', requiresCalt: true },
+  { id: 'ss06', sample: 'all ill', acquisition: 'app-config', italicOnly: true, requiresCalt: true },
 ]
 
 const WIDTH_SAMPLE_LINE =
@@ -808,7 +809,10 @@ export function ChooseView(): JSX.Element {
                   </p>
                 </div>
 
-                <div ref={setWidthBoxEl} class="space-y-3">
+                <div
+                  ref={setWidthBoxEl}
+                  class="divide-y divide-[var(--border)] border-y border-[var(--border)]"
+                >
                   <For each={WIDTH_ITEMS}>
                     {(item) => {
                       const active = () => config().selection.width === item.id
@@ -829,27 +833,40 @@ export function ChooseView(): JSX.Element {
                           type="button"
                           aria-pressed={active() ? 'true' : 'false'}
                           onClick={() => updateSelection({ width: item.id })}
-                          class={`flex w-full cursor-pointer flex-col gap-2.5 rounded-md border p-4 text-left transition-colors sm:p-5 ${
+                          class={[
+                            'relative flex w-full cursor-pointer flex-col gap-2 py-4 pl-4 pr-2 text-left transition-colors sm:py-5 sm:pl-5',
                             active()
-                              ? 'border-[var(--accent)] bg-[var(--accent-soft)]/55'
-                              : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]'
-                          }`}
+                              ? 'bg-[var(--accent-soft)]/45'
+                              : 'bg-transparent hover:bg-[var(--surface)]/65',
+                          ]}
                         >
+                          <span
+                            aria-hidden="true"
+                            class={[
+                              'absolute inset-y-0 left-0 w-[3px] transition-colors',
+                              active() ? 'bg-[var(--accent)]' : 'bg-transparent',
+                            ]}
+                          />
                           <div class="flex flex-wrap items-baseline justify-between gap-2">
                             <div class="flex items-baseline gap-2.5">
-                              <span class="font-mono text-[15px] font-bold text-[var(--ink)]">
+                              <span
+                                class={[
+                                  'font-mono text-[15px] font-bold',
+                                  active() ? 'text-[var(--accent)]' : 'text-[var(--ink)]',
+                                ]}
+                              >
                                 {label()}
                               </span>
                               <span class="font-mono text-[11.5px] text-[var(--subtle)]">
                                 {desc()}
                               </span>
                             </div>
-                            <span class="rounded-full bg-[var(--bg)]/85 px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[var(--accent)]">
+                            <span class="font-mono text-[11.5px] font-semibold tabular-nums text-[var(--accent)]">
                               ~{calcCols(item.emRatio)} cols
                             </span>
                           </div>
                           <div
-                            class="overflow-hidden rounded-sm bg-[var(--bg)]/80 px-3 py-2 font-mono text-[13px] leading-[1.55] text-[var(--ink)]"
+                            class="w-full overflow-hidden whitespace-nowrap font-mono text-[13.5px] leading-[1.6] text-[var(--ink)]"
                             style={{ 'font-family': widthFontFamily(item.id) }}
                           >
                             {WIDTH_SAMPLE_LINE}
@@ -1038,24 +1055,47 @@ export function ChooseView(): JSX.Element {
                   </p>
                 </div>
 
-                <div class="flex items-center justify-between rounded-md border border-[var(--border)] bg-[var(--surface)] px-5 py-4">
-                  <div class="space-y-1">
-                    <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-4 rounded-md border border-[var(--border)] bg-[var(--surface)] px-5 py-4">
+                  <div class="min-w-0 flex-1 space-y-2">
+                    <div class="flex items-baseline gap-2">
                       <span class="font-mono text-[14px] font-bold text-[var(--ink)]">
                         {t('choose.ligaturesLabel')}
                       </span>
-                      <span class="rounded-xs bg-[var(--surface-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--subtle)]">
-                        calt
+                      <span class="font-mono text-[10.5px] text-[var(--subtle)]">calt</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[14px]">
+                      <span
+                        class={[
+                          'transition-colors',
+                          !config().selection.ligature
+                            ? 'font-semibold text-[var(--ink)]'
+                            : 'text-[var(--subtle)]',
+                        ]}
+                        style={{
+                          'font-feature-settings': '"calt" 0',
+                          'font-variant-ligatures': 'none',
+                        }}
+                      >
+                        {'=> -> !== ==='}
+                      </span>
+                      <span aria-hidden="true" class="text-[11px] text-[var(--subtle)]">
+                        /
+                      </span>
+                      <span
+                        class={[
+                          'transition-colors',
+                          config().selection.ligature
+                            ? 'font-semibold text-[var(--accent)]'
+                            : 'text-[var(--subtle)]',
+                        ]}
+                        style={{
+                          'font-feature-settings': '"calt" 1',
+                          'font-variant-ligatures': 'contextual',
+                        }}
+                      >
+                        {'=> -> !== ==='}
                       </span>
                     </div>
-                    <p
-                      class="font-mono text-[13px] text-[var(--muted)]"
-                      style={{
-                        'font-feature-settings': config().selection.ligature ? '"calt" 1' : '"calt" 0',
-                      }}
-                    >
-                      {'=>  ->  !==  ===  >=  <='}
-                    </p>
                   </div>
                   <Switch
                     checked={config().selection.ligature}
@@ -1067,55 +1107,77 @@ export function ChooseView(): JSX.Element {
                 <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <For each={DETAIL_TOGGLES}>
                     {(feat) => {
-                      const active = () => effectiveFeatures().has(feat.id)
+                      const caltOn = () => config().selection.ligature
+                      const demoted = () => Boolean(feat.requiresCalt && !caltOn())
+                      const active = () => !demoted() && effectiveFeatures().has(feat.id)
+                      const caltFlag = () => (caltOn() ? 1 : 0)
                       return (
                         <button
                           type="button"
+                          disabled={demoted()}
                           aria-pressed={active() ? 'true' : 'false'}
-                          onClick={() => toggleExtraFeature(feat.id)}
+                          onClick={() => {
+                            if (!demoted()) toggleExtraFeature(feat.id)
+                          }}
                           class={[
-                            'flex cursor-pointer flex-col gap-2 rounded-md border p-3.5 text-left transition-colors',
-                            active()
-                              ? 'border-[var(--accent)]/70 bg-[var(--accent-soft)]/50'
-                              : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]',
+                            'flex flex-col gap-2 rounded-md border p-3.5 text-left transition-colors',
+                            demoted()
+                              ? 'cursor-not-allowed border-dashed border-[var(--border)] bg-[var(--surface)]/45 opacity-55'
+                              : active()
+                                ? 'cursor-pointer border-[var(--accent)]/70 bg-[var(--accent-soft)]/50'
+                                : 'cursor-pointer border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]',
                           ]}
                         >
                           <div class="flex items-center justify-between gap-2">
-                            <div class="flex min-w-0 items-center gap-2">
-                              <span class="truncate font-mono text-[12px] font-semibold text-[var(--ink)]">
-                                {t(`choose.feat_${feat.id}` as 'choose.feat_zero')}
-                              </span>
-                              <span
-                                class={[
-                                  'shrink-0 rounded-xs px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none',
-                                  active()
-                                    ? 'bg-[var(--accent)] text-white'
-                                    : 'bg-[var(--bg)]/85 text-[var(--subtle)]',
-                                ]}
-                              >
+                            <span class="truncate font-mono text-[12px] font-semibold text-[var(--ink)]">
+                              {t(`choose.feat_${feat.id}` as 'choose.feat_zero')}
+                            </span>
+                            <div class="flex shrink-0 items-center gap-1.5">
+                              <Show when={demoted()}>
+                                <span class="font-mono text-[10px] text-[var(--subtle)]">
+                                  {t('choose.requiresLigatures')}
+                                </span>
+                              </Show>
+                              <span class="font-mono text-[10px] text-[var(--subtle)]">
                                 {feat.id}
                               </span>
                             </div>
+                          </div>
+                          <div class="flex items-baseline justify-between gap-2 font-mono text-[14.5px]">
                             <span
                               class={[
-                                'size-1.5 shrink-0 rounded-full',
-                                active() ? 'bg-[var(--accent)]' : 'bg-[var(--border-strong)]',
+                                'min-w-0 truncate transition-colors',
+                                feat.italicOnly && 'italic',
+                                !active() && !demoted()
+                                  ? 'text-[var(--ink)]'
+                                  : 'text-[var(--subtle)]',
                               ]}
-                            />
+                              style={{
+                                'font-feature-settings': `"calt" ${caltFlag()}, "${feat.id}" 0`,
+                                'font-variant-ligatures': caltOn() ? 'contextual' : 'none',
+                              }}
+                            >
+                              {feat.sample}
+                            </span>
+                            <span aria-hidden="true" class="shrink-0 text-[11px] text-[var(--subtle)]">
+                              →
+                            </span>
+                            <span
+                              class={[
+                                'min-w-0 truncate transition-colors',
+                                feat.italicOnly && 'italic',
+                                active()
+                                  ? 'font-semibold text-[var(--accent)]'
+                                  : 'text-[var(--muted)]',
+                              ]}
+                              style={{
+                                'font-feature-settings': `"calt" ${caltFlag()}, "${feat.id}" 1`,
+                                'font-variant-ligatures': caltOn() ? 'contextual' : 'none',
+                              }}
+                            >
+                              {feat.sample}
+                            </span>
                           </div>
-                          <span
-                            class={[
-                              'font-mono text-[15px] text-[var(--ink)]',
-                              feat.italicOnly && 'italic',
-                            ]}
-                            style={{
-                              'font-feature-settings': active()
-                                ? `"calt" 1, "${feat.id}" 1`
-                                : `"calt" 1, "${feat.id}" 0`,
-                            }}
-                          >
-                            {feat.sample}
-                          </span>
                         </button>
                       )
                     }}
