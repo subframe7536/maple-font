@@ -52,45 +52,45 @@ const CJK_OPTIONS: readonly SelectOption<CjkLocale>[] = [
 ]
 
 export interface ExportDialogContentProps {
-  width: () => FontWidth
-  format: () => ExportFontFormat
+  width: FontWidth
+  format: ExportFontFormat
   onFormatChange: (value: ExportFontFormat) => void
-  cjk: () => CjkLocale
+  cjk: CjkLocale
   onCjkChange: (value: CjkLocale) => void
-  nerdFont: () => NerdFontVariant
+  nerdFont: NerdFontVariant
   onNerdFontChange: (value: NerdFontVariant) => void
-  hinted: () => boolean
+  hinted: boolean
   setHinted: (value: boolean) => void
-  familyName: () => string
+  familyName: string
   setFamilyName: (value: string) => void
-  fontLineHeight: () => number
+  fontLineHeight: number
   setFontLineHeight: (value: number) => void
-  standardZero: () => boolean
+  standardZero: boolean
   setStandardZero: (value: boolean) => void
-  legacyThinWeight: () => boolean
+  legacyThinWeight: boolean
   setLegacyThinWeight: (value: boolean) => void
-  weightMapping: () => Record<string, number>
+  weightMapping: Record<string, number>
   onWeightChange: (key: string, value: number) => void
   onResetWeights: () => void
-  releaseTag: () => string
+  releaseTag: string
   setReleaseTag: (value: string) => void
-  customMirror: () => string
+  customMirror: string
   setCustomMirror: (value: string) => void
-  localFile: () => File | null
+  localFile: File | null
   setLocalFile: (file: File | null) => void
-  resolvedArchive: () => ResolvedReleaseArchive
-  unifiedConfig: () => UnifiedFontConfig
-  acquisitionPlan: () => AcquisitionPlan
-  buildOptions: () => FontBuildOptions
-  configJson: () => string
-  cliCommand: () => string
-  copiedKey: () => string | null
+  resolvedArchive: ResolvedReleaseArchive
+  unifiedConfig: UnifiedFontConfig
+  acquisitionPlan: AcquisitionPlan
+  buildOptions: FontBuildOptions
+  configJson: string
+  cliCommand: string
+  copiedKey: string | null
   onCopy: (key: string, text: string) => void
-  building: () => boolean
-  progress: () => FontBuildProgress | null
-  buildError: () => string | null
-  warnings: () => readonly string[]
-  doneSummary: () => string | null
+  building: boolean
+  progress: FontBuildProgress | null
+  buildError: string | null
+  warnings: readonly string[]
+  doneSummary: string | null
   onBuild: () => void
   onCancel: () => void
 }
@@ -105,7 +105,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
   let fileInputRef: HTMLInputElement | undefined
 
   const buildStageIndex = createMemo(() => {
-    const p = props.progress()
+    const p = props.progress
     if (!p) return -1
     if (p.stage === 'idle') return 0
     if (p.stage === 'downloading') return 1
@@ -115,7 +115,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
     return -1
   })
 
-  const prebuiltSize = createMemo(() => formatFileSize(props.acquisitionPlan().prebuilt.sizeBytes))
+  const prebuiltSize = createMemo(() => formatFileSize(props.acquisitionPlan.prebuilt.sizeBytes))
 
   onSettled(() => {
     if (typeof window !== 'undefined') {
@@ -124,9 +124,9 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
   })
 
   const formatOptions = createMemo<readonly SelectOption<ExportFontFormat>[]>(() => {
-    const cjk = props.cjk()
-    const nf = props.nerdFont()
-    const width = props.width()
+    const cjk = props.cjk
+    const nf = props.nerdFont
+    const width = props.width
     return [
       { value: 'variable', label: 'Variable (VF)', disabled: !isFormatAllowed('variable', cjk, nf, width) },
       { value: 'ttf', label: 'TTF', disabled: !isFormatAllowed('ttf', cjk, nf, width) },
@@ -136,8 +136,8 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
   })
 
   const nerdFontOptions = createMemo<readonly SelectOption<NerdFontVariant>[]>(() => {
-    const cjk = props.cjk()
-    const width = props.width()
+    const cjk = props.cjk
+    const width = props.width
     return [
       { value: 'default', label: 'NF (Default)', disabled: !isNerdFontAllowed('default', cjk, width) },
       { value: 'mono', label: 'NFMono', disabled: !isNerdFontAllowed('mono', cjk, width) },
@@ -147,7 +147,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
   })
 
   const canToggleHinted = createMemo(() =>
-    isHintedAllowed(props.cjk(), props.nerdFont(), props.format(), props.width()),
+    isHintedAllowed(props.cjk, props.nerdFont, props.format, props.width),
   )
 
   const acceptLocalFile = (fileList: FileList | null | undefined) => {
@@ -170,26 +170,26 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
 
       <TabsPanel value="processor" class="export-panel-max-h space-y-4 overflow-y-auto pr-1 [[hidden]]:hidden">
         {/* Acquisition-mode recommendation banner */}
-        <Show when={props.acquisitionPlan().mode === 'prebuilt'}>
+        <Show when={props.acquisitionPlan.mode === 'prebuilt'}>
           <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--sage)]/45 bg-[var(--sage-soft)]/55 px-4 py-3">
             <div class="min-w-0 space-y-0.5">
               <div class="flex items-center gap-2">
                 <p class="m-0 font-mono text-[12px] font-semibold text-[var(--ink)]">
                   {t('playground.prebuiltMatchTitle')}
                 </p>
-                <Show when={props.acquisitionPlan().prebuilt.channel === 'beta'}>
+                <Show when={props.acquisitionPlan.prebuilt.channel === 'beta'}>
                   <span class="rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[var(--accent)]">
                     {t('choose.beta')}
                   </span>
                 </Show>
               </div>
               <p class="m-0 truncate font-mono text-[11px] tabular-nums text-[var(--muted)]">
-                {props.acquisitionPlan().prebuilt.archiveName} · {props.acquisitionPlan().prebuilt.releaseTag}
+                {props.acquisitionPlan.prebuilt.archiveName} · {props.acquisitionPlan.prebuilt.releaseTag}
                 {prebuiltSize() ? ` · ${prebuiltSize()}` : ''}
               </p>
             </div>
             <a
-              href={props.acquisitionPlan().prebuilt.githubUrl}
+              href={props.acquisitionPlan.prebuilt.githubUrl}
               target="_blank"
               rel="noreferrer"
               class="pill-primary h-8.5 shrink-0 px-3.5 text-[11.5px]"
@@ -200,7 +200,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
           </div>
         </Show>
 
-        <Show when={props.acquisitionPlan().mode === 'app-config'}>
+        <Show when={props.acquisitionPlan.mode === 'app-config'}>
           <div class="space-y-2.5 rounded-md border border-[var(--accent)]/40 bg-[var(--accent-soft)]/45 px-4 py-3">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="min-w-0 space-y-0.5">
@@ -208,7 +208,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                   {t('playground.appConfigMatchTitle')}
                 </p>
                 <p class="m-0 truncate font-mono text-[11px] tabular-nums text-[var(--muted)]">
-                  {props.acquisitionPlan().prebuilt.archiveName} · {props.acquisitionPlan().prebuilt.releaseTag}
+                  {props.acquisitionPlan.prebuilt.archiveName} · {props.acquisitionPlan.prebuilt.releaseTag}
                   {prebuiltSize() ? ` · ${prebuiltSize()}` : ''}
                 </p>
               </div>
@@ -221,7 +221,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                   <span>{t('playground.openAppConfig')}</span>
                 </button>
                 <a
-                  href={props.acquisitionPlan().prebuilt.githubUrl}
+                  href={props.acquisitionPlan.prebuilt.githubUrl}
                   target="_blank"
                   rel="noreferrer"
                   class="pill-primary h-8 px-3 text-[11px]"
@@ -232,12 +232,12 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
               </div>
             </div>
             <p class="m-0 font-mono text-[11px] leading-[1.55] text-[var(--muted)]">
-              {t('playground.appConfigMatchHint').replace('{list}', props.acquisitionPlan().remainingFeatures.join(', '))}
+              {t('playground.appConfigMatchHint').replace('{list}', props.acquisitionPlan.remainingFeatures.join(', '))}
             </p>
           </div>
         </Show>
 
-        <Show when={props.acquisitionPlan().mode === 'cli-build'}>
+        <Show when={props.acquisitionPlan.mode === 'cli-build'}>
           <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-3">
             <div class="min-w-0 space-y-0.5">
               <p class="m-0 font-mono text-[12px] font-semibold text-[var(--ink)]">
@@ -262,19 +262,19 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Select
             label={t('playground.format')}
-            value={props.format()}
+            value={props.format}
             options={formatOptions()}
             onChange={props.onFormatChange}
           />
           <Select
             label={t('playground.cjk')}
-            value={props.cjk()}
+            value={props.cjk}
             options={CJK_OPTIONS}
             onChange={props.onCjkChange}
           />
           <Select
             label={t('playground.nerdFont')}
-            value={props.nerdFont()}
+            value={props.nerdFont}
             options={nerdFontOptions()}
             onChange={props.onNerdFontChange}
           />
@@ -288,7 +288,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
             </span>
             <input
               type="text"
-              value={props.familyName()}
+              value={props.familyName}
               onInput={(e) => props.setFamilyName(e.currentTarget.value)}
               placeholder="Maple Mono"
               class="h-9 w-full rounded-sm border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 font-mono text-[12.5px] text-[var(--ink)] outline-none transition-colors focus:(border-[var(--accent)] ring-2 ring-[var(--accent-soft)])"
@@ -301,7 +301,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                 {t('playground.fontLineHeight')}
               </span>
               <span class="font-mono text-[11.5px] font-semibold tabular-nums text-[var(--ink)]">
-                {props.fontLineHeight().toFixed(2)}×
+                {props.fontLineHeight.toFixed(2)}×
               </span>
             </div>
             <div class="flex h-9 items-center">
@@ -309,7 +309,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                 min={0.8}
                 max={1.6}
                 step={0.05}
-                value={props.fontLineHeight()}
+                value={props.fontLineHeight}
                 onValueChange={props.setFontLineHeight}
                 ariaLabel={t('playground.fontLineHeight')}
                 class="w-full"
@@ -321,17 +321,17 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
           </div>
         </div>
 
-        <Show when={canToggleHinted() || props.localFile()}>
+        <Show when={canToggleHinted() || props.localFile}>
           <div class="flex flex-wrap items-center justify-between gap-3">
             <Show when={canToggleHinted()}>
               <label class="flex shrink-0 cursor-pointer items-center gap-2">
                 <span class="font-mono text-[11.5px] text-[var(--muted)]">
                   {t('playground.hinted')}
                 </span>
-                <Switch checked={props.hinted()} onCheckedChange={props.setHinted} />
+                <Switch checked={props.hinted} onCheckedChange={props.setHinted} />
               </label>
             </Show>
-            <Show when={props.localFile()}>
+            <Show when={props.localFile}>
               {(file) => (
                 <div class="flex items-center gap-2 font-mono text-[11px] text-[var(--ink)]">
                   <span class="truncate">{file().name}</span>
@@ -358,7 +358,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
           >
             <span>{t('playground.advancedOptions')}</span>
             <span
-              class={`i-lucide-chevron-down text-[14px] transition-transform ${advancedOpen() ? 'rotate-180' : ''}`}
+              class={['i-lucide-chevron-down text-[14px] transition-transform', { 'rotate-180': advancedOpen() }]}
             />
           </button>
           <Show when={advancedOpen()}>
@@ -370,7 +370,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                     {t('playground.baseArchive')}
                   </span>
                   <span class="truncate font-mono text-[11.5px] font-medium text-[var(--ink)]">
-                    {props.localFile() ? props.localFile()!.name : props.resolvedArchive().archiveName}
+                    {props.localFile ? props.localFile.name : props.resolvedArchive.archiveName}
                   </span>
                 </div>
                 <button
@@ -386,15 +386,16 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                     setDragActive(false)
                     acceptLocalFile(e.dataTransfer?.files)
                   }}
-                  class={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm border border-dashed px-3 py-2 text-center font-mono text-[11px] transition-colors ${
-                    dragActive() || props.localFile()
+                  class={[
+                    'flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm border border-dashed px-3 py-2 text-center font-mono text-[11px] transition-colors',
+                    dragActive() || props.localFile
                       ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--ink)]'
-                      : 'border-[var(--border-strong)] bg-[var(--bg)]/50 text-[var(--muted)] hover:(border-[var(--ink)]/40 text-[var(--ink)])'
-                  }`}
+                      : 'border-[var(--border-strong)] bg-[var(--bg)]/50 text-[var(--muted)] hover:(border-[var(--ink)]/40 text-[var(--ink)])',
+                  ]}
                 >
                   <span class="i-lucide-upload shrink-0 text-[12.5px]" />
                   <span class="truncate">
-                    {props.localFile() ? props.localFile()!.name : t('playground.localFileHint')}
+                    {props.localFile ? props.localFile.name : t('playground.localFileHint')}
                   </span>
                 </button>
                 <input
@@ -412,7 +413,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                 <span class="font-mono text-[11.5px] text-[var(--ink)]">
                   {t('playground.standardZero')}
                 </span>
-                <Switch checked={props.standardZero()} onCheckedChange={props.setStandardZero} />
+                <Switch checked={props.standardZero} onCheckedChange={props.setStandardZero} />
               </label>
 
               <label class="flex cursor-pointer items-center justify-between gap-3">
@@ -420,7 +421,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                   {t('playground.legacyThinWeight')}
                 </span>
                 <Switch
-                  checked={props.legacyThinWeight()}
+                  checked={props.legacyThinWeight}
                   onCheckedChange={props.setLegacyThinWeight}
                 />
               </label>
@@ -450,7 +451,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                           min={100}
                           max={900}
                           step={10}
-                          value={props.weightMapping()[key] ?? DEFAULT_WEIGHT_MAPPING[key]}
+                          value={props.weightMapping[key] ?? DEFAULT_WEIGHT_MAPPING[key]}
                           onInput={(e) => {
                             const num = Number(e.currentTarget.value)
                             if (Number.isFinite(num)) {
@@ -472,7 +473,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                   </span>
                   <input
                     type="text"
-                    value={props.releaseTag()}
+                    value={props.releaseTag}
                     onInput={(e) => props.setReleaseTag(e.currentTarget.value)}
                     class="h-8 w-full rounded-sm border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2 font-mono text-[11.5px] text-[var(--ink)] outline-none focus:border-[var(--accent)]"
                   />
@@ -483,7 +484,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                   </span>
                   <input
                     type="text"
-                    value={props.customMirror()}
+                    value={props.customMirror}
                     onInput={(e) => props.setCustomMirror(e.currentTarget.value)}
                     placeholder={t('playground.customMirrorPlaceholder')}
                     class="h-8 w-full rounded-sm border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2 font-mono text-[11.5px] text-[var(--ink)] outline-none focus:border-[var(--accent)]"
@@ -497,15 +498,15 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
         {/* Status / 5-step progress / error recovery / warnings (only shown when active) */}
         <Show
           when={
-            props.progress() ||
-            props.doneSummary() ||
-            props.buildError() ||
-            props.warnings().length > 0
+            props.progress ||
+            props.doneSummary ||
+            props.buildError ||
+            props.warnings.length > 0
           }
         >
         <div class="space-y-3 rounded-md bg-[var(--surface)] p-3.5">
 
-          <Show when={props.progress()}>
+          <Show when={props.progress}>
             {(prog) => (
               <div class="space-y-2.5">
                 {/* 5 real workflow stages — no fake percentage guessing */}
@@ -524,13 +525,14 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                       const done = () => buildStageIndex() > idx() || prog().stage === 'done'
                       return (
                         <li
-                          class={`rounded-sm border px-1.5 py-1 text-center leading-tight ${
+                          class={[
+                            'rounded-sm border px-1.5 py-1 text-center leading-tight',
                             done()
                               ? 'border-[var(--sage)]/50 bg-[var(--sage-soft)] text-[var(--sage)]'
                               : active()
                                 ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-                                : 'border-[var(--border)] bg-[var(--bg)]/50 text-[var(--subtle)]'
-                          }`}
+                                : 'border-[var(--border)] bg-[var(--bg)]/50 text-[var(--subtle)]',
+                          ]}
                         >
                           {label}
                         </li>
@@ -543,13 +545,13 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
             )}
           </Show>
 
-          <Show when={props.doneSummary()}>
+          <Show when={props.doneSummary}>
             {(msg) => (
               <p class="m-0 font-mono text-[11.5px] font-medium text-[var(--sage)]">{msg()}</p>
             )}
           </Show>
 
-          <Show when={props.buildError()}>
+          <Show when={props.buildError}>
             {(msg) => (
               <div class="space-y-2 rounded-md border border-red-500/35 bg-red-500/10 p-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -583,13 +585,13 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
             )}
           </Show>
 
-          <Show when={props.warnings().length > 0}>
+          <Show when={props.warnings.length > 0}>
             <div class="rounded-sm border border-amber-500/35 bg-amber-500/10 p-2.5">
               <p class="m-0 font-mono text-[11px] font-semibold text-amber-600 dark:text-amber-400">
                 {t('playground.warningsTitle')}
               </p>
               <ul class="m-0 mt-1 list-disc space-y-0.5 pl-4 font-mono text-[10.5px] text-[var(--muted)]">
-                <For each={props.warnings()}>{(w) => <li>{w}</li>}</For>
+                <For each={props.warnings}>{(w) => <li>{w}</li>}</For>
               </ul>
             </div>
           </Show>
@@ -608,10 +610,10 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
         </Show>
 
         {/* Actions */}
-        <Show when={props.acquisitionPlan().mode !== 'cli-build'}>
+        <Show when={props.acquisitionPlan.mode !== 'cli-build'}>
         <div class="flex flex-wrap items-center justify-between gap-3 pt-0.5">
           <a
-            href={props.resolvedArchive().githubUrl}
+            href={props.resolvedArchive.githubUrl}
             target="_blank"
             rel="noreferrer"
             class="inline-flex items-center gap-1.5 font-mono text-[12px] text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
@@ -621,7 +623,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
           </a>
 
           <div class="flex items-center gap-2">
-            <Show when={props.building()}>
+            <Show when={props.building}>
               <button
                 type="button"
                 onClick={props.onCancel}
@@ -632,21 +634,21 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
             </Show>
             <button
               type="button"
-              disabled={props.building() || !wasmSupported()}
+              disabled={props.building || !wasmSupported()}
               onClick={props.onBuild}
               class={[
-                props.acquisitionPlan().mode === 'browser-build' ? 'pill-primary' : 'pill-secondary',
+                props.acquisitionPlan.mode === 'browser-build' ? 'pill-primary' : 'pill-secondary',
                 'h-9 cursor-pointer px-4 text-[12px] disabled:(cursor-not-allowed opacity-60)',
               ]}
             >
               <span
                 class={
-                  props.building()
+                  props.building
                     ? 'i-lucide-loader-circle animate-spin text-[13px]'
                     : 'i-lucide-download text-[13px]'
                 }
               />
-              <span>{props.building() ? t('playground.buildingBtn') : t('playground.buildBtn')}</span>
+              <span>{props.building ? t('playground.buildingBtn') : t('playground.buildBtn')}</span>
             </button>
           </div>
         </div>
@@ -661,22 +663,22 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
         <div class="relative rounded-md bg-[var(--surface)] p-4">
           <button
             type="button"
-            onClick={() => props.onCopy('config', props.configJson())}
+            onClick={() => props.onCopy('config', props.configJson)}
             class="absolute top-3 right-3 inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-sm bg-[var(--surface-elevated)] px-2.5 font-mono text-[11px] text-[var(--muted)] shadow-sm transition-colors hover:text-[var(--ink)]"
           >
             <span
               class={
-                props.copiedKey() === 'config'
+                props.copiedKey === 'config'
                   ? 'i-lucide-check text-[12px] text-[var(--sage)]'
                   : 'i-lucide-copy text-[12px]'
               }
             />
             <span>
-              {props.copiedKey() === 'config' ? t('playground.copiedBtn') : t('playground.copyBtn')}
+              {props.copiedKey === 'config' ? t('playground.copiedBtn') : t('playground.copyBtn')}
             </span>
           </button>
           <pre class="m-0 max-h-80 overflow-auto pr-20 font-mono text-[12px] leading-[1.65] text-[var(--ink)]">
-            <code>{props.configJson()}</code>
+            <code>{props.configJson}</code>
           </pre>
         </div>
       </TabsPanel>
@@ -685,22 +687,22 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
         <div class="relative rounded-md bg-[var(--surface)] p-4">
           <button
             type="button"
-            onClick={() => props.onCopy('cli', props.cliCommand())}
+            onClick={() => props.onCopy('cli', props.cliCommand)}
             class="absolute top-3 right-3 inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-sm bg-[var(--surface-elevated)] px-2.5 font-mono text-[11px] text-[var(--muted)] shadow-sm transition-colors hover:text-[var(--ink)]"
           >
             <span
               class={
-                props.copiedKey() === 'cli'
+                props.copiedKey === 'cli'
                   ? 'i-lucide-check text-[12px] text-[var(--sage)]'
                   : 'i-lucide-copy text-[12px]'
               }
             />
             <span>
-              {props.copiedKey() === 'cli' ? t('playground.copiedBtn') : t('playground.copyBtn')}
+              {props.copiedKey === 'cli' ? t('playground.copiedBtn') : t('playground.copyBtn')}
             </span>
           </button>
           <pre class="m-0 overflow-x-auto pr-20 font-mono text-[12px] leading-[1.65] text-[var(--ink)]">
-            <code>{props.cliCommand()}</code>
+            <code>{props.cliCommand}</code>
           </pre>
         </div>
       </TabsPanel>

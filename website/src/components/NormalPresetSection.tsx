@@ -27,9 +27,10 @@ function PresetDiffCode(props: { variant: 'default' | 'normal'; featureSettings:
               <For each={line}>
                 {(seg) => (
                   <span
-                    class={`${seg.italic ? 'italic' : ''} ${
-                      seg.changed ? highlightClass() : 'text-[var(--muted)]'
-                    }`}
+                    class={[
+                      { italic: Boolean(seg.italic) },
+                      seg.changed ? highlightClass() : 'text-[var(--muted)]',
+                    ]}
                   >
                     {seg.text}
                   </span>

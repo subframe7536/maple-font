@@ -36,14 +36,18 @@ export function SegmentedControl<T extends string>(props: SegmentedControlProps<
           props.onValueChange(next as T)
         }
       }}
-      class={`relative isolate grid rounded-full border border-[var(--pill-track-border)] bg-[var(--pill-track-bg)] p-1 ${colsClass()} ${props.class ?? ''}`}
+      class={[
+        'relative isolate grid rounded-full border border-[var(--pill-track-border)] bg-[var(--pill-track-bg)] p-1',
+        colsClass(),
+        props.class,
+      ]}
     >
       <BraceSegmentedControl.Indicator class="pill-segment-indicator" />
       <For each={props.options}>
         {(option) => (
           <BraceSegmentedControl.Item
             value={option.value}
-            class={`pill-segment-item ${option.class ?? ''}`}
+            class={['pill-segment-item', option.class]}
             style={option.style}
           >
             {option.label}

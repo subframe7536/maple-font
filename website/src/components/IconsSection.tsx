@@ -231,8 +231,8 @@ export function IconsSection(): JSX.Element {
                 <For each={TERMINAL_ROWS}>
                   {(row, idx) => (
                     <>
-                      <For each={Array.from(row.perms)}>
-                        {(ch) => <span class={permCharClass(ch)}>{ch}</span>}
+                      <For each={Array.from(row.perms)} keyed={false}>
+                        {(ch) => <span class={permCharClass(ch())}>{ch()}</span>}
                       </For>
                       <span class="text-[var(--syn-type)]">{` ${row.size}`}</span>
                       <span class="text-[var(--syn-string)]">{` ${row.date}`}</span>
@@ -330,10 +330,7 @@ export function IconsSection(): JSX.Element {
             >
               <span>{detailsOpen() ? t('icons.detailsHide') : t('icons.detailsToggle')}</span>
               <span
-                class={[
-                  'i-lucide-chevron-down text-[13px] transition-transform',
-                  detailsOpen() && 'rotate-180',
-                ]}
+                class={['i-lucide-chevron-down text-[13px] transition-transform', { 'rotate-180': detailsOpen() }]}
               />
             </button>
           </div>
@@ -341,10 +338,10 @@ export function IconsSection(): JSX.Element {
           <div class="specimen-card divide-y divide-[var(--border)] overflow-hidden">
             <For each={VARIANT_ROWS}>
               {(row) => (
-                <div class={`${row.inviewClass} space-y-4 p-5 sm:px-7 sm:py-5`}>
+                <div class={[row.inviewClass, 'space-y-4 p-5 sm:px-7 sm:py-5']}>
                   <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div class="min-w-0 space-y-0.5">
-                      <h4 class={`m-0 font-mono text-[16px] font-bold tracking-[-0.02em] ${row.headingClass}`}>
+                      <h4 class={['m-0 font-mono text-[16px] font-bold tracking-[-0.02em]', row.headingClass]}>
                         {row.label}
                       </h4>
                       <p class="m-0 font-mono text-[12px] text-[var(--muted)]">
@@ -371,7 +368,7 @@ export function IconsSection(): JSX.Element {
                           <figure class="m-0 space-y-2">
                             <div class="relative flex h-[calc(var(--nf-px)+18px)] w-full items-end justify-start border-b border-[var(--border-strong)]">
                               <div
-                                class={`absolute bottom-0 left-0 flex h-[calc(var(--nf-px)+10px)] items-end justify-start border-x border-dashed ${row.borderClass}`}
+                                class={['absolute bottom-0 left-0 flex h-[calc(var(--nf-px)+10px)] items-end justify-start border-x border-dashed', row.borderClass]}
                               >
                                 <span
                                   aria-hidden="true"
@@ -394,7 +391,7 @@ export function IconsSection(): JSX.Element {
                             >
                               <span
                                 aria-hidden="true"
-                                class={`block h-1 rounded-full ${row.barClass}`}
+                                class={['block h-1 rounded-full', row.barClass]}
                                 style={{
                                   width: `calc(${row.barUnits(item) / 1000} * var(--nf-px))`,
                                   'margin-top': '-2px',

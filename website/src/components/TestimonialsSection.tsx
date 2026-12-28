@@ -1,6 +1,6 @@
 import { Carousel } from 'brace-ui/carousel'
 import type { JSX } from '@solidjs/web'
-import { For } from 'solid-js'
+import { For, createMemo } from 'solid-js'
 
 import { useI18n } from '../i18n'
 import { SectionHeader } from './ui'
@@ -8,7 +8,7 @@ import { SectionHeader } from './ui'
 export function TestimonialsSection(): JSX.Element {
   const { t } = useI18n()
 
-  const items = () => [
+  const items = createMemo(() => [
     {
       content: t('testimonials.items.0.content'),
       author: t('testimonials.items.0.author'),
@@ -69,7 +69,7 @@ export function TestimonialsSection(): JSX.Element {
       author: t('testimonials.items.11.author'),
       platform: t('testimonials.items.11.platform'),
     },
-  ]
+  ])
 
   return (
     <section id="testimonials" class="editorial-rule py-24 sm:py-32">
@@ -96,10 +96,11 @@ export function TestimonialsSection(): JSX.Element {
               <For each={items()}>
                 {(item, idx) => (
                   <Carousel.Item
-                    class={`${
+                    class={[
                       (['inview-1', 'inview-2', 'inview-3'] as const)[Math.min(idx(), 2)] ??
-                      'inview-3'
-                    } w-full shrink-0 snap-start md:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-0.834rem)]`}
+                        'inview-3',
+                      'w-full shrink-0 snap-start md:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-0.834rem)]',
+                    ]}
                   >
                     <figure class="specimen-card m-0 flex h-full min-h-[220px] flex-col justify-between gap-6 p-6 sm:p-7">
                       <blockquote class="m-0 font-mono text-[13.5px] font-light leading-[1.78] text-[var(--ink)]">

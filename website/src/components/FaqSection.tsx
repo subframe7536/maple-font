@@ -1,6 +1,6 @@
 import { Accordion } from 'brace-ui/accordion'
 import type { JSX } from '@solidjs/web'
-import { For, Show } from 'solid-js'
+import { For, Show, createMemo } from 'solid-js'
 
 import { buildChoosePath, useI18n } from '../i18n'
 import { SectionHeader } from './ui'
@@ -20,7 +20,7 @@ interface FaqEntry {
 export function FaqSection(): JSX.Element {
   const { locale, t } = useI18n()
 
-  const items = (): FaqEntry[] => [
+  const items = createMemo<FaqEntry[]>(() => [
     { id: 'q0', q: t('faq.items.0.q') ?? '', a: t('faq.items.0.a') ?? '' },
     { id: 'q1', q: t('faq.items.1.q') ?? '', a: t('faq.items.1.a') ?? '' },
     {
@@ -44,9 +44,9 @@ export function FaqSection(): JSX.Element {
       linkLabel: t('faq.buildDocsLabel'),
       external: true,
     },
-  ]
+  ])
 
-  const faqJsonLd = () =>
+  const faqJsonLd = createMemo(() =>
     JSON.stringify({
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
@@ -58,7 +58,8 @@ export function FaqSection(): JSX.Element {
           text: item.a,
         },
       })),
-    })
+    }),
+  )
 
   return (
     <section id="faq" class="editorial-section">

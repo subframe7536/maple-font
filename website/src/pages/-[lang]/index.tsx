@@ -45,10 +45,10 @@ export default definePage(() => {
 
   return (
     <div class="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
-      <SiteHeader theme={theme} toggleTheme={toggleTheme} />
+      <SiteHeader theme={theme()} toggleTheme={toggleTheme} />
       <main>
         {/* 01. Hero */}
-        <HeroSection theme={theme} />
+        <HeroSection theme={theme()} />
         {/* 02. In Action */}
         <InActionSection />
         {/* 02. Design (anatomy, distinction & glyph explorer) */}

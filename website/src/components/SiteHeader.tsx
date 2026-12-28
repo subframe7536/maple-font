@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { useLocation } from '@solidjs/router'
-import { For, createSignal } from 'solid-js'
+import { For, createMemo, createSignal } from 'solid-js'
 
 import type { Theme } from '../hooks/use-theme.tsx'
 import {
@@ -15,7 +15,7 @@ import { saveLocalePreference } from '../lib/locale-pref'
 import { DialogContent, DialogRoot, DialogTrigger } from './ui'
 
 interface SiteHeaderProps {
-  theme: () => Theme
+  theme: Theme
   toggleTheme: () => void
   isPlayground?: boolean
   isSubpage?: boolean
@@ -41,7 +41,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
   const navLinkClass =
     'text-[13px] font-mono text-[var(--muted)] transition-colors hover:text-[var(--ink)] whitespace-nowrap'
 
-  const navItems = () => [
+  const navItems = createMemo(() => [
     { href: onSubpage() ? `${homePath()}#in-action` : '#in-action', label: t('nav.inAction'), active: false },
     { href: onSubpage() ? `${homePath()}#design` : '#design', label: t('nav.design'), active: false },
     {
@@ -59,7 +59,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
       label: t('nav.playground'),
       active: Boolean(props.isPlayground),
     },
-  ]
+  ])
 
   return (
     <header class="sticky top-0 z-40 h-[var(--header-height)] w-full border-b border-[var(--border)] bg-[var(--bg)]/84 backdrop-blur-md">
@@ -83,7 +83,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
               <a
                 href={item.href}
                 aria-current={item.active ? 'page' : undefined}
-                class={`${navLinkClass} ${item.active ? 'font-medium text-[var(--accent)]' : ''}`}
+                class={[navLinkClass, { 'font-medium text-[var(--accent)]': item.active }]}
               >
                 {item.label}
               </a>
@@ -117,11 +117,12 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                         ? { 'font-family': LOCALE_FONT_FAMILY[opt.code] }
                         : undefined
                     }
-                    class={`rounded-full px-1.5 py-0.5 transition-colors ${
+                    class={[
+                      'rounded-full px-1.5 py-0.5 transition-colors',
                       locale() === opt.code
                         ? 'font-semibold text-[var(--ink)]'
-                        : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                    }`}
+                        : 'text-[var(--muted)] hover:text-[var(--ink)]',
+                    ]}
                   >
                     {opt.short}
                   </a>
@@ -137,7 +138,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
             class="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-transparent text-[var(--muted)] transition-colors hover:(border-[var(--border)] bg-[var(--surface)] text-[var(--ink)])"
           >
             <span
-              class={props.theme() === 'dark' ? 'i-lucide-sun text-[15px]' : 'i-lucide-moon text-[15px]'}
+              class={props.theme === 'dark' ? 'i-lucide-sun text-[15px]' : 'i-lucide-moon text-[15px]'}
             />
           </button>
 
@@ -178,11 +179,12 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                         href={item.href}
                         aria-current={item.active ? 'page' : undefined}
                         onClick={() => setMenuOpen(false)}
-                        class={`flex items-center justify-between rounded-md px-3 py-2.5 font-mono text-[14px] transition-colors ${
+                        class={[
+                          'flex items-center justify-between rounded-md px-3 py-2.5 font-mono text-[14px] transition-colors',
                           item.active
                             ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-                            : 'text-[var(--ink)] hover:bg-[var(--surface)]'
-                        }`}
+                            : 'text-[var(--ink)] hover:bg-[var(--surface)]',
+                        ]}
                       >
                         <span>{item.label}</span>
                         <span class="i-lucide-arrow-right text-[14px] text-[var(--subtle)]" />
@@ -219,11 +221,12 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                               ? { 'font-family': LOCALE_FONT_FAMILY[opt.code] }
                               : undefined
                           }
-                          class={`rounded-sm border px-3 py-2 text-center font-mono text-[12px] transition-colors ${
+                          class={[
+                            'rounded-sm border px-3 py-2 text-center font-mono text-[12px] transition-colors',
                             locale() === opt.code
                               ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-                              : 'border-[var(--border)] bg-[var(--surface)]/70 text-[var(--muted)] hover:text-[var(--ink)]'
-                          }`}
+                              : 'border-[var(--border)] bg-[var(--surface)]/70 text-[var(--muted)] hover:text-[var(--ink)]',
+                          ]}
                         >
                           {opt.label}
                         </a>

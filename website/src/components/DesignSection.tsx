@@ -307,16 +307,16 @@ export function DesignSection(): JSX.Element {
                       class="h-[480px] overflow-y-auto p-4 sm:h-[580px] sm:p-5 lg:h-auto lg:overflow-visible [[hidden]]:hidden"
                     >
                       <div class="grid grid-cols-7 gap-1.5 sm:grid-cols-9 md:grid-cols-10 lg:aspect-square lg:content-start">
-                        <For each={group.chars}>
+                        <For each={group.chars} keyed={false}>
                           {(glyph) => {
-                            const isActive = () => selected().glyph === glyph
+                            const isActive = () => selected().glyph === glyph()
                             return (
                               <button
                                 type="button"
-                                onPointerEnter={() => setSelected({ glyph, category: label() })}
-                                onFocus={() => setSelected({ glyph, category: label() })}
-                                onClick={() => setSelected({ glyph, category: label() })}
-                                aria-label={`${glyph} ${formatCodepoint(glyph)}`}
+                                onPointerEnter={() => setSelected({ glyph: glyph(), category: label() })}
+                                onFocus={() => setSelected({ glyph: glyph(), category: label() })}
+                                onClick={() => setSelected({ glyph: glyph(), category: label() })}
+                                aria-label={`${glyph()} ${formatCodepoint(glyph())}`}
                                 class={[
                                   'glyph-cell flex cursor-pointer items-center justify-center rounded-sm border font-mono text-[20px] leading-none outline-none transition-colors sm:text-[22px]',
                                   italicOn() ? 'italic' : 'not-italic',
@@ -326,7 +326,7 @@ export function DesignSection(): JSX.Element {
                                 ]}
                                 style={{ 'font-feature-settings': featureSettings }}
                               >
-                                {glyph}
+                                {glyph()}
                               </button>
                             )
                           }}

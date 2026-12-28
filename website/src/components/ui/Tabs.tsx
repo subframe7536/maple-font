@@ -12,7 +12,7 @@ export interface PillTabsListProps {
 
 export function PillTabsList(props: PillTabsListProps): JSX.Element {
   return (
-    <BraceTabs.List class={`pill-track ${props.class ?? ''}`} title={props.title}>
+    <BraceTabs.List class={['pill-track', props.class]} title={props.title}>
       <BraceTabs.Indicator class="pill-tab-indicator" />
       {props.children}
     </BraceTabs.List>
@@ -27,7 +27,7 @@ export interface PillTabProps {
 
 export function PillTab(props: PillTabProps): JSX.Element {
   return (
-    <BraceTabs.Tab value={props.value} class={`pill-tab ${props.class ?? ''}`}>
+    <BraceTabs.Tab value={props.value} class={['pill-tab', props.class]}>
       {props.children}
     </BraceTabs.Tab>
   )

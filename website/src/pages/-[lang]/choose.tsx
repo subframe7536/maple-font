@@ -19,7 +19,7 @@ export default definePage(() => {
 
   return (
     <div class="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
-      <SiteHeader theme={theme} toggleTheme={toggleTheme} isSubpage />
+      <SiteHeader theme={theme()} toggleTheme={toggleTheme} isSubpage />
       <main>
         <ChooseView />
       </main>

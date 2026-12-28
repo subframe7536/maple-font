@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { For } from 'solid-js'
+import { For, createMemo } from 'solid-js'
 
 type TokenKind =
   | 'plain'
@@ -249,32 +249,37 @@ interface CodeHighlightProps {
 }
 
 export function CodeHighlight(props: CodeHighlightProps): JSX.Element {
-  const lines = () => props.code.split('\n')
+  const lines = createMemo(() => props.code.split('\n'))
 
   return (
     <pre
-      class={`maple-editor-code m-0 overflow-x-auto bg-transparent p-0 font-mono ${props.class ?? ''}`}
+      class={['maple-editor-code m-0 overflow-x-auto bg-transparent p-0 font-mono', props.class]}
       style={props.style}
     >
       <code style={props.style}>
-        <For each={lines()}>
-          {(line, idx) => (
-            <div class="flex min-h-[1.6em] whitespace-pre">
-              {props.showLineNumbers && (
-                <span
-                  aria-hidden="true"
-                  class="mr-5 w-6 shrink-0 text-right text-[var(--subtle)] select-none"
-                >
-                  {String(idx() + 1).padStart(2, '0')}
+        <For each={lines()} keyed={false}>
+          {(line, idx) => {
+            const tokens = createMemo(() =>
+              props.lang === 'markdown' ? tokenizeMarkdownLine(line()) : tokenizeLine(line()),
+            )
+            return (
+              <div class="flex min-h-[1.6em] whitespace-pre">
+                {props.showLineNumbers && (
+                  <span
+                    aria-hidden="true"
+                    class="mr-5 w-6 shrink-0 text-right text-[var(--subtle)] select-none"
+                  >
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                )}
+                <span>
+                  <For each={tokens()} keyed={false}>
+                    {(tok) => <span class={TOKEN_COLORS[tok().kind]}>{tok().value}</span>}
+                  </For>
                 </span>
-              )}
-              <span>
-                <For each={props.lang === 'markdown' ? tokenizeMarkdownLine(line) : tokenizeLine(line)}>
-                  {(tok) => <span class={TOKEN_COLORS[tok.kind]}>{tok.value}</span>}
-                </For>
-              </span>
-            </div>
-          )}
+              </div>
+            )
+          }}
         </For>
       </code>
     </pre>

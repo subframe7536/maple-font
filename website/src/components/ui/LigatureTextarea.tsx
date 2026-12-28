@@ -32,15 +32,15 @@ function mirrorDisplayText(value: string): string {
  * glyphs during editing.
  */
 export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
-  const mode = () => props.mode ?? 'scroll'
-  let textareaRef: HTMLTextAreaElement | undefined
-  let mirrorRef: HTMLPreElement | undefined
+  const mode = createMemo(() => props.mode ?? 'scroll')
+  const [textareaEl, setTextareaEl] = createSignal<HTMLTextAreaElement | undefined>()
+  const [mirrorEl, setMirrorEl] = createSignal<HTMLPreElement | undefined>()
 
   const [composition, setComposition] = createSignal<{ start: number; end: number } | null>(null)
 
   const syncMirror = () => {
-    const textarea = textareaRef
-    const mirror = mirrorRef
+    const textarea = textareaEl()
+    const mirror = mirrorEl()
     if (!textarea || !mirror || mode() !== 'scroll') {
       return
     }
@@ -75,12 +75,11 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
   )
 
   createEffect(
-    () => mode(),
-    (currentMode) => {
-      if (typeof window === 'undefined' || currentMode !== 'scroll' || !textareaRef) {
+    () => ({ currentMode: mode(), textarea: textareaEl() }),
+    ({ currentMode, textarea }) => {
+      if (typeof window === 'undefined' || currentMode !== 'scroll' || !textarea) {
         return
       }
-      const textarea = textareaRef
       syncMirror()
       const observer = new ResizeObserver(syncMirror)
       observer.observe(textarea)
@@ -137,17 +136,20 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
     <Show
       when={mode() === 'scroll'}
       fallback={
-        <div class={`grid grid-cols-[minmax(0,1fr)] ${props.containerClass ?? ''}`}>
+        <div class={['grid grid-cols-[minmax(0,1fr)]', props.containerClass]}>
           <pre
-            ref={mirrorRef}
+            ref={setMirrorEl}
             aria-hidden="true"
-            class={`maple-editor-code pointer-events-none col-start-1 row-start-1 m-0 min-h-[1.45em] min-w-0 whitespace-pre-wrap break-words bg-transparent font-mono text-[var(--ink)] ${props.class ?? ''}`}
+            class={[
+              'maple-editor-code pointer-events-none col-start-1 row-start-1 m-0 min-h-[1.45em] min-w-0 whitespace-pre-wrap break-words bg-transparent font-mono text-[var(--ink)]',
+              props.class,
+            ]}
             style={props.style}
           >
             {mirrorContent()}
           </pre>
           <textarea
-            ref={textareaRef}
+            ref={setTextareaEl}
             rows={props.rows ?? 1}
             wrap={props.wrap ?? 'soft'}
             value={props.value}
@@ -162,23 +164,29 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
             onCompositionEnd={() => setComposition(null)}
             spellcheck={props.spellcheck ?? false}
             aria-label={props.ariaLabel}
-            class={`maple-editor-code maple-ligature-overlay col-start-1 row-start-1 m-0 block h-full min-w-0 w-full resize-none overflow-hidden whitespace-pre-wrap break-words border-0 p-0 font-mono outline-none ${props.class ?? ''}`}
+            class={[
+              'maple-editor-code maple-ligature-overlay col-start-1 row-start-1 m-0 block h-full min-w-0 w-full resize-none overflow-hidden whitespace-pre-wrap break-words border-0 p-0 font-mono outline-none',
+              props.class,
+            ]}
             style={props.style}
           />
         </div>
       }
     >
-      <div class={`relative overflow-hidden ${props.containerClass ?? ''}`}>
+      <div class={['relative overflow-hidden', props.containerClass]}>
         <pre
-          ref={mirrorRef}
+          ref={setMirrorEl}
           aria-hidden="true"
-          class={`maple-editor-code pointer-events-none absolute top-0 left-0 m-0 overflow-visible whitespace-pre-wrap break-words bg-transparent font-mono text-[var(--ink)] ${props.class ?? ''}`}
+          class={[
+            'maple-editor-code pointer-events-none absolute top-0 left-0 m-0 overflow-visible whitespace-pre-wrap break-words bg-transparent font-mono text-[var(--ink)]',
+            props.class,
+          ]}
           style={props.style}
         >
           {mirrorContent()}
         </pre>
         <textarea
-          ref={textareaRef}
+          ref={setTextareaEl}
           wrap={props.wrap ?? 'soft'}
           value={props.value}
           onInput={(e) => {
@@ -196,7 +204,10 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
           }}
           spellcheck={props.spellcheck ?? false}
           aria-label={props.ariaLabel}
-          class={`maple-editor-code maple-ligature-overlay absolute inset-0 z-10 m-0 block h-full w-full resize-none overflow-y-auto whitespace-pre-wrap break-words border-0 font-mono outline-none ${props.class ?? ''}`}
+          class={[
+            'maple-editor-code maple-ligature-overlay absolute inset-0 z-10 m-0 block h-full w-full resize-none overflow-y-auto whitespace-pre-wrap break-words border-0 font-mono outline-none',
+            props.class,
+          ]}
           style={props.style}
         />
       </div>

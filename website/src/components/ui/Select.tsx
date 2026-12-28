@@ -18,7 +18,7 @@ export interface SelectProps<T extends string> {
 
 export function Select<T extends string>(props: SelectProps<T>): JSX.Element {
   return (
-    <div class={`space-y-1.5 ${props.class ?? ''}`}>
+    <div class={['space-y-1.5', props.class]}>
       {props.label && (
         <span class="block font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--subtle)]">
           {props.label}

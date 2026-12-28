@@ -8,7 +8,7 @@ import { InteractiveGlyphBg } from './InteractiveGlyphBg'
 import { TypewriterText, TYPEWRITER_SPEED } from './TypewriterText'
 
 interface HeroSectionProps {
-  theme: () => Theme
+  theme: Theme
 }
 
 export function HeroSection(props: HeroSectionProps): JSX.Element {
@@ -118,9 +118,10 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
           </span>
 
           <h1
-            class={`font-mono text-[clamp(3.6rem,10.5vw,7.8rem)] font-bold leading-[1.32] tracking-[-0.03em] text-[var(--ink)] ${
-              fontPhase() === 'done' ? 'opacity-100' : 'opacity-0'
-            }`}
+            class={[
+              'font-mono text-[clamp(3.6rem,10.5vw,7.8rem)] font-bold leading-[1.32] tracking-[-0.03em] text-[var(--ink)]',
+              fontPhase() === 'done' ? 'opacity-100' : 'opacity-0',
+            ]}
           >
             Maple Mono
           </h1>

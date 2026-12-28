@@ -193,7 +193,7 @@ export function InActionSection(): JSX.Element {
           </div>
 
           {/* Real-font rendered surface */}
-          <div class={`overflow-hidden rounded-lg border transition-colors ${frameThemeClass()}`}>
+          <div class={['overflow-hidden rounded-lg border transition-colors', frameThemeClass()]}>
             <TabsPanel value="agent" class="overflow-x-auto p-5 sm:p-7 [[hidden]]:hidden">
               <div class="space-y-4 text-[13.5px] leading-[1.75] sm:text-[14.5px]" style={fontStyle()}>
                 {/* User prompt */}
@@ -217,10 +217,7 @@ export function InActionSection(): JSX.Element {
                           >
                             <span class="flex min-w-0 items-center gap-2">
                               <span
-                                class={[
-                                  'i-lucide-chevron-right shrink-0 text-[12px] text-[var(--subtle)] transition-transform',
-                                  isOpen() && 'rotate-90',
-                                ]}
+                                class={['i-lucide-chevron-right shrink-0 text-[12px] text-[var(--subtle)] transition-transform', { 'rotate-90': isOpen() }]}
                               />
                               <span class="shrink-0 font-semibold text-[var(--syn-func)]">
                                 {call.tool}
@@ -316,13 +313,13 @@ export function InActionSection(): JSX.Element {
                 <For each={IN_ACTION_DIFF_LINES}>
                   {(line) => (
                     <div
-                      class={`flex min-w-max px-4 sm:px-6 ${
-                        line.kind === 'add'
-                          ? 'bg-[var(--diff-normal-bg)]'
-                          : line.kind === 'del'
-                            ? 'bg-[var(--diff-default-bg)]'
-                            : ''
-                      }`}
+                      class={[
+                        'flex min-w-max px-4 sm:px-6',
+                        {
+                          'bg-[var(--diff-normal-bg)]': line.kind === 'add',
+                          'bg-[var(--diff-default-bg)]': line.kind === 'del',
+                        },
+                      ]}
                     >
                       <span
                         aria-hidden="true"
@@ -331,13 +328,14 @@ export function InActionSection(): JSX.Element {
                         {line.oldNum.padStart(2, ' ')} {line.newNum.padStart(2, ' ')}
                       </span>
                       <span
-                        class={`mr-2 select-none font-bold ${
+                        class={[
+                          'mr-2 select-none font-bold',
                           line.kind === 'add'
                             ? 'text-[var(--syn-string)]'
                             : line.kind === 'del'
                               ? 'text-[var(--syn-keyword)]'
-                              : 'text-[var(--subtle)]'
-                        }`}
+                              : 'text-[var(--subtle)]',
+                        ]}
                       >
                         {line.kind === 'add' ? '+' : line.kind === 'del' ? '-' : ' '}
                       </span>

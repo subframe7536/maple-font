@@ -49,9 +49,5 @@ export function ThemeProvider(props: { children?: JSX.Element }): JSX.Element {
 }
 
 export function useSiteTheme(): ThemeContextValue {
-  const ctx = useContext(ThemeContext)
-  if (!ctx) {
-    throw new Error('useSiteTheme must be used inside ThemeProvider')
-  }
-  return ctx
+  return useContext(ThemeContext)
 }

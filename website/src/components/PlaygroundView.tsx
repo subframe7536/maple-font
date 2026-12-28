@@ -59,7 +59,6 @@ type FeatureFilter = 'all' | 'active' | OpenTypeFeatureDef['category']
 
 const DEFAULT_PLAYGROUND_CODE =
   PLAYGROUND_SAMPLES.find((s) => s.id === 'custom')?.code ?? PLAYGROUND_SAMPLES[0]?.code ?? ''
-const NORMAL_SET = new Set<string>(['calt', ...NORMAL_PRESET_FEATURES])
 
 const FEATURE_CATEGORIES: ReadonlyArray<{
   id: OpenTypeFeatureDef['category']
@@ -77,18 +76,6 @@ const FEATURE_CATEGORIES: ReadonlyArray<{
   { id: 'cv-cn', labelKey: 'playground.catCn' },
 ]
 
-function isNormalFeatureSet(set: ReadonlySet<string>): boolean {
-  if (set.size !== NORMAL_SET.size) {
-    return false
-  }
-  for (const id of NORMAL_SET) {
-    if (!set.has(id)) {
-      return false
-    }
-  }
-  return true
-}
-
 function parseFeatureSampleStyle(feat: OpenTypeFeatureDef): JSX.CSSProperties {
   return {
     ...(feat.cnOnly
@@ -105,14 +92,14 @@ function parseFeatureSampleStyle(feat: OpenTypeFeatureDef): JSX.CSSProperties {
 }
 
 interface FeaturesPanelProps {
-  query: () => string
+  query: string
   setQuery: (value: string) => void
-  filter: () => FeatureFilter
+  filter: FeatureFilter
   setFilter: (value: FeatureFilter) => void
-  enabledFeatures: () => Set<string>
+  enabledFeatures: Set<string>
   setHoveredFeature: (feat: OpenTypeFeatureDef | null) => void
-  italic: () => boolean
-  italicNotice: () => string | null
+  italic: boolean
+  italicNotice: string | null
   onEnableItalic: () => void
   onToggleFeature: (feat: OpenTypeFeatureDef) => void
 }
@@ -122,9 +109,9 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
   const featureLabel = (feat: OpenTypeFeatureDef) => t(`featureLabels.${feat.id}`)
 
   const filteredGroups = createMemo(() => {
-    const q = props.query()
-    const currentFilter = props.filter()
-    const enabled = props.enabledFeatures()
+    const q = props.query
+    const currentFilter = props.filter
+    const enabled = props.enabledFeatures
 
     return FEATURE_CATEGORIES.map((category) => {
       if (currentFilter !== 'all' && currentFilter !== 'active' && category.id !== currentFilter) {
@@ -145,21 +132,21 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
 
   const [categoriesOpen, setCategoriesOpen] = createSignal(false)
   const categoryLabel = () => {
-    const chosen = FEATURE_CATEGORIES.find((cat) => cat.id === props.filter())
+    const chosen = FEATURE_CATEGORIES.find((cat) => cat.id === props.filter)
     return chosen && !categoriesOpen() ? t(chosen.labelKey) : t('playground.categoriesBtn')
   }
-  const activeCount = () => props.enabledFeatures().size
+  const activeCount = () => props.enabledFeatures.size
   const showItalicHint = () =>
-    !props.italic() &&
-    (props.filter() === 'cv-italic' ||
-      props.italicNotice() !== null)
+    !props.italic &&
+    (props.filter === 'cv-italic' ||
+      props.italicNotice !== null)
 
-  const filterChipClass = (active: boolean) =>
-    `shrink-0 cursor-pointer rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors whitespace-nowrap ${
-      active
-        ? 'border-[var(--cta-border)] bg-[var(--cta-bg)] font-medium text-[var(--cta-ink)]'
-        : 'border-[var(--border)] bg-[var(--bg)]/60 text-[var(--muted)] hover:(border-[var(--border-strong)] text-[var(--ink)])'
-    }`
+  const filterChipClass = (active: boolean): JSX.ClassValue => [
+    'shrink-0 cursor-pointer rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors whitespace-nowrap',
+    active
+      ? 'border-[var(--cta-border)] bg-[var(--cta-bg)] font-medium text-[var(--cta-ink)]'
+      : 'border-[var(--border)] bg-[var(--bg)]/60 text-[var(--muted)] hover:(border-[var(--border-strong)] text-[var(--ink)])',
+  ]
 
   return (
     <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -169,13 +156,13 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
           <span class="i-lucide-search pointer-events-none absolute left-3 size-3.5 text-[var(--subtle)]" />
           <input
             type="text"
-            value={props.query()}
+            value={props.query}
             onInput={(e) => props.setQuery(e.currentTarget.value)}
             placeholder={t('playground.searchPlaceholder')}
             aria-label={t('playground.searchPlaceholder')}
             class="h-8.5 w-full rounded-sm border border-[var(--border)] bg-[var(--bg)]/80 pl-8.5 pr-8 font-mono text-[12px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--subtle)] focus:(border-[var(--accent)] ring-2 ring-[var(--accent-soft)])"
           />
-          <Show when={props.query()}>
+          <Show when={props.query}>
             <button
               type="button"
               onClick={() => props.setQuery('')}
@@ -192,17 +179,17 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
             <div class="flex items-center gap-1.5">
               <button
                 type="button"
-                aria-pressed={props.filter() === 'all' ? 'true' : 'false'}
+                aria-pressed={props.filter === 'all' ? 'true' : 'false'}
                 onClick={() => props.setFilter('all')}
-                class={filterChipClass(props.filter() === 'all')}
+                class={filterChipClass(props.filter === 'all')}
               >
                 {t('playground.filterAll')} ({OPENTYPE_FEATURES.length})
               </button>
               <button
                 type="button"
-                aria-pressed={props.filter() === 'active' ? 'true' : 'false'}
+                aria-pressed={props.filter === 'active' ? 'true' : 'false'}
                 onClick={() => props.setFilter('active')}
-                class={filterChipClass(props.filter() === 'active')}
+                class={filterChipClass(props.filter === 'active')}
               >
                 {t('playground.filterActive')} ({activeCount()})
               </button>
@@ -215,10 +202,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
             >
               <span>{categoryLabel()}</span>
               <span
-                class={[
-                  'i-lucide-chevron-down text-[11px] transition-transform',
-                  categoriesOpen() && 'rotate-180',
-                ]}
+                class={['i-lucide-chevron-down text-[11px] transition-transform', { 'rotate-180': categoriesOpen() }]}
               />
             </button>
           </div>
@@ -228,9 +212,9 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                 {(cat) => (
                   <button
                     type="button"
-                    aria-pressed={props.filter() === cat.id ? 'true' : 'false'}
+                    aria-pressed={props.filter === cat.id ? 'true' : 'false'}
                     onClick={() => props.setFilter(cat.id)}
-                    class={filterChipClass(props.filter() === cat.id)}
+                    class={filterChipClass(props.filter === cat.id)}
                   >
                     {t(cat.labelKey)}
                   </button>
@@ -253,9 +237,9 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
           </div>
         </Show>
 
-        <Show when={props.italicNotice() && props.italic()}>
+        <Show when={props.italicNotice && props.italic}>
           <div class="rounded-sm bg-[var(--diff-normal-bg)] px-3 py-1.5 font-mono text-[11px] text-[var(--diff-normal-ink)]">
-            {props.italicNotice()}
+            {props.italicNotice}
           </div>
         </Show>
       </div>
@@ -279,7 +263,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                 <div class="grid grid-cols-[repeat(auto-fill,minmax(148px,1fr))] gap-1.5">
                   <For each={group.items}>
                     {(feat) => {
-                      const active = () => props.enabledFeatures().has(feat.id)
+                      const active = () => props.enabledFeatures.has(feat.id)
                       return (
                         <button
                           type="button"
@@ -319,7 +303,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                             class={[
                               'w-full truncate rounded-sm px-2 py-1 font-mono text-[13.5px] font-medium leading-[1.3] text-[var(--ink)]',
                               active() ? 'bg-[var(--bg)]/65' : 'bg-[var(--surface)]/80',
-                              feat.italicOnly && 'italic',
+                              { italic: Boolean(feat.italicOnly) },
                             ]}
                             style={parseFeatureSampleStyle(feat)}
                           >
@@ -343,21 +327,19 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
 }
 
 interface PlaygroundEditorCardProps {
-  weight: () => number
+  weight: number
   setWeight: (value: number) => void
-  fontSize: () => number
+  fontSize: number
   setFontSize: (value: number) => void
-  lineHeight: () => number
+  lineHeight: number
   setLineHeight: (value: number) => void
-  width: () => FontWidth
+  width: FontWidth
   setWidth: (value: FontWidth) => void
-  italic: () => boolean
+  italic: boolean
   setItalic: (value: boolean) => void
-  normalPreset: () => boolean
-  onToggleNormal: (checked: boolean) => void
-  code: () => string
+  code: string
   setCode: (value: string) => void
-  featureSettings: () => string
+  featureSettings: string
 }
 
 function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
@@ -376,13 +358,13 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
               min={100}
               max={800}
               step={10}
-              value={props.weight()}
+              value={props.weight}
               onValueChange={props.setWeight}
               ariaLabel={t('specimen.weight')}
               class="min-w-[100px] flex-1"
             />
             <span class="w-8 shrink-0 font-mono text-[11.5px] font-semibold tabular-nums text-[var(--ink)]">
-              {props.weight()}
+              {props.weight}
             </span>
           </div>
 
@@ -394,13 +376,13 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
               min={12}
               max={28}
               step={1}
-              value={props.fontSize()}
+              value={props.fontSize}
               onValueChange={props.setFontSize}
               ariaLabel={t('playground.size')}
               class="min-w-[100px] flex-1"
             />
             <span class="w-9 shrink-0 font-mono text-[11.5px] font-semibold tabular-nums text-[var(--ink)]">
-              {props.fontSize()}px
+              {props.fontSize}px
             </span>
           </div>
 
@@ -412,13 +394,13 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
               min={1.2}
               max={2.2}
               step={0.1}
-              value={props.lineHeight()}
+              value={props.lineHeight}
               onValueChange={props.setLineHeight}
               ariaLabel={t('playground.lineHeight')}
               class="min-w-[100px] flex-1"
             />
             <span class="w-7 shrink-0 font-mono text-[11.5px] font-semibold tabular-nums text-[var(--ink)]">
-              {props.lineHeight().toFixed(1)}
+              {props.lineHeight.toFixed(1)}
             </span>
           </div>
         </div>
@@ -430,7 +412,7 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
             </span>
             <SegmentedControl<FontWidth>
               ariaLabel={t('playground.width')}
-              value={props.width()}
+              value={props.width}
               onValueChange={props.setWidth}
               options={[
                 {
@@ -459,7 +441,7 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
             </span>
             <SegmentedControl<'normal' | 'italic'>
               ariaLabel={t('playground.italic')}
-              value={props.italic() ? 'italic' : 'normal'}
+              value={props.italic ? 'italic' : 'normal'}
               onValueChange={(val) => props.setItalic(val === 'italic')}
               options={[
                 { value: 'normal', label: 'Regular', class: 'not-italic' },
@@ -473,19 +455,19 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
 
       <LigatureTextarea
         mode="scroll"
-        value={props.code()}
+        value={props.code}
         onInput={props.setCode}
         ariaLabel="Playground code preview"
         containerClass="min-h-[420px] w-full flex-1 lg:min-h-0"
         class="p-5 sm:p-6"
         style={{
-          'font-family': widthFontFamily(props.width()),
-          'font-size': `${props.fontSize()}px`,
-          'line-height': String(props.lineHeight()),
-          'font-weight': String(props.weight()),
-          'font-variation-settings': `"wght" ${props.weight()}`,
-          'font-style': props.italic() ? 'italic' : 'normal',
-          'font-feature-settings': props.featureSettings(),
+          'font-family': widthFontFamily(props.width),
+          'font-size': `${props.fontSize}px`,
+          'line-height': String(props.lineHeight),
+          'font-weight': String(props.weight),
+          'font-variation-settings': `"wght" ${props.weight}`,
+          'font-style': props.italic ? 'italic' : 'normal',
+          'font-feature-settings': props.featureSettings,
         }}
       />
     </div>
@@ -666,7 +648,6 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     saveCustomTextDraft(value)
   }
 
-  const normalPreset = createMemo(() => isNormalFeatureSet(enabledFeatures()))
   const effectivePreviewFeatures = createMemo(() => {
     const hovered = hoveredFeature()
     const base = enabledFeatures()
@@ -802,14 +783,6 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     if (turningOn && feat.italicOnly && !italic()) {
       setItalic(true)
       flashItalicNotice(t('playground.italicAutoEnabled'))
-    }
-  }
-
-  const applyNormalToggle = (checked: boolean) => {
-    if (checked) {
-      applyPreset('normal')
-    } else {
-      applyPreset('default')
     }
   }
 
@@ -988,11 +961,12 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
                   type="button"
                   aria-pressed={activePreset() === preset.id ? 'true' : 'false'}
                   onClick={() => applyPreset(preset.id)}
-                  class={`min-h-7 shrink-0 cursor-pointer rounded-full px-2.5 py-0.5 font-mono text-[11px] capitalize transition-colors ${
+                  class={[
+                    'min-h-7 shrink-0 cursor-pointer rounded-full px-2.5 py-0.5 font-mono text-[11px] capitalize transition-colors',
                     activePreset() === preset.id
                       ? 'bg-[var(--pill-active-bg)] font-semibold text-[var(--ink)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
-                      : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                  }`}
+                      : 'text-[var(--muted)] hover:text-[var(--ink)]',
+                  ]}
                 >
                   {t(`playground.preset_${preset.id}` as 'playground.preset_default')}
                 </button>
@@ -1024,7 +998,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
             onClick={() => setAbDiffOpen((v) => !v)}
             class={[
               'pill-secondary h-9 cursor-pointer px-2.5 text-[11px] sm:h-8.5 sm:px-3 sm:text-[11.5px]',
-              (abDiffOpen() || slotA() || slotB()) && 'border-[var(--accent)]/60 text-[var(--ink)]',
+              { 'border-[var(--accent)]/60 text-[var(--ink)]': abDiffOpen() || Boolean(slotA()) || Boolean(slotB()) },
             ]}
           >
             <span class="i-lucide-git-compare-arrows text-[13px]" />
@@ -1065,14 +1039,14 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
             >
               <div class="-mx-5 -mb-5 flex min-h-0 flex-1 flex-col overflow-hidden sm:-mx-6 sm:-mb-6">
                 <FeaturesPanelContent
-                  query={featureQuery}
+                  query={featureQuery()}
                   setQuery={setFeatureQuery}
-                  filter={featureFilter}
+                  filter={featureFilter()}
                   setFilter={setFeatureFilter}
-                  enabledFeatures={enabledFeatures}
+                  enabledFeatures={enabledFeatures()}
                   setHoveredFeature={setHoveredFeature}
-                  italic={italic}
-                  italicNotice={italicNotice}
+                  italic={italic()}
+                  italicNotice={italicNotice()}
                   onEnableItalic={() => setItalic(true)}
                   onToggleFeature={toggleFeature}
                 />
@@ -1118,45 +1092,45 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
               size="export"
             >
               <ExportDialogContent
-                width={width}
-                format={format}
+                width={width()}
+                format={format()}
                 onFormatChange={(nextFormat) => applySelection({ format: nextFormat })}
-                cjk={cjk}
+                cjk={cjk()}
                 onCjkChange={(nextCjk) => applySelection({ cjk: nextCjk })}
-                nerdFont={nerdFont}
+                nerdFont={nerdFont()}
                 onNerdFontChange={(nextNf) => applySelection({ nerdFont: nextNf })}
-                hinted={hinted}
+                hinted={hinted()}
                 setHinted={(nextHinted) => applySelection({ hinted: nextHinted })}
-                familyName={familyName}
+                familyName={familyName()}
                 setFamilyName={setFamilyName}
-                fontLineHeight={fontLineHeight}
+                fontLineHeight={fontLineHeight()}
                 setFontLineHeight={setFontLineHeight}
-                standardZero={standardZero}
+                standardZero={standardZero()}
                 setStandardZero={setStandardZero}
-                legacyThinWeight={legacyThinWeight}
+                legacyThinWeight={legacyThinWeight()}
                 setLegacyThinWeight={setLegacyThinWeight}
-                weightMapping={weightMapping}
+                weightMapping={weightMapping()}
                 onWeightChange={handleWeightChange}
                 onResetWeights={() => setWeightMapping({ ...DEFAULT_WEIGHT_MAPPING })}
-                releaseTag={releaseTag}
+                releaseTag={releaseTag()}
                 setReleaseTag={setReleaseTag}
-                customMirror={customMirror}
+                customMirror={customMirror()}
                 setCustomMirror={setCustomMirror}
-                localFile={localFile}
+                localFile={localFile()}
                 setLocalFile={setLocalFile}
-                resolvedArchive={resolvedArchive}
-                unifiedConfig={unifiedConfig}
-                acquisitionPlan={acquisitionPlan}
-                buildOptions={buildOptions}
-                configJson={configJson}
-                cliCommand={cliCommand}
-                copiedKey={copiedKey}
+                resolvedArchive={resolvedArchive()}
+                unifiedConfig={unifiedConfig()}
+                acquisitionPlan={acquisitionPlan()}
+                buildOptions={buildOptions()}
+                configJson={configJson()}
+                cliCommand={cliCommand()}
+                copiedKey={copiedKey()}
                 onCopy={copyText}
-                building={building}
-                progress={buildProgress}
-                buildError={buildError}
-                warnings={buildWarnings}
-                doneSummary={doneSummary}
+                building={building()}
+                progress={buildProgress()}
+                buildError={buildError()}
+                warnings={buildWarnings()}
+                doneSummary={doneSummary()}
                 onBuild={triggerBuild}
                 onCancel={cancelBuild}
               />
@@ -1252,21 +1226,19 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
         fallback={
           <div class="flex min-h-0 flex-1 flex-col">
             <PlaygroundEditorCard
-              weight={weight}
+              weight={weight()}
               setWeight={setWeight}
-              fontSize={fontSize}
+              fontSize={fontSize()}
               setFontSize={setFontSize}
-              lineHeight={lineHeight}
+              lineHeight={lineHeight()}
               setLineHeight={setLineHeight}
-              width={width}
+              width={width()}
               setWidth={(nextWidth) => applySelection({ width: nextWidth })}
-              italic={italic}
+              italic={italic()}
               setItalic={setItalic}
-              normalPreset={normalPreset}
-              onToggleNormal={applyNormalToggle}
-              code={code}
+              code={code()}
               setCode={handleCodeInput}
-              featureSettings={featureSettings}
+              featureSettings={featureSettings()}
             />
           </div>
         }
@@ -1278,21 +1250,19 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
         >
           <Resizable.Panel id="editor" min={40} max={80} class="flex min-h-0 min-w-0 flex-col">
             <PlaygroundEditorCard
-              weight={weight}
+              weight={weight()}
               setWeight={setWeight}
-              fontSize={fontSize}
+              fontSize={fontSize()}
               setFontSize={setFontSize}
-              lineHeight={lineHeight}
+              lineHeight={lineHeight()}
               setLineHeight={setLineHeight}
-              width={width}
+              width={width()}
               setWidth={(nextWidth) => applySelection({ width: nextWidth })}
-              italic={italic}
+              italic={italic()}
               setItalic={setItalic}
-              normalPreset={normalPreset}
-              onToggleNormal={applyNormalToggle}
-              code={code}
+              code={code()}
               setCode={handleCodeInput}
-              featureSettings={featureSettings}
+              featureSettings={featureSettings()}
             />
           </Resizable.Panel>
 
@@ -1309,14 +1279,14 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
           <Resizable.Panel id="features" min={20} max={60} class="flex min-h-0 min-w-0 flex-col">
             <aside class="specimen-card flex min-h-0 flex-1 flex-col overflow-hidden">
               <FeaturesPanelContent
-                query={featureQuery}
+                query={featureQuery()}
                 setQuery={setFeatureQuery}
-                filter={featureFilter}
+                filter={featureFilter()}
                 setFilter={setFeatureFilter}
-                enabledFeatures={enabledFeatures}
+                enabledFeatures={enabledFeatures()}
                 setHoveredFeature={setHoveredFeature}
-                italic={italic}
-                italicNotice={italicNotice}
+                italic={italic()}
+                italicNotice={italicNotice()}
                 onEnableItalic={() => setItalic(true)}
                 onToggleFeature={toggleFeature}
               />

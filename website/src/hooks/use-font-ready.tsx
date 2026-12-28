@@ -27,8 +27,9 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
     if (phase() === 'failed') setAttempt((value) => value + 1)
   }
 
-  const ready = () => phase() === 'exiting' || phase() === 'done'
-  const settled = () => phase() === 'done'
+  const ready = createMemo(() => phase() === 'exiting' || phase() === 'done')
+  const settled = createMemo(() => phase() === 'done')
+  const localeUrl = createMemo(() => getCjkStylesheetHref(locale()))
   // Memoize boolean so the scroll-lock effect only runs when lock state actually flips.
   const scrollLocked = createMemo(() => phase() === 'loading' || phase() === 'failed')
 
@@ -88,8 +89,8 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
   )
 
   createEffect(
-    () => ({ localeUrl: getCjkStylesheetHref(locale()), attempt: attempt() }),
-    ({ localeUrl }) => {
+    () => ({ url: localeUrl(), attempt: attempt() }),
+    ({ url }) => {
       if (typeof document === 'undefined') return
       if (!document.fonts || typeof FontFace === 'undefined') {
         setPhase('failed')
@@ -170,7 +171,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
       }
       const timeoutTimer = window.setTimeout(failLoading, 8000)
 
-      loadSiteFonts(localeUrl, abortController.signal, (percent) => {
+      loadSiteFonts(url, abortController.signal, (percent) => {
         if (!cancelled) targetProgress = Math.min(99, percent)
       })
         .then((faces) => {
@@ -210,11 +211,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
 }
 
 export function useFontStatus(): FontStatusContextValue {
-  const ctx = useContext(FontStatusContext)
-  if (!ctx) {
-    throw new Error('useFontStatus must be used inside FontStatusProvider')
-  }
-  return ctx
+  return useContext(FontStatusContext)
 }
 
 export function useFontReady(): () => boolean {

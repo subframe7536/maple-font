@@ -76,14 +76,14 @@ function hash2d(x: number, y: number, seed: number): number {
 }
 
 interface InteractiveGlyphBgProps {
-  theme: () => Theme
+  theme: Theme
 }
 
 export function InteractiveGlyphBg(props: InteractiveGlyphBgProps): JSX.Element {
   let canvasRef: HTMLCanvasElement | undefined
 
   createEffect(
-    () => props.theme(),
+    () => props.theme,
     (activeTheme) => {
       if (typeof window === 'undefined' || !canvasRef) {
         return
@@ -248,8 +248,11 @@ export function InteractiveGlyphBg(props: InteractiveGlyphBgProps): JSX.Element 
       buildGrid()
       draw()
 
+      let disposed = false
       const handleFontsLoaded = () => {
-        draw()
+        if (!disposed) {
+          draw()
+        }
       }
 
       if ('fonts' in document) {
@@ -262,6 +265,7 @@ export function InteractiveGlyphBg(props: InteractiveGlyphBgProps): JSX.Element 
       window.addEventListener('resize', handleResize, { passive: true })
 
       return () => {
+        disposed = true
         if (rafId) {
           cancelAnimationFrame(rafId)
         }

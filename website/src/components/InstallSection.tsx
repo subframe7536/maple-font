@@ -119,11 +119,12 @@ export function InstallSection(): JSX.Element {
                     type="button"
                     aria-pressed={edition() === opt.id ? 'true' : 'false'}
                     onClick={() => setEdition(opt.id)}
-                    class={`cursor-pointer rounded-full border px-3 py-1 font-mono text-[11.5px] transition-colors ${
+                    class={[
+                      'cursor-pointer rounded-full border px-3 py-1 font-mono text-[11.5px] transition-colors',
                       edition() === opt.id
                         ? 'border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)]'
-                    }`}
+                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)]',
+                    ]}
                   >
                     {opt.label}
                   </button>

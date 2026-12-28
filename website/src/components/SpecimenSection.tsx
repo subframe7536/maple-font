@@ -7,7 +7,7 @@ import { buildChoosePath, buildPlaygroundPath, useI18n } from '../i18n'
 import { buildHrefWithConfig } from '../lib/font-config'
 import { LigatureTextarea, SectionHeader, SegmentedControl, Slider, Switch } from './ui'
 
-const WAVE_TEXT = 'Variable'
+const WAVE_CHARS = Array.from('Variable')
 const DEFAULT_SPECIMEN_TEXT = `const tasks = ["build", "test", "deploy"];
 const queue = tasks.filter(task => task !== "deploy");
 
@@ -32,14 +32,14 @@ export function SpecimenSection(): JSX.Element {
   const [ligatures, setLigatures] = createSignal(true)
   const [text, setText] = createSignal(DEFAULT_SPECIMEN_TEXT)
 
-  const specimenStyle = () => ({
+  const specimenStyle = createMemo(() => ({
     'font-family': SPECIMEN_FONT_BY_WIDTH[width()],
     'font-size': `${fontSize()}px`,
     'font-weight': String(weight()),
     'font-variation-settings': `"wght" ${weight()}`,
     'font-style': italic() ? 'italic' : 'normal',
     'font-feature-settings': ligatures() ? '"calt" 1' : '"calt" 0',
-  })
+  }))
 
   const chooseHref = createMemo(() =>
     buildHrefWithConfig(buildChoosePath(locale()), {
@@ -81,13 +81,13 @@ export function SpecimenSection(): JSX.Element {
         {/* Animated wave-weight "Variable" display */}
         <div class="inview-2 flex overflow-hidden py-2">
           <div class="flex whitespace-nowrap font-mono text-[clamp(2.5rem,9vw,7.4rem)] leading-[1.06] tracking-[-0.02em] text-[var(--accent)]">
-            <For each={WAVE_TEXT.split('')}>
+            <For each={WAVE_CHARS} keyed={false}>
               {(char, index) => (
                 <span
                   class="animate-wave-weight"
-                  style={{ 'animation-delay': `${index() * 0.2}s` }}
+                  style={{ 'animation-delay': `${index * 0.2}s` }}
                 >
-                  {char}
+                  {char()}
                 </span>
               )}
             </For>

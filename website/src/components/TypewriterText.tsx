@@ -58,22 +58,23 @@ export function TypewriterText(props: TypewriterTextProps): JSX.Element {
   let caretRef: HTMLSpanElement | undefined
   let textRef: HTMLSpanElement | undefined
 
-  const [hasEntered, setHasEntered] = createSignal(Boolean(props.immediate))
+  const [entered, setEntered] = createSignal(false)
 
   const chars = createMemo(() => Array.from(props.text))
-  const isReady = createMemo(() => hasEntered() && (props.active ?? true))
+  const isReady = createMemo(() => (Boolean(props.immediate) || entered()) && (props.active ?? true))
+  const shouldObserve = createMemo(() => !props.immediate && !entered())
 
   createEffect(
-    () => !props.immediate && !hasEntered(),
-    (shouldObserve) => {
-      if (typeof window === 'undefined' || !shouldObserve || !hostRef) {
+    () => shouldObserve(),
+    (observe) => {
+      if (typeof window === 'undefined' || !observe || !hostRef) {
         return
       }
       const el = hostRef
       const observer = new IntersectionObserver(
         (entries) => {
           if (entries.some((entry) => entry.isIntersecting)) {
-            setHasEntered(true)
+            setEntered(true)
           }
         },
         { threshold: 0.08, rootMargin: '0px 0px -16px 0px' },
@@ -194,7 +195,7 @@ export function TypewriterText(props: TypewriterTextProps): JSX.Element {
   )
 
   return (
-    <span ref={hostRef} aria-label={props.text} class={`relative inline-block align-baseline ${props.class ?? ''}`}>
+    <span ref={hostRef} aria-label={props.text} class={['relative inline-block align-baseline', props.class]}>
       <span ref={textRef} aria-hidden="true">
         <For each={chars()} keyed={false}>
           {(ch) => <span class="maple-tw-char">{ch()}</span>}

@@ -96,6 +96,185 @@ const PREVIEW_CJK_FONT: Record<Exclude<CjkLocale, 'none'>, string> = {
   kr: '"Maple Mono CJK KR", "Maple Mono CJK Subset", ',
 }
 
+interface ChooseLivePreviewProps {
+  mode: PreviewMode
+  onSelectMode: (mode: PreviewMode) => void
+  config: UnifiedFontConfig
+  previewFontFamily: string
+  featureSettings: string
+  archiveName: string
+  channel: 'stable' | 'beta'
+  releaseTag: string
+  sizeLabel: string | null
+  formatLabel: string
+  githubUrl: string
+  downloadable: boolean
+  showInlineDownload: boolean
+}
+
+function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
+  const { t } = useI18n()
+  const cjkKey = () => (props.config.selection.cjk === 'none' ? 'cn' : props.config.selection.cjk)
+  const mixedTable = createMemo(() => CJK_MIXED_SCENES[cjkKey()].table)
+  const hasNerdFont = () => props.config.selection.nerdFont !== 'none'
+
+  return (
+    <div class="specimen-card flex flex-col overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-elevated)]/85 px-4 py-2.5">
+        <div class="flex items-center gap-1 overflow-x-auto">
+          <For
+            each={
+              [
+                { id: 'code', label: t('choose.previewCode') },
+                { id: 'agent', label: t('choose.previewAgent') },
+                { id: 'terminal', label: t('choose.previewTerminal') },
+                { id: 'cjk', label: t('choose.previewCjk') },
+              ] as const
+            }
+          >
+            {(item) => (
+              <button
+                type="button"
+                onClick={() => props.onSelectMode(item.id)}
+                class={[
+                  'shrink-0 cursor-pointer rounded-full px-2.5 py-1 font-mono text-[11px] transition-colors',
+                  props.mode === item.id
+                    ? 'bg-[var(--pill-active-bg)] font-semibold text-[var(--ink)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
+                    : 'text-[var(--muted)] hover:text-[var(--ink)]',
+                ]}
+              >
+                {item.label}
+              </button>
+            )}
+          </For>
+        </div>
+      </div>
+
+      <div
+        class="min-h-[240px] overflow-x-auto p-5 text-[13.5px] leading-[1.7] text-[var(--ink)] sm:p-6"
+        style={{
+          'font-family': props.previewFontFamily,
+          'font-feature-settings': props.featureSettings,
+        }}
+      >
+        <Show when={props.mode === 'code'}>
+          <CodeHighlight
+            code={PREVIEW_CODE_SAMPLE}
+            style={{
+              'font-family': props.previewFontFamily,
+              'font-feature-settings': props.featureSettings,
+            }}
+          />
+        </Show>
+        <Show when={props.mode === 'agent'}>
+          <CodeHighlight
+            code={IN_ACTION_AGENT_CODE}
+            lang="markdown"
+            style={{
+              'font-family': props.previewFontFamily,
+              'font-feature-settings': props.featureSettings,
+            }}
+          />
+        </Show>
+        <Show when={props.mode === 'terminal'}>
+          <pre
+            class="m-0 whitespace-pre font-mono text-[13px] leading-[1.75]"
+            style={{
+              'font-family': props.previewFontFamily,
+              'font-feature-settings': props.featureSettings,
+            }}
+          >
+            <span class="font-semibold text-[var(--syn-type)]">subf</span>
+            <span class="text-[var(--muted)]"> in </span>
+            <span class="font-semibold text-[var(--syn-func)]">
+              {hasNerdFont() ? '\uf07b maple-font' : 'maple-font'}
+            </span>
+            <span class="text-[var(--muted)]"> on </span>
+            <span class="font-semibold text-[var(--syn-string)]">
+              {hasNerdFont() ? '\uea68 main' : 'main'}
+            </span>
+            {'\n'}
+            <span class="font-bold text-[var(--syn-string)]">&gt;</span>{' '}
+            <span>ls -la</span>
+            {'\n'}
+            <span class="text-[var(--syn-func)]">
+              {hasNerdFont() ? '\uf07b src' : 'src/'}
+            </span>
+            {'\n'}
+            <span>
+              {hasNerdFont() ? '\ueae9 index.ts' : 'index.ts'}
+            </span>
+            {'\n'}
+            <span>
+              {hasNerdFont() ? '\ue609 README.md' : 'README.md'}
+            </span>
+            {'\n'}
+            <span class="text-[var(--syn-string)]">
+              {hasNerdFont() ? '\uf00c 128 passed' : 'ok 128 passed'}
+            </span>
+          </pre>
+        </Show>
+        <Show when={props.mode === 'cjk'}>
+          <pre
+            class="m-0 whitespace-pre font-mono text-[13px] leading-[1.75]"
+            style={{
+              'font-family': props.previewFontFamily,
+              'font-feature-settings': props.featureSettings,
+            }}
+          >
+            {mixedTable()}
+          </pre>
+          <Show when={props.config.selection.cjk === 'none'}>
+            <p class="mt-3 font-mono text-[11px] text-[var(--subtle)]">
+              {t('choose.cjkOffPreviewNote')}
+            </p>
+          </Show>
+        </Show>
+      </div>
+
+      {/* Dynamic matched archive bar */}
+      <Show when={props.downloadable}>
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--bg)]/70 px-4 py-3 sm:px-5">
+          <div class="min-w-0 space-y-0.5">
+            <div class="flex items-center gap-2">
+              <span class="truncate font-mono text-[12px] font-semibold text-[var(--ink)]">
+                {props.archiveName}
+              </span>
+              <span
+                class={[
+                  'shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.04em]',
+                  props.channel === 'beta'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'bg-[var(--sage-soft)] text-[var(--sage)]',
+                ]}
+              >
+                {props.channel === 'beta' ? t('choose.beta') : t('choose.stable')}
+              </span>
+            </div>
+            <p class="font-mono text-[11px] text-[var(--subtle)]">
+              {props.releaseTag}
+              {props.sizeLabel ? ` · ${props.sizeLabel}` : ''}
+              {' · '}
+              {props.formatLabel}
+            </p>
+          </div>
+          <Show when={props.showInlineDownload}>
+            <a
+              href={props.githubUrl}
+              target="_blank"
+              rel="noreferrer"
+              class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 font-mono text-[11.5px] font-medium text-[var(--ink)] transition-colors hover:(border-[var(--accent)] text-[var(--accent)])"
+            >
+              <span class="i-lucide-download text-[13px]" />
+              <span>{t('choose.downloadZip')}</span>
+            </a>
+          </Show>
+        </div>
+      </Show>
+    </div>
+  )
+}
+
 export function ChooseView(): JSX.Element {
   const { locale, t } = useI18n()
   const location = useLocation()
@@ -231,13 +410,11 @@ export function ChooseView(): JSX.Element {
     }
     const latinPlan = resolveAcquisitionPlan(latinConfig)
     const nfPlan = resolveAcquisitionPlan(nfConfig)
-    const cjkReason = () => {
-      if (base.selection.cjk === 'cn') return t('choose.recReasonCn')
-      if (base.selection.cjk === 'tc') return t('choose.recReasonTc')
-      if (base.selection.cjk === 'jp') return t('choose.recReasonJp')
-      if (base.selection.cjk === 'kr') return t('choose.recReasonKr')
-      return t('choose.recReasonNf')
-    }
+    let cjkReason = t('choose.recReasonNf')
+    if (base.selection.cjk === 'cn') cjkReason = t('choose.recReasonCn')
+    else if (base.selection.cjk === 'tc') cjkReason = t('choose.recReasonTc')
+    else if (base.selection.cjk === 'jp') cjkReason = t('choose.recReasonJp')
+    else if (base.selection.cjk === 'kr') cjkReason = t('choose.recReasonKr')
     return [
       {
         id: 'latin' as const,
@@ -265,7 +442,7 @@ export function ChooseView(): JSX.Element {
           nerdFont: 'default',
           cjk: base.selection.cjk,
         }),
-        reason: cjkReason(),
+        reason: cjkReason,
         plan: nfPlan,
         sizeLabel: nfPlan.prebuilt.sizeBytes ? formatFileSize(nfPlan.prebuilt.sizeBytes) : null,
       },
@@ -382,179 +559,9 @@ export function ChooseView(): JSX.Element {
     return 'WOFF2'
   }
 
-  const renderLivePreview = () => {
-    const mode = previewMode()
-    const rawCjk = config().selection.cjk
-    const cjkKey = rawCjk === 'none' ? 'cn' : rawCjk
-    const mixedTable = CJK_MIXED_SCENES[cjkKey].table
-    return (
-      <div class="specimen-card flex flex-col overflow-hidden">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-elevated)]/85 px-4 py-2.5">
-          <div class="flex items-center gap-1 overflow-x-auto">
-            <For
-              each={
-                [
-                  { id: 'code', label: t('choose.previewCode') },
-                  { id: 'agent', label: t('choose.previewAgent') },
-                  { id: 'terminal', label: t('choose.previewTerminal') },
-                  { id: 'cjk', label: t('choose.previewCjk') },
-                ] as const
-              }
-            >
-              {(item) => (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPreviewLockedByUser(true)
-                    setPreviewMode(item.id)
-                  }}
-                  class={`shrink-0 cursor-pointer rounded-full px-2.5 py-1 font-mono text-[11px] transition-colors ${
-                    mode === item.id
-                      ? 'bg-[var(--pill-active-bg)] font-semibold text-[var(--ink)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
-                      : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              )}
-            </For>
-          </div>
-        </div>
-
-        <div
-          class="min-h-[240px] overflow-x-auto p-5 text-[13.5px] leading-[1.7] text-[var(--ink)] sm:p-6"
-          style={{
-            'font-family': previewFontFamily(),
-            'font-feature-settings': featureSettings(),
-          }}
-        >
-          <Show when={mode === 'code'}>
-            <CodeHighlight
-              code={PREVIEW_CODE_SAMPLE}
-              style={{
-                'font-family': previewFontFamily(),
-                'font-feature-settings': featureSettings(),
-              }}
-            />
-          </Show>
-          <Show when={mode === 'agent'}>
-            <CodeHighlight
-              code={IN_ACTION_AGENT_CODE}
-              lang="markdown"
-              style={{
-                'font-family': previewFontFamily(),
-                'font-feature-settings': featureSettings(),
-              }}
-            />
-          </Show>
-          <Show when={mode === 'terminal'}>
-            <pre
-              class="m-0 whitespace-pre font-mono text-[13px] leading-[1.75]"
-              style={{
-                'font-family': previewFontFamily(),
-                'font-feature-settings': featureSettings(),
-              }}
-            >
-              <span class="font-semibold text-[var(--syn-type)]">subf</span>
-              <span class="text-[var(--muted)]"> in </span>
-              <span class="font-semibold text-[var(--syn-func)]">
-                {config().selection.nerdFont !== 'none'
-                  ? '\uf07b maple-font'
-                  : 'maple-font'}
-              </span>
-              <span class="text-[var(--muted)]"> on </span>
-              <span class="font-semibold text-[var(--syn-string)]">
-                {config().selection.nerdFont !== 'none'
-                  ? '\uea68 main'
-                  : 'main'}
-              </span>
-              {'\n'}
-              <span class="font-bold text-[var(--syn-string)]">&gt;</span>{' '}
-              <span>ls -la</span>
-              {'\n'}
-              <span class="text-[var(--syn-func)]">
-                {config().selection.nerdFont !== 'none'
-                  ? '\uf07b src'
-                  : 'src/'}
-              </span>
-              {'\n'}
-              <span>
-                {config().selection.nerdFont !== 'none'
-                  ? '\ueae9 index.ts'
-                  : 'index.ts'}
-              </span>
-              {'\n'}
-              <span>
-                {config().selection.nerdFont !== 'none'
-                  ? '\ue609 README.md'
-                  : 'README.md'}
-              </span>
-              {'\n'}
-              <span class="text-[var(--syn-string)]">
-                {config().selection.nerdFont !== 'none'
-                  ? '\uf00c 128 passed'
-                  : 'ok 128 passed'}
-              </span>
-            </pre>
-          </Show>
-          <Show when={mode === 'cjk'}>
-            <pre
-              class="m-0 whitespace-pre font-mono text-[13px] leading-[1.75]"
-              style={{
-                'font-family': previewFontFamily(),
-                'font-feature-settings': featureSettings(),
-              }}
-            >
-              {mixedTable}
-            </pre>
-            <Show when={config().selection.cjk === 'none'}>
-              <p class="mt-3 font-mono text-[11px] text-[var(--subtle)]">
-                {t('choose.cjkOffPreviewNote')}
-              </p>
-            </Show>
-          </Show>
-        </div>
-
-        {/* Dynamic matched archive bar */}
-        <Show when={downloadable()}>
-        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--bg)]/70 px-4 py-3 sm:px-5">
-          <div class="min-w-0 space-y-0.5">
-            <div class="flex items-center gap-2">
-              <span class="truncate font-mono text-[12px] font-semibold text-[var(--ink)]">
-                {plan().prebuilt.archiveName}
-              </span>
-              <span
-                class={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.04em] ${
-                  plan().prebuilt.channel === 'beta'
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                    : 'bg-[var(--sage-soft)] text-[var(--sage)]'
-                }`}
-              >
-                {plan().prebuilt.channel === 'beta' ? t('choose.beta') : t('choose.stable')}
-              </span>
-            </div>
-            <p class="font-mono text-[11px] text-[var(--subtle)]">
-              {plan().prebuilt.releaseTag}
-              {downloadable() && sizeLabel() ? ` · ${sizeLabel()}` : ''}
-              {' · '}
-              {formatLabel(config().build.format, config().build.hinted)}
-            </p>
-          </div>
-          <Show when={downloadable() && step() !== 'welcome' && step() !== 'get'}>
-            <a
-              href={plan().prebuilt.githubUrl}
-              target="_blank"
-              rel="noreferrer"
-              class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 font-mono text-[11.5px] font-medium text-[var(--ink)] transition-colors hover:(border-[var(--accent)] text-[var(--accent)])"
-            >
-              <span class="i-lucide-download text-[13px]" />
-              <span>{t('choose.downloadZip')}</span>
-            </a>
-          </Show>
-        </div>
-        </Show>
-      </div>
-    )
+  const handleSelectPreviewMode = (nextMode: PreviewMode) => {
+    setPreviewLockedByUser(true)
+    setPreviewMode(nextMode)
   }
 
   return (
@@ -629,13 +636,27 @@ export function ChooseView(): JSX.Element {
               {t('choose.preview')} · {exactFamily()}
             </span>
             <span
-              class={`i-lucide-chevron-down shrink-0 transition-transform ${
-                mobilePreviewOpen() ? 'rotate-180' : ''
-              }`}
+              class={['i-lucide-chevron-down shrink-0 transition-transform', { 'rotate-180': mobilePreviewOpen() }]}
             />
           </button>
           <Show when={mobilePreviewOpen()}>
-            <div class="mt-3">{renderLivePreview()}</div>
+            <div class="mt-3">
+              <ChooseLivePreview
+                mode={previewMode()}
+                onSelectMode={handleSelectPreviewMode}
+                config={config()}
+                previewFontFamily={previewFontFamily()}
+                featureSettings={featureSettings()}
+                archiveName={plan().prebuilt.archiveName}
+                channel={plan().prebuilt.channel}
+                releaseTag={plan().prebuilt.releaseTag}
+                sizeLabel={sizeLabel()}
+                formatLabel={formatLabel(config().build.format, config().build.hinted)}
+                githubUrl={plan().prebuilt.githubUrl}
+                downloadable={downloadable()}
+                showInlineDownload={downloadable() && step() !== 'welcome' && step() !== 'get'}
+              />
+            </div>
           </Show>
         </div>
 
@@ -793,22 +814,24 @@ export function ChooseView(): JSX.Element {
                           type="button"
                           aria-pressed={active() ? 'true' : 'false'}
                           onClick={() => updateSelection({ style: opt.id })}
-                          class={`flex cursor-pointer flex-col gap-3 rounded-md border p-5 text-left transition-colors ${
+                          class={[
+                            'flex cursor-pointer flex-col gap-3 rounded-md border p-5 text-left transition-colors',
                             active()
                               ? 'border-[var(--accent)] bg-[var(--accent-soft)]/55'
-                              : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]'
-                          }`}
+                              : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]',
+                          ]}
                         >
                           <div class="flex items-center justify-between gap-2">
                             <span class="font-mono text-[16px] font-bold text-[var(--ink)]">
                               {opt.title}
                             </span>
                             <span
-                              class={`size-4 rounded-full border ${
+                              class={[
+                                'size-4 rounded-full border',
                                 active()
                                   ? 'border-[var(--accent)] bg-[var(--accent)]'
-                                  : 'border-[var(--border-strong)]'
-                              }`}
+                                  : 'border-[var(--border-strong)]',
+                              ]}
                             />
                           </div>
                           <div
@@ -936,11 +959,12 @@ export function ChooseView(): JSX.Element {
                           type="button"
                           aria-pressed={active() ? 'true' : 'false'}
                           onClick={() => updateSelection({ cjk: item.id })}
-                          class={`flex cursor-pointer flex-col gap-2 rounded-md border p-4 text-left transition-colors ${
+                          class={[
+                            'flex cursor-pointer flex-col gap-2 rounded-md border p-4 text-left transition-colors',
                             active()
                               ? 'border-[var(--accent)] bg-[var(--accent-soft)]/55'
-                              : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]'
-                          }`}
+                              : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]',
+                          ]}
                         >
                           <div class="flex items-center justify-between gap-2">
                             <span class="font-mono text-[14px] font-bold text-[var(--ink)]">
@@ -993,11 +1017,12 @@ export function ChooseView(): JSX.Element {
                     type="button"
                     aria-pressed={config().selection.nerdFont === 'none' ? 'true' : 'false'}
                     onClick={() => updateSelection({ nerdFont: 'none' })}
-                    class={`flex flex-col gap-3 rounded-md border p-5 text-left transition-colors disabled:(cursor-not-allowed opacity-45) ${
+                    class={[
+                      'flex flex-col gap-3 rounded-md border p-5 text-left transition-colors disabled:(cursor-not-allowed opacity-45)',
                       config().selection.nerdFont === 'none'
                         ? 'border-[var(--accent)] bg-[var(--accent-soft)]/55'
-                        : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]'
-                    }`}
+                        : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]',
+                    ]}
                   >
                     <span class="font-mono text-[15px] font-bold text-[var(--ink)]">
                       {t('choose.iconsOffTitle')}
@@ -1021,11 +1046,12 @@ export function ChooseView(): JSX.Element {
                             : config().selection.nerdFont,
                       })
                     }
-                    class={`flex cursor-pointer flex-col gap-3 rounded-md border p-5 text-left transition-colors ${
+                    class={[
+                      'flex cursor-pointer flex-col gap-3 rounded-md border p-5 text-left transition-colors',
                       config().selection.nerdFont !== 'none'
                         ? 'border-[var(--accent)] bg-[var(--accent-soft)]/55'
-                        : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]'
-                    }`}
+                        : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]',
+                    ]}
                   >
                     <span class="font-mono text-[15px] font-bold text-[var(--ink)]">
                       {t('choose.iconsOnTitle')}
@@ -1063,11 +1089,12 @@ export function ChooseView(): JSX.Element {
                         <button
                           type="button"
                           onClick={() => updateSelection({ nerdFont: v.id })}
-                          class={`cursor-pointer rounded-full border px-3 py-1.5 font-mono text-[11.5px] transition-colors ${
+                          class={[
+                            'cursor-pointer rounded-full border px-3 py-1.5 font-mono text-[11.5px] transition-colors',
                             config().selection.nerdFont === v.id
                               ? 'border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-                              : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)]'
-                          }`}
+                              : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)]',
+                          ]}
                         >
                           {v.label}
                         </button>
@@ -1180,7 +1207,7 @@ export function ChooseView(): JSX.Element {
                             <span
                               class={[
                                 'min-w-0 truncate transition-colors',
-                                feat.italicOnly && 'italic',
+                                { italic: Boolean(feat.italicOnly) },
                                 !active() && !demoted()
                                   ? 'text-[var(--ink)]'
                                   : 'text-[var(--subtle)]',
@@ -1198,7 +1225,7 @@ export function ChooseView(): JSX.Element {
                             <span
                               class={[
                                 'min-w-0 truncate transition-colors',
-                                feat.italicOnly && 'italic',
+                                { italic: Boolean(feat.italicOnly) },
                                 active()
                                   ? 'font-semibold text-[var(--accent)]'
                                   : 'text-[var(--muted)]',
@@ -1239,11 +1266,12 @@ export function ChooseView(): JSX.Element {
                           {exactFamily()}
                         </h2>
                         <span
-                          class={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                          class={[
+                            'rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase',
                             plan().prebuilt.channel === 'beta'
                               ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                              : 'bg-[var(--sage-soft)] text-[var(--sage)]'
-                          }`}
+                              : 'bg-[var(--sage-soft)] text-[var(--sage)]',
+                          ]}
                         >
                           {plan().prebuilt.channel === 'beta' ? t('choose.beta') : t('choose.stable')}
                         </span>
@@ -1325,9 +1353,7 @@ export function ChooseView(): JSX.Element {
                       >
                         <span>{t('choose.advancedFormatTitle')}</span>
                         <span
-                          class={`i-lucide-chevron-down transition-transform ${
-                            advancedFormatOpen() ? 'rotate-180' : ''
-                          }`}
+                          class={['i-lucide-chevron-down transition-transform', { 'rotate-180': advancedFormatOpen() }]}
                         />
                       </button>
                       <Show when={advancedFormatOpen()}>
@@ -1355,11 +1381,12 @@ export function ChooseView(): JSX.Element {
                                     onClick={() =>
                                       updateBuild({ format: opt.fmt, hinted: opt.hinted })
                                     }
-                                    class={`cursor-pointer rounded-full border px-3 py-1.5 font-mono text-[11.5px] transition-colors ${
+                                    class={[
+                                      'cursor-pointer rounded-full border px-3 py-1.5 font-mono text-[11.5px] transition-colors',
                                       active()
                                         ? 'border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-                                        : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--ink)]'
-                                    }`}
+                                        : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--ink)]',
+                                    ]}
                                   >
                                     {formatLabel(opt.fmt, opt.hinted)}
                                   </button>
@@ -1412,7 +1439,7 @@ export function ChooseView(): JSX.Element {
                   </TabsPanel>
 
                   <TabsPanel value="apps" class="[[hidden]]:hidden">
-                    <AppConfigCard config={config} />
+                    <AppConfigCard config={config()} />
                   </TabsPanel>
 
                   <TabsPanel value="manual" class="space-y-3 [[hidden]]:hidden">
@@ -1477,7 +1504,21 @@ export function ChooseView(): JSX.Element {
 
           {/* Right: sticky live preview on desktop */}
           <div class="hidden lg:sticky lg:top-[calc(var(--header-height)+24px)] lg:block">
-            {renderLivePreview()}
+            <ChooseLivePreview
+              mode={previewMode()}
+              onSelectMode={handleSelectPreviewMode}
+              config={config()}
+              previewFontFamily={previewFontFamily()}
+              featureSettings={featureSettings()}
+              archiveName={plan().prebuilt.archiveName}
+              channel={plan().prebuilt.channel}
+              releaseTag={plan().prebuilt.releaseTag}
+              sizeLabel={sizeLabel()}
+              formatLabel={formatLabel(config().build.format, config().build.hinted)}
+              githubUrl={plan().prebuilt.githubUrl}
+              downloadable={downloadable()}
+              showInlineDownload={downloadable() && step() !== 'welcome' && step() !== 'get'}
+            />
           </div>
         </div>
       </Stepper.Root>
