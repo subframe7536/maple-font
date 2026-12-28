@@ -97,6 +97,7 @@ export interface ExportDialogContentProps {
 
 export function ExportDialogContent(props: ExportDialogContentProps): JSX.Element {
   const { t } = useI18n()
+  const [activeTab, setActiveTab] = createSignal('processor')
   const [advancedOpen, setAdvancedOpen] = createSignal(false)
   const [errorDetailOpen, setErrorDetailOpen] = createSignal(false)
   const [dragActive, setDragActive] = createSignal(false)
@@ -157,7 +158,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
   }
 
   return (
-    <TabsRoot defaultValue="processor" class="w-full space-y-4">
+    <TabsRoot value={activeTab()} onValueChange={setActiveTab} class="w-full space-y-4">
       <div class="overflow-x-auto pb-0.5">
         <PillTabsList>
           <PillTab value="processor">{t('playground.tabProcessor')}</PillTab>
@@ -168,15 +169,22 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
       </div>
 
       <TabsPanel value="processor" class="export-panel-max-h space-y-4 overflow-y-auto pr-1 [[hidden]]:hidden">
-        {/* Direct prebuilt download banner when exact match exists */}
+        {/* Acquisition-mode recommendation banner */}
         <Show when={props.acquisitionPlan().mode === 'prebuilt'}>
           <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--sage)]/45 bg-[var(--sage-soft)]/55 px-4 py-3">
             <div class="min-w-0 space-y-0.5">
-              <p class="m-0 font-mono text-[12px] font-semibold text-[var(--ink)]">
-                {t('playground.prebuiltMatchTitle')}
-              </p>
-              <p class="m-0 truncate font-mono text-[11px] text-[var(--muted)]">
-                {props.acquisitionPlan().prebuilt.archiveName}
+              <div class="flex items-center gap-2">
+                <p class="m-0 font-mono text-[12px] font-semibold text-[var(--ink)]">
+                  {t('playground.prebuiltMatchTitle')}
+                </p>
+                <Show when={props.acquisitionPlan().prebuilt.channel === 'beta'}>
+                  <span class="rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[var(--accent)]">
+                    {t('choose.beta')}
+                  </span>
+                </Show>
+              </div>
+              <p class="m-0 truncate font-mono text-[11px] tabular-nums text-[var(--muted)]">
+                {props.acquisitionPlan().prebuilt.archiveName} · {props.acquisitionPlan().prebuilt.releaseTag}
                 {prebuiltSize() ? ` · ${prebuiltSize()}` : ''}
               </p>
             </div>
@@ -184,11 +192,69 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
               href={props.acquisitionPlan().prebuilt.githubUrl}
               target="_blank"
               rel="noreferrer"
-              class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[var(--sage)] bg-[var(--sage)] px-3.5 font-mono text-[11.5px] font-semibold text-white transition-opacity hover:opacity-90"
+              class="pill-primary h-8.5 shrink-0 px-3.5 text-[11.5px]"
             >
               <span class="i-lucide-download text-[13px]" />
               <span>{t('choose.downloadZip')}</span>
             </a>
+          </div>
+        </Show>
+
+        <Show when={props.acquisitionPlan().mode === 'app-config'}>
+          <div class="space-y-2.5 rounded-md border border-[var(--accent)]/40 bg-[var(--accent-soft)]/45 px-4 py-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="min-w-0 space-y-0.5">
+                <p class="m-0 font-mono text-[12px] font-semibold text-[var(--ink)]">
+                  {t('playground.appConfigMatchTitle')}
+                </p>
+                <p class="m-0 truncate font-mono text-[11px] tabular-nums text-[var(--muted)]">
+                  {props.acquisitionPlan().prebuilt.archiveName} · {props.acquisitionPlan().prebuilt.releaseTag}
+                  {prebuiltSize() ? ` · ${prebuiltSize()}` : ''}
+                </p>
+              </div>
+              <div class="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('apps')}
+                  class="pill-secondary h-8 cursor-pointer px-3 text-[11px]"
+                >
+                  <span>{t('playground.openAppConfig')}</span>
+                </button>
+                <a
+                  href={props.acquisitionPlan().prebuilt.githubUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  class="pill-primary h-8 px-3 text-[11px]"
+                >
+                  <span class="i-lucide-download text-[12.5px]" />
+                  <span>{t('choose.downloadZip')}</span>
+                </a>
+              </div>
+            </div>
+            <p class="m-0 font-mono text-[11px] leading-[1.55] text-[var(--muted)]">
+              {t('playground.appConfigMatchHint').replace('{list}', props.acquisitionPlan().remainingFeatures.join(', '))}
+            </p>
+          </div>
+        </Show>
+
+        <Show when={props.acquisitionPlan().mode === 'cli-build'}>
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-3">
+            <div class="min-w-0 space-y-0.5">
+              <p class="m-0 font-mono text-[12px] font-semibold text-[var(--ink)]">
+                {t('playground.cliMatchTitle')}
+              </p>
+              <p class="m-0 font-mono text-[11px] leading-[1.55] text-[var(--muted)]">
+                {t('playground.cliMatchHint')}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('cli')}
+              class="pill-primary h-8 shrink-0 cursor-pointer px-3.5 text-[11.5px]"
+            >
+              <span class="i-lucide-terminal text-[13px]" />
+              <span>{t('playground.openCliTab')}</span>
+            </button>
           </div>
         </Show>
 
@@ -255,82 +321,38 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
           </div>
         </div>
 
-        {/* Hinted toggle & base archive info */}
-        <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--surface)]/70 px-3.5 py-2.5">
-          <div class="min-w-0">
-            <span class="block font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--subtle)]">
-              {t('playground.baseArchive')}
-            </span>
-            <span class="block truncate font-mono text-[12px] font-medium text-[var(--ink)]">
-              {props.localFile() ? props.localFile()!.name : props.resolvedArchive().archiveName}
-            </span>
-          </div>
-          <Show when={canToggleHinted()}>
-            <label class="flex shrink-0 cursor-pointer items-center gap-2">
-              <span class="font-mono text-[11.5px] text-[var(--muted)]">
-                {t('playground.hinted')}
-              </span>
-              <Switch checked={props.hinted()} onCheckedChange={props.setHinted} />
-            </label>
-          </Show>
-        </div>
-
-        {/* Offline / local file drop zone */}
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between">
-            <span class="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--subtle)]">
-              {t('playground.localFileLabel')}
-            </span>
+        <Show when={canToggleHinted() || props.localFile()}>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <Show when={canToggleHinted()}>
+              <label class="flex shrink-0 cursor-pointer items-center gap-2">
+                <span class="font-mono text-[11.5px] text-[var(--muted)]">
+                  {t('playground.hinted')}
+                </span>
+                <Switch checked={props.hinted()} onCheckedChange={props.setHinted} />
+              </label>
+            </Show>
             <Show when={props.localFile()}>
-              <button
-                type="button"
-                onClick={() => props.setLocalFile(null)}
-                class="cursor-pointer font-mono text-[11px] text-[var(--accent)] hover:underline"
-              >
-                {t('playground.localFileClear')}
-              </button>
+              {(file) => (
+                <div class="flex items-center gap-2 font-mono text-[11px] text-[var(--ink)]">
+                  <span class="truncate">{file().name}</span>
+                  <button
+                    type="button"
+                    onClick={() => props.setLocalFile(null)}
+                    class="cursor-pointer text-[var(--accent)] hover:underline"
+                  >
+                    {t('playground.localFileClear')}
+                  </button>
+                </div>
+              )}
             </Show>
           </div>
-          <button
-            type="button"
-            onClick={() => fileInputRef?.click()}
-            onDragOver={(e) => {
-              e.preventDefault()
-              setDragActive(true)
-            }}
-            onDragLeave={() => setDragActive(false)}
-            onDrop={(e) => {
-              e.preventDefault()
-              setDragActive(false)
-              acceptLocalFile(e.dataTransfer?.files)
-            }}
-            class={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed px-3.5 py-2.5 text-center font-mono text-[11.5px] transition-colors ${
-              dragActive() || props.localFile()
-                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--ink)]'
-                : 'border-[var(--border-strong)] bg-[var(--bg)]/50 text-[var(--muted)] hover:(border-[var(--ink)]/40 text-[var(--ink)])'
-            }`}
-          >
-            <span class="i-lucide-upload shrink-0 text-[13px]" />
-            <span class="truncate">
-              {props.localFile() ? props.localFile()!.name : t('playground.localFileHint')}
-            </span>
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".zip,.ttf,.otf,.woff2"
-            class="hidden"
-            onChange={(e) => {
-              acceptLocalFile(e.currentTarget.files)
-              e.currentTarget.value = ''
-            }}
-          />
-        </div>
+        </Show>
 
-        {/* Collapsible advanced patching options */}
+        {/* Collapsible advanced patching & base-archive options */}
         <div class="rounded-md border border-[var(--border)] bg-[var(--bg)]/40">
           <button
             type="button"
+            aria-expanded={advancedOpen() ? 'true' : 'false'}
             onClick={() => setAdvancedOpen((v) => !v)}
             class="flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 font-mono text-[11.5px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
           >
@@ -341,6 +363,51 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
           </button>
           <Show when={advancedOpen()}>
             <div class="space-y-3 border-t border-[var(--border)] px-3.5 py-3">
+              {/* Internal base archive & offline local file */}
+              <div class="space-y-2 rounded-sm border border-[var(--border)] bg-[var(--surface)]/65 p-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--subtle)]">
+                    {t('playground.baseArchive')}
+                  </span>
+                  <span class="truncate font-mono text-[11.5px] font-medium text-[var(--ink)]">
+                    {props.localFile() ? props.localFile()!.name : props.resolvedArchive().archiveName}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef?.click()}
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    setDragActive(true)
+                  }}
+                  onDragLeave={() => setDragActive(false)}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    setDragActive(false)
+                    acceptLocalFile(e.dataTransfer?.files)
+                  }}
+                  class={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm border border-dashed px-3 py-2 text-center font-mono text-[11px] transition-colors ${
+                    dragActive() || props.localFile()
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--ink)]'
+                      : 'border-[var(--border-strong)] bg-[var(--bg)]/50 text-[var(--muted)] hover:(border-[var(--ink)]/40 text-[var(--ink)])'
+                  }`}
+                >
+                  <span class="i-lucide-upload shrink-0 text-[12.5px]" />
+                  <span class="truncate">
+                    {props.localFile() ? props.localFile()!.name : t('playground.localFileHint')}
+                  </span>
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".zip,.ttf,.otf,.woff2"
+                  class="hidden"
+                  onChange={(e) => {
+                    acceptLocalFile(e.currentTarget.files)
+                    e.currentTarget.value = ''
+                  }}
+                />
+              </div>
               <label class="flex cursor-pointer items-center justify-between gap-3">
                 <span class="font-mono text-[11.5px] text-[var(--ink)]">
                   {t('playground.standardZero')}
@@ -427,16 +494,16 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
           </Show>
         </div>
 
-        {/* Status / 5-step progress / error recovery / warnings */}
+        {/* Status / 5-step progress / error recovery / warnings (only shown when active) */}
+        <Show
+          when={
+            props.progress() ||
+            props.doneSummary() ||
+            props.buildError() ||
+            props.warnings().length > 0
+          }
+        >
         <div class="space-y-3 rounded-md bg-[var(--surface)] p-3.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <p class="m-0 font-mono text-[12px] font-medium text-[var(--ink)]">
-              {t('playground.processorTitle')}
-            </p>
-            <span class="font-mono text-[10.5px] text-[var(--subtle)]">
-              {props.buildOptions().freezeFeatures.length} {t('playground.filterActive').toLowerCase()}
-            </span>
-          </div>
 
           <Show when={props.progress()}>
             {(prog) => (
@@ -527,6 +594,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
             </div>
           </Show>
         </div>
+        </Show>
 
         {/* Browser compatibility notice for optimized WASM build */}
         <Show when={!wasmSupported()}>
@@ -565,7 +633,10 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
               type="button"
               disabled={props.building() || !wasmSupported()}
               onClick={props.onBuild}
-              class="pill-primary h-9 cursor-pointer px-4 text-[12px] disabled:(cursor-not-allowed opacity-60)"
+              class={[
+                props.acquisitionPlan().mode === 'browser-build' ? 'pill-primary' : 'pill-secondary',
+                'h-9 cursor-pointer px-4 text-[12px] disabled:(cursor-not-allowed opacity-60)',
+              ]}
             >
               <span
                 class={

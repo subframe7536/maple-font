@@ -141,6 +141,9 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
     }).filter((group) => group.items.length > 0)
   })
 
+  const [categoriesOpen, setCategoriesOpen] = createSignal(false)
+  const showCategories = () =>
+    categoriesOpen() || (props.filter() !== 'all' && props.filter() !== 'active')
   const activeCount = () => props.enabledFeatures().size
   const showItalicHint = () =>
     !props.italic() &&
@@ -180,32 +183,54 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
           </Show>
         </div>
 
-        <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          <button
-            type="button"
-            onClick={() => props.setFilter('all')}
-            class={filterChipClass(props.filter() === 'all')}
-          >
-            {t('playground.filterAll')} ({OPENTYPE_FEATURES.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => props.setFilter('active')}
-            class={filterChipClass(props.filter() === 'active')}
-          >
-            {t('playground.filterActive')} ({activeCount()})
-          </button>
-          <For each={FEATURE_CATEGORIES}>
-            {(cat) => (
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => props.setFilter(cat.id)}
-                class={filterChipClass(props.filter() === cat.id)}
+                onClick={() => props.setFilter('all')}
+                class={filterChipClass(props.filter() === 'all')}
               >
-                {t(cat.labelKey)}
+                {t('playground.filterAll')} ({OPENTYPE_FEATURES.length})
               </button>
-            )}
-          </For>
+              <button
+                type="button"
+                onClick={() => props.setFilter('active')}
+                class={filterChipClass(props.filter() === 'active')}
+              >
+                {t('playground.filterActive')} ({activeCount()})
+              </button>
+            </div>
+            <button
+              type="button"
+              aria-expanded={showCategories() ? 'true' : 'false'}
+              onClick={() => setCategoriesOpen((v) => !v)}
+              class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--border)] px-2.5 py-1 font-mono text-[10.5px] text-[var(--muted)] transition-colors hover:(border-[var(--border-strong)] text-[var(--ink)])"
+            >
+              <span>{t('playground.categoriesBtn')}</span>
+              <span
+                class={[
+                  'i-lucide-chevron-down text-[11px] transition-transform',
+                  showCategories() && 'rotate-180',
+                ]}
+              />
+            </button>
+          </div>
+          <Show when={showCategories()}>
+            <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+              <For each={FEATURE_CATEGORIES}>
+                {(cat) => (
+                  <button
+                    type="button"
+                    onClick={() => props.setFilter(cat.id)}
+                    class={filterChipClass(props.filter() === cat.id)}
+                  >
+                    {t(cat.labelKey)}
+                  </button>
+                )}
+              </For>
+            </div>
+          </Show>
         </div>
 
         <Show when={showItalicHint()}>
@@ -403,17 +428,17 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
               options={[
                 {
                   value: 'default',
-                  label: 'Default',
+                  label: t('specimen.widthDefault'),
                   style: { 'font-family': widthFontFamily('default') },
                 },
                 {
                   value: 'narrow',
-                  label: 'Narrow',
+                  label: t('specimen.widthNarrow'),
                   style: { 'font-family': widthFontFamily('narrow') },
                 },
                 {
                   value: 'slim',
-                  label: 'Slim',
+                  label: t('specimen.widthSlim'),
                   style: { 'font-family': widthFontFamily('slim') },
                 },
               ]}
@@ -941,7 +966,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
           </h1>
 
           {/* Quick presets bar */}
-          <div class="hidden items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)]/70 p-0.5 md:flex">
+          <div class="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-[var(--border)] bg-[var(--surface)]/70 p-0.5">
             <For each={PLAYGROUND_PRESETS}>
               {(preset) => (
                 <button
@@ -977,47 +1002,21 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
         </div>
 
         <div class="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap sm:gap-2">
-          {/* Compact A/B comparison slots */}
-          <div class="hidden items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)]/70 px-1 py-0.5 font-mono text-[11px] xl:flex">
-            <button
-              type="button"
-              onClick={() => {
-                if (slotA()) restoreSnapshot(slotA()!)
-                else setSlotA(captureSnapshot())
-              }}
-              onDblClick={() => setSlotA(captureSnapshot())}
-              title={t('playground.abSaveHint')}
-              class={`cursor-pointer rounded-full px-2 py-0.5 ${
-                slotA() ? 'bg-[var(--surface-elevated)] font-semibold text-[var(--ink)]' : 'text-[var(--muted)] hover:text-[var(--ink)]'
-              }`}
-            >
-              {slotA() ? 'A' : '+A'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (slotB()) restoreSnapshot(slotB()!)
-                else setSlotB(captureSnapshot())
-              }}
-              onDblClick={() => setSlotB(captureSnapshot())}
-              title={t('playground.abSaveHint')}
-              class={`cursor-pointer rounded-full px-2 py-0.5 ${
-                slotB() ? 'bg-[var(--surface-elevated)] font-semibold text-[var(--ink)]' : 'text-[var(--muted)] hover:text-[var(--ink)]'
-              }`}
-            >
-              {slotB() ? 'B' : '+B'}
-            </button>
-            <Show when={slotA() && slotB()}>
-              <button
-                type="button"
-                onClick={() => setAbDiffOpen((v) => !v)}
-                class="cursor-pointer rounded-full px-1.5 py-0.5 text-[var(--accent)] hover:underline"
-              >
-                diff
-              </button>
-            </Show>
-          </div>
+          {/* Single merged A/B compare entry */}
+          <button
+            type="button"
+            aria-expanded={abDiffOpen() ? 'true' : 'false'}
+            onClick={() => setAbDiffOpen((v) => !v)}
+            class={[
+              'pill-secondary h-9 cursor-pointer px-2.5 text-[11px] sm:h-8.5 sm:px-3 sm:text-[11.5px]',
+              (abDiffOpen() || slotA() || slotB()) && 'border-[var(--accent)]/60 text-[var(--ink)]',
+            ]}
+          >
+            <span class="i-lucide-git-compare-arrows text-[13px]" />
+            <span>{t('playground.compareBtn')}</span>
+          </button>
 
+          {/* Explicit sample-text language toggle (distinct from site UI language) */}
           <Show when={locale() !== 'en'}>
             <button
               type="button"
@@ -1026,9 +1025,14 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
                 setSampleMode(next)
                 setCodeDraft(null)
               }}
-              class="pill-secondary hidden h-8.5 cursor-pointer px-2.5 text-[11px] sm:inline-flex"
+              class="pill-secondary h-9 cursor-pointer px-2.5 text-[11px] sm:h-8.5 sm:px-3 sm:text-[11.5px]"
             >
-              <span>{sampleMode() === 'localized' ? 'EN' : locale().toUpperCase()}</span>
+              <span class="i-lucide-file-code-2 text-[13px]" />
+              <span>
+                {sampleMode() === 'localized'
+                  ? t('playground.sampleLangLocal')
+                  : t('playground.sampleLangEn')}
+              </span>
             </button>
           </Show>
 
@@ -1095,7 +1099,6 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
             </DialogTrigger>
             <DialogContent
               title={t('playground.exportTitle')}
-              badge={t('playground.processorBadge')}
               class="max-w-[660px]"
             >
               <ExportDialogContent
@@ -1146,15 +1149,53 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
         </div>
       </div>
 
-      <Show when={abDiffOpen() && abDiff()}>
-        {(diff) => (
-          <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 font-mono text-[11.5px] text-[var(--muted)]">
-            <div class="flex flex-wrap items-center gap-3">
-              <span class="font-semibold text-[var(--ink)]">A → B</span>
-              <span>+{diff().added.join(', ') || '—'}</span>
-              <span>-{diff().removed.join(', ') || '—'}</span>
-            </div>
-            <div class="flex items-center gap-2">
+      <Show when={abDiffOpen()}>
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 font-mono text-[11.5px] text-[var(--muted)]">
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (slotA()) restoreSnapshot(slotA()!)
+                else setSlotA(captureSnapshot())
+              }}
+              onDblClick={() => setSlotA(captureSnapshot())}
+              title={t('playground.abSaveHint')}
+              class={`cursor-pointer rounded-full border px-2.5 py-0.5 transition-colors ${
+                slotA()
+                  ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] font-semibold text-[var(--ink)]'
+                  : 'border-[var(--border)] bg-[var(--bg)]/60 text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              {slotA() ? 'A' : '+ A'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (slotB()) restoreSnapshot(slotB()!)
+                else setSlotB(captureSnapshot())
+              }}
+              onDblClick={() => setSlotB(captureSnapshot())}
+              title={t('playground.abSaveHint')}
+              class={`cursor-pointer rounded-full border px-2.5 py-0.5 transition-colors ${
+                slotB()
+                  ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] font-semibold text-[var(--ink)]'
+                  : 'border-[var(--border)] bg-[var(--bg)]/60 text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              {slotB() ? 'B' : '+ B'}
+            </button>
+            <Show when={abDiff()}>
+              {(diff) => (
+                <div class="flex flex-wrap items-center gap-2.5 pl-1">
+                  <span class="font-semibold text-[var(--ink)]">A → B</span>
+                  <span>+{diff().added.join(', ') || '—'}</span>
+                  <span>-{diff().removed.join(', ') || '—'}</span>
+                </div>
+              )}
+            </Show>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <Show when={slotA() && slotB()}>
               <button
                 type="button"
                 onClick={() => {
@@ -1167,20 +1208,21 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
               >
                 A ⇄ B
               </button>
+            </Show>
+            <Show when={slotA() || slotB()}>
               <button
                 type="button"
                 onClick={() => {
                   setSlotA(null)
                   setSlotB(null)
-                  setAbDiffOpen(false)
                 }}
                 class="cursor-pointer text-[var(--subtle)] hover:text-[var(--ink)]"
               >
                 {t('playground.localFileClear')}
               </button>
-            </div>
+            </Show>
           </div>
-        )}
+        </div>
       </Show>
 
       {/* Main full-height resizable split workbench */}
