@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from os import makedirs
 from typing import TYPE_CHECKING, Any
@@ -26,11 +27,9 @@ from scripts.pipeline.paths import (
     target_styles,
 )
 from scripts.utils.logging import (
-    TaskName,
-    log_task,
     log_task_complete,
     logger,
-    set_log_task,
+    nerd_font_log,
 )
 from scripts.utils.process import run_process_jobs
 
@@ -107,14 +106,13 @@ def build_nf(
                 file_name=postscript_name,
             )
         save_font_atomic(font, output_path)
-        logger.info("Saved Nerd Font to %s", output_path)
+        nerd_font_log.info("Saved Nerd Font to %s", output_path)
     finally:
         font.close()
     return output_path
 
 
 def build_nf_job(job: NerdFontBuildJob) -> Path:
-    set_log_task("nerd-font")
     load_source = (
         build_nf_by_font_patcher
         if job.use_font_patcher
@@ -157,7 +155,8 @@ class NerdFont(Output):
 
     def postprocess(self, layout: Layout, executor: Executor) -> None:
         cfg = self.cfg
-        started_at = log_task(TaskName.NERD_FONT, "Build Nerd Font outputs")
+        started_at = time.monotonic()
+        nerd_font_log.info("Build Nerd Font outputs")
         base_dir = layout[static_base_name(cfg)]
         font_paths = static_paths(base_dir, cfg.family_name_compact, cfg)
         require_files(font_paths, "Nerd Font input")

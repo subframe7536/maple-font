@@ -42,8 +42,9 @@ from scripts.pipeline.format.nerd_font.source import (
 )
 from scripts.pipeline.paths import OUT, feature_path, read_glyph_aliases, variable_paths
 from scripts.utils.logging import (
+    TaskName,
+    log_task,
     logger,
-    set_log_task,
 )
 from scripts.utils.process import run_process_jobs
 
@@ -253,7 +254,6 @@ def _apply_cjk_variable_features(
 
 
 def _merge_cjk_variable_font_job(job: CJKVariableMergeJob) -> Path:
-    set_log_task(job.entry.locale_name.lower())
     nerd_font_path = (
         nerd_font_variable_source_path(job.font_config) if job.merge_nerd_font else None
     )
@@ -386,7 +386,9 @@ def _merge_cjk_variable_font(
             cjk_added_codepoints,
         )
         save_font_atomic(merged_font, output_path)
-        logger.info("Saved merged variable font to %s", output_path)
+        log_task(TaskName.CJK, task_label=entry.locale_name.lower()).info(
+            "Saved merged variable font to %s", output_path
+        )
         return output_path
     finally:
         merged_font.close()

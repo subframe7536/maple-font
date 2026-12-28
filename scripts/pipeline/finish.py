@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import time
 from os import makedirs
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -12,7 +13,12 @@ from scripts.pipeline.format.variable import Variable
 from scripts.pipeline.paths import OUT
 from scripts.utils.errors import BuildDependencyError
 from scripts.utils.files import archive_fonts, join_path
-from scripts.utils.logging import TaskName, log_task, log_task_complete, logger
+from scripts.utils.logging import (
+    archive_log,
+    build_log,
+    log_task_complete,
+    logger,
+)
 
 if TYPE_CHECKING:
     from scripts.config.base import ResolvedConfig
@@ -25,7 +31,8 @@ def run_googlefonts_qa(
     cfg: ResolvedConfig, *, report_path: str | Path | None = None
 ) -> Path:
     """Run Fontspector Google Fonts checks on built variable fonts and write report."""
-    started_at = log_task(TaskName.BUILD, "Run Fontspector Google Fonts QA")
+    started_at = time.monotonic()
+    build_log.info("Run Fontspector Google Fonts QA")
     variable = Variable(cfg)
     variable_paths = variable.files(OUT / variable.dirname())
     missing = [path for path in variable_paths if not path.is_file()]
@@ -66,7 +73,8 @@ def run_googlefonts_qa(
 
 def archive_outputs(cfg: ResolvedConfig, wanted: list[Output], layout: Layout) -> None:
     """Zip each output directory that this build produced or validated."""
-    started_at = log_task(TaskName.ARCHIVE, "Archive build outputs")
+    started_at = time.monotonic()
+    archive_log.info("Archive build outputs")
     archive_dir = join_path(OUT, "archive")
     makedirs(archive_dir, exist_ok=True)
 

@@ -19,7 +19,7 @@ from scripts.pipeline.format.cjk.postprocess import (
     postprocess_cjk_extended_static_font,
 )
 from scripts.pipeline.paths import static_base_name, target_styles
-from scripts.utils.logging import logger, set_log_task
+from scripts.utils.logging import TaskName, log_task, logger
 from scripts.utils.process import run_process_jobs
 
 if TYPE_CHECKING:
@@ -42,7 +42,6 @@ class CJKStaticMergeJob:
 
 
 def merge_job(job: CJKStaticMergeJob) -> Path:
-    set_log_task(job.entry.locale_name.lower())
     logger.debug(
         "Merge cached CJK static font: locale=%s, style=%s",
         job.entry.display_name,
@@ -75,7 +74,9 @@ def merge_job(job: CJKStaticMergeJob) -> Path:
             )
         else:
             save_font_atomic(font, output_path)
-        logger.info("Saved CJK static font to %s", output_path)
+        log_task(TaskName.CJK, task_label=job.entry.locale_name.lower()).info(
+            "Saved CJK static font to %s", output_path
+        )
         return output_path
     finally:
         font.close()

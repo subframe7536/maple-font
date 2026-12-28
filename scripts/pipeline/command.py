@@ -14,9 +14,8 @@ from scripts.pipeline.paths import OUT, target_styles
 from scripts.utils.errors import BuildDependencyError
 from scripts.utils.logging import (
     ENVIRONMENT_VARIABLE,
-    TaskName,
+    build_log,
     configure_logging,
-    log_task,
     logger,
 )
 from scripts.utils.process import is_ci
@@ -71,7 +70,7 @@ def run_command(
 def announce_build(cfg: ResolvedConfig) -> float:
     """Log what is about to be built and return the start time."""
     if cfg.googlefonts:
-        log_task(TaskName.BUILD, "Build Google Fonts delivery from sources/config.yaml")
+        build_log.info("Build Google Fonts delivery from sources/config.yaml")
         return time.time()
     cjk_entries = cfg.get_selected_cjk_entries()
     cjk_summary = "off"
@@ -104,8 +103,7 @@ def announce_build(cfg: ResolvedConfig) -> float:
         )
     if cfg.line_height != 1:
         details.append(f"  Line height: {cfg.line_height:g}")
-    log_task(
-        TaskName.BUILD,
+    build_log.info(
         "%s %s\n%s",
         cfg.family_name,
         cfg.version_str.removeprefix("Version "),
@@ -116,23 +114,21 @@ def announce_build(cfg: ResolvedConfig) -> float:
 
 def announce_finish(cfg: ResolvedConfig, started: float) -> None:
     if cfg.googlefonts:
-        log_task(
-            TaskName.BUILD,
+        build_log.info(
             "Google Fonts delivery completed in %.2fs: %s",
             time.time() - started,
             OUT.resolve(),
         )
         return
     cjk_entries = cfg.get_selected_cjk_entries()
-    log_task(
-        TaskName.BUILD,
+    build_log.info(
         "Build completed, took %.2fs:\n"
         "  Directory: %s\n"
         "  Family: %s\n"
         "  Width: %s units\n"
         "  Feature configuration: %s\n"
         "  Nerd Font: %s\n"
-        "  CJK: %s (%s)",
+        "  CJK: %s",
         time.time() - started,
         OUT.resolve(),
         cfg.family_name,
@@ -140,5 +136,4 @@ def announce_finish(cfg: ResolvedConfig, started: float) -> None:
         cfg.freeze_config_str or "default config",
         "built" if cfg.nerd_font.enable else "not built",
         ", ".join(entry.locale_name for entry in cjk_entries) or "none",
-        "built" if cjk_entries else "not built",
     )

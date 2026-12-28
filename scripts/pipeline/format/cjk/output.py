@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from abc import abstractmethod
 from dataclasses import asdict, replace
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
@@ -115,13 +116,12 @@ class CJKOutput(Output):
 
         for locale_outputs in by_locale.values():
             first = locale_outputs[0]
-            started_at = log_task(
-                TaskName.CJK,
+            started_at = time.monotonic()
+            log_task(TaskName.CJK, task_label=first.entry.locale_name.lower()).info(
                 "Build CJK %s outputs (%s)",
                 first.mode,
                 ", ".join(output.locale for output in locale_outputs),
-                task_label=first.entry.locale_name.lower(),
-                force_separator=True,
+                extra={"force_separator": True},
             )
             # Only this locale takes part in the merge.
             cfg = replace(first.cfg, cjk=replace(first.cfg.cjk, entries=[first.entry]))

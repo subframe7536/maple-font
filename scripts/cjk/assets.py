@@ -14,7 +14,7 @@ from scripts.cjk.archive import (
     verify_variable_archive,
 )
 from scripts.utils.downloads import download_zip_and_extract
-from scripts.utils.logging import logger
+from scripts.utils.logging import build_log
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -34,7 +34,7 @@ def _quarantine_stale_archive(path: Path) -> None:
         if not stale.exists() and not path.is_symlink():
             path.rename(stale)
     except OSError as error:
-        logger.debug("Cannot move stale archive %s: %s", path, error)
+        build_log.debug("Cannot move stale archive %s: %s", path, error)
 
 
 def install_files(staged: Path, targets: list[Path]) -> None:
@@ -233,7 +233,7 @@ class CJKBaseArchiveStore:
                     and isinstance(error, ArchiveDigestMismatch)
                 ):
                     _quarantine_stale_archive(archive)
-                logger.warning(
+                build_log.warning(
                     "Invalid CJK base archive: %s: %s", url or archive, error
                 )
                 return False
@@ -241,7 +241,7 @@ class CJKBaseArchiveStore:
         if remote is not True:
             for archive in dict.fromkeys((managed, Path.cwd() / filename)):
                 if archive.is_file() and install(archive):
-                    logger.info("Reuse local CJK base archive: %s", archive)
+                    build_log.info("Reuse local CJK base archive: %s", archive)
                     return True
         if remote is False:
             return False

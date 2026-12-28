@@ -6,6 +6,7 @@ is shared by the ``variable``, ``ttf`` and ``otf`` outputs.
 
 from __future__ import annotations
 
+import time
 from typing import TYPE_CHECKING, Any
 
 from scripts.pipeline.cache import CompileCache, InstanceUfoCache
@@ -26,11 +27,9 @@ from scripts.pipeline.paths import (
 from scripts.utils.files import newest_mtime
 from scripts.utils.hashing import hash_json
 from scripts.utils.logging import (
-    TaskName,
-    log_task,
+    gftools_log,
     log_task_complete,
     logger,
-    set_log_task,
 )
 
 if TYPE_CHECKING:
@@ -154,10 +153,9 @@ def compile_fonts(
     compile_fonts_for_log = (
         [ttf] if batch_ttf and ttf is not None else []
     ) + other_fonts
-    started_at = log_task(
-        TaskName.GFTOOLS,
-        "Build %s",
-        ", ".join(font.dirname() for font in compile_fonts_for_log),
+    started_at = time.monotonic()
+    gftools_log.info(
+        "Build %s", ", ".join(font.dirname() for font in compile_fonts_for_log)
     )
     products = compiled_paths(cfg, names)
     keys = {name: _compile_key(cfg, name) for name in names}
@@ -182,7 +180,6 @@ def compile_fonts(
         prepared = preprocess_sources(
             cfg, executor, preprocessed_dir=RAW / "preprocessed"
         )
-        set_log_task(TaskName.GFTOOLS)
         compile_formats(
             prepared,
             missing_formats,
@@ -214,11 +211,8 @@ def compile_fonts(
 
 def _compile_googlefonts(cfg: ResolvedConfig, fonts: Sequence[Output]) -> None:
     names = [font.name for font in fonts]
-    started_at = log_task(
-        TaskName.GFTOOLS,
-        "Build %s",
-        ", ".join(font.dirname() for font in fonts),
-    )
+    started_at = time.monotonic()
+    gftools_log.info("Build %s", ", ".join(font.dirname() for font in fonts))
     products = compiled_paths(cfg, names)
     for fmt in names:
         for path in products[fmt]:
@@ -262,11 +256,11 @@ def _compile_ttf_styles(
     inputs: list[Path],
     inputs_mtime: int | None,
 ) -> None:
-    started_at = log_task(TaskName.GFTOOLS, "Build TTF styles: %s", ", ".join(styles))
+    started_at = time.monotonic()
+    gftools_log.info("Build TTF styles: %s", ", ".join(styles))
     products = compiled_paths(cfg, ["ttf"], styles_by_format={"ttf": styles})["ttf"]
     product_by_style = dict(zip(styles, products, strict=True))
     prepared = preprocess_sources(cfg, executor, preprocessed_dir=RAW / "preprocessed")
-    set_log_task(TaskName.GFTOOLS)
     compile_formats(
         prepared,
         ["ttf"],

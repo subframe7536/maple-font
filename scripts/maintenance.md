@@ -144,6 +144,13 @@ uv run ty check
 uv run python -m unittest discover -s scripts/tests
 ```
 
+For build pipeline changes and before releases, also run the end-to-end tests.
+These compile real fonts and exercise cache reuse in isolated workspaces:
+
+```sh
+uv run python -m unittest discover -s scripts/tests_e2e
+```
+
 For CJK-only changes, add the focused suite before downloading large sources:
 
 ```sh

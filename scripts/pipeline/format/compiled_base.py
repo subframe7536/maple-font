@@ -14,7 +14,7 @@ from scripts.font_ops.opentype import alias_codepoints
 from scripts.pipeline.compiler import compiled_paths
 from scripts.pipeline.output import Output
 from scripts.pipeline.paths import read_vertical_metric
-from scripts.utils.logging import logger, set_log_task
+from scripts.utils.logging import TaskName, log_task
 from scripts.utils.process import run_jobs
 
 if TYPE_CHECKING:
@@ -49,7 +49,6 @@ class Compiled(Output):
 
     def postprocess_file(self, raw: Path, directory: Path) -> Path:
         cfg = self.cfg
-        set_log_task(self.name)
         output = directory / self.output_name(raw)
         with load_font(raw) as font:
             if not cfg.googlefonts:
@@ -70,5 +69,5 @@ class Compiled(Output):
                 sync_head_font_revision(font, cfg.font_version)
             set_meta_table(font, "Latn", "Latn, Cyrl, Grek")
             save_font_atomic(font, output)
-        logger.info("Saved %s font to %s", self.name, output)
+        log_task(TaskName(self.name)).info("Saved %s font to %s", self.name, output)
         return output

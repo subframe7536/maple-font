@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import shutil
 import stat
+import time
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from os import environ, getpid, scandir
@@ -34,7 +35,7 @@ def join_path(*parts: str | Path) -> str:
     return str(result)
 
 
-_SKIP_DIRS = frozenset({"__pycache__", "tests"})
+_SKIP_DIRS = frozenset({"__pycache__", "tests", "tests_e2e"})
 
 
 def newest_mtime(paths: Iterable[Path]) -> int:
@@ -90,6 +91,20 @@ def is_fresh(
     return oldest is not None and oldest >= max(latest_input, since)
 
 
+def replace_with_retry(source: Path, target: Path) -> None:
+    """Retry atomic replacement while Windows temporarily holds a file handle."""
+    for delay in (0.01, 0.02, 0.04, 0.08, 0.16, 0.32):
+        try:
+            source.replace(target)
+            return
+        except OSError as error:
+            # Access denied, sharing violation, or lock violation.
+            if getattr(error, "winerror", None) not in (5, 32, 33):
+                raise
+            time.sleep(delay)
+    source.replace(target)
+
+
 @contextmanager
 def atomic_output(path: Path) -> Generator[Path]:
     """Publish a completed sibling file without replacing the old one on failure."""
@@ -97,7 +112,7 @@ def atomic_output(path: Path) -> Generator[Path]:
     temporary = path.with_name(f".{path.name}.{getpid()}.{get_ident()}.tmp")
     try:
         yield temporary
-        temporary.replace(path)
+        replace_with_retry(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
 

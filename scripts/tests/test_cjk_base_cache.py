@@ -1,24 +1,11 @@
-"""Unit and end-to-end regression tests for unified CJK base caching."""
+"""Regression tests for unified CJK base caching."""
 
 from __future__ import annotations
 
-import json
-import os
-import subprocess
-import sys
 import unittest
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
-
-from fontTools.designspaceLib import (
-    AxisDescriptor,
-    DesignSpaceDocument,
-    SourceDescriptor,
-)
-from fontTools.fontBuilder import FontBuilder
-from fontTools.pens.ttGlyphPen import TTGlyphPen
-from fontTools.varLib import build as build_vf
 
 from scripts.cjk.archive import (
     variable_paths,
@@ -28,7 +15,6 @@ from scripts.cjk.archive import (
 from scripts.cjk.assets import CJKBaseArchiveStore, static_base_dir
 from scripts.cjk.builder.runner import CJKBuilder
 from scripts.cjk.config.models import CJKTransformConfig, CJKUnicodeConfig
-from scripts.font_ops.fonttools import load_font
 from scripts.pipeline.cache import BuildCache
 from scripts.pipeline.format.cjk.base import (
     CJKBaseResolver,
@@ -42,147 +28,10 @@ from scripts.pipeline.format.cjk.base import (
 )
 from scripts.pipeline.format.cjk.output import CJKOutput
 from scripts.pipeline.selection import OutputPlanner, cjk_outputs
-from scripts.tests.helpers import ROOT, resolve, scratch
+from scripts.tests.cjk_fixture import write_tiny_cjk_vf
+from scripts.tests.helpers import resolve, scratch
 from scripts.utils.files import archive as make_zip_archive
 from scripts.utils.hashing import hash_file
-
-
-def _build_master_ttf(path: Path, *, weight: int, x_min: int) -> None:
-    fb = FontBuilder(1000, isTTF=True)
-    fb.setupGlyphOrder([".notdef", "uni4E01"])
-    fb.setupCharacterMap({0x4E01: "uni4E01"})
-    pen_notdef = TTGlyphPen(None)
-    pen_notdef.moveTo((100, 0))
-    pen_notdef.lineTo((100, 700))
-    pen_notdef.lineTo((500, 700))
-    pen_notdef.lineTo((500, 0))
-    pen_notdef.closePath()
-
-    pen_ding = TTGlyphPen(None)
-    width = 300
-    pen_ding.moveTo((x_min, 100))
-    pen_ding.lineTo((x_min, 700))
-    pen_ding.lineTo((x_min + width, 700))
-    pen_ding.lineTo((x_min + width, 100))
-    pen_ding.closePath()
-
-    fb.setupGlyf({".notdef": pen_notdef.glyph(), "uni4E01": pen_ding.glyph()})
-    fb.setupHorizontalMetrics({".notdef": (600, 100), "uni4E01": (1000, x_min)})
-    fb.setupHorizontalHeader(ascent=800, descent=-200)
-    fb.setupNameTable({"familyName": "TinyCJK", "styleName": f"W{weight}"})
-    fb.setupOS2(usWeightClass=weight)
-    fb.setupPost()
-    fb.save(path)
-
-
-def _write_tiny_cjk_vf(
-    target: Path, *, light_x: int, regular_x: int, bold_x: int
-) -> None:
-    with scratch() as tmp:
-        root = Path(tmp)
-        masters = (
-            (100, light_x, root / "w100.ttf"),
-            (400, regular_x, root / "w400.ttf"),
-            (900, bold_x, root / "w900.ttf"),
-        )
-        for weight, x_min, master_path in masters:
-            _build_master_ttf(master_path, weight=weight, x_min=x_min)
-
-        ds = DesignSpaceDocument()
-        axis = AxisDescriptor()
-        axis.tag = "wght"
-        axis.name = "Weight"
-        axis.minimum = 100
-        axis.default = 400
-        axis.maximum = 900
-        ds.addAxis(axis)
-        for weight, _x_min, master_path in masters:
-            src = SourceDescriptor()
-            src.path = str(master_path)
-            src.familyName = "TinyCJK"
-            src.styleName = f"W{weight}"
-            src.location = {"Weight": weight}
-            ds.addSource(src)
-        vf, _, _ = build_vf(ds)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        vf.save(target)
-        vf.close()
-
-
-def _glyph_xmin(font_path: Path, codepoint: int = 0x4E01) -> int:
-    with load_font(font_path) as font:
-        cmap = font.getBestCmap()
-        assert cmap is not None
-        glyph_name = cmap[codepoint]
-        glyf = font["glyf"]
-        glyph = glyf[glyph_name]
-        glyph.recalcBounds(glyf)
-        return int(glyph.xMin)
-
-
-def _run_build(cwd: Path, *args: str) -> str:
-    env = {**os.environ, "PYTHONPATH": str(ROOT), "PYTHONUTF8": "1"}
-    result = subprocess.run(
-        [sys.executable, str(ROOT / "build.py"), *args],
-        cwd=cwd,
-        env=env,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    output = result.stdout + result.stderr
-    if result.returncode:
-        raise AssertionError(output)
-    return output
-
-
-def _setup_workspace(work: Path) -> Path:
-    sources = work / "sources"
-    sources.mkdir()
-    for item in (ROOT / "sources").iterdir():
-        if item.name == "cjk":
-            continue
-        (sources / item.name).symlink_to(item)
-    cjk_dir = sources / "cjk"
-    cjk_dir.mkdir()
-    for name in ("cjk_schema.json", "variable-source"):
-        (cjk_dir / name).symlink_to(ROOT / "sources/cjk" / name)
-    return work / "config.json"
-
-
-def _write_config(
-    config_path: Path,
-    *,
-    source_path: Path,
-    masters: dict[str, dict[str, int]],
-    locale_name: str = "Tst",
-    variable: bool = False,
-) -> None:
-    base = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
-    base["nerd_font"]["enable"] = False
-    base["cjk"]["variable"] = variable
-    base["cjk"]["with_nerd_font"] = False
-    base["cjk"]["locales"] = {
-        "cn": False,
-        "jp": False,
-        "tc": False,
-        "kr": False,
-        "custom": [
-            {
-                "enable": True,
-                "locale_name": locale_name,
-                "source": {
-                    "path": str(source_path),
-                    "masters": masters,
-                },
-                "unicode": {
-                    "ranges": ["0x4E01"],
-                    "exclude_feature_codepoints": False,
-                },
-            }
-        ],
-    }
-    config_path.write_text(json.dumps(base, indent=2), encoding="utf-8")
 
 
 class CJKBaseCacheUnitTest(unittest.TestCase):
@@ -389,7 +238,7 @@ class CJKBaseCacheUnitTest(unittest.TestCase):
         staging = self.root / "staging"
         staging.mkdir()
         for name in (config.output.regular_variable, config.output.italic_variable):
-            _write_tiny_cjk_vf(staging / name, light_x=100, regular_x=160, bold_x=260)
+            write_tiny_cjk_vf(staging / name, light_x=100, regular_x=160, bold_x=260)
         archive_path = out_dir / config.output.variable_archive_name
         make_zip_archive(staging, archive_path, lambda p: p.endswith(".ttf"))
         tmp_cfg = replace(config, output=replace(config.output, dir=staging))
@@ -597,141 +446,6 @@ class CJKBaseCacheUnitTest(unittest.TestCase):
                 cjk_out.base_state(cache).identity,
                 archive_base_key(config, "static"),
             )
-
-
-class CJKBaseCacheE2ETest(unittest.TestCase):
-    def _assert_no_sidecar(self, work: Path, locale: str = "tst") -> None:
-        sidecar = work / "sources/cjk" / locale / ".local-base-config.sha256"
-        self.assertFalse(sidecar.exists())
-        self.assertTrue((work / "fonts/build-cache.json").is_file())
-
-    def test_master_change_a_b_b_static_and_variable(self) -> None:
-        for mode, variable in (("variable", True), ("static", False)):
-            with self.subTest(mode=mode), scratch() as tmp:
-                work = Path(tmp)
-                config_path = _setup_workspace(work)
-                src = work / "tiny-cjk.ttf"
-                _write_tiny_cjk_vf(src, light_x=100, regular_x=160, bold_x=260)
-
-                masters_a = {
-                    "100": {"wght": 100},
-                    "400": {"wght": 400},
-                    "800": {"wght": 900},
-                }
-                masters_b = {
-                    "100": {"wght": 100},
-                    "400": {"wght": 600},
-                    "800": {"wght": 900},
-                }
-                fmt_args = (
-                    ("--debug", "--format", "variable", "--cjk-variable", "--no-nf")
-                    if variable
-                    else ("--debug", "--format", "ttf", "--no-nf", "--no-hinted")
-                )
-                font_rel = (
-                    "fonts/Variable-Tst/MapleMonoDebug-Tst[wght].ttf"
-                    if variable
-                    else "fonts/Tst/MapleMonoDebug-Tst-Regular.ttf"
-                )
-                output_name = "tst-variable" if variable else "tst-static"
-
-                # A
-                _write_config(
-                    config_path, source_path=src, masters=masters_a, variable=variable
-                )
-                _run_build(work, *fmt_args)
-                xmin_a = _glyph_xmin(work / font_rel)
-                self._assert_no_sidecar(work)
-
-                # B (only change Regular master 400 -> 600)
-                _write_config(
-                    config_path, source_path=src, masters=masters_b, variable=variable
-                )
-                _run_build(work, *fmt_args)
-                xmin_b = _glyph_xmin(work / font_rel)
-                self.assertNotEqual(xmin_b, xmin_a)
-
-                # B again must hit cache
-                hit_log = _run_build(work, *fmt_args)
-                self.assertIn(f"Reuse cached {output_name} outputs", hit_log)
-
-                # Compare with clean build of B
-                with scratch() as clean_tmp:
-                    clean_work = Path(clean_tmp)
-                    clean_cfg = _setup_workspace(clean_work)
-                    _write_config(
-                        clean_cfg,
-                        source_path=src,
-                        masters=masters_b,
-                        variable=variable,
-                    )
-                    _run_build(clean_work, *fmt_args)
-                    self.assertEqual(xmin_b, _glyph_xmin(clean_work / font_rel))
-
-    def test_same_path_same_size_same_mtime_source_swap_a_b_b(self) -> None:
-        for mode, variable in (("variable", True), ("static", False)):
-            with self.subTest(mode=mode), scratch() as tmp:
-                work = Path(tmp)
-                config_path = _setup_workspace(work)
-                src = work / "tiny-cjk.ttf"
-                src_b = work / "tiny-cjk-b.ttf"
-                _write_tiny_cjk_vf(src, light_x=150, regular_x=200, bold_x=250)
-                _write_tiny_cjk_vf(src_b, light_x=160, regular_x=210, bold_x=260)
-                self.assertEqual(src.stat().st_size, src_b.stat().st_size)
-
-                masters = {
-                    "100": {"wght": 100},
-                    "400": {"wght": 400},
-                    "800": {"wght": 900},
-                }
-                fmt_args = (
-                    ("--debug", "--format", "variable", "--cjk-variable", "--no-nf")
-                    if variable
-                    else ("--debug", "--format", "ttf", "--no-nf", "--no-hinted")
-                )
-                font_rel = (
-                    "fonts/Variable-Tst/MapleMonoDebug-Tst[wght].ttf"
-                    if variable
-                    else "fonts/Tst/MapleMonoDebug-Tst-Regular.ttf"
-                )
-                output_name = "tst-variable" if variable else "tst-static"
-
-                # A
-                _write_config(
-                    config_path, source_path=src, masters=masters, variable=variable
-                )
-                _run_build(work, *fmt_args)
-                xmin_a = _glyph_xmin(work / font_rel)
-                original_stat = src.stat()
-
-                # Replace source at same path with same size and exact same mtime.
-                src.write_bytes(src_b.read_bytes())
-                os.utime(src, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns))
-                self.assertEqual(src.stat().st_size, original_stat.st_size)
-                self.assertEqual(src.stat().st_mtime_ns, original_stat.st_mtime_ns)
-
-                # B
-                _run_build(work, *fmt_args)
-                xmin_b = _glyph_xmin(work / font_rel)
-                self.assertNotEqual(xmin_b, xmin_a)
-                self._assert_no_sidecar(work)
-
-                # Second B hits cache
-                hit_log = _run_build(work, *fmt_args)
-                self.assertIn(f"Reuse cached {output_name} outputs", hit_log)
-
-                # Compare with clean build of B
-                with scratch() as clean_tmp:
-                    clean_work = Path(clean_tmp)
-                    clean_cfg = _setup_workspace(clean_work)
-                    _write_config(
-                        clean_cfg,
-                        source_path=src_b,
-                        masters=masters,
-                        variable=variable,
-                    )
-                    _run_build(clean_work, *fmt_args)
-                    self.assertEqual(xmin_b, _glyph_xmin(clean_work / font_rel))
 
 
 if __name__ == "__main__":

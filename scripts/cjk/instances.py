@@ -31,7 +31,7 @@ from scripts.font_ops.variable import (
     drop_font_tables,
     recalculate_font_metrics,
 )
-from scripts.utils.logging import logger, set_log_task
+from scripts.utils.logging import logger
 from scripts.utils.native import load_native_module
 from scripts.utils.process import is_ci
 
@@ -61,7 +61,6 @@ class ItalicMasterJob:
     output_path: str
     axes: dict[str, float]
     italic_angle: float
-    task: str = "cjk"
 
 
 @dataclass(frozen=True)
@@ -285,7 +284,6 @@ def instantiate_variable_font_job(job: MasterBuildJob) -> None:
     input_path, output_path, axes = job.input_path, job.output_path, job.axes
     static, optimize = job.static, job.optimize
     target_upem, transform_config = job.target_upem, job.transform_config
-    set_log_task(transform_config.locale_name.lower() if transform_config else "cjk")
     if _try_native_instantiate_variable_font_job(job):
         return
     font = load_font(input_path, decompile=True)
@@ -385,10 +383,8 @@ def instantiate_masters_from_vf(
 def skew_and_save_italic_master_job(
     font_path: str,
     italic_angle: float,
-    task: str,
 ) -> None:
     """Skew an already-instantiated static master file in place and update metadata."""
-    set_log_task(task)
     instance = TTFont(font_path, recalcTimestamp=False)
     try:
         skew_glyphs(instance, italic_angle)
@@ -469,7 +465,6 @@ def instantiate_italic_master_job(job: ItalicMasterJob) -> None:
     """Top-level process-pool entrypoint: instantiate, skew and save one master."""
     input_path, output_path, axes = job.input_path, job.output_path, job.axes
     italic_angle = job.italic_angle
-    set_log_task(job.task)
     if _try_native_instantiate_italic_master_job(job):
         return
     font = load_font(input_path, decompile=True)
@@ -499,7 +494,6 @@ def instantiate_italic_masters_from_vf(
     masters: CJKMasterLocations,
     process_pool: Executor,
     italic_angle: float,
-    task: str = "cjk",
 ) -> tuple[Path, Path, Path]:
     """Instantiate and skew configured static masters from a variable font."""
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -520,7 +514,6 @@ def instantiate_italic_masters_from_vf(
                 skew_and_save_italic_master_job,
                 str(output_path),
                 italic_angle,
-                task,
             )
             for output_path in paths
         ]
@@ -539,7 +532,6 @@ def instantiate_italic_masters_from_vf(
                 output_path=str(output_path),
                 axes=axes,
                 italic_angle=italic_angle,
-                task=task,
             ),
         )
         for (_, axes), output_path in zip(master_entries, paths, strict=True)
@@ -623,7 +615,6 @@ def _try_native_instantiate_static_font_job(job: StaticInstanceJob) -> bool:
 
 def instantiate_static_font_job(job: StaticInstanceJob) -> None:
     """Instantiate one static CJK font and apply final naming cleanup."""
-    set_log_task(job.config.locale_name.lower())
     logger.debug(
         "Instantiate CJK static font: name=%s, italic=%s",
         job.name,

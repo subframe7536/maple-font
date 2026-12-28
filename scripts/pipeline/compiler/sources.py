@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import time
 from functools import partial
 from typing import TYPE_CHECKING
 
@@ -17,11 +18,9 @@ from scripts.font_ops.designspace import (
 )
 from scripts.pipeline.paths import OUT, SRC, feature_path
 from scripts.utils.logging import (
-    TaskName,
-    log_task,
     log_task_complete,
     logger,
-    set_log_task,
+    prepare_log,
 )
 
 if TYPE_CHECKING:
@@ -49,7 +48,6 @@ def _can_reuse_sources(cfg: ResolvedConfig) -> bool:
 def _preprocess_source(
     cfg: ResolvedConfig, preprocessed_dir: Path, style: SourceStyle
 ) -> Path:
-    set_log_task("prepare")
     italic = style == "italic"
     path = SRC / ("MapleMono-Italic.designspace" if italic else "MapleMono.designspace")
     if _can_reuse_sources(cfg) and matches_canonical_designspace(
@@ -79,7 +77,8 @@ def _preprocess_source(
 def preprocess_sources(
     cfg: ResolvedConfig, executor: Executor, *, preprocessed_dir: Path
 ) -> dict[SourceStyle, Path]:
-    started = log_task(TaskName.PREPARE, "Prepare font sources")
+    started = time.monotonic()
+    prepare_log.info("Prepare font sources")
     shutil.rmtree(preprocessed_dir, ignore_errors=True)
     styles: tuple[SourceStyle, ...] = ("regular", "italic")
     paths = executor.map(partial(_preprocess_source, cfg, preprocessed_dir), styles)

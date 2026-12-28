@@ -1,30 +1,12 @@
 """End to end: build two real fonts in a scratch directory and rebuild from the cache."""
 
 import json
-import os
-import subprocess
-import sys
 import unittest
 from pathlib import Path
 
 from scripts.font_ops.fonttools import load_font
 from scripts.tests.helpers import ROOT, scratch
-
-
-def run_build(cwd: Path, *args: str) -> str:
-    env = {**os.environ, "PYTHONPATH": str(ROOT), "PYTHONUTF8": "1"}
-    result = subprocess.run(
-        [sys.executable, str(ROOT / "build.py"), *args],
-        cwd=cwd,
-        env=env,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    output = result.stdout + result.stderr
-    if result.returncode:
-        raise AssertionError(output)
-    return output
+from scripts.tests_e2e.helpers import run_build
 
 
 class BuildTest(unittest.TestCase):

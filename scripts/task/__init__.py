@@ -40,7 +40,7 @@ def main() -> None:
         parser.print_help()
         return
     configure_logging()
-    log_task(TaskName(args.command), "Running task: %s", args.command)
+    log_task(TaskName(args.command)).info("Running task: %s", args.command)
     task.run(args)
 
 

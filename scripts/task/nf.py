@@ -20,7 +20,7 @@ from scripts.utils.downloads import (
     download_json,
     github_mirror_from_config,
 )
-from scripts.utils.logging import logger
+from scripts.utils.logging import build_log, logger
 from scripts.utils.process import get_font_forge_bin
 from scripts.utils.process import run as run_command
 
@@ -62,7 +62,7 @@ def check_update(config_path: str = "config.json") -> None:
     current_version = data["nerd_font"]["version"]
 
     latest_version = current_version
-    logger.info("Fetch latest Nerd Font version")
+    build_log.info("Fetch latest Nerd Font version")
     data = download_json(
         "https://api.github.com/repos/ryanoasis/nerd-fonts/releases/latest",
         github_mirror,
@@ -73,13 +73,13 @@ def check_update(config_path: str = "config.json") -> None:
             break
 
     if latest_version == current_version:
-        logger.info("Nerd Font version is current: version=%s", current_version)
+        build_log.info("Nerd Font version is current: version=%s", current_version)
         if not check_font_patcher(latest_version, github_mirror):
             logger.error("FontPatcher is unavailable after download attempt")
             sys.exit(1)
         return
 
-    logger.info(
+    build_log.info(
         "Update Nerd Font version: current=%s, latest=%s",
         current_version,
         latest_version,

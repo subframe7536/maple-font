@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -31,11 +32,9 @@ from scripts.pipeline.paths import (
     variable_paths,
 )
 from scripts.utils.logging import (
-    TaskName,
-    log_task,
     log_task_complete,
     logger,
-    set_log_task,
+    nerd_font_log,
 )
 from scripts.utils.process import run_process_jobs
 
@@ -58,7 +57,6 @@ class NerdFontVariableBuildJob:
 
 
 def build_nf_variable_job(job: NerdFontVariableBuildJob) -> Path:
-    set_log_task("nerd-font")
     logger.debug(
         "Build variable Nerd Font: source=%s, output=%s",
         job.variable_path.name,
@@ -107,7 +105,7 @@ def build_nf_variable_job(job: NerdFontVariableBuildJob) -> Path:
                 panose.bProportion = 0
                 panose.bSpacing = 0
         save_font_atomic(font, job.output_path)
-        logger.info("Saved variable Nerd Font to %s", job.output_path)
+        nerd_font_log.info("Saved variable Nerd Font to %s", job.output_path)
     finally:
         if source is not None:
             source.close()
@@ -143,7 +141,8 @@ class NerdFontVariable(Output):
 
     def postprocess(self, layout: Layout, executor: Executor) -> None:
         cfg = self.cfg
-        started_at = log_task(TaskName.NERD_FONT, "Build variable Nerd Font outputs")
+        started_at = time.monotonic()
+        nerd_font_log.info("Build variable Nerd Font outputs")
         vf_paths = variable_paths(layout["variable"], cfg.family_name_compact)
         require_files(vf_paths, "variable Nerd Font input")
 

@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 from scripts.font_ops.fonttools import load_font
-from scripts.utils.logging import logger, set_log_task
+from scripts.utils.logging import TaskName, log_task
 from scripts.utils.process import create_process_executor, run_jobs
 
 if TYPE_CHECKING:
@@ -31,7 +31,6 @@ def _web_font_name(font_path: Path, flavor: WebFontFlavor) -> str:
 def _convert_font_to_web(
     job: WebFontConversionJob,
 ) -> Path:
-    set_log_task(job.flavor)
     target_path = job.target_dir / _web_font_name(job.font_path, job.flavor)
     font = load_font(job.font_path)
     try:
@@ -39,7 +38,9 @@ def _convert_font_to_web(
         font.save(target_path, reorderTables=False)
     finally:
         font.close()
-    logger.info("Saved %s font to %s", job.flavor.upper(), target_path)
+    log_task(TaskName(job.flavor)).info(
+        "Saved %s font to %s", job.flavor.upper(), target_path
+    )
     return target_path
 
 

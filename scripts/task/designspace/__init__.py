@@ -16,7 +16,7 @@ from scripts.task.designspace.convert import (
     prepare_static_source,
 )
 from scripts.utils.files import write_json
-from scripts.utils.logging import TaskName, log_task, logger
+from scripts.utils.logging import designspace_log, logger
 
 if TYPE_CHECKING:
     import argparse
@@ -191,7 +191,7 @@ class DesignspaceTask(Task):
         existing_paths = _existing_generated_paths(glyphs_paths, output_dir)
         prepared_list: list[PreparedGlyphsSource] = []
         for glyphs_path in glyphs_paths:
-            log_task(TaskName.DESIGNSPACE, "Converting %s", glyphs_path.name)
+            designspace_log.info("Converting %s", glyphs_path.name)
             style = infer_source_style(glyphs_path)
             feature_source = generate_fea_string(
                 is_italic=style == "italic",

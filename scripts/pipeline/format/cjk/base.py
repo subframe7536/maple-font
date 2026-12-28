@@ -35,7 +35,7 @@ if TYPE_CHECKING:
     from scripts.pipeline.cache import BuildCache
 
 _SCRIPTS = Path(__file__).resolve().parents[3]
-_SKIP_CODE_DIRS = frozenset({"__pycache__", "tests"})
+_SKIP_CODE_DIRS = frozenset({"__pycache__", "tests", "tests_e2e"})
 CJKBaseKind = Literal["local", "archive-static", "archive-variable"]
 CJKStaticBaseSource = Literal[
     "local-static",

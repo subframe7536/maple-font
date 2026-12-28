@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import os
-import tempfile
+import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,6 +15,7 @@ from scripts.pipeline.format.nerd_font.static import NerdFont
 from scripts.pipeline.format.nerd_font.variable import NerdFontVariable
 from scripts.pipeline.format.ttf import Ttf
 from scripts.pipeline.main import uses_native_accelerator
+from scripts.tests.helpers import SCRATCH, scratch
 from scripts.utils import native
 from scripts.utils.hashing import hash_file
 
@@ -94,7 +95,7 @@ class NativeLoaderTest(unittest.TestCase):
                 }
             },
         }
-        with tempfile.TemporaryDirectory() as tmp:
+        with scratch() as tmp:
             cache_dir = Path(tmp)
 
             def fake_download(_url: str, dest: str, **_kwargs: object) -> None:
@@ -136,7 +137,7 @@ class NativeLoaderTest(unittest.TestCase):
                 }
             },
         }
-        with tempfile.TemporaryDirectory() as tmp:
+        with scratch() as tmp:
             cache_dir = Path(tmp)
             manifest_path = cache_dir / native.NATIVE_MANIFEST_FILENAME
             manifest_path.write_text(json.dumps(payload), encoding="utf-8")
@@ -168,7 +169,7 @@ class NativeLoaderTest(unittest.TestCase):
                 dl_mock.assert_called_once()
 
     def test_ensure_native_wheel_verifies_sha256_and_reuses_cache(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
+        with scratch() as tmp:
             tmp_path = Path(tmp)
             wheel_path = tmp_path / "sample.whl"
             sha = _create_wheel_zip(wheel_path, "fake_native_pkg", "VALUE = 42\n")
@@ -208,7 +209,7 @@ class NativeLoaderTest(unittest.TestCase):
             self.assertEqual(cached_dir, install_dir)
 
     def test_ensure_native_wheel_redownloads_when_rolling_asset_changes(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
+        with scratch() as tmp:
             tmp_path = Path(tmp)
             cache_dir = tmp_path / "cache"
             cache_dir.mkdir()
@@ -243,7 +244,7 @@ class NativeLoaderTest(unittest.TestCase):
             self.assertIn("VALUE = 2", (install_dir / "fake_native_pkg.py").read_text())
 
     def test_ensure_native_wheel_rejects_sha256_mismatch(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
+        with scratch() as tmp:
             tmp_path = Path(tmp)
             cache_dir = tmp_path / "cache"
             cache_dir.mkdir()
@@ -268,17 +269,29 @@ class NativeLoaderTest(unittest.TestCase):
             self.assertFalse(wheel_path.exists())
 
     def test_load_native_module_falls_back_gracefully_when_missing(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
+        with (
+            scratch() as tmp,
+            patch.dict(sys.modules),
+            patch.object(
+                native, "import_module", side_effect=ModuleNotFoundError
+            ) as load,
+            patch.object(native, "is_native_disabled", return_value=False),
+        ):
+            sys.modules.pop(native.MODULE_NAME, None)
             result = native.load_native_module(
                 manifest={},
                 cache_dir=Path(tmp),
                 allow_download=False,
             )
+            load.assert_called_once_with(native.MODULE_NAME)
             self.assertIsNone(result)
 
     def test_resolve_cache_dir_uses_env_override(self) -> None:
-        with patch.dict(os.environ, {native.ENV_NATIVE_CACHE_DIR: "/tmp/custom-cache"}):
-            self.assertEqual(native.resolve_cache_dir(), Path("/tmp/custom-cache"))
+        with (
+            scratch() as tmp,
+            patch.dict(os.environ, {native.ENV_NATIVE_CACHE_DIR: tmp}),
+        ):
+            self.assertEqual(native.resolve_cache_dir(), Path(tmp))
 
     def test_uses_native_accelerator_only_for_nf_or_cjk_outputs(self) -> None:
         self.assertFalse(uses_native_accelerator([]))
@@ -300,7 +313,7 @@ class NativeLoaderTest(unittest.TestCase):
 
     def test_default_resolve_manifest_does_not_download(self) -> None:
         with (
-            tempfile.TemporaryDirectory() as tmp,
+            scratch() as tmp,
             patch.object(native, "download_file") as dl_mock,
         ):
             self.assertEqual(native.resolve_native_manifest(cache_dir=Path(tmp)), {})
@@ -338,7 +351,7 @@ class NativeLoaderTest(unittest.TestCase):
             "ResolvedConfig",
             SimpleNamespace(github_mirror="https://github.com", pool_size=1),
         )
-        layout: Layout = {o.name: Path("/tmp") for o in (ttf_out, nf_out, nf_out2)}
+        layout: Layout = {o.name: SCRATCH for o in (ttf_out, nf_out, nf_out2)}
 
         def fake_compile(_cfg, _stale, _executor) -> None:
             events.append("compile")

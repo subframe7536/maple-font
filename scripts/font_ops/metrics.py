@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from scripts.font_ops.fonttools import load_font
-from scripts.utils.logging import logger
+from scripts.utils.logging import build_log, logger
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -46,7 +46,7 @@ def verify_glyph_width(
             unexpected.append((name, width, allowed))
 
     if not unexpected:
-        logger.debug("Verified glyph widths: file=%s", file_name)
+        build_log.debug("Verified glyph widths: file=%s", file_name)
         return
 
     if not custom_widths:

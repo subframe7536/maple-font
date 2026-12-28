@@ -14,6 +14,7 @@ import platform
 import shutil
 import sys
 import sysconfig
+import tempfile
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -28,8 +29,9 @@ from scripts.utils.downloads import (
     download_file,
     github_mirror_from_config,
 )
+from scripts.utils.files import atomic_output, replace_with_retry
 from scripts.utils.hashing import hash_file
-from scripts.utils.logging import logger
+from scripts.utils.logging import build_log
 
 MODULE_NAME = "maple_font_native"
 NATIVE_VERSION = "0.1.0"
@@ -187,27 +189,25 @@ def resolve_native_manifest(
         return cached
 
     base_dir.mkdir(parents=True, exist_ok=True)
-    staging = base_dir / f".{NATIVE_MANIFEST_FILENAME}.tmp"
     mirror = github_mirror if github_mirror is not None else _safe_mirror()
     url = resolve_manifest_url(manifest_url)
     try:
-        download_file(url, str(staging), github_mirror=mirror)
-        raw = json.loads(staging.read_text(encoding="utf-8"))
-        if not isinstance(raw, Mapping):
-            raise ValueError("native manifest root must be a JSON object")
-        parsed = parse_native_manifest(raw)
-        if not parsed:
-            raise ValueError("native manifest contains no valid wheel entries")
-        staging.replace(manifest_path)
+        with atomic_output(manifest_path) as staging:
+            download_file(url, str(staging), github_mirror=mirror)
+            raw = json.loads(staging.read_text(encoding="utf-8"))
+            if not isinstance(raw, Mapping):
+                raise ValueError("native manifest root must be a JSON object")
+            parsed = parse_native_manifest(raw)
+            if not parsed:
+                raise ValueError("native manifest contains no valid wheel entries")
         return parsed
     except Exception as error:
-        staging.unlink(missing_ok=True)
         if cached:
-            logger.debug(
+            build_log.debug(
                 "Using cached native wheel manifest after refresh error: %s", error
             )
             return cached
-        logger.debug("Could not fetch native wheel manifest: %s", error)
+        build_log.debug("Could not fetch native wheel manifest: %s", error)
         return {}
 
 
@@ -223,19 +223,15 @@ def _is_installed(install_dir: Path, expected_sha256: str) -> bool:
 
 
 def _extract_wheel(wheel_path: Path, install_dir: Path, sha256: str) -> None:
-    staging = install_dir.with_name(f".{install_dir.name}.tmp")
-    shutil.rmtree(staging, ignore_errors=True)
-    staging.mkdir(parents=True, exist_ok=True)
-    try:
+    with tempfile.TemporaryDirectory(dir=install_dir.parent) as tmp:
+        staging = Path(tmp) / "wheel"
+        staging.mkdir()
         with ZipFile(wheel_path, "r") as archive:
             _extract_zip_safely(archive, staging)
         (staging / _MARKER_FILE).write_text(f"{sha256.lower()}\n", encoding="utf-8")
         if install_dir.exists():
             shutil.rmtree(install_dir)
-        staging.replace(install_dir)
-    except Exception:
-        shutil.rmtree(staging, ignore_errors=True)
-        raise
+        replace_with_retry(staging, install_dir)
 
 
 def _download_wheel(
@@ -246,7 +242,7 @@ def _download_wheel(
 ) -> None:
     base_dir.mkdir(parents=True, exist_ok=True)
     mirror = github_mirror if github_mirror is not None else _safe_mirror()
-    logger.info("Download native accelerator wheel: %s", asset.filename)
+    build_log.info("Download native accelerator wheel: %s", asset.filename)
     download_file(asset.url, str(wheel_path), github_mirror=mirror)
 
 
@@ -263,7 +259,7 @@ def ensure_native_wheel(
     """Return the extracted wheel directory if available, downloading if allowed."""
     platform_key = detect_platform_key()
     if platform_key is None:
-        logger.debug("No native wheel tag mapping for current platform")
+        build_log.debug("No native wheel tag mapping for current platform")
         return None
     active_manifest = resolve_native_manifest(
         manifest=manifest,
@@ -275,7 +271,7 @@ def ensure_native_wheel(
     )
     asset = active_manifest.get(platform_key)
     if asset is None or not asset.url or not asset.sha256:
-        logger.debug(
+        build_log.debug(
             "No precompiled native wheel published for platform=%s", platform_key
         )
         return None
@@ -335,7 +331,7 @@ def load_native_module(
     on an unsupported platform, offline, or when no wheel is published yet.
     """
     if is_native_disabled():
-        logger.debug("Native accelerator disabled via %s", ENV_DISABLE_NATIVE)
+        build_log.debug("Native accelerator disabled via %s", ENV_DISABLE_NATIVE)
         return None
 
     if MODULE_NAME in sys.modules:
@@ -357,7 +353,7 @@ def load_native_module(
             max_age_seconds=max_age_seconds,
         )
     except Exception as error:
-        logger.warning(
+        build_log.warning(
             "Failed to prepare native wheel; falling back to Python: %s", error
         )
         return None
@@ -371,7 +367,7 @@ def load_native_module(
     try:
         return import_module(MODULE_NAME)
     except ImportError as error:
-        logger.warning(
+        build_log.warning(
             "Failed to import %s from %s; falling back to Python: %s",
             MODULE_NAME,
             install_dir,

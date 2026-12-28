@@ -13,6 +13,14 @@ use maple_font_core::cjk::{
     merge_vf, merge_vf_files,
 };
 
+fn scratch(name: &str) -> PathBuf {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fonts/.cache/tests")
+        .join(format!("{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&path).expect("create test directory");
+    path
+}
+
 fn read_fixture(rel: &str) -> Vec<u8> {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
@@ -255,9 +263,7 @@ fn instantiate_with_fused_source_master_transform() {
 
 #[test]
 fn file_backed_apis_match_in_memory_and_fuse_transform() {
-    let tmp = std::env::temp_dir().join(format!("maple-cjk-files-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(&tmp).expect("create temp dir");
+    let tmp = scratch("maple-cjk-files-test");
 
     let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let base_path = repo_root.join("sources/MapleMono-NF-Base.ttf");
@@ -344,9 +350,7 @@ fn instantiate_cff2_masters_to_glyf_preserves_multi_master_topology() {
         return;
     }
 
-    let tmp = std::env::temp_dir().join(format!("maple-cff2-masters-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(&tmp).expect("create temp dir");
+    let tmp = scratch("maple-cff2-masters-test");
 
     let master_axes: Vec<BTreeMap<String, f64>> = [300.0, 500.0, 900.0]
         .into_iter()

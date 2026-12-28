@@ -50,6 +50,8 @@ jobs:
         run: uv run ty check
       - name: Run unit tests
         run: uv run python -m unittest discover -s scripts/tests
+      - name: Run end-to-end font builds
+        run: uv run python -m unittest discover -s scripts/tests_e2e
       - name: Validate CI dry-run JSON
         run: GITHUB_ACTIONS=1 uv run build.py --dry | uv run python -m json.tool
 

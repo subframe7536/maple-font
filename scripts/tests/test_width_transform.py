@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import math
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -29,6 +28,7 @@ from scripts.font_ops.transform.glyph import (
 )
 from scripts.pipeline.format.cjk.postprocess import apply_cjk_metrics
 from scripts.pipeline.format.cjk.variable import _postprocess_cjk_variable_font
+from scripts.tests.helpers import scratch
 
 
 def _rect_glyph(x0: int, y0: int, x1: int, y1: int) -> Glyph:
@@ -75,7 +75,7 @@ def _build_test_ttfont(
     fb.setupNameTable({"familyName": "Test", "styleName": "Regular"})
     fb.setupOS2()
     fb.setupPost()
-    with tempfile.TemporaryDirectory() as tmp:
+    with scratch() as tmp:
         path = Path(tmp) / "test.ttf"
         fb.font.save(path)
         return load_font(path, decompile=True)

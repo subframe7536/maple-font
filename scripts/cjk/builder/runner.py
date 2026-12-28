@@ -38,7 +38,7 @@ from scripts.font_ops.variable import (
 )
 from scripts.utils.errors import CJKSourceUnavailable
 from scripts.utils.files import archive
-from scripts.utils.logging import logger, set_log_task
+from scripts.utils.logging import TaskName, log_task, logger
 from scripts.utils.process import SynchronousExecutor, create_process_executor, is_ci
 
 if TYPE_CHECKING:
@@ -116,8 +116,6 @@ class CJKBuilder:
         return staged_source
 
     def build(self, vf_only: bool = False, *, publish: bool = True) -> Path:
-        task = self.config.locale_name.lower()
-        set_log_task(task)
         logger.debug("Build CJK fonts")
         try:
             source_path = self._resolve_source()
@@ -147,7 +145,9 @@ class CJKBuilder:
                 logger.debug("Skip CJK static font generation because --vf-only is set")
                 return source_path
 
-            logger.info(f"Instantiate {self.config.locale_name} static fonts")
+            log_task(TaskName.CJK, task_label=self.config.locale_name.lower()).info(
+                f"Instantiate {self.config.locale_name} static fonts"
+            )
             static_dir = build_static_fonts(
                 self.config, self.font_config, self._require_process_pool()
             )
@@ -239,7 +239,9 @@ class CJKBuilder:
     def _build_regular_variable_font(
         self, source_path: Path
     ) -> tuple[TTFont, SourceBuildState]:
-        logger.info("Build regular CJK variable font")
+        log_task(TaskName.CJK, task_label=self.config.locale_name.lower()).info(
+            "Build regular CJK variable font"
+        )
         feature_font = load_feature_variable_font(self._feature_font_path)
         try:
             source_state, protected_glyphs = self._prepare_source_build_state(
@@ -267,7 +269,9 @@ class CJKBuilder:
             raise
 
     def _build_italic_variable_font(self, source_state: SourceBuildState) -> TTFont:
-        logger.info("Build italic CJK variable font")
+        log_task(TaskName.CJK, task_label=self.config.locale_name.lower()).info(
+            "Build italic CJK variable font"
+        )
         italic_master_paths, italic_master_futures = (
             self._submit_source_italic_master_paths(source_state.master_paths)
         )
@@ -288,7 +292,6 @@ class CJKBuilder:
                 feature_masters,
                 self._require_process_pool(),
                 self.config.transform.italic_angle,
-                self.config.locale_name.lower(),
             )
             logger.debug("Italic feature masters ready")
             italic_font = make_italic_variable_font(
@@ -393,8 +396,12 @@ class CJKBuilder:
             if self.before_replace_variable is not None:
                 self.before_replace_variable()
             install_files(Path(tmp), [self.regular_output, self.italic_output])
-        logger.info("Saved CJK variable font to %s", self.regular_output)
-        logger.info("Saved CJK variable font to %s", self.italic_output)
+        log_task(TaskName.CJK, task_label=self.config.locale_name.lower()).info(
+            "Saved CJK variable font to %s", self.regular_output
+        )
+        log_task(TaskName.CJK, task_label=self.config.locale_name.lower()).info(
+            "Saved CJK variable font to %s", self.italic_output
+        )
 
     def _write_variable_artifacts(self) -> None:
         archive_path = self.config.output.dir / self.config.output.variable_archive_name

@@ -7,7 +7,7 @@ import os
 import time
 from contextvars import ContextVar
 from enum import StrEnum
-from typing import Any
+from functools import cache
 
 ENVIRONMENT_VARIABLE = "MAPLE_LOG_LEVEL"
 DEFAULT_LEVEL_NAME = "INFO"
@@ -46,7 +46,6 @@ _VALID_LEVELS = {
 }
 logger = logging.getLogger("scripts")
 logger.addHandler(logging.NullHandler())
-_current_task: ContextVar[str] = ContextVar("maple_log_task", default="system")
 _last_started_task: ContextVar[str | None] = ContextVar(
     "maple_last_started_log_task", default=None
 )
@@ -56,9 +55,32 @@ class TaskContextFilter(logging.Filter):
     """Attach the active task to records that do not set one explicitly."""
 
     def filter(self, record: logging.LogRecord) -> bool:
-        if not hasattr(record, "task"):
-            record.task = _current_task.get()
+        previous = _last_started_task.get()
+        label = getattr(record, "task", None)
+        if label is None:
+            record.task = previous or TaskName.SYSTEM
+            return True
+        if previous is not None and (
+            previous != label or getattr(record, "force_separator", False)
+        ):
+            _write_blank_line()
+        _last_started_task.set(label)
         return True
+
+
+class TaskStreamHandler(logging.StreamHandler):
+    """Render progress updates on one line while holding the handler lock."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        complete = getattr(record, "progress_complete", None)
+        if complete is None:
+            super().emit(record)
+            return
+        try:
+            self.stream.write("\r" + self.format(record) + ("\n" if complete else ""))
+            self.flush()
+        except Exception:
+            self.handleError(record)
 
 
 class TaskFormatter(logging.Formatter):
@@ -79,7 +101,6 @@ class TaskFormatter(logging.Formatter):
 
 def configure_logging() -> None:
     """Configure the project logger without changing third-party logging."""
-    _current_task.set("system")
     _last_started_task.set(None)
     requested_level = os.environ.get(ENVIRONMENT_VARIABLE, DEFAULT_LEVEL_NAME).upper()
     level = _VALID_LEVELS.get(requested_level, logging.INFO)
@@ -93,7 +114,7 @@ def configure_logging() -> None:
         None,
     )
     if handler is None:
-        handler = logging.StreamHandler()
+        handler = TaskStreamHandler()
         handler.set_name(_HANDLER_NAME)
         handler.setFormatter(TaskFormatter())
         handler.addFilter(TaskContextFilter())
@@ -111,11 +132,6 @@ def configure_logging() -> None:
         )
 
 
-def set_log_task(task: str) -> None:
-    """Set the task label inherited by subsequent log records in this worker."""
-    _current_task.set(task)
-
-
 def _write_blank_line() -> None:
     """Write a task separator without manufacturing an empty log record."""
     for handler in logger.handlers:
@@ -131,50 +147,25 @@ def _write_blank_line() -> None:
             handler.release()
 
 
-def log_progress(message: str, *args: Any, complete: bool = False) -> None:
-    """Refresh one INFO progress record in place on the project log stream."""
-    if not logger.isEnabledFor(logging.INFO):
-        return
-    record = logger.makeRecord(
-        logger.name,
-        logging.INFO,
-        __file__,
-        0,
-        message,
-        args,
-        None,
-    )
-    for handler in logger.handlers:
-        if handler.get_name() != _HANDLER_NAME or not handler.filter(record):
-            continue
-        handler.acquire()
-        try:
-            stream = getattr(handler, "stream", None)
-            if stream is not None:
-                stream.write(f"\r{handler.format(record)}")
-                if complete:
-                    stream.write("\n")
-                stream.flush()
-        finally:
-            handler.release()
-
-
+@cache
 def log_task(
-    task: TaskName,
-    message: str,
-    *args: Any,
-    task_label: str | None = None,
-    force_separator: bool = False,
-) -> float:
-    """Start a named task and retain its label for subsequent log records."""
-    label = task_label or task.value
-    previous_task = _last_started_task.get()
-    if previous_task is not None and (previous_task != label or force_separator):
-        _write_blank_line()
-    set_log_task(label)
-    _last_started_task.set(label)
-    logger.info(message, *args)
-    return time.monotonic()
+    task: TaskName, *, task_label: str | None = None
+) -> logging.LoggerAdapter[logging.Logger]:
+    """Bind a label without changing the active task until a record is emitted."""
+    return logging.LoggerAdapter(
+        logger, {"task": task_label or task.value}, merge_extra=True
+    )
+
+
+archive_log = log_task(TaskName.ARCHIVE)
+build_log = log_task(TaskName.BUILD)
+designspace_log = log_task(TaskName.DESIGNSPACE)
+fea_log = log_task(TaskName.FEA)
+gftools_log = log_task(TaskName.GFTOOLS)
+nerd_font_log = log_task(TaskName.NERD_FONT)
+prepare_log = log_task(TaskName.PREPARE)
+ttf_autohint_log = log_task(TaskName.TTF_AUTOHINT)
+woff2_log = log_task(TaskName.WOFF2)
 
 
 def log_task_complete(started_at: float, summary: str | None = None) -> None:

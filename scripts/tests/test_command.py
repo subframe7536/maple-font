@@ -2,9 +2,9 @@ import contextlib
 import io
 import json
 import os
+import shlex
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -56,41 +56,36 @@ class CommandTest(unittest.TestCase):
         workflow = Path(".github/workflows/custom.yml").read_text(encoding="utf-8")
         lines = [line.strip() for line in workflow.splitlines()]
         start = next(i for i, line in enumerate(lines) if "extra_args_file=" in line)
-        snippet = "\n".join(lines[start : start + 3])
-
-        def run_snippet(extra_build_args: str) -> subprocess.CompletedProcess[str]:
-            with tempfile.TemporaryDirectory() as tmp:
-                env = {
-                    **os.environ,
-                    "RUNNER_TEMP": tmp,
-                    "EXTRA_BUILD_ARGS": extra_build_args,
-                }
-                script = (
-                    f"{snippet}\n"
-                    f'"{sys.executable}" -c '
-                    "'import json, sys; print(json.dumps(sys.argv[1:]))' "
-                    '"${extra_args[@]}"\n'
-                )
-                return subprocess.run(
-                    ["bash", "-euo", "pipefail", "-c", script],
-                    env=env,
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-
-        empty = run_snippet("")
-        self.assertEqual(empty.returncode, 0, empty.stderr)
-        self.assertEqual(json.loads(empty.stdout), [])
-
-        quoted = run_snippet('--feat "cv01,ss02" --width "narrow"')
-        self.assertEqual(quoted.returncode, 0, quoted.stderr)
+        # Run the workflow's parser directly and check its NUL-delimited interface.
+        command = shlex.split(lines[start + 1])
+        self.assertEqual(command[:2], ["python", "-c"])
+        self.assertEqual(command[3:], [">", "$extra_args_file"])
         self.assertEqual(
-            json.loads(quoted.stdout), ["--feat", "cv01,ss02", "--width", "narrow"]
+            lines[start + 2], "mapfile -d '' -t extra_args < \"$extra_args_file\""
         )
 
-        broken = run_snippet('--feat "unclosed')
-        self.assertNotEqual(broken.returncode, 0)
+        for arguments, expected in (
+            ("", b""),
+            (
+                '--feat "cv01,ss02" --width "narrow"',
+                b"--feat\0cv01,ss02\0--width\0narrow\0",
+            ),
+            ('--name "Maple Mono" ""', b"--name\0Maple Mono\0\0"),
+            ('--feat "unclosed', None),
+        ):
+            with self.subTest(arguments=arguments):
+                result = subprocess.run(
+                    [sys.executable, "-c", command[2]],
+                    env={**os.environ, "EXTRA_BUILD_ARGS": arguments},
+                    capture_output=True,
+                    check=False,
+                )
+                if expected is None:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(result.stdout, b"")
+                else:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout, expected)
 
 
 if __name__ == "__main__":

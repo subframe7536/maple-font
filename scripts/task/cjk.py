@@ -26,6 +26,7 @@ from scripts.pipeline.format.cjk.base import (
 )
 from scripts.task.base import Task
 from scripts.utils.downloads import github_mirror_from_config
+from scripts.utils.logging import build_log
 from scripts.utils.native import NATIVE_MANIFEST_TTL_SECONDS, load_native_module
 
 if TYPE_CHECKING:
@@ -87,6 +88,7 @@ class CJKTask(Task):
 
     def run(self, args: argparse.Namespace) -> None:
         if args.cjk_action == "cache-validate":
+            build_log.info("Validate CJK archive: %s", args.archive)
             if args.kind == "variable":
                 verify_variable_archive(args.archive, args.hash_file)
             else:

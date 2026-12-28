@@ -1,8 +1,10 @@
 import json
+import multiprocessing
 import os
 import time
 import unittest
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import cast
 from unittest.mock import patch
@@ -22,6 +24,33 @@ def touch(path: Path, ns: int, content: bytes = b"x") -> Path:
     path.write_bytes(content)
     os.utime(path, ns=(ns, ns))
     return path
+
+
+def _stage_googlefonts(timestamp, _cfg, stale, layout) -> None:
+    for output in stale:
+        for path in output.files(layout[output.name]):
+            touch(path, timestamp, b"googlefonts-official")
+
+
+def _kill_after_copy(copy, src, dst, *args, **kwargs) -> None:
+    copy(src, dst, *args, **kwargs)
+    os._exit(137)
+
+
+def _interrupt_googlefonts_publish(timestamp: int) -> None:
+    with (
+        patch.object(
+            build_pipeline,
+            "compile_and_postprocess",
+            side_effect=partial(_stage_googlefonts, timestamp),
+        ),
+        patch.object(
+            build_pipeline.shutil,
+            "copy2",
+            side_effect=partial(_kill_after_copy, build_pipeline.shutil.copy2),
+        ),
+    ):
+        build_pipeline.run_build(resolve("--googlefonts"))
 
 
 class FreshnessTest(unittest.TestCase):
@@ -493,7 +522,6 @@ class CacheTest(unittest.TestCase):
 
         self.assertEqual(other_font.read_bytes(), b"custom")
 
-    @unittest.skipUnless(hasattr(os, "fork"), "requires os.fork")
     def test_googlefonts_hard_kill_during_publish_never_leaves_false_cache_hit(
         self,
     ) -> None:
@@ -501,36 +529,12 @@ class CacheTest(unittest.TestCase):
         self._seed_normal_build()
         self.assertEqual(OutputPlanner(normal_cfg, BuildCache(normal_cfg)).stale(), [])
 
-        def fake_googlefonts(_cfg, stale, layout) -> None:
-            for output in stale:
-                for path in output.files(layout[output.name]):
-                    touch(path, self.future + 10**9, b"googlefonts-official")
-
-        real_copy2 = build_pipeline.shutil.copy2
-
-        def kill_after_first_publish(src, dst, *args, **kwargs) -> None:
-            real_copy2(src, dst, *args, **kwargs)
-            os._exit(137)
-
-        pid = os.fork()
-        if pid == 0:
-            with (
-                patch.object(
-                    build_pipeline,
-                    "compile_and_postprocess",
-                    side_effect=fake_googlefonts,
-                ),
-                patch.object(
-                    build_pipeline.shutil,
-                    "copy2",
-                    side_effect=kill_after_first_publish,
-                ),
-            ):
-                build_pipeline.run_build(resolve("--googlefonts"))
-            os._exit(0)
-
-        _, status = os.waitpid(pid, 0)
-        self.assertEqual(os.waitstatus_to_exitcode(status), 137)
+        child = multiprocessing.get_context("spawn").Process(
+            target=_interrupt_googlefonts_publish, args=(self.future + 10**9,)
+        )
+        child.start()
+        child.join()
+        self.assertEqual(child.exitcode, 137)
         self.assertEqual(
             [
                 output.name

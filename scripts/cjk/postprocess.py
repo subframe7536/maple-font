@@ -23,7 +23,7 @@ from scripts.font_ops.variable import (
     recalculate_font_metrics,
     weight_axis,
 )
-from scripts.utils.logging import logger
+from scripts.utils.logging import TaskName, log_task, logger
 from scripts.utils.native import load_native_module
 
 if TYPE_CHECKING:
@@ -285,4 +285,6 @@ def finalize_static_font_instance(
         _remove_static_overlaps(instance, output_path)
     else:
         instance.save(output_path)
-    logger.info("Instantiate CJK base static font to %s", output_path)
+    log_task(TaskName.CJK, task_label=config.locale_name.lower()).info(
+        "Instantiate CJK base static font to %s", output_path
+    )

@@ -16,7 +16,7 @@ import yaml
 from fontTools.designspaceLib import DesignSpaceDocument
 
 from scripts.font_ops.fonttools import load_font
-from scripts.utils.logging import logger
+from scripts.utils.logging import gftools_log
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -313,8 +313,10 @@ def compile_formats(
                 inputs_mtime=instance_inputs_mtime,
             )
             if restored_instances:
-                logger.info("Reuse %d cached instance UFO(s)", len(restored_instances))
-        logger.info("Compile %s with gftools", ", ".join(build_formats))
+                gftools_log.info(
+                    "Reuse %d cached instance UFO(s)", len(restored_instances)
+                )
+        gftools_log.info("Compile %s with gftools", ", ".join(build_formats))
         recipe = root / "gftools.yaml"
         recipe.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
         _run_gftools(root, recipe)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
@@ -15,11 +16,9 @@ from scripts.pipeline.output import Output
 from scripts.pipeline.paths import require_files, require_unique, target_styles
 from scripts.utils.files import atomic_output
 from scripts.utils.logging import (
-    TaskName,
-    log_task,
     log_task_complete,
     logger,
-    set_log_task,
+    ttf_autohint_log,
 )
 from scripts.utils.process import run_process_jobs
 
@@ -41,7 +40,6 @@ class HintJob:
 
 def hint_font(job: HintJob) -> Path:
     """Hint one font against the Regular reference. Module-level for process pools."""
-    set_log_task("ttf-autohint")
     logger.debug("Auto-hint font: %s", job.output_path.name)
     font = load_font(job.font_path)
     try:
@@ -66,7 +64,7 @@ def hint_font(job: HintJob) -> Path:
     options.update(get_ttfautohint_options(job.cfg.ttfautohint_param))
     with atomic_output(job.output_path) as temporary:
         ttfautohint(**options, out_file=str(temporary))
-    logger.info("Saved hinted font to %s", job.output_path)
+    ttf_autohint_log.info("Saved hinted font to %s", job.output_path)
     return job.output_path
 
 
@@ -90,7 +88,8 @@ class TtfAutohint(Output):
 
     def postprocess(self, layout: Layout, executor: Executor) -> None:
         cfg = self.cfg
-        started_at = log_task(TaskName.TTF_AUTOHINT, "Hint static TTF")
+        started_at = time.monotonic()
+        ttf_autohint_log.info("Hint static TTF")
         fonts = Ttf(cfg).files(layout["ttf"])
         require_files(fonts, "TTF auto-hint input")
         reference = next(
