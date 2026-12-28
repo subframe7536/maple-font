@@ -115,12 +115,12 @@ export default defineConfig({
       lg: 'var(--radius-lg)',
     },
     fontFamily: {
-      mono: '"Maple Mono VF", "Maple Mono CJK Subset", "Maple Mono CJK CN", "Maple Mono CJK TC", "Maple Mono CJK JP", "Maple Mono CJK KR", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Hiragino Maru Gothic ProN", "PingFang SC", "PingFang TC", "Hiragino Sans", "Apple SD Gothic Neo", "Microsoft YaHei", monospace',
+      mono: '"Maple Mono VF", var(--font-cjk-chain), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, var(--font-cjk-fallback), monospace',
       'mono-nr':
-        '"Maple Mono NR VF", "Maple Mono VF", "Maple Mono CJK Subset", "Maple Mono CJK CN", "Maple Mono CJK TC", "Maple Mono CJK JP", "Maple Mono CJK KR", ui-monospace, SFMono-Regular, "PingFang SC", "Hiragino Sans", "Apple SD Gothic Neo", monospace',
+        '"Maple Mono NR VF", "Maple Mono VF", var(--font-cjk-nr-chain), var(--font-cjk-chain), ui-monospace, SFMono-Regular, var(--font-cjk-fallback), monospace',
       'mono-sl':
-        '"Maple Mono SL VF", "Maple Mono VF", "Maple Mono CJK Subset", "Maple Mono CJK CN", "Maple Mono CJK TC", "Maple Mono CJK JP", "Maple Mono CJK KR", ui-monospace, SFMono-Regular, "PingFang SC", "Hiragino Sans", "Apple SD Gothic Neo", monospace',
-      sans: '"Maple Mono VF", "Maple Mono CJK Subset", "Maple Mono CJK CN", "Maple Mono CJK TC", "Maple Mono CJK JP", "Maple Mono CJK KR", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Hiragino Maru Gothic ProN", "PingFang SC", "PingFang TC", "Hiragino Sans", "Apple SD Gothic Neo", "Microsoft YaHei", monospace',
+        '"Maple Mono SL VF", "Maple Mono VF", var(--font-cjk-sl-chain), var(--font-cjk-chain), ui-monospace, SFMono-Regular, var(--font-cjk-fallback), monospace',
+      sans: '"Maple Mono VF", var(--font-cjk-chain), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, var(--font-cjk-fallback), monospace',
     },
   },
   rules: [

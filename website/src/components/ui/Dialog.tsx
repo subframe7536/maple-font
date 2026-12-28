@@ -14,6 +14,7 @@ export interface DialogContentProps {
   children?: JSX.Element
   size?: 'menu' | 'features' | 'export'
   class?: string
+  style?: JSX.CSSProperties
 }
 
 const dialogWidths = {
@@ -30,10 +31,11 @@ export function DialogContent(props: DialogContentProps): JSX.Element {
       <BraceDialog.Viewport class="fixed inset-0 z-50 flex flex-col items-center overflow-y-auto p-4 sm:p-6">
         <BraceDialog.Popup
           class={[
-            'relative my-auto w-full shrink-0 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-5 text-[var(--ink)] shadow-[0_24px_64px_rgba(0,0,0,0.28)] outline-none [transition-property:opacity,transform] duration-180 ease-out data-[starting-style]:(scale-[0.97] translate-y-1.5 opacity-0) data-[ending-style]:(scale-[0.97] translate-y-1.5 opacity-0) sm:p-6',
+            'relative my-auto w-full shrink-0 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-5 font-mono text-[var(--ink)] shadow-[0_24px_64px_rgba(0,0,0,0.28)] outline-none [transition-property:opacity,transform] duration-180 ease-out data-[starting-style]:(scale-[0.97] translate-y-1.5 opacity-0) data-[ending-style]:(scale-[0.97] translate-y-1.5 opacity-0) sm:p-6',
             props.size ? dialogWidths[props.size] : 'max-w-[600px]',
             props.class,
           ]}
+          style={props.style}
         >
           <div class="mb-5 flex items-start justify-between gap-4">
             <div class="min-w-0 space-y-1.5">

@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -44,6 +45,8 @@ from scripts.task.release import RELEASE_VARIABLE_WIDTHS, format_woff2_name
 from scripts.utils.downloads import github_mirror_from_config
 
 OUT_DIR = WEBSITE_DIR / "public" / "fonts"
+CACHE_PATH = OUT_DIR / ".build-cache.json"
+CACHE_VERSION = 1
 VF_SRC_DIR = REPO_ROOT / "woff2" / "variable"
 CJK_SRC_ROOT = REPO_ROOT / "sources" / "cjk"
 NF_SRC_DIR = REPO_ROOT / "sources"
@@ -181,6 +184,7 @@ LOCALE_OPT_RE = re.compile(
     r"code:\s*'(zh-CN|zh-TW|ja|ko)'[^}]*?short:\s*'([^']*)'[^}]*?label:\s*'([^']*)'",
     re.DOTALL,
 )
+CJK_PROMPT_BLOCK_RE = re.compile(r"cjkPrompt:\s*\{([^}]*)\}")
 FEATURE_SAMPLE_RE = re.compile(
     r"id:\s*'(cv9\d)'.*?sample:\s*'([^']*)'",
     re.DOTALL,
@@ -320,6 +324,16 @@ def scan_shared_codepoints() -> dict[str, list[int]]:
             if is_cjk_or_extended(ch) and 0x4E00 <= ord(ch) <= 0x9FFF:
                 buckets["cn"].add(ord(ch))
 
+    # 4b. Consent dialog strings (cjkPrompt) reuse the shared regional subsets
+    # so the dialog renders in Maple Mono before the full locale subset downloads.
+    for i18n_stem, _slug, subdir, _prefix, _family_suffix in LOCALE_SPECS:
+        locale_path = I18N_DIR / f"{i18n_stem}.ts"
+        if not locale_path.exists():
+            continue
+        match = CJK_PROMPT_BLOCK_RE.search(locale_path.read_text(encoding="utf-8"))
+        if match:
+            buckets[subdir].update(collect_codepoints(match.group(1)))
+
     # 5. Any other non-i18n shared source files
     locale_files = {(I18N_DIR / f"{stem}.ts").resolve() for stem, *_ in LOCALE_SPECS}
     skip_files = consumed_files | locale_files | {en_file}
@@ -428,6 +442,73 @@ def subset_vf_font(
     return supported
 
 
+CJK_WIDTH_VARIANTS: tuple[tuple[str, int], ...] = (
+    ("NR", 1100),
+    ("SL", 1000),
+)
+
+
+def derive_narrowed_cjk_subset(
+    src: Path,
+    dest: Path,
+    target_width: int,
+    *,
+    base_width: int = 1200,
+) -> None:
+    """Create a narrower 2:1 CJK subset WOFF2 by centering full-width glyphs."""
+    font = TTFont(src)
+    glyf = font.get("glyf")
+    hmtx = font.get("hmtx")
+    if glyf is None or hmtx is None:
+        return
+
+    dx = (target_width - base_width) // 2
+    shifted_bases: set[str] = set()
+    composites: list[str] = []
+    for glyph_name in font.getGlyphOrder():
+        if glyph_name not in hmtx.metrics:
+            continue
+        width, _ = hmtx.metrics[glyph_name]
+        if width != base_width:
+            continue
+        glyph = glyf[glyph_name]
+        if glyph.isComposite():
+            composites.append(glyph_name)
+        elif getattr(glyph, "numberOfContours", 0) > 0:
+            coords, _, _ = glyph.getCoordinates(glyf)
+            coords.translate((dx, 0))
+            coords.toInt()
+            glyph.coordinates = coords
+            glyph.recalcBounds(glyf)
+            shifted_bases.add(glyph_name)
+        else:
+            shifted_bases.add(glyph_name)
+
+    for glyph_name in composites:
+        glyph = glyf[glyph_name]
+        for component in glyph.components:
+            if component.glyphName not in shifted_bases and hasattr(component, "x"):
+                component.x = int(component.x) + dx
+        glyph.recalcBounds(glyf)
+
+    for glyph_name in font.getGlyphOrder():
+        if glyph_name not in hmtx.metrics:
+            continue
+        width, lsb = hmtx.metrics[glyph_name]
+        if width == base_width:
+            hmtx.metrics[glyph_name] = (target_width, lsb + dx)
+
+    if "hhea" in font and font["hhea"].advanceWidthMax == base_width:
+        font["hhea"].advanceWidthMax = target_width
+    if "OS/2" in font:
+        font["OS/2"].xAvgCharWidth = target_width // 2
+    if "HVAR" in font:
+        del font["HVAR"]
+
+    font.flavor = "woff2"
+    font.save(dest)
+
+
 def emit_face_rule(
     family: str,
     out_name: str,
@@ -508,13 +589,71 @@ def ensure_cjk_sources() -> None:
                 raise RuntimeError(f"Missing CJK variable base: {entry.locale_name}")
 
 
-def build_locale_subsets() -> None:
+def _file_sig(path: Path) -> list[int | str]:
+    st = path.stat()
+    return [str(path.relative_to(REPO_ROOT)), st.st_size, st.st_mtime_ns]
+
+
+def _hash_payload(payload: object) -> str:
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def load_build_cache(enabled: bool) -> dict[str, dict[str, object]]:
+    if not enabled or not CACHE_PATH.is_file():
+        return {}
+    try:
+        data = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    if not isinstance(data, dict) or data.get("version") != CACHE_VERSION:
+        return {}
+    entries = data.get("entries")
+    return entries if isinstance(entries, dict) else {}
+
+
+def save_build_cache(entries: dict[str, dict[str, object]]) -> None:
+    payload = {"version": CACHE_VERSION, "entries": entries}
+    CACHE_PATH.write_text(
+        json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+
+
+def _cached_supported(
+    cache: dict[str, dict[str, object]],
+    key_name: str,
+    digest: str,
+    required_files: list[str],
+) -> list[int] | None:
+    entry = cache.get(key_name)
+    if not isinstance(entry, dict) or entry.get("digest") != digest:
+        return None
+    supported = entry.get("supported")
+    if not isinstance(supported, list) or not all(
+        isinstance(cp, int) for cp in supported
+    ):
+        return None
+    if not all((OUT_DIR / name).is_file() for name in required_files):
+        return None
+    return supported
+
+
+def build_locale_subsets(
+    shared_by_region: dict[str, list[int]],
+    cache: dict[str, dict[str, object]],
+    next_cache: dict[str, dict[str, object]],
+    produced: set[str],
+) -> None:
     header = (
         "/* Auto-generated by website/scripts/build_fonts.py — do not edit manually. */"
     )
 
     for i18n_stem, slug, subdir, prefix, _family_suffix in LOCALE_SPECS:
         all_cps, slogan_cps = scan_locale_codepoints(i18n_stem)
+        shared_set = set(shared_by_region.get(subdir, ()))
+        # Reuse glyphs already bundled in the regional shared subset so pages
+        # never download duplicate CJK outlines across shared & locale subsets.
+        delta_cps = [cp for cp in all_cps if cp not in shared_set]
         normal_src = CJK_SRC_ROOT / subdir / f"MapleMono-{prefix}-VF.ttf"
         italic_src = CJK_SRC_ROOT / subdir / f"MapleMono-{prefix}-Italic-VF.ttf"
 
@@ -523,17 +662,47 @@ def build_locale_subsets() -> None:
         freeze_feat = read_cjk_freeze_feature(subdir)
         if not normal_src.exists():
             _warn(f"missing CJK VF source: {normal_src}")
-        elif all_cps:
+        elif delta_cps:
             out_name = f"MapleMono-{prefix}-subset.woff2"
-            dest = OUT_DIR / out_name
-            supported = subset_vf_font(
-                normal_src, dest, all_cps, freeze_feature=freeze_feat
+            var_names = [
+                f"MapleMono-{prefix}-{tag}-subset.woff2"
+                for tag, _w in CJK_WIDTH_VARIANTS
+            ]
+            cache_key = f"locale:{subdir}:normal"
+            digest = _hash_payload(
+                {
+                    "src": _file_sig(normal_src),
+                    "cps": delta_cps,
+                    "freeze": freeze_feat,
+                    "variants": CJK_WIDTH_VARIANTS,
+                }
             )
-            if supported:
-                size_kb = dest.stat().st_size / 1024
+            cached = _cached_supported(cache, cache_key, digest, [out_name, *var_names])
+            if cached is not None:
+                supported = cached
+                size_kb = (OUT_DIR / out_name).stat().st_size / 1024
                 _log(
-                    f"  CJK  {out_name} ({size_kb:.1f} KB, {len(supported)} glyphs, {slug} normal VF)"
+                    f"  CACH {out_name} ({size_kb:.1f} KB, {len(supported)} glyphs, {slug} normal VF)"
                 )
+            else:
+                dest = OUT_DIR / out_name
+                supported = subset_vf_font(
+                    normal_src, dest, delta_cps, freeze_feature=freeze_feat
+                )
+                if supported:
+                    size_kb = dest.stat().st_size / 1024
+                    _log(
+                        f"  CJK  {out_name} ({size_kb:.1f} KB, {len(supported)} glyphs, {slug} normal VF)"
+                    )
+                    for variant_tag, target_width in CJK_WIDTH_VARIANTS:
+                        var_name = f"MapleMono-{prefix}-{variant_tag}-subset.woff2"
+                        derive_narrowed_cjk_subset(
+                            dest, OUT_DIR / var_name, target_width
+                        )
+            next_cache[cache_key] = {"digest": digest, "supported": supported}
+            if supported:
+                produced.add(out_name)
+                produced.update(var_names)
                 css_rules.append(
                     emit_face_rule(
                         "Maple Mono CJK Subset",
@@ -543,20 +712,63 @@ def build_locale_subsets() -> None:
                         supported,
                     )
                 )
+                for variant_tag, _target_width in CJK_WIDTH_VARIANTS:
+                    var_name = f"MapleMono-{prefix}-{variant_tag}-subset.woff2"
+                    css_rules.append(
+                        emit_face_rule(
+                            f"Maple Mono CJK Subset {variant_tag}",
+                            var_name,
+                            "100 800",
+                            "normal",
+                            supported,
+                        )
+                    )
 
         if not italic_src.exists():
             _warn(f"missing CJK Italic VF source: {italic_src}")
         elif slogan_cps:
             out_name = f"MapleMono-{prefix}-Italic-subset.woff2"
-            dest = OUT_DIR / out_name
-            supported = subset_vf_font(
-                italic_src, dest, slogan_cps, freeze_feature=freeze_feat
+            var_names = [
+                f"MapleMono-{prefix}-{tag}-Italic-subset.woff2"
+                for tag, _w in CJK_WIDTH_VARIANTS
+            ]
+            cache_key = f"locale:{subdir}:italic"
+            digest = _hash_payload(
+                {
+                    "src": _file_sig(italic_src),
+                    "cps": slogan_cps,
+                    "freeze": freeze_feat,
+                    "variants": CJK_WIDTH_VARIANTS,
+                }
             )
-            if supported:
-                size_kb = dest.stat().st_size / 1024
+            cached = _cached_supported(cache, cache_key, digest, [out_name, *var_names])
+            if cached is not None:
+                supported = cached
+                size_kb = (OUT_DIR / out_name).stat().st_size / 1024
                 _log(
-                    f"  CJK  {out_name} ({size_kb:.1f} KB, {len(supported)} glyphs, {slug} slogan italic VF)"
+                    f"  CACH {out_name} ({size_kb:.1f} KB, {len(supported)} glyphs, {slug} slogan italic VF)"
                 )
+            else:
+                dest = OUT_DIR / out_name
+                supported = subset_vf_font(
+                    italic_src, dest, slogan_cps, freeze_feature=freeze_feat
+                )
+                if supported:
+                    size_kb = dest.stat().st_size / 1024
+                    _log(
+                        f"  CJK  {out_name} ({size_kb:.1f} KB, {len(supported)} glyphs, {slug} slogan italic VF)"
+                    )
+                    for variant_tag, target_width in CJK_WIDTH_VARIANTS:
+                        var_name = (
+                            f"MapleMono-{prefix}-{variant_tag}-Italic-subset.woff2"
+                        )
+                        derive_narrowed_cjk_subset(
+                            dest, OUT_DIR / var_name, target_width
+                        )
+            next_cache[cache_key] = {"digest": digest, "supported": supported}
+            if supported:
+                produced.add(out_name)
+                produced.update(var_names)
                 css_rules.append(
                     emit_face_rule(
                         "Maple Mono CJK Subset",
@@ -566,13 +778,30 @@ def build_locale_subsets() -> None:
                         supported,
                     )
                 )
+                for variant_tag, _target_width in CJK_WIDTH_VARIANTS:
+                    var_name = f"MapleMono-{prefix}-{variant_tag}-Italic-subset.woff2"
+                    css_rules.append(
+                        emit_face_rule(
+                            f"Maple Mono CJK Subset {variant_tag}",
+                            var_name,
+                            "100 800",
+                            "italic",
+                            supported,
+                        )
+                    )
 
-        css_path = OUT_DIR / f"cjk-{slug}.css"
+        css_name = f"cjk-{slug}.css"
+        css_path = OUT_DIR / css_name
         css_path.write_text("\n\n".join(css_rules) + "\n", encoding="utf-8")
+        produced.add(css_name)
         _log(f"  CSS  {css_path.relative_to(REPO_ROOT)}")
 
 
-def build_shared_subsets() -> None:
+def build_shared_subsets(
+    cache: dict[str, dict[str, object]],
+    next_cache: dict[str, dict[str, object]],
+    produced: set[str],
+) -> dict[str, list[int]]:
     header = (
         "/* Auto-generated by website/scripts/build_fonts.py — do not edit manually. */"
     )
@@ -587,16 +816,43 @@ def build_shared_subsets() -> None:
         if not src.exists():
             _warn(f"missing shared CJK VF source: {src}")
             continue
+        freeze_feat = read_cjk_freeze_feature(subdir)
         out_name = f"MapleMono-{prefix}-shared-subset.woff2"
-        dest = OUT_DIR / out_name
-        supported = subset_vf_font(
-            src, dest, cps, freeze_feature=read_cjk_freeze_feature(subdir)
+        var_names = [
+            f"MapleMono-{prefix}-{tag}-shared-subset.woff2"
+            for tag, _w in CJK_WIDTH_VARIANTS
+        ]
+        cache_key = f"shared:{subdir}"
+        digest = _hash_payload(
+            {
+                "src": _file_sig(src),
+                "cps": cps,
+                "freeze": freeze_feat,
+                "variants": CJK_WIDTH_VARIANTS,
+            }
         )
-        if supported:
-            size_kb = dest.stat().st_size / 1024
+        cached = _cached_supported(cache, cache_key, digest, [out_name, *var_names])
+        if cached is not None:
+            supported = cached
+            size_kb = (OUT_DIR / out_name).stat().st_size / 1024
             _log(
-                f"  SHR  {out_name} ({size_kb:.1f} KB, {len(supported)} glyphs, Maple Mono CJK {family_suffix})"
+                f"  CACH {out_name} ({size_kb:.1f} KB, {len(supported)} glyphs, Maple Mono CJK {family_suffix})"
             )
+        else:
+            dest = OUT_DIR / out_name
+            supported = subset_vf_font(src, dest, cps, freeze_feature=freeze_feat)
+            if supported:
+                size_kb = dest.stat().st_size / 1024
+                _log(
+                    f"  SHR  {out_name} ({size_kb:.1f} KB, {len(supported)} glyphs, Maple Mono CJK {family_suffix})"
+                )
+                for variant_tag, target_width in CJK_WIDTH_VARIANTS:
+                    var_name = f"MapleMono-{prefix}-{variant_tag}-shared-subset.woff2"
+                    derive_narrowed_cjk_subset(dest, OUT_DIR / var_name, target_width)
+        next_cache[cache_key] = {"digest": digest, "supported": supported}
+        if supported:
+            produced.add(out_name)
+            produced.update(var_names)
             css_rules.append(
                 emit_face_rule(
                     f"Maple Mono CJK {family_suffix}",
@@ -606,6 +862,17 @@ def build_shared_subsets() -> None:
                     supported,
                 )
             )
+            for variant_tag, _target_width in CJK_WIDTH_VARIANTS:
+                var_name = f"MapleMono-{prefix}-{variant_tag}-shared-subset.woff2"
+                css_rules.append(
+                    emit_face_rule(
+                        f"Maple Mono CJK {family_suffix} {variant_tag}",
+                        var_name,
+                        "100 800",
+                        "normal",
+                        supported,
+                    )
+                )
 
     if CN_CV9X_VF_SRC.exists() and CN_CV9X_LATIN_SRC.exists():
         css_rules.append(
@@ -618,9 +885,12 @@ def build_shared_subsets() -> None:
             )
         )
 
-    css_path = OUT_DIR / "cjk-shared.css"
+    css_name = "cjk-shared.css"
+    css_path = OUT_DIR / css_name
     css_path.write_text("\n\n".join(css_rules) + "\n", encoding="utf-8")
+    produced.add(css_name)
     _log(f"  CSS  {css_path.relative_to(REPO_ROOT)}")
+    return shared
 
 
 def _collect_glyph_with_components(
@@ -635,12 +905,40 @@ def _collect_glyph_with_components(
             _collect_glyph_with_components(glyf, component, out)
 
 
-def build_cn_cv_preview_subset(*, latin_src: Path = CN_CV9X_LATIN_SRC) -> None:
+def build_cn_cv_preview_subset(
+    *,
+    latin_src: Path = CN_CV9X_LATIN_SRC,
+    cache: dict[str, dict[str, object]],
+    next_cache: dict[str, dict[str, object]],
+    produced: set[str],
+) -> None:
     """Build cv95-cv99 variable preview subset from CN-VF and Latin-VF."""
     if not CN_CV9X_VF_SRC.exists() or not latin_src.exists():
         _warn(f"missing source for cv95-cv99 preview: {CN_CV9X_VF_SRC} or {latin_src}")
         return
     dest = OUT_DIR / CN_CV9X_OUT
+    fea_raw = generate_fea_string_cn_only()
+    cache_key = "cv9x:cn"
+    digest = _hash_payload(
+        {
+            "cn": _file_sig(CN_CV9X_VF_SRC),
+            "latin": _file_sig(latin_src),
+            "cps": CN_CV9X_CODEPOINTS,
+            "fea": hashlib.sha256(fea_raw.encode("utf-8")).hexdigest(),
+        }
+    )
+    if (
+        isinstance(cache.get(cache_key), dict)
+        and cache[cache_key].get("digest") == digest
+        and dest.is_file()
+    ):
+        next_cache[cache_key] = {"digest": digest}
+        produced.add(CN_CV9X_OUT)
+        size_kb = dest.stat().st_size / 1024
+        _log(
+            f"  CACH {CN_CV9X_OUT} ({size_kb:.1f} KB, {len(CN_CV9X_CODEPOINTS)} glyphs, cv95-cv99 VF)"
+        )
+        return
     cn = TTFont(CN_CV9X_VF_SRC)
     lat = TTFont(latin_src)
     cn_cmap = cn.getBestCmap() or {}
@@ -698,19 +996,25 @@ def build_cn_cv_preview_subset(*, latin_src: Path = CN_CV9X_LATIN_SRC) -> None:
     if "maxp" in cn:
         cn["maxp"].numGlyphs = len(cn_order)
 
-    fea_source = CNFeatureFilter(set(cn_order))(generate_fea_string_cn_only())
+    fea_source = CNFeatureFilter(set(cn_order))(fea_raw)
     addOpenTypeFeaturesFromString(cn, fea_source)
     cn.flavor = "woff2"
     cn.save(dest)
     cn.close()
     lat.close()
+    next_cache[cache_key] = {"digest": digest}
+    produced.add(CN_CV9X_OUT)
     size_kb = dest.stat().st_size / 1024
     _log(
         f"  CV   {CN_CV9X_OUT} ({size_kb:.1f} KB, {len(CN_CV9X_CODEPOINTS)} glyphs, cv95-cv99 VF)"
     )
 
 
-def build_nf_preview_subsets() -> None:
+def build_nf_preview_subsets(
+    cache: dict[str, dict[str, object]],
+    next_cache: dict[str, dict[str, object]],
+    produced: set[str],
+) -> None:
     """Subset real Nerd Font preview and terminal glyphs from sources/MapleMono-NF-Base*.ttf."""
     for src_name, out_name, codepoints in NF_PREVIEW_SPECS:
         src = NF_SRC_DIR / src_name
@@ -718,6 +1022,18 @@ def build_nf_preview_subsets() -> None:
             _warn(f"missing NF Base source: {src}")
             continue
         dest = OUT_DIR / out_name
+        cache_key = f"nf:{out_name}"
+        digest = _hash_payload({"src": _file_sig(src), "cps": list(codepoints)})
+        if (
+            isinstance(cache.get(cache_key), dict)
+            and cache[cache_key].get("digest") == digest
+            and dest.is_file()
+        ):
+            next_cache[cache_key] = {"digest": digest}
+            produced.add(out_name)
+            size_kb = dest.stat().st_size / 1024
+            _log(f"  CACH {out_name} ({size_kb:.1f} KB, {len(codepoints)} glyphs)")
+            continue
         font = TTFont(src)
         options = subset.Options()
         options.flavor = "woff2"
@@ -730,6 +1046,8 @@ def build_nf_preview_subsets() -> None:
         subsetter.populate(unicodes=codepoints)
         subsetter.subset(font)
         font.save(dest)
+        next_cache[cache_key] = {"digest": digest}
+        produced.add(out_name)
         size_kb = dest.stat().st_size / 1024
         _log(f"  NF   {out_name} ({size_kb:.1f} KB, {len(codepoints)} glyphs)")
 
@@ -747,6 +1065,11 @@ def parse_args() -> argparse.Namespace:
             "'keep' existing files in website/public/fonts/."
         ),
     )
+    parser.add_argument(
+        "--no-cache",
+        action="store_true",
+        help="Ignore website/public/fonts/.build-cache.json and rebuild all subsets.",
+    )
     return parser.parse_args()
 
 
@@ -754,14 +1077,9 @@ def main() -> None:
     args = parse_args()
     ensure_cjk_sources()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    for pattern in (
-        "MapleMono-*-subset.woff2",
-        "MapleMono-NF*-preview.woff2",
-        CN_CV9X_OUT,
-        "cjk*.css",
-    ):
-        for old_file in OUT_DIR.glob(pattern):
-            old_file.unlink()
+    cache = load_build_cache(enabled=not args.no_cache)
+    next_cache: dict[str, dict[str, object]] = {}
+    produced: set[str] = set()
 
     _log("Building website font assets (locale-aware CJK variable subsets)...")
     if args.latin_source == "build":
@@ -781,10 +1099,23 @@ def main() -> None:
         if args.latin_source in ("build", "keep")
         else CN_CV9X_LATIN_SRC
     )
-    build_nf_preview_subsets()
-    build_cn_cv_preview_subset(latin_src=latin_src)
-    build_shared_subsets()
-    build_locale_subsets()
+    build_nf_preview_subsets(cache, next_cache, produced)
+    build_cn_cv_preview_subset(
+        latin_src=latin_src, cache=cache, next_cache=next_cache, produced=produced
+    )
+    shared = build_shared_subsets(cache, next_cache, produced)
+    build_locale_subsets(shared, cache, next_cache, produced)
+
+    for pattern in (
+        "MapleMono-*-subset.woff2",
+        "MapleMono-NF*-preview.woff2",
+        CN_CV9X_OUT,
+        "cjk*.css",
+    ):
+        for old_file in OUT_DIR.glob(pattern):
+            if old_file.name not in produced:
+                old_file.unlink()
+    save_build_cache(next_cache)
 
 
 if __name__ == "__main__":

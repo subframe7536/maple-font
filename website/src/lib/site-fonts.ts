@@ -7,6 +7,12 @@ interface SiteFont {
   lazy?: boolean
 }
 
+export interface CjkLoadProgress {
+  loadedBytes: number
+  totalBytes: number
+  percent: number
+}
+
 const latin: SiteFont[] = ['', 'NR', 'SL'].flatMap((variant) =>
   ['normal', 'italic'].map((style) => ({
     family: variant ? `Maple Mono ${variant} VF` : 'Maple Mono VF',
@@ -45,67 +51,122 @@ async function readSubsets(url: string, signal: AbortSignal): Promise<SiteFont[]
         style: style.fontStyle,
         unicodeRange: style.getPropertyValue('unicode-range') || 'U+0-10FFFF',
       },
-      lazy: family === 'Maple Preview CN CV',
+      lazy: family === 'Maple Preview CN CV' || family.endsWith(' NR') || family.endsWith(' SL'),
     })
   }
   return fonts
 }
 
+async function fetchFontBytes(
+  file: string,
+  signal: AbortSignal,
+  onChunk: (loaded: number, total: number) => void,
+): Promise<ArrayBuffer> {
+  const url = withBase(`/fonts/${file}`)
+  const response = await fetch(url, { signal })
+  if (!response.ok) throw new Error(`HTTP ${response.status} loading ${url}`)
+  const total = Number(response.headers.get('content-length')) || 0
+  const reader = response.body?.getReader()
+  if (!reader) throw new Error(`Missing font data: ${file}`)
+  const chunks: Uint8Array<ArrayBuffer>[] = []
+  let loaded = 0
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    chunks.push(value)
+    loaded += value.byteLength
+    onChunk(loaded, total)
+  }
+  const bytes = await new Blob(chunks).arrayBuffer()
+  onChunk(bytes.byteLength, total || bytes.byteLength)
+  return bytes
+}
+
+/** Load core Latin variable fonts, NF preview, and lazily register shared CJK subsets (not full locale subsets). */
 export async function loadSiteFonts(
-  localeUrl: string | null,
   signal: AbortSignal,
   onProgress: (percent: number) => void,
 ): Promise<FontFace[]> {
-  const [shared, local] = await Promise.all([
-    readSubsets(withBase('/fonts/cjk-shared.css'), signal),
-    localeUrl ? readSubsets(localeUrl, signal) : [],
-  ])
-  // The generator omits rules for unavailable bases. All four comparison rows
-  // must use their own regional font, even on the English page.
-  const missing = ['CN', 'TC', 'JP', 'KR'].filter((region) =>
-    !shared.some((font) => font.family === `Maple Mono CJK ${region}` &&
-      font.file === `MapleMono-${region}-shared-subset.woff2`),
+  const shared = await readSubsets(withBase('/fonts/cjk-shared.css'), signal)
+  const missing = ['CN', 'TC', 'JP', 'KR'].filter(
+    (region) =>
+      !shared.some(
+        (font) =>
+          font.family === `Maple Mono CJK ${region}` &&
+          font.file === `MapleMono-${region}-shared-subset.woff2`,
+      ),
   )
   if (missing.length) throw new Error(`Missing shared CJK subsets: ${missing.join(', ')}`)
-  if (localeUrl) {
-    for (const style of ['normal', 'italic']) {
-      if (!local.some((font) => font.family === 'Maple Mono CJK Subset' && font.descriptors.style === style)) {
-        throw new Error(`Missing ${style} subset in ${localeUrl}`)
-      }
-    }
-  }
+
   const progressiveShared = shared.map((font) => ({ ...font, lazy: true }))
-  const fonts = [...latin, ...previews, ...progressiveShared, ...local]
+  const fonts = [...latin, ...previews, ...progressiveShared]
   const eagerCount = Math.max(1, fonts.filter((font) => !font.lazy).length)
   const progress = fonts.map(() => 0)
-  return Promise.all(fonts.map(async ({ family, file, descriptors, lazy }, index) => {
-    const url = withBase(`/fonts/${file}`)
-    const update = (fraction: number) => {
-      if (lazy) return
-      progress[index] = fraction
-      onProgress(100 * progress.reduce((sum, value) => sum + value, 0) / eagerCount)
+  return Promise.all(
+    fonts.map(async ({ family, file, descriptors, lazy }, index) => {
+      const url = withBase(`/fonts/${file}`)
+      if (lazy) {
+        return new FontFace(family, `url("${url}")`, descriptors)
+      }
+      const bytes = await fetchFontBytes(file, signal, (loaded, total) => {
+        if (total > 0) {
+          progress[index] = 0.9 * Math.min(1, loaded / total)
+          onProgress((100 * progress.reduce((sum, value) => sum + value, 0)) / eagerCount)
+        }
+      })
+      const face = await new FontFace(family, bytes, descriptors).load()
+      progress[index] = 1
+      onProgress((100 * progress.reduce((sum, value) => sum + value, 0)) / eagerCount)
+      return face
+    }),
+  )
+}
+
+/** Load the active CJK locale subsets with real byte-level progress and lazy NR/SL faces. */
+export async function loadCjkFonts(
+  localeUrl: string,
+  signal: AbortSignal,
+  onProgress: (progress: CjkLoadProgress) => void,
+): Promise<FontFace[]> {
+  const local = await readSubsets(localeUrl, signal)
+
+  for (const style of ['normal', 'italic']) {
+    if (
+      !local.some(
+        (font) => font.family === 'Maple Mono CJK Subset' && font.descriptors.style === style,
+      )
+    ) {
+      throw new Error(`Missing ${style} subset in ${localeUrl}`)
     }
-    if (lazy) {
-      update(1)
-      return new FontFace(family, `url("${url}")`, descriptors)
-    }
-    const response = await fetch(url, { signal })
-    if (!response.ok) throw new Error(`HTTP ${response.status} loading ${url}`)
-    const size = Number(response.headers.get('content-length'))
-    const reader = response.body?.getReader()
-    if (!reader) throw new Error(`Missing font data: ${file}`)
-    const chunks: Uint8Array<ArrayBuffer>[] = []
-    let loaded = 0
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      chunks.push(value)
-      loaded += value.byteLength
-      if (size > 0) update(0.9 * Math.min(1, loaded / size))
-    }
-    const bytes = await new Blob(chunks).arrayBuffer()
-    const face = await new FontFace(family, bytes, descriptors).load()
-    update(1)
-    return face
-  }))
+  }
+
+  const fonts = local
+  const loadedByFile = fonts.map(() => 0)
+  const totalByFile = fonts.map(() => 0)
+
+  const emitProgress = () => {
+    const loadedBytes = loadedByFile.reduce((sum, value) => sum + value, 0)
+    const totalBytes = totalByFile.reduce((sum, value) => sum + value, 0)
+    const percent = totalBytes > 0 ? Math.min(100, Math.round((100 * loadedBytes) / totalBytes)) : 0
+    onProgress({ loadedBytes, totalBytes, percent })
+  }
+
+  return Promise.all(
+    fonts.map(async ({ family, file, descriptors, lazy }, index) => {
+      const url = withBase(`/fonts/${file}`)
+      if (lazy) {
+        return new FontFace(family, `url("${url}")`, descriptors)
+      }
+      const bytes = await fetchFontBytes(file, signal, (loaded, total) => {
+        loadedByFile[index] = loaded
+        if (total > 0) totalByFile[index] = total
+        emitProgress()
+      })
+      const face = await new FontFace(family, bytes, descriptors).load()
+      loadedByFile[index] = bytes.byteLength
+      if (!totalByFile[index]) totalByFile[index] = bytes.byteLength
+      emitProgress()
+      return face
+    }),
+  )
 }

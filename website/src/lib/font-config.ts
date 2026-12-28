@@ -42,7 +42,6 @@ export interface UnifiedFontConfig {
 
 const VALID_FEATURE_IDS = new Set(OPENTYPE_FEATURES.map((f) => f.id))
 const NORMAL_SET = new Set<string>(NORMAL_PRESET_FEATURES)
-const CUSTOM_DRAFT_KEY = 'maple-font:custom-draft:v1'
 const SESSION_CONFIG_KEY = 'maple-font:font-config:v1'
 
 export function localeToDefaultCjk(locale: Locale): CjkLocale {
@@ -312,24 +311,6 @@ export function loadSessionConfig(): UnifiedFontConfig | null {
       return null
     }
     return parsed as UnifiedFontConfig
-  } catch {
-    return null
-  }
-}
-
-export function saveCustomTextDraft(text: string): void {
-  if (typeof window === 'undefined') return
-  try {
-    window.sessionStorage.setItem(CUSTOM_DRAFT_KEY, text)
-  } catch {
-    // Ignore storage failures.
-  }
-}
-
-export function loadCustomTextDraft(): string | null {
-  if (typeof window === 'undefined') return null
-  try {
-    return window.sessionStorage.getItem(CUSTOM_DRAFT_KEY)
   } catch {
     return null
   }

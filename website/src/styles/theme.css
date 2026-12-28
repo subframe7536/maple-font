@@ -129,14 +129,74 @@
   color-scheme: dark;
 }
 
+:root {
+  --font-cjk-fallback: 'PingFang SC', 'Microsoft YaHei', 'Hiragino Maru Gothic ProN', 'PingFang TC',
+    'Hiragino Sans', 'Apple SD Gothic Neo';
+  --font-cjk-chain: var(--font-cjk-fallback);
+  --font-cjk-nr-chain: var(--font-cjk-fallback);
+  --font-cjk-sl-chain: var(--font-cjk-fallback);
+}
+
+html[lang='zh-TW'] {
+  --font-cjk-fallback: 'PingFang TC', 'Microsoft JhengHei', 'PingFang SC', 'Hiragino Maru Gothic ProN',
+    'Hiragino Sans', 'Apple SD Gothic Neo';
+}
+
+html[lang='ja'] {
+  --font-cjk-fallback: 'Hiragino Maru Gothic ProN', 'Hiragino Sans', 'PingFang SC', 'PingFang TC',
+    'Apple SD Gothic Neo', 'Microsoft YaHei';
+}
+
+html[lang='ko'] {
+  --font-cjk-fallback: 'Apple SD Gothic Neo', 'PingFang SC', 'PingFang TC',
+    'Hiragino Maru Gothic ProN', 'Hiragino Sans', 'Microsoft YaHei';
+}
+
+/* Activate shared + locale Maple Mono CJK chains only on English pages (showcase only)
+   or after the user confirms loading the locale CJK subset, avoiding mixed-font text. */
+html[lang='en'],
+html[data-cjk-loaded='true'] {
+  --font-cjk-chain: 'Maple Mono CJK CN', 'Maple Mono CJK Subset', 'Maple Mono CJK TC',
+    'Maple Mono CJK JP', 'Maple Mono CJK KR';
+  --font-cjk-nr-chain: 'Maple Mono CJK CN NR', 'Maple Mono CJK Subset NR', 'Maple Mono CJK TC NR',
+    'Maple Mono CJK JP NR', 'Maple Mono CJK KR NR';
+  --font-cjk-sl-chain: 'Maple Mono CJK CN SL', 'Maple Mono CJK Subset SL', 'Maple Mono CJK TC SL',
+    'Maple Mono CJK JP SL', 'Maple Mono CJK KR SL';
+}
+
+html[data-cjk-loaded='true'][lang='zh-TW'] {
+  --font-cjk-chain: 'Maple Mono CJK TC', 'Maple Mono CJK Subset', 'Maple Mono CJK CN',
+    'Maple Mono CJK JP', 'Maple Mono CJK KR';
+  --font-cjk-nr-chain: 'Maple Mono CJK TC NR', 'Maple Mono CJK Subset NR', 'Maple Mono CJK CN NR',
+    'Maple Mono CJK JP NR', 'Maple Mono CJK KR NR';
+  --font-cjk-sl-chain: 'Maple Mono CJK TC SL', 'Maple Mono CJK Subset SL', 'Maple Mono CJK CN SL',
+    'Maple Mono CJK JP SL', 'Maple Mono CJK KR SL';
+}
+
+html[data-cjk-loaded='true'][lang='ja'] {
+  --font-cjk-chain: 'Maple Mono CJK JP', 'Maple Mono CJK Subset', 'Maple Mono CJK CN',
+    'Maple Mono CJK TC', 'Maple Mono CJK KR';
+  --font-cjk-nr-chain: 'Maple Mono CJK JP NR', 'Maple Mono CJK Subset NR', 'Maple Mono CJK CN NR',
+    'Maple Mono CJK TC NR', 'Maple Mono CJK KR NR';
+  --font-cjk-sl-chain: 'Maple Mono CJK JP SL', 'Maple Mono CJK Subset SL', 'Maple Mono CJK CN SL',
+    'Maple Mono CJK TC SL', 'Maple Mono CJK KR SL';
+}
+
+html[data-cjk-loaded='true'][lang='ko'] {
+  --font-cjk-chain: 'Maple Mono CJK KR', 'Maple Mono CJK Subset', 'Maple Mono CJK CN',
+    'Maple Mono CJK TC', 'Maple Mono CJK JP';
+  --font-cjk-nr-chain: 'Maple Mono CJK KR NR', 'Maple Mono CJK Subset NR', 'Maple Mono CJK CN NR',
+    'Maple Mono CJK TC NR', 'Maple Mono CJK JP NR';
+  --font-cjk-sl-chain: 'Maple Mono CJK KR SL', 'Maple Mono CJK Subset SL', 'Maple Mono CJK CN SL',
+    'Maple Mono CJK TC SL', 'Maple Mono CJK JP SL';
+}
+
 html {
   background-color: var(--bg);
   color: var(--ink);
   scroll-behavior: smooth;
-  font-family: 'Maple Mono VF', 'Maple Mono CJK Subset', 'Maple Mono CJK CN', 'Maple Mono CJK TC',
-    'Maple Mono CJK JP', 'Maple Mono CJK KR', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    'Hiragino Maru Gothic ProN', 'PingFang SC', 'PingFang TC', 'Hiragino Sans',
-    'Apple SD Gothic Neo', 'Microsoft YaHei', monospace;
+  font-family: 'Maple Mono VF', var(--font-cjk-chain), ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, var(--font-cjk-fallback), monospace;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

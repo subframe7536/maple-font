@@ -1,10 +1,32 @@
 import type { JSX } from '@solidjs/web'
-import { createContext, createEffect, createMemo, createSignal, useContext } from 'solid-js'
+import { createContext, createEffect, createMemo, createSignal, onSettled, useContext } from 'solid-js'
 
 import { getCjkStylesheetHref, useI18n } from '../i18n'
-import { loadSiteFonts } from '../lib/site-fonts'
+import { type CjkLoadProgress, loadCjkFonts, loadSiteFonts } from '../lib/site-fonts'
 
 export type FontLoadingPhase = 'loading' | 'failed' | 'exiting' | 'done'
+export type CjkFontPhase = 'idle' | 'loading' | 'loaded' | 'failed'
+
+const CJK_CONSENT_KEY = 'maple-mono-cjk-font-consent'
+
+function readCjkConsent(): 'accepted' | 'declined' | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const value = window.sessionStorage.getItem(CJK_CONSENT_KEY)
+    return value === 'accepted' || value === 'declined' ? value : null
+  } catch {
+    return null
+  }
+}
+
+function writeCjkConsent(value: 'accepted' | 'declined'): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.sessionStorage.setItem(CJK_CONSENT_KEY, value)
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
+}
 
 interface FontStatusContextValue {
   ready: () => boolean
@@ -12,17 +34,35 @@ interface FontStatusContextValue {
   phase: () => FontLoadingPhase
   progress: () => number
   retry: () => void
+  cjkPhase: () => CjkFontPhase
+  cjkProgress: () => CjkLoadProgress
+  cjkPromptOpen: () => boolean
+  confirmCjkLoad: () => void
+  dismissCjkPrompt: () => void
+  cancelCjkLoad: () => void
 }
 
 const FontStatusContext = createContext<FontStatusContextValue>()
 
 export const CURTAIN_EXIT_MS = 220
 
+const ZERO_CJK_PROGRESS: CjkLoadProgress = { loadedBytes: 0, totalBytes: 0, percent: 0 }
+
 export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Element {
   const { locale } = useI18n()
   const [phase, setPhase] = createSignal<FontLoadingPhase>('loading')
   const [progress, setProgress] = createSignal(0)
   const [attempt, setAttempt] = createSignal(0)
+
+  const [cjkPhase, setCjkPhase] = createSignal<CjkFontPhase>('idle')
+  const [cjkProgress, setCjkProgress] = createSignal<CjkLoadProgress>(ZERO_CJK_PROGRESS)
+  const [cjkPromptOpen, setCjkPromptOpen] = createSignal(false)
+  const [cjkRetry, setCjkRetry] = createSignal(0)
+  const [cjkConsented, setCjkConsented] = createSignal(false)
+
+  const loadedCjkUrls = new Set<string>()
+  let cjkAbort: AbortController | null = null
+
   const retry = () => {
     if (phase() === 'failed') setAttempt((value) => value + 1)
   }
@@ -32,6 +72,15 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
   const localeUrl = createMemo(() => getCjkStylesheetHref(locale()))
   // Memoize boolean so the scroll-lock effect only runs when lock state actually flips.
   const scrollLocked = createMemo(() => phase() === 'loading' || phase() === 'failed')
+
+  onSettled(() => {
+    if (readCjkConsent() === 'accepted') {
+      setCjkConsented(true)
+    }
+    return () => {
+      cjkAbort?.abort()
+    }
+  })
 
   // Release the scroll lock as soon as the curtain starts to fade.
   createEffect(
@@ -88,9 +137,10 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
     },
   )
 
+  // Load only core Latin & Nerd Font preview subsets on initial entry (never blocks on CJK).
   createEffect(
-    () => ({ url: localeUrl(), attempt: attempt() }),
-    ({ url }) => {
+    () => attempt(),
+    () => {
       if (typeof document === 'undefined') return
       if (!document.fonts || typeof FontFace === 'undefined') {
         setPhase('failed')
@@ -171,7 +221,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
       }
       const timeoutTimer = window.setTimeout(failLoading, 8000)
 
-      loadSiteFonts(url, abortController.signal, (percent) => {
+      loadSiteFonts(abortController.signal, (percent) => {
         if (!cancelled) targetProgress = Math.min(99, percent)
       })
         .then((faces) => {
@@ -203,8 +253,135 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
     },
   )
 
+  // Prompt before downloading any CJK WOFF2 files; never auto-load unless confirmed.
+  createEffect(
+    () => ({ isReady: ready(), url: localeUrl(), consented: cjkConsented() }),
+    ({ isReady, url, consented }) => {
+      if (typeof document === 'undefined' || !isReady || !url) {
+        setCjkPromptOpen(false)
+        return
+      }
+      if (loadedCjkUrls.has(url)) {
+        setCjkPhase('loaded')
+        setCjkPromptOpen(false)
+        return
+      }
+      const consent = consented ? 'accepted' : readCjkConsent()
+      if (consent === 'declined' || consent === 'accepted') {
+        if (consent === 'declined') setCjkPromptOpen(false)
+        return
+      }
+      setCjkPhase('idle')
+      setCjkProgress(ZERO_CJK_PROGRESS)
+      setCjkPromptOpen(true)
+    },
+  )
+
+  // Stream CJK subsets with real byte-level progress once confirmed.
+  createEffect(
+    () => ({ isReady: ready(), url: localeUrl(), consented: cjkConsented(), retry: cjkRetry() }),
+    ({ isReady, url, consented }) => {
+      if (typeof document === 'undefined' || !isReady || !url || !consented) {
+        return
+      }
+      if (loadedCjkUrls.has(url)) {
+        setCjkPhase('loaded')
+        setCjkPromptOpen(false)
+        return
+      }
+      cjkAbort?.abort()
+      const controller = new AbortController()
+      cjkAbort = controller
+      let cancelled = false
+
+      setCjkPhase('loading')
+      setCjkProgress(ZERO_CJK_PROGRESS)
+
+      loadCjkFonts(url, controller.signal, (nextProgress) => {
+        if (!cancelled) setCjkProgress(nextProgress)
+      })
+        .then((faces) => {
+          if (cancelled) return
+          for (const face of faces) document.fonts.add(face)
+          loadedCjkUrls.add(url)
+          setCjkProgress((prev) => ({
+            loadedBytes: prev.totalBytes || prev.loadedBytes,
+            totalBytes: prev.totalBytes || prev.loadedBytes,
+            percent: 100,
+          }))
+          setCjkPhase('loaded')
+          setCjkPromptOpen(false)
+        })
+        .catch((error) => {
+          if (cancelled || (error instanceof DOMException && error.name === 'AbortError')) {
+            return
+          }
+          console.error('CJK font loading failed:', error)
+          setCjkPhase('failed')
+        })
+
+      return () => {
+        cancelled = true
+        controller.abort()
+        if (cjkAbort === controller) {
+          cjkAbort = null
+        }
+      }
+    },
+  )
+
+  // Toggle CJK Maple Mono font chain globally only after the locale subset finishes loading.
+  createEffect(
+    () => cjkPhase() === 'loaded',
+    (loaded) => {
+      if (typeof document === 'undefined') return
+      if (loaded) {
+        document.documentElement.dataset.cjkLoaded = 'true'
+      } else {
+        delete document.documentElement.dataset.cjkLoaded
+      }
+    },
+  )
+
+  const confirmCjkLoad = () => {
+    writeCjkConsent('accepted')
+    if (!cjkConsented()) {
+      setCjkConsented(true)
+    } else {
+      setCjkRetry((n) => n + 1)
+    }
+  }
+
+  const dismissCjkPrompt = () => {
+    cjkAbort?.abort()
+    cjkAbort = null
+    writeCjkConsent('declined')
+    setCjkConsented(false)
+    setCjkPhase('idle')
+    setCjkProgress(ZERO_CJK_PROGRESS)
+    setCjkPromptOpen(false)
+  }
+
+  const cancelCjkLoad = () => {
+    dismissCjkPrompt()
+  }
+
   return (
-    <FontStatusContext value={{ ready, settled, phase, progress, retry }}>
+    <FontStatusContext
+      value={{
+        ready,
+        settled,
+        phase,
+        progress,
+        retry,
+        cjkPhase,
+        cjkProgress,
+        cjkPromptOpen,
+        confirmCjkLoad,
+        dismissCjkPrompt,
+        cancelCjkLoad,
+      }}
+    >
       {props.children}
     </FontStatusContext>
   )

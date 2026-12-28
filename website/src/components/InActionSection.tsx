@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { For, Show, createMemo, createSignal } from 'solid-js'
 
-import { type FontWidth, widthFontFamily } from '../data/features'
+import { cjkFontFamily, type FontWidth, widthFontFamily } from '../data/features'
 import {
   CJK_MIXED_SCENES,
   IN_ACTION_AGENT_TOOL_CALLS,
@@ -15,11 +15,11 @@ import { buildHrefWithConfig, localeToDefaultCjk } from '../lib/font-config'
 import { CodeHighlight } from './CodeHighlight'
 import { PillTab, PillTabsList, SectionHeader, SegmentedControl, Slider, Switch, TabsPanel, TabsRoot } from './ui'
 
-const CJK_FONT_BY_LOCALE: Record<string, string> = {
-  'zh-CN': '"Maple Mono CJK CN", "Maple Mono CJK Subset", ',
-  'zh-TW': '"Maple Mono CJK TC", "Maple Mono CJK Subset", ',
-  ja: '"Maple Mono CJK JP", "Maple Mono CJK Subset", ',
-  ko: '"Maple Mono CJK KR", "Maple Mono CJK Subset", ',
+const CJK_REGION_BY_LOCALE: Record<string, 'CN' | 'TC' | 'JP' | 'KR'> = {
+  'zh-CN': 'CN',
+  'zh-TW': 'TC',
+  ja: 'JP',
+  ko: 'KR',
 }
 
 export function InActionSection(): JSX.Element {
@@ -41,7 +41,8 @@ export function InActionSection(): JSX.Element {
   }
 
   const fontStyle = createMemo<JSX.CSSProperties>(() => {
-    const cjk = CJK_FONT_BY_LOCALE[locale()] ?? ''
+    const region = CJK_REGION_BY_LOCALE[locale()]
+    const cjk = region ? `${cjkFontFamily(region, width())}, ` : ''
     const nf = scene() === 'terminal' ? '"Maple Preview NF", ' : ''
     return {
       'font-family': `${nf}${cjk}${widthFontFamily(width())}`,

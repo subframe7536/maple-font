@@ -1,7 +1,11 @@
 import type { JSX } from '@solidjs/web'
 import { For, createSignal, onSettled } from 'solid-js'
 
-import { FOOTER_BUILT_WITH, FOOTER_INSPIRED_BY } from '../data/samples'
+import {
+  FOOTER_BASED_ON,
+  FOOTER_BUILT_WITH,
+  FOOTER_INSPIRED_BY,
+} from '../data/samples'
 import { buildPlaygroundPath, useI18n } from '../i18n'
 import { withBase } from '../lib/base-path'
 import { TypewriterText } from './TypewriterText'
@@ -32,10 +36,10 @@ export function SiteFooter(): JSX.Element {
   return (
     <footer ref={footerRef} class="editorial-rule bg-[var(--bg)] py-16">
       <div class="section-shell">
-        <div class="grid grid-cols-1 gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <div class="grid grid-cols-1 gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)_minmax(0,0.96fr)]">
           {/* Brand & license */}
-          <div class="space-y-2.5">
-            <p class="font-mono text-[14px] font-bold text-[var(--ink)]">
+          <div class="space-y-3">
+            <p class="font-mono text-[18px] font-bold tracking-[-0.025em] text-[var(--ink)]">
               <TypewriterText
                 text="Maple Mono"
                 immediate
@@ -43,7 +47,7 @@ export function SiteFooter(): JSX.Element {
                 speed={28}
               />
             </p>
-            <p class="font-mono text-[12px] font-light text-[var(--muted)]">
+            <p class="font-mono text-[12px] font-light italic text-[var(--muted)]">
               <a
                 href={withBase('/OFL.txt')}
                 target="_blank"
@@ -53,8 +57,8 @@ export function SiteFooter(): JSX.Element {
                 {t('footer.license')}
               </a>
             </p>
-            <div class="flex flex-wrap items-center gap-5 pt-2 font-mono text-[12px] text-[var(--muted)]">
-              <a href={buildPlaygroundPath(locale())} class="transition-colors hover:text-[var(--ink)]">
+            <div class="flex flex-wrap items-center gap-5 pt-2 font-mono text-[12.5px] font-medium text-[var(--ink)]/82">
+              <a href={buildPlaygroundPath(locale())} class="transition-colors hover:text-[var(--accent)]">
                 <TypewriterText
                   text={t('footer.playground')}
                   mode="chars"
@@ -69,7 +73,7 @@ export function SiteFooter(): JSX.Element {
                 href="https://github.com/subframe7536/maple-font/tree/variable/documentation"
                 target="_blank"
                 rel="noreferrer"
-                class="transition-colors hover:text-[var(--ink)]"
+                class="transition-colors hover:text-[var(--accent)]"
               >
                 <TypewriterText
                   text={t('footer.docs')}
@@ -85,7 +89,7 @@ export function SiteFooter(): JSX.Element {
                 href="https://github.com/subframe7536/maple-font/releases"
                 target="_blank"
                 rel="noreferrer"
-                class="transition-colors hover:text-[var(--ink)]"
+                class="transition-colors hover:text-[var(--accent)]"
               >
                 <TypewriterText
                   text={t('footer.releases')}
@@ -100,9 +104,9 @@ export function SiteFooter(): JSX.Element {
             </div>
           </div>
 
-          {/* Inspired by */}
+          {/* Based on JetBrains Mono & Inspired by */}
           <div class="space-y-3">
-            <p class="font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--subtle)]">
+            <p class="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ink)]/80">
               <TypewriterText
                 text={t('footer.inspiredBy')}
                 mode="chars"
@@ -112,7 +116,28 @@ export function SiteFooter(): JSX.Element {
                 delay={100}
               />
             </p>
-            <ul class="m-0 flex flex-wrap gap-x-4 gap-y-2 p-0 list-none font-mono text-[12px] text-[var(--muted)]">
+            <p class="m-0 flex flex-wrap items-baseline gap-x-2 font-mono text-[12px]">
+              <span class="font-light italic text-[var(--subtle)]">
+                {t('footer.basedOn')}
+              </span>
+              <a
+                href={FOOTER_BASED_ON.url}
+                target="_blank"
+                rel="noreferrer"
+                class="text-[13.5px] font-semibold text-[var(--ink)] underline decoration-[var(--accent)]/70 decoration-2 underline-offset-4 transition-colors hover:(text-[var(--accent)] decoration-[var(--accent)])"
+              >
+                <TypewriterText
+                  text={FOOTER_BASED_ON.name}
+                  mode="chars"
+                  caret={false}
+                  immediate
+                  active={entered()}
+                  speed={14}
+                  delay={140}
+                />
+              </a>
+            </p>
+            <ul class="m-0 flex flex-wrap gap-x-4 gap-y-2 p-0 list-none font-mono text-[12px] font-light text-[var(--muted)]">
               <For each={FOOTER_INSPIRED_BY}>
                 {(item, idx) => (
                   <li>
@@ -129,7 +154,7 @@ export function SiteFooter(): JSX.Element {
                         immediate
                         active={entered()}
                         speed={14}
-                        delay={180 + idx() * 55}
+                        delay={210 + idx() * 55}
                       />
                     </a>
                   </li>
@@ -140,7 +165,7 @@ export function SiteFooter(): JSX.Element {
 
           {/* Built with */}
           <div class="space-y-3">
-            <p class="font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--subtle)]">
+            <p class="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ink)]/80">
               <TypewriterText
                 text={t('footer.builtWith')}
                 mode="chars"
@@ -150,7 +175,7 @@ export function SiteFooter(): JSX.Element {
                 delay={180}
               />
             </p>
-            <ul class="m-0 flex flex-wrap gap-x-4 gap-y-2 p-0 list-none font-mono text-[12px] text-[var(--muted)]">
+            <ul class="m-0 flex flex-wrap gap-x-4 gap-y-2 p-0 list-none font-mono text-[12px] font-light text-[var(--muted)]">
               <For each={FOOTER_BUILT_WITH}>
                 {(item, idx) => (
                   <li>

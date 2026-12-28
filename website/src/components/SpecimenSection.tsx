@@ -17,10 +17,10 @@ if (queue.length >= 1 && queue.length <= 3) {
 
 const SPECIMEN_FONT_BY_WIDTH: Record<FontWidth, string> = {
   default:
-    '"Maple Mono VF", "Maple Mono CJK Subset", "Maple Mono CJK CN", "Maple Mono CJK TC", "Maple Mono CJK JP", "Maple Mono CJK KR", monospace',
+    '"Maple Mono VF", "Maple Mono CJK CN", "Maple Mono CJK TC", "Maple Mono CJK JP", "Maple Mono CJK KR", "Maple Mono CJK Subset", monospace',
   narrow:
-    '"Maple Mono NR VF", "Maple Mono VF", "Maple Mono CJK Subset", "Maple Mono CJK CN", "Maple Mono CJK TC", "Maple Mono CJK JP", "Maple Mono CJK KR", monospace',
-  slim: '"Maple Mono SL VF", "Maple Mono VF", "Maple Mono CJK Subset", "Maple Mono CJK CN", "Maple Mono CJK TC", "Maple Mono CJK JP", "Maple Mono CJK KR", monospace',
+    '"Maple Mono NR VF", "Maple Mono VF", "Maple Mono CJK CN NR", "Maple Mono CJK TC NR", "Maple Mono CJK JP NR", "Maple Mono CJK KR NR", "Maple Mono CJK Subset NR", "Maple Mono CJK CN", "Maple Mono CJK Subset", monospace',
+  slim: '"Maple Mono SL VF", "Maple Mono VF", "Maple Mono CJK CN SL", "Maple Mono CJK TC SL", "Maple Mono CJK JP SL", "Maple Mono CJK KR SL", "Maple Mono CJK Subset SL", "Maple Mono CJK CN", "Maple Mono CJK Subset", monospace',
 }
 
 export function SpecimenSection(): JSX.Element {

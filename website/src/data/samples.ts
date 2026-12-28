@@ -195,8 +195,12 @@ export interface CreditLink {
   url: string
 }
 
+export const FOOTER_BASED_ON: CreditLink = {
+  name: 'JetBrains Mono',
+  url: 'https://www.jetbrains.com/lp/mono/',
+}
+
 export const FOOTER_INSPIRED_BY: readonly CreditLink[] = [
-  { name: 'JetBrains Mono', url: 'https://www.jetbrains.com/lp/mono/' },
   { name: 'Fira Code', url: 'https://github.com/tonsky/FiraCode' },
   { name: 'Cascadia Code', url: 'https://github.com/microsoft/cascadia-code' },
   { name: 'Commit Mono', url: 'https://commitmono.com' },
@@ -208,14 +212,15 @@ export const FOOTER_INSPIRED_BY: readonly CreditLink[] = [
 ]
 
 export const FOOTER_BUILT_WITH: readonly CreditLink[] = [
-  { name: 'SolidJS 2', url: 'https://www.solidjs.com' },
-  { name: 'brace-ui', url: 'https://brace-ui.subf.dev' },
-  { name: 'solid-file-router', url: 'https://github.com/subframe7536/solid-file-router' },
-  { name: 'UnoCSS', url: 'https://unocss.dev' },
-  { name: '@solid-primitives/i18n', url: 'https://github.com/solidjs-community/solid-primitives' },
+  { name: 'WenYuan Rounded SC', url: 'https://github.com/takushun-wu/WenYuanFonts' },
+  { name: 'Chiron Go Round TC', url: 'https://github.com/chiron-fonts/chiron-go-round-tc' },
+  { name: 'Resource Han Rounded JP', url: 'https://github.com/CyanoHao/Resource-Han-Rounded' },
   { name: 'Nerd Fonts', url: 'https://github.com/ryanoasis/nerd-fonts' },
   { name: 'fontTools', url: 'https://github.com/fonttools/fonttools' },
+  { name: 'MuTsunTsai/fontoxide', url: 'https://github.com/MuTsunTsai/fontoxide' },
   { name: 'gftools', url: 'https://github.com/googlefonts/gftools' },
+  { name: 'Solid.js', url: 'https://www.solidjs.com' },
+  { name: 'UnoCSS', url: 'https://unocss.dev' },
 ]
 
 export interface ArrowPreset {
@@ -674,19 +679,22 @@ const status = ready('maple') ? 'smooth' : 'retry';
 
 ## 字形样例
 
-- 箭头连字：|----->  <===|===|===>  <------->  ~~~~~~~~~~~>
-- 常用符号：@agent  $HOME  &  %  Q  0xA12  8070  || && ??
-- 字符数字：a g i l r 7 Z z f u y  0123456789
+- 箭头：|----->  <===|===|===>  <------->  ~~~~~~~~~~~>
+- 符号：@agent  $HOME  &  %  Q  0xA12  8070  || && ??
+- 字母：a g i l r 7 Z z f u y ? . , ;  |  []  {}  rn m
+- 数字：0123456789  ABCDEFGHIJKLMNOPQRSTUVWXYZ
 
-## 任务状态
+## 字宽变体
 
-| 任务     | 状态    | 耗时  |
-| -------- | ------- | ----- |
-| 构建任务 | Success | 1.24s |
-| 类型检查 | Passed  | 0.82s |
+| 字宽 | 单位 | 适用场景           |
+| ---- | ---- | ------------------ |
+| 标准 | 600u | 日常编码与文档写作 |
+| 紧凑 | 550u | 分屏编辑与代码对比 |
+| 超窄 | 500u | 密集终端与宽表日志 |
 
 \`\`\`ts
-const check = (a: number, b: number) => a === b && a !== 0;
+const ready = (name: string) => name !== '' && name.length >= 2;
+const status = ready('maple') ? 'smooth' : 'retry';
 \`\`\``,
   'zh-TW': `# Maple Mono
 
@@ -700,19 +708,22 @@ const check = (a: number, b: number) => a === b && a !== 0;
 
 ## 字形範例
 
-- 箭頭連字：|----->  <===|===|===>  <------->  ~~~~~~~~~~~>
-- 常用符號：@agent  $HOME  &  %  Q  0xA12  8070  || && ??
-- 字元數字：a g i l r 7 Z z f u y  0123456789
+- 箭頭：|----->  <===|===|===>  <------->  ~~~~~~~~~~~>
+- 符號：@agent  $HOME  &  %  Q  0xA12  8070  || && ??
+- 字母：a g i l r 7 Z z f u y ? . , ;  |  []  {}  rn m
+- 數字：0123456789  ABCDEFGHIJKLMNOPQRSTUVWXYZ
 
-## 任務狀態
+## 字寬變體
 
-| 任務     | 狀態    | 耗時  |
-| -------- | ------- | ----- |
-| 建置任務 | Success | 1.24s |
-| 型別檢查 | Passed  | 0.82s |
+| 字寬 | 單位 | 適用場景           |
+| ---- | ---- | ------------------ |
+| 標準 | 600u | 日常編碼與文件寫作 |
+| 緊湊 | 550u | 分割編輯與差異比對 |
+| 超窄 | 500u | 密集終端與寬表日誌 |
 
 \`\`\`ts
-const check = (a: number, b: number) => a === b && a !== 0;
+const ready = (name: string) => name !== '' && name.length >= 2;
+const status = ready('maple') ? 'smooth' : 'retry';
 \`\`\``,
   ja: `# Maple Mono
 
@@ -720,7 +731,7 @@ const check = (a: number, b: number) => a === b && a !== 0;
 
 ## チェックリスト
 
-- [x] 明瞭な識別：0 / O、1 / I / l、rn / m
+- [x] 明瞭な識別：0 / O、1 / I / l と rn / m
 - [x] リガチャ：=> -> <- <=> === !== >= <= >>= ->>
 - [ ] タグ：[TODO] [INFO] [WARN] [ERROR] [NOTE] [DEBUG]
 
@@ -728,17 +739,20 @@ const check = (a: number, b: number) => a === b && a !== 0;
 
 - 矢印：|----->  <===|===|===>  <------->  ~~~~~~~~~~~>
 - 記号：@agent  $HOME  &  %  Q  0xA12  8070  || && ??
-- 文字：a g i l r 7 Z z f u y  0123456789
+- 文字：a g i l r 7 Z z f u y ? . , ;  |  []  {}  rn m
+- 数字：0123456789  ABCDEFGHIJKLMNOPQRSTUVWXYZ
 
-## タスク状況
+## バリアント
 
-| タスク   | 状態    | 時間  |
-| -------- | ------- | ----- |
-| ビルド   | Success | 1.24s |
-| 型確認   | Passed  | 0.82s |
+| 字幅 | 単位 | 適した用途       |
+| ---- | ---- | ---------------- |
+| 標準 | 600u | 日常開発と文書   |
+| 狭い | 550u | 分割編集と差分   |
+| 極細 | 500u | 端末とワイドログ |
 
 \`\`\`ts
-const check = (a: number, b: number) => a === b && a !== 0;
+const ready = (name: string) => name !== '' && name.length >= 2;
+const status = ready('maple') ? 'smooth' : 'retry';
 \`\`\``,
   ko: `# Maple Mono
 
@@ -754,16 +768,19 @@ const check = (a: number, b: number) => a === b && a !== 0;
 
 - 화살표: |----->  <===|===|===>  <------->  ~~~~~~~~~~~>
 - 기호:   @agent  $HOME  &  %  Q  0xA12  8070  || && ??
-- 문자:   a g i l r 7 Z z f u y  0123456789
+- 문자:   a g i l r 7 Z z f u y ? . , ;  |  []  {}  rn m
+- 숫자:   0123456789  ABCDEFGHIJKLMNOPQRSTUVWXYZ
 
-## 작업 상태
+## 너비 변형
 
-| 작업     | 상태    | 시간  |
-| -------- | ------- | ----- |
-| 빌드작업 | Success | 1.24s |
-| 타입검사 | Passed  | 0.82s |
+| 너비 | 단위 | 추천 용도          |
+| ---- | ---- | ------------------ |
+| 표준 | 600u | 일상 코딩과 문서   |
+| 좁게 | 550u | 분할 편집과 비교   |
+| 슬림 | 500u | 터미널과 넓은 로그 |
 
 \`\`\`ts
-const check = (a: number, b: number) => a === b && a !== 0;
+const ready = (name: string) => name !== '' && name.length >= 2;
+const status = ready('maple') ? 'smooth' : 'retry';
 \`\`\``,
 }

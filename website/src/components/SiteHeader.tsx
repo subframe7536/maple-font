@@ -54,11 +54,6 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
       label: t('nav.compare'),
       active: false,
     },
-    {
-      href: playgroundPath(),
-      label: t('nav.playground'),
-      active: Boolean(props.isPlayground),
-    },
   ])
 
   return (
@@ -82,13 +77,26 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
             {(item) => (
               <a
                 href={item.href}
-                aria-current={item.active ? 'page' : undefined}
-                class={[navLinkClass, { 'font-medium text-[var(--accent)]': item.active }]}
+                class={navLinkClass}
               >
                 {item.label}
               </a>
             )}
           </For>
+          <span aria-hidden="true" class="h-3.5 w-px bg-[var(--border-strong)]" />
+          <a
+            href={playgroundPath()}
+            aria-current={props.isPlayground ? 'page' : undefined}
+            class={[
+              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[12.5px] whitespace-nowrap transition-colors',
+              props.isPlayground
+                ? 'border-[var(--accent)]/45 bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                : 'border-[var(--border)] bg-[var(--surface)]/75 text-[var(--ink)]/90 hover:(border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)])',
+            ]}
+          >
+            <span class="i-lucide-sliders-horizontal text-[12.5px]" />
+            <span>{t('nav.playground')}</span>
+          </a>
         </nav>
 
         <div class="flex shrink-0 items-center gap-2 sm:gap-3.5">
@@ -177,20 +185,31 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                     {(item) => (
                       <a
                         href={item.href}
-                        aria-current={item.active ? 'page' : undefined}
                         onClick={() => setMenuOpen(false)}
-                        class={[
-                          'flex items-center justify-between rounded-md px-3 py-2.5 font-mono text-[14px] transition-colors',
-                          item.active
-                            ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-                            : 'text-[var(--ink)] hover:bg-[var(--surface)]',
-                        ]}
+                        class="flex items-center justify-between rounded-md px-3 py-2.5 font-mono text-[14px] text-[var(--ink)] transition-colors hover:bg-[var(--surface)]"
                       >
                         <span>{item.label}</span>
                         <span class="i-lucide-arrow-right text-[14px] text-[var(--subtle)]" />
                       </a>
                     )}
                   </For>
+                  <a
+                    href={playgroundPath()}
+                    aria-current={props.isPlayground ? 'page' : undefined}
+                    onClick={() => setMenuOpen(false)}
+                    class={[
+                      'mt-1 flex items-center justify-between rounded-md border px-3 py-2.5 font-mono text-[14px] transition-colors',
+                      props.isPlayground
+                        ? 'border-[var(--accent)]/45 bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                        : 'border-[var(--border)] bg-[var(--surface)]/65 text-[var(--ink)] hover:bg-[var(--surface)]',
+                    ]}
+                  >
+                    <span class="inline-flex items-center gap-2">
+                      <span class="i-lucide-sliders-horizontal text-[14px]" />
+                      <span>{t('nav.playground')}</span>
+                    </span>
+                    <span class="i-lucide-arrow-right text-[14px] text-[var(--subtle)]" />
+                  </a>
                   <a
                     href="https://github.com/subframe7536/maple-font"
                     target="_blank"

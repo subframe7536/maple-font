@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createMemo, createSignal } from 'solid-js'
+import { For, Show, createEffect, createMemo, createSignal } from 'solid-js'
 
 export interface LigatureTextareaProps {
   value: string
@@ -15,6 +15,43 @@ export interface LigatureTextareaProps {
   rows?: number
   wrap?: 'soft' | 'hard' | 'off'
   spellcheck?: boolean
+}
+
+const CJK_SCRIPT_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
+const STATUS_TAG_TOKEN_RE = /(\[[A-Za-z]{3,6}\]|\([A-Za-z]{3,6}\))/g
+
+interface MirrorSegment {
+  text: string
+  isolateTag: boolean
+}
+
+function splitMirrorSegments(text: string): MirrorSegment[] {
+  const lines = text.split('\n')
+  const segments: MirrorSegment[] = []
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? ''
+    if (CJK_SCRIPT_RE.test(line)) {
+      STATUS_TAG_TOKEN_RE.lastIndex = 0
+      let last = 0
+      let match: RegExpExecArray | null
+      while ((match = STATUS_TAG_TOKEN_RE.exec(line)) !== null) {
+        if (match.index > last) {
+          segments.push({ text: line.slice(last, match.index), isolateTag: false })
+        }
+        segments.push({ text: match[0], isolateTag: true })
+        last = match.index + match[0].length
+      }
+      if (last < line.length) {
+        segments.push({ text: line.slice(last), isolateTag: false })
+      }
+    } else {
+      segments.push({ text: line, isolateTag: false })
+    }
+    if (i < lines.length - 1) {
+      segments.push({ text: '\n', isolateTag: false })
+    }
+  }
+  return segments
 }
 
 function mirrorDisplayText(value: string): string {
@@ -118,15 +155,28 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
     })
   }
 
+  const renderSegments = (text: string) => (
+    <For each={splitMirrorSegments(text)} keyed={false}>
+      {(part) => (
+        <Show when={part().isolateTag} fallback={part().text}>
+          <span class="inline-block">{part().text}</span>
+        </Show>
+      )}
+    </For>
+  )
+
   const mirrorContent = () => (
-    <Show when={compositionParts()} fallback={mirrorDisplayText(props.value)}>
+    <Show
+      when={compositionParts()}
+      fallback={renderSegments(mirrorDisplayText(props.value))}
+    >
       {(parts) => (
         <>
-          {parts().before}
+          {renderSegments(parts().before)}
           <span class="underline decoration-[var(--accent)] decoration-dotted underline-offset-4">
             {parts().active}
           </span>
-          {parts().after}
+          {renderSegments(parts().after)}
         </>
       )}
     </Show>

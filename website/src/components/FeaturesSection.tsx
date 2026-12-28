@@ -1,10 +1,8 @@
-import { Combobox } from 'brace-ui/combobox'
 import type { JSX } from '@solidjs/web'
 import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 
 import { FEATURE_PREVIEW_TABS } from '../data/samples'
 import { buildPlaygroundPath, useI18n } from '../i18n'
-import { loadCustomTextDraft, saveCustomTextDraft } from '../lib/font-config'
 import { isLocalFontAvailable } from '../lib/glyph-coverage'
 import {
   type RemoteFontSpec,
@@ -13,7 +11,7 @@ import {
   loadRemoteFont,
 } from '../lib/remote-fonts'
 import { CodeHighlight } from './CodeHighlight'
-import { SectionHeader, SegmentedControl, Select, Slider, Switch } from './ui'
+import { Combobox, SectionHeader, SegmentedControl, Select, Slider, Switch } from './ui'
 
 type CompareMode = 'split' | 'side' | 'toggle'
 
@@ -30,42 +28,14 @@ interface FontCompareOption {
   isLocalUpload?: boolean
 }
 
-const MAPLE_FONT_FAMILY = '"Maple Mono VF", "Maple Mono CJK Subset", monospace'
+const MAPLE_FONT_FAMILY =
+  '"Maple Mono VF", "Maple Mono CJK CN", "Maple Mono CJK TC", "Maple Mono CJK JP", "Maple Mono CJK KR", "Maple Mono CJK Subset", monospace'
 const MAPLE_X_HEIGHT = 0.55
 
 const DEFAULT_CUSTOM_CODE = `// Paste or type your own code to compare fairly
 export const compare = (a: string, b: string) => {
   return a !== b ? \`\${a} => \${b}\` : "identical (0xA12)";
 };`
-
-function handlePopupWheel(ev: WheelEvent): void {
-  const popup = ev.currentTarget
-  if (!(popup instanceof HTMLElement)) {
-    return
-  }
-  const target = ev.target instanceof Element ? ev.target : null
-  const list = target?.closest('[role="listbox"]')
-  if (!(list instanceof HTMLElement) || !popup.contains(list)) {
-    ev.preventDefault()
-    return
-  }
-  if (list.scrollHeight <= list.clientHeight) {
-    ev.preventDefault()
-    return
-  }
-  const dy = ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? list.clientHeight : 1)
-  if (dy === 0 || ev.ctrlKey) {
-    return
-  }
-  const maxScroll = list.scrollHeight - list.clientHeight
-  if (dy > 0 && list.scrollTop + dy >= maxScroll) {
-    list.scrollTop = maxScroll
-    ev.preventDefault()
-  } else if (dy < 0 && list.scrollTop + dy <= 0) {
-    list.scrollTop = 0
-    ev.preventDefault()
-  }
-}
 
 function fontsourceSpec(
   id: string,
@@ -365,7 +335,6 @@ export function FeaturesSection(): JSX.Element {
   const [split, setSplit] = createSignal(50)
   const [sectionEntered, setSectionEntered] = createSignal(false)
   const [fontStatuses, setFontStatuses] = createSignal<Record<string, RemoteFontStatus>>({})
-  const [popupEl, setPopupEl] = createSignal<HTMLDivElement | null>(null)
   const [matchXHeight, setMatchXHeight] = createSignal(false)
   const [ligatures, setLigatures] = createSignal(true)
   const [wordWrap, setWordWrap] = createSignal(false)
@@ -374,14 +343,17 @@ export function FeaturesSection(): JSX.Element {
   const [systemFontMissing, setSystemFontMissing] = createSignal(false)
   const [optionsOpen, setOptionsOpen] = createSignal(false)
 
-  const allOptions = createMemo(() => [...localFonts(), ...BUILTIN_COMPARE_OPTIONS])
-  const activeFont = createMemo(() => selectedFont() ?? DEFAULT_COMPARE_OPTION)
-
-  // Hydrate shared custom draft if present.
-  onSettled(() => {
-    const draft = loadCustomTextDraft()
-    if (draft && draft.trim().length > 0) {
-      setCustomCode(draft)
+  const allOptions = createMemo(() =>
+    [...localFonts(), ...BUILTIN_COMPARE_OPTIONS].map((opt) => ({
+      ...opt,
+      style: { 'font-family': opt.family } satisfies JSX.CSSProperties,
+    })),
+  )
+  const activeFont = createMemo(() => {
+    const current = selectedFont() ?? DEFAULT_COMPARE_OPTION
+    return allOptions().find((opt) => opt.value === current.value) ?? {
+      ...current,
+      style: { 'font-family': current.family } satisfies JSX.CSSProperties,
     }
   })
 
@@ -395,15 +367,6 @@ export function FeaturesSection(): JSX.Element {
       const ro = new ResizeObserver(update)
       ro.observe(el)
       return () => ro.disconnect()
-    },
-  )
-
-  createEffect(
-    () => popupEl(),
-    (el) => {
-      if (!el) return
-      el.addEventListener('wheel', handlePopupWheel, { passive: false })
-      return () => el.removeEventListener('wheel', handlePopupWheel)
     },
   )
 
@@ -579,65 +542,18 @@ export function FeaturesSection(): JSX.Element {
           <div class="border-b border-[var(--border)] bg-[var(--surface-elevated)]/80">
             <div class="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
               <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-none">
-                <Combobox.Root<FontCompareOption>
-                items={allOptions()}
-                value={activeFont()}
-                preventScroll
-                onValueChange={(next) => {
-                  if (next) {
+                <Combobox
+                  items={allOptions()}
+                  value={activeFont()}
+                  onValueChange={(next) => {
                     setSelectedFont(next)
                     ensureFontLoaded(next)
-                  }
-                }}
-                itemToStringLabel={(item) => item.label}
-                itemToStringValue={(item) => item.value}
-                isItemEqualToValue={(a, b) => a.value === b.value}
-              >
-                <Combobox.InputGroup class="relative flex h-9 min-w-0 flex-1 items-center rounded-sm border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 transition-colors focus-within:(border-[var(--accent)] ring-2 ring-[var(--accent-soft)]) sm:w-56 sm:flex-none">
-                  <Combobox.Input
-                    placeholder={t('features.fontPlaceholder')}
-                    aria-label={t('features.fontPlaceholder')}
-                    class="w-full min-w-0 bg-transparent pr-2 font-mono text-[12px] text-[var(--ink)] outline-none placeholder:text-[var(--subtle)]"
-                  />
-                  <Combobox.Trigger
-                    aria-label={t('features.fontPlaceholder')}
-                    class="flex shrink-0 cursor-pointer items-center text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
-                  >
-                    <Combobox.Icon class="transition-transform duration-150 data-[popup-open]:rotate-180">
-                      <span class="i-lucide-chevrons-up-down block size-3.5" />
-                    </Combobox.Icon>
-                  </Combobox.Trigger>
-                </Combobox.InputGroup>
-                <Combobox.Portal>
-                  <Combobox.Positioner side="bottom" sideOffset={6} align="end" class="z-50 outline-none">
-                    <Combobox.Popup
-                      ref={(el) => setPopupEl(el)}
-                      class="min-w-60 origin-top overscroll-contain data-[side=top]:origin-bottom rounded-md border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-1 text-[var(--ink)] shadow-[0_10px_28px_rgba(0,0,0,0.22)] [transition-property:opacity,transform] duration-160 ease-out data-[starting-style]:(scale-[0.96] opacity-0) data-[side=bottom]:data-[starting-style]:-translate-y-1.5 data-[side=top]:data-[starting-style]:translate-y-1.5 data-[ending-style]:(scale-[0.96] opacity-0) data-[side=bottom]:data-[ending-style]:-translate-y-1.5 data-[side=top]:data-[ending-style]:translate-y-1.5"
-                    >
-                      <Combobox.Empty class="px-3 py-2 font-mono text-[12px] text-[var(--subtle)] empty:hidden">
-                        {t('features.fontSearchEmpty')}
-                      </Combobox.Empty>
-                      <Combobox.List class="max-h-72 overflow-y-auto overscroll-contain outline-none">
-                        {(item: FontCompareOption) => (
-                          <Combobox.Item
-                            value={item}
-                            class="flex cursor-pointer items-center justify-between gap-3 rounded-sm px-2.5 py-1.5 font-mono text-[12px] text-[var(--muted)] outline-none select-none data-[highlighted]:(bg-[var(--surface)] text-[var(--ink)]) data-[selected]:(font-medium text-[var(--ink)])"
-                          >
-                            <span class="min-w-0 truncate" style={{ 'font-family': item.family }}>
-                              {item.label}
-                            </span>
-                            <span class="flex size-3.5 shrink-0 items-center justify-center">
-                              <Combobox.ItemIndicator class="flex items-center justify-center text-[var(--accent)]">
-                                <span class="i-lucide-check block size-3.5" />
-                              </Combobox.ItemIndicator>
-                            </span>
-                          </Combobox.Item>
-                        )}
-                      </Combobox.List>
-                    </Combobox.Popup>
-                  </Combobox.Positioner>
-                </Combobox.Portal>
-              </Combobox.Root>
+                  }}
+                  placeholder={t('features.fontPlaceholder')}
+                  emptyText={t('features.fontSearchEmpty')}
+                  class="flex-1 sm:w-56 sm:flex-none"
+                  popupClass="min-w-60"
+                />
 
               <button
                 type="button"
@@ -746,7 +662,6 @@ export function FeaturesSection(): JSX.Element {
                   type="button"
                   onClick={() => {
                     setCustomCode(DEFAULT_CUSTOM_CODE)
-                    saveCustomTextDraft(DEFAULT_CUSTOM_CODE)
                   }}
                   class="cursor-pointer hover:text-[var(--ink)]"
                 >
@@ -757,9 +672,7 @@ export function FeaturesSection(): JSX.Element {
                 rows={4}
                 value={customCode()}
                 onInput={(e) => {
-                  const val = e.currentTarget.value
-                  setCustomCode(val)
-                  saveCustomTextDraft(val)
+                  setCustomCode(e.currentTarget.value)
                 }}
                 aria-label={t('features.customHint')}
                 class="w-full resize-y rounded-sm border border-[var(--border)] bg-[var(--bg)] p-3 font-mono text-[13px] leading-[1.6] text-[var(--ink)] outline-none focus:border-[var(--accent)]"

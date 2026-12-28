@@ -1,18 +1,15 @@
 import { useLocation, useNavigate } from '@solidjs/router'
 import { Resizable } from 'brace-ui/resizable'
 import type { JSX } from '@solidjs/web'
-import { For, Show, createMemo, createSignal, onSettled } from 'solid-js'
+import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 
 import {
   type CjkLocale,
-  computeFeatureDiff,
   type FontWidth,
   matchFeatureQuery,
   NORMAL_PRESET_FEATURES,
   OPENTYPE_FEATURES,
   type OpenTypeFeatureDef,
-  PLAYGROUND_PRESETS,
-  type PlaygroundPresetId,
   toFontFeatureSettings,
   widthFontFamily,
 } from '../data/features'
@@ -22,9 +19,7 @@ import { resolveAcquisitionPlan } from '../lib/acquisition'
 import {
   buildEffectiveFeatureSet,
   fontConfigQuery,
-  loadCustomTextDraft,
   parseFontConfigFromParams,
-  saveCustomTextDraft,
   serializeFontConfigToParams,
   type UnifiedFontConfig,
 } from '../lib/font-config'
@@ -97,7 +92,6 @@ interface FeaturesPanelProps {
   filter: FeatureFilter
   setFilter: (value: FeatureFilter) => void
   enabledFeatures: Set<string>
-  setHoveredFeature: (feat: OpenTypeFeatureDef | null) => void
   italic: boolean
   italicNotice: string | null
   onEnableItalic: () => void
@@ -269,10 +263,6 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                           type="button"
                           title={featureLabel(feat)}
                           aria-pressed={active() ? 'true' : 'false'}
-                          onPointerEnter={() => props.setHoveredFeature(feat)}
-                          onPointerLeave={() => props.setHoveredFeature(null)}
-                          onFocus={() => props.setHoveredFeature(feat)}
-                          onBlur={() => props.setHoveredFeature(null)}
                           onClick={() => props.onToggleFeature(feat)}
                           class={[
                             'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-md border p-2 text-left transition-colors',
@@ -474,15 +464,6 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
   )
 }
 
-interface PlaygroundSnapshot {
-  features: string[]
-  fontSize: number
-  width: FontWidth
-  weight: number
-  lineHeight: number
-  italic: boolean
-}
-
 interface PlaygroundViewProps {
   processor?: FontProcessor
 }
@@ -554,13 +535,6 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
   const [enabledFeatures, setEnabledFeatures] = createSignal<Set<string>>(() =>
     buildEffectiveFeatureSet(urlConfig()),
   )
-  const [activePreset, setActivePreset] = createSignal<PlaygroundPresetId>(() =>
-    urlConfig().selection.style === 'normal' ? 'normal' : 'default',
-  )
-  const [hoveredFeature, setHoveredFeature] = createSignal<OpenTypeFeatureDef | null>(null)
-  const [slotA, setSlotA] = createSignal<PlaygroundSnapshot | null>(null)
-  const [slotB, setSlotB] = createSignal<PlaygroundSnapshot | null>(null)
-  const [abDiffOpen, setAbDiffOpen] = createSignal(false)
 
   const [sampleMode, setSampleMode] = createSignal<'localized' | 'en'>(() =>
     locale() === 'en' ? 'en' : 'localized',
@@ -635,94 +609,11 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     return () => mq.removeEventListener('change', onChange)
   })
 
-  // Hydrate custom draft from sessionStorage (never overwrites with empty).
-  onSettled(() => {
-    const draft = loadCustomTextDraft()
-    if (draft && draft.trim().length > 0) {
-      setCodeDraft(draft)
-    }
-  })
-
   const handleCodeInput = (value: string) => {
     setCodeDraft(value)
-    saveCustomTextDraft(value)
   }
 
-  const effectivePreviewFeatures = createMemo(() => {
-    const hovered = hoveredFeature()
-    const base = enabledFeatures()
-    if (!hovered) return base
-    const next = new Set(base)
-    if (next.has(hovered.id)) next.delete(hovered.id)
-    else next.add(hovered.id)
-    return next
-  })
-  const featureSettings = createMemo(() => toFontFeatureSettings(effectivePreviewFeatures()))
-
-  const activePresetDef = createMemo(
-    () => PLAYGROUND_PRESETS.find((p) => p.id === activePreset()) ?? PLAYGROUND_PRESETS[0]!,
-  )
-  const presetDiff = createMemo(() =>
-    computeFeatureDiff(enabledFeatures(), new Set(activePresetDef().features)),
-  )
-  const isPresetModified = createMemo(
-    () => presetDiff().added.length > 0 || presetDiff().removed.length > 0,
-  )
-
-  const applyPreset = (id: PlaygroundPresetId) => {
-    const preset = PLAYGROUND_PRESETS.find((p) => p.id === id)
-    if (!preset) return
-    setActivePreset(id)
-    setEnabledFeatures(new Set(preset.features))
-    if (preset.width) applySelection({ width: preset.width })
-    if (preset.lineHeight) setLineHeight(preset.lineHeight)
-    if (preset.italic !== undefined) setItalic(preset.italic)
-  }
-
-  const captureSnapshot = (): PlaygroundSnapshot => ({
-    features: Array.from(enabledFeatures()).sort(),
-    fontSize: fontSize(),
-    width: width(),
-    weight: weight(),
-    lineHeight: lineHeight(),
-    italic: italic(),
-  })
-
-  const restoreSnapshot = (snap: PlaygroundSnapshot) => {
-    setEnabledFeatures(new Set(snap.features))
-    setFontSize(snap.fontSize)
-    applySelection({ width: snap.width })
-    setWeight(snap.weight)
-    setLineHeight(snap.lineHeight)
-    setItalic(snap.italic)
-  }
-
-  const describeSnapshotDiff = (a: PlaygroundSnapshot, b: PlaygroundSnapshot): string[] => {
-    const changes: string[] = []
-    const { added, removed } = computeFeatureDiff(new Set(b.features), new Set(a.features))
-    if (added.length) changes.push(`+${added.join(', ')}`)
-    if (removed.length) changes.push(`−${removed.join(', ')}`)
-    const widths = {
-      default: t('specimen.widthDefault'),
-      narrow: t('specimen.widthNarrow'),
-      slim: t('specimen.widthSlim'),
-    }
-    const compare = (label: string, before: string | number, after: string | number) => {
-      if (before !== after) changes.push(`${label}: ${before} → ${after}`)
-    }
-    compare(t('specimen.width'), widths[a.width], widths[b.width])
-    compare(t('specimen.weight'), a.weight, b.weight)
-    compare(t('playground.size'), `${a.fontSize}px`, `${b.fontSize}px`)
-    compare(t('playground.lineHeight'), a.lineHeight, b.lineHeight)
-    compare(t('playground.italic'), a.italic ? 'Italic' : 'Regular', b.italic ? 'Italic' : 'Regular')
-    return changes
-  }
-
-  const abDiff = createMemo(() => {
-    const a = slotA()
-    const b = slotB()
-    return a && b ? describeSnapshotDiff(a, b) : null
-  })
+  const featureSettings = createMemo(() => toFontFeatureSettings(enabledFeatures()))
 
   const unifiedConfig = createMemo<UnifiedFontConfig>(() => {
     const current = enabledFeatures()
@@ -756,6 +647,38 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
       exportTarget: urlConfig().exportTarget,
     }
   })
+
+  const defaultQuery = fontConfigQuery(serializeFontConfigToParams(PLAYGROUND_DEFAULT_CONFIG).toString())
+
+  // Keep the address bar synchronized with Playground configuration edits using replaceState
+  // so reloads and copy-pasted URLs reflect the current state without creating history spam.
+  createEffect(
+    () => (hydrated() ? { cfg: unifiedConfig(), urlCfg: urlConfig(), search: location.search } : null),
+    (state) => {
+      if (!state) return
+      const nextParams = serializeFontConfigToParams(state.cfg)
+      const nextQuery = fontConfigQuery(nextParams.toString())
+      const urlCfgQuery = fontConfigQuery(serializeFontConfigToParams(state.urlCfg).toString())
+      if (nextQuery === urlCfgQuery) return
+
+      const params = new URLSearchParams(state.search)
+      for (const key of new URLSearchParams(fontConfigQuery(state.search)).keys()) {
+        params.delete(key)
+      }
+      if (nextQuery !== defaultQuery) {
+        for (const [key, value] of nextParams) {
+          params.set(key, value)
+        }
+      }
+      const nextSearch = params.toString()
+      const currentSearch = state.search.startsWith('?') ? state.search.slice(1) : state.search
+      if (nextSearch === currentSearch) return
+      navigate(`${location.pathname}${nextSearch ? `?${nextSearch}` : ''}${location.hash}`, {
+        replace: true,
+        scroll: false,
+      })
+    },
+  )
 
   const hasCustomWeightMapping = createMemo(() =>
     Object.entries(DEFAULT_WEIGHT_MAPPING).some(([k, v]) => weightMapping()[k] !== v),
@@ -805,7 +728,6 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     setWeightMapping({ ...DEFAULT_WEIGHT_MAPPING })
     setLocalFile(null)
     setEnabledFeatures(new Set(['calt']))
-    setActivePreset('default')
     setFeatureQuery('')
     setFeatureFilter('all')
     setBuildProgress(null)
@@ -952,59 +874,9 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
           <h1 class="m-0 truncate font-mono text-[16px] font-bold tracking-[-0.02em] text-[var(--ink)] sm:text-[18px]">
             {t('playground.title')}
           </h1>
-
-          {/* Quick presets bar */}
-          <div class="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-[var(--border)] bg-[var(--surface)]/70 p-0.5">
-            <For each={PLAYGROUND_PRESETS}>
-              {(preset) => (
-                <button
-                  type="button"
-                  aria-pressed={activePreset() === preset.id ? 'true' : 'false'}
-                  onClick={() => applyPreset(preset.id)}
-                  class={[
-                    'min-h-7 shrink-0 cursor-pointer rounded-full px-2.5 py-0.5 font-mono text-[11px] capitalize transition-colors',
-                    activePreset() === preset.id
-                      ? 'bg-[var(--pill-active-bg)] font-semibold text-[var(--ink)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
-                      : 'text-[var(--muted)] hover:text-[var(--ink)]',
-                  ]}
-                >
-                  {t(`playground.preset_${preset.id}` as 'playground.preset_default')}
-                </button>
-              )}
-            </For>
-          </div>
-
-          <Show when={isPresetModified()}>
-            <button
-              type="button"
-              onClick={() => applyPreset(activePreset())}
-              title={`+${presetDiff().added.join(',')} -${presetDiff().removed.join(',')}`}
-              class="hidden cursor-pointer items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-mono text-[10.5px] font-medium text-[var(--accent)] hover:underline sm:inline-flex"
-            >
-              <span>
-                {t('playground.presetModified')
-                  .replace('{a}', String(presetDiff().added.length))
-                  .replace('{r}', String(presetDiff().removed.length))}
-              </span>
-            </button>
-          </Show>
         </div>
 
         <div class="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap sm:gap-2">
-          {/* Single merged A/B compare entry */}
-          <button
-            type="button"
-            aria-expanded={abDiffOpen() ? 'true' : 'false'}
-            onClick={() => setAbDiffOpen((v) => !v)}
-            class={[
-              'pill-secondary h-9 cursor-pointer px-2.5 text-[11px] sm:h-8.5 sm:px-3 sm:text-[11.5px]',
-              { 'border-[var(--accent)]/60 text-[var(--ink)]': abDiffOpen() || Boolean(slotA()) || Boolean(slotB()) },
-            ]}
-          >
-            <span class="i-lucide-git-compare-arrows text-[13px]" />
-            <span>{t('playground.compareBtn')}</span>
-          </button>
-
           {/* Explicit sample-text language toggle (distinct from site UI language) */}
           <Show when={locale() !== 'en'}>
             <button
@@ -1044,7 +916,6 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
                   filter={featureFilter()}
                   setFilter={setFeatureFilter}
                   enabledFeatures={enabledFeatures()}
-                  setHoveredFeature={setHoveredFeature}
                   italic={italic()}
                   italicNotice={italicNotice()}
                   onEnableItalic={() => setItalic(true)}
@@ -1139,87 +1010,6 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
         </div>
       </div>
 
-      <Show when={abDiffOpen()}>
-        <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 font-mono text-[11.5px] text-[var(--muted)]">
-          <div class="flex flex-wrap items-center gap-2">
-            <For each={['A', 'B'] as const}>
-              {(slot) => {
-                const snapshot = slot === 'A' ? slotA : slotB
-                const setSnapshot = slot === 'A' ? setSlotA : setSlotB
-                const save = () => setSnapshot(captureSnapshot())
-                const matchesPreview = () => {
-                  const saved = snapshot()
-                  return saved !== null && describeSnapshotDiff(saved, captureSnapshot()).length === 0
-                }
-                return (
-                  <div class="flex items-center gap-1">
-                    <button
-                      type="button"
-                      class="pill-secondary h-8 px-3 text-[11.5px]"
-                      onClick={() => {
-                        const saved = snapshot()
-                        if (saved) restoreSnapshot(saved)
-                        else save()
-                      }}
-                    >
-                      {t(snapshot() ? 'playground.abApply' : 'playground.abSave').replace('{slot}', slot)}
-                    </button>
-                    <Show when={snapshot()}>
-                      <button
-                        type="button"
-                        disabled={matchesPreview()}
-                        class="min-h-8 cursor-pointer rounded-sm px-2 text-[var(--muted)] underline underline-offset-3 hover:text-[var(--ink)] disabled:(cursor-default no-underline opacity-60)"
-                        onClick={save}
-                      >
-                        {t('playground.abUpdate').replace('{slot}', slot)}
-                      </button>
-                    </Show>
-                  </div>
-                )
-              }}
-            </For>
-            <Show when={abDiff()}>
-              {(diff) => (
-                <div class="flex flex-wrap items-center gap-2.5 pl-1">
-                  <span class="font-semibold text-[var(--ink)]">A → B</span>
-                  <For each={diff()} fallback={<span>{t('playground.abSame')}</span>}>
-                    {(change) => <span>{change}</span>}
-                  </For>
-                </div>
-              )}
-            </Show>
-          </div>
-          <div class="flex items-center gap-2.5">
-            <Show when={slotA() && slotB()}>
-              <button
-                type="button"
-                onClick={() => {
-                  const a = slotA()
-                  const b = slotB()
-                  setSlotA(b)
-                  setSlotB(a)
-                }}
-                class="cursor-pointer text-[var(--accent)] hover:underline"
-              >
-                A ⇄ B
-              </button>
-            </Show>
-            <Show when={slotA() || slotB()}>
-              <button
-                type="button"
-                onClick={() => {
-                  setSlotA(null)
-                  setSlotB(null)
-                }}
-                class="cursor-pointer text-[var(--subtle)] hover:text-[var(--ink)]"
-              >
-                {t('playground.localFileClear')}
-              </button>
-            </Show>
-          </div>
-        </div>
-      </Show>
-
       {/* Main full-height resizable split workbench */}
       <Show
         when={isDesktop()}
@@ -1284,7 +1074,6 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
                 filter={featureFilter()}
                 setFilter={setFeatureFilter}
                 enabledFeatures={enabledFeatures()}
-                setHoveredFeature={setHoveredFeature}
                 italic={italic()}
                 italicNotice={italicNotice()}
                 onEnableItalic={() => setItalic(true)}

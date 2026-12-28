@@ -4,6 +4,7 @@ import type { JSX } from '@solidjs/web'
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 
 import {
+  cjkFontFamily,
   type CjkLocale,
   type FontWidth,
   NORMAL_PRESET_FEATURES,
@@ -89,11 +90,11 @@ export const greet = (name: string) => {
   return ready ? \`hello, \${name} =>\` : "retry";
 };`
 
-const PREVIEW_CJK_FONT: Record<Exclude<CjkLocale, 'none'>, string> = {
-  cn: '"Maple Mono CJK CN", "Maple Mono CJK Subset", ',
-  tc: '"Maple Mono CJK TC", "Maple Mono CJK Subset", ',
-  jp: '"Maple Mono CJK JP", "Maple Mono CJK Subset", ',
-  kr: '"Maple Mono CJK KR", "Maple Mono CJK Subset", ',
+const PREVIEW_CJK_REGION: Record<Exclude<CjkLocale, 'none'>, 'CN' | 'TC' | 'JP' | 'KR'> = {
+  cn: 'CN',
+  tc: 'TC',
+  jp: 'JP',
+  kr: 'KR',
 }
 
 interface ChooseLivePreviewProps {
@@ -464,7 +465,10 @@ export function ChooseView(): JSX.Element {
 
   const previewFontFamily = createMemo(() => {
     const cfg = config()
-    const cjkPrefix = cfg.selection.cjk !== 'none' ? PREVIEW_CJK_FONT[cfg.selection.cjk] : ''
+    const cjkPrefix =
+      cfg.selection.cjk !== 'none'
+        ? `${cjkFontFamily(PREVIEW_CJK_REGION[cfg.selection.cjk], cfg.selection.width)}, `
+        : ''
     const nfPrefix =
       cfg.selection.nerdFont !== 'none'
         ? '"Maple Preview NF", '
@@ -663,7 +667,7 @@ export function ChooseView(): JSX.Element {
         {/* Main 2-column desktop split */}
         <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:gap-12">
           {/* Left: conversational step panel */}
-          <div class="min-w-0 pb-20">
+          <div class="min-w-0">
             <div><div ref={stepBody} class="flow-root">
             {/* Step 0: Welcome */}
             <Stepper.Content value="welcome" data-dir={direction()} class="choose-step-panel outline-none">
@@ -676,104 +680,121 @@ export function ChooseView(): JSX.Element {
                   <h1 class="section-title mt-0 text-[clamp(2rem,3.6vw,2.7rem)]">
                     {t('choose.welcomeTitle')}
                   </h1>
-                  <p class="max-w-[54ch] text-[15px] font-light leading-[1.75] text-[var(--muted)]">
-                    {t('choose.welcomeCopy')}
-                  </p>
                 </div>
 
-                {/* Side-by-side static unhinted TTF recommendations: Maple Mono & Maple Mono NF */}
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <For each={welcomeCards()}>
-                    {(card) => (
-                      <div
-                        class={[
-                          'specimen-card flex flex-col justify-between gap-4 p-5',
-                          card.primary
-                            ? 'border-[var(--accent)]/45 bg-[var(--surface-elevated)]'
-                            : 'border-[var(--border)] bg-[var(--surface)]/90',
-                        ]}
-                      >
-                        <div class="space-y-3">
-                          <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span
-                              class={[
-                                'rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em]',
-                                card.primary
-                                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                                  : 'bg-[var(--sage-soft)] text-[var(--sage)]',
-                              ]}
-                            >
-                              {card.primary ? t('choose.recommendedBadge') : t('choose.nfBadge')}
-                            </span>
-                            <span class="inline-flex items-center gap-1.5 font-mono text-[10.5px] tabular-nums text-[var(--subtle)]">
-                              <Show when={card.plan.prebuilt.channel === 'beta'}>
-                                <span class="rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 text-[9.5px] font-semibold uppercase text-[var(--accent)]">
-                                  {t('choose.beta')}
-                                </span>
-                              </Show>
-                              <span>
+                {/* Left: stacked static unhinted TTF recommendations. Right: full-height Custom Configure card. */}
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
+                  <div class="flex flex-col gap-4">
+                    <For each={welcomeCards()}>
+                      {(card) => (
+                        <div
+                          class={[
+                            'specimen-card flex flex-1 flex-col justify-between gap-3.5 p-4.5',
+                            card.primary
+                              ? 'border-[var(--accent)]/45 bg-[var(--surface-elevated)]'
+                              : 'border-[var(--border)] bg-[var(--surface)]/90',
+                          ]}
+                        >
+                          <div class="space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                              <span
+                                class={[
+                                  'rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em]',
+                                  card.primary
+                                    ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                                    : 'bg-[var(--sage-soft)] text-[var(--sage)]',
+                                ]}
+                              >
+                                {card.primary ? t('choose.recommendedBadge') : t('choose.nfBadge')}
+                              </span>
+                              <span class="font-mono text-[10.5px] tabular-nums text-[var(--subtle)]">
                                 {card.plan.prebuilt.releaseTag}
                                 {card.sizeLabel ? ` · ${card.sizeLabel}` : ''}
                               </span>
-                            </span>
+                            </div>
+                            <div class="space-y-1">
+                              <h2 class="font-mono text-[18px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+                                {card.family}
+                              </h2>
+                              <p class="font-mono text-[12px] font-light leading-[1.6] text-[var(--muted)]">
+                                {card.reason}
+                              </p>
+                              <p class="truncate font-mono text-[11px] text-[var(--subtle)]">
+                                {card.plan.prebuilt.archiveName}
+                              </p>
+                            </div>
                           </div>
-                          <div class="space-y-1.5">
-                            <h2 class="font-mono text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]">
-                              {card.family}
-                            </h2>
-                            <p class="font-mono text-[12.5px] font-light leading-[1.65] text-[var(--muted)]">
-                              {card.reason}
-                            </p>
-                            <p class="truncate font-mono text-[11px] text-[var(--subtle)]">
-                              {card.plan.prebuilt.archiveName}
-                            </p>
-                          </div>
-                        </div>
 
-                        <a
-                          href={card.plan.prebuilt.githubUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          class={[
-                            card.primary ? 'pill-primary' : 'pill-secondary',
-                            'h-9 w-full justify-center px-4 text-[12px]',
-                          ]}
-                        >
-                          <span class="i-lucide-download text-[13.5px]" />
-                          <span>{t('choose.downloadZip')}</span>
-                        </a>
-                      </div>
-                    )}
-                  </For>
+                          <a
+                            href={card.plan.prebuilt.githubUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            class={[
+                              card.primary ? 'pill-primary' : 'pill-secondary',
+                              'h-9 w-full justify-center px-4 text-[12px]',
+                            ]}
+                          >
+                            <span class="i-lucide-download text-[13.5px]" />
+                            <span>{t('choose.downloadZip')}</span>
+                          </a>
+                        </div>
+                      )}
+                    </For>
+                  </div>
+
+                  <div class="specimen-card flex flex-col justify-between gap-5 border-[var(--border)] bg-[var(--surface)]/90 p-5">
+                    <div class="space-y-4">
+                      <span class="inline-flex size-9 items-center justify-center rounded-full bg-[var(--surface-elevated)] text-[var(--ink)] ring-1 ring-[var(--border)]">
+                        <span class="i-lucide-sliders-horizontal text-[16px]" />
+                      </span>
+                      <h2 class="font-mono text-[18px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+                        {t('choose.configureBtn')}
+                      </h2>
+                      <ul class="m-0 list-none space-y-2 p-0 font-mono text-[12px] text-[var(--muted)]">
+                        <For each={['style', 'width', 'language', 'icons', 'details'] as const}>
+                          {(id, index) => (
+                            <li class="flex items-center gap-2.5">
+                              <span class="tabular-nums text-[10.5px] text-[var(--subtle)]">
+                                {String(index() + 1).padStart(2, '0')}
+                              </span>
+                              <span>{stepLabel(id)}</span>
+                            </li>
+                          )}
+                        </For>
+                      </ul>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => goToStep('style')}
+                      class="pill-secondary h-9 w-full cursor-pointer justify-center px-4 text-[12px]"
+                    >
+                      <span>{t('choose.nextBtn')}</span>
+                      <span class="i-lucide-arrow-right text-[13.5px]" />
+                    </button>
+                  </div>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-4 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => goToStep('style')}
-                    class="pill-secondary cursor-pointer"
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 font-mono text-[12.5px] text-[var(--muted)]">
+                  <a
+                    href={playgroundHref()}
+                    class="inline-flex items-center gap-1.5 underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--accent)])"
                   >
-                    <span>{t('choose.configureBtn')}</span>
-                    <span class="i-lucide-arrow-right text-[14px]" />
-                  </button>
-                  <div class="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[12.5px] text-[var(--muted)]">
-                    <a
-                      href={playgroundHref()}
-                      class="inline-flex items-center gap-1.5 underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--accent)])"
-                    >
-                      <span class="i-lucide-sliders-horizontal text-[13px]" />
-                      <span>{t('choose.advancedPlayground')}</span>
-                    </a>
-                    <a
-                      href={REPO_RELEASES_URL}
-                      target="_blank"
-                      rel="noreferrer"
-                      class="inline-flex items-center gap-1.5 underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--accent)])"
-                    >
-                      <span>{t('choose.allReleases')}</span>
-                      <span class="i-lucide-arrow-up-right text-[13px]" />
-                    </a>
-                  </div>
+                    <span class="i-lucide-sliders-horizontal text-[13px]" />
+                    <span>{t('choose.advancedPlayground')}</span>
+                  </a>
+                  <a
+                    href={REPO_RELEASES_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    class="inline-flex items-center gap-1.5 underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--accent)])"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24" class="size-3.5 shrink-0 fill-current">
+                      <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+                    </svg>
+                    <span>{t('choose.allReleases')}</span>
+                    <span class="i-lucide-arrow-up-right text-[13px]" />
+                  </a>
                 </div>
               </div>
             </Stepper.Content>
@@ -953,7 +974,7 @@ export function ChooseView(): JSX.Element {
                       const font = () =>
                         item.id === 'none'
                           ? widthFontFamily(config().selection.width)
-                          : `${PREVIEW_CJK_FONT[item.id]}${widthFontFamily(config().selection.width)}`
+                          : `${cjkFontFamily(PREVIEW_CJK_REGION[item.id], config().selection.width)}, ${widthFontFamily(config().selection.width)}`
                       return (
                         <button
                           type="button"
@@ -1470,8 +1491,7 @@ export function ChooseView(): JSX.Element {
 
             </div></div>
             <Show when={step() !== 'welcome'}>
-            <div class="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border)] bg-[var(--bg)]/94 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md">
-              <div class="section-shell flex items-center justify-between gap-3">
+            <div class="mt-8 flex items-center justify-between gap-3 border-t border-[var(--border)] pt-5">
               <Stepper.Previous class="pill-secondary h-9 cursor-pointer px-4 text-[12px] disabled:(cursor-not-allowed opacity-40)">
                 <span class="i-lucide-arrow-left text-[13px]" />
                 <span>{t('choose.prevBtn')}</span>
@@ -1496,7 +1516,6 @@ export function ChooseView(): JSX.Element {
                     <span class="i-lucide-arrow-right text-[13px]" />
                   </Stepper.Next>
                 </Show>
-              </div>
               </div>
             </div>
             </Show>

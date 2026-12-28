@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { defineRoute } from 'solid-file-router'
 
+import { CjkFontDialog } from '../components/CjkFontDialog'
 import { FontLoadingCurtain } from '../components/FontLoadingCurtain'
 import { LocaleSuggestionBanner } from '../components/LocaleSuggestionBanner'
 import { FontStatusProvider, useFontStatus } from '../hooks/use-font-ready.tsx'
@@ -25,6 +26,7 @@ function AppShell(props: { children?: JSX.Element }): JSX.Element {
         {props.children}
       </div>
       <LocaleSuggestionBanner />
+      <CjkFontDialog />
     </>
   )
 }
