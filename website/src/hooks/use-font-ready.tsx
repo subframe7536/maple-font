@@ -16,11 +16,8 @@ interface FontStatusContextValue {
 
 const FontStatusContext = createContext<FontStatusContextValue>()
 
-// Matches FontLoadingCurtain TypewriterText timing: 10 chars * 72ms + brief admire pause.
 export const CURTAIN_TYPE_SPEED_MS = 72
-const CURTAIN_FADE_OUT_MS = 440
-const CURTAIN_TYPE_TOTAL_MS = 10 * CURTAIN_TYPE_SPEED_MS + 300
-const CURTAIN_FLY_MS = 920
+const CURTAIN_EXIT_MS = 220
 
 export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Element {
   const { locale } = useI18n()
@@ -34,7 +31,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
   const ready = () => phase() === 'flying' || phase() === 'done'
   const settled = () => phase() === 'done'
   // Memoize boolean so the scroll-lock effect only runs when lock state actually flips.
-  const scrollLocked = createMemo(() => phase() !== 'done')
+  const scrollLocked = createMemo(() => phase() === 'loading' || phase() === 'failed')
 
   // Lock page scrolling until the curtain + hero wordmark staggered fly animation finishes.
   createEffect(
@@ -115,11 +112,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
       let startedExit = false
       let rafId = 0
       let lastFrameTime = performance.now()
-      let fadeTimer: number | undefined
-      let typeTimer: number | undefined
-      let flyTimer: number | undefined
-      const startTime = lastFrameTime
-      const minLoadingMs = prefersReduced ? 0 : 320
+      let exitTimer: number | undefined
 
       const startExitSequence = () => {
         if (cancelled || startedExit) {
@@ -127,35 +120,20 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
         }
         startedExit = true
         setProgress(100)
+        document.documentElement.dataset.fontsReady = 'true'
 
         if (prefersReduced) {
           setPhase('done')
-          document.documentElement.dataset.fontsReady = 'true'
           return
         }
 
-        // Phase 1: fade hollow outline out to opacity 0.
-        setPhase('fadingOut')
-        fadeTimer = window.setTimeout(() => {
-          if (cancelled) {
-            return
+        // Release interaction immediately once fonts hit 100% and fade out cleanly.
+        setPhase('flying')
+        exitTimer = window.setTimeout(() => {
+          if (!cancelled) {
+            setPhase('done')
           }
-          // Phase 2: typewriter-reveal solid Maple Mono using the loaded VF font.
-          setPhase('typing')
-          typeTimer = window.setTimeout(() => {
-            if (cancelled) {
-              return
-            }
-            // Phase 3: slowly fade curtain veil while gliding typed wordmark to hero h1.
-            setPhase('flying')
-            document.documentElement.dataset.fontsReady = 'true'
-            flyTimer = window.setTimeout(() => {
-              if (!cancelled) {
-                setPhase('done')
-              }
-            }, CURTAIN_FLY_MS + 40)
-          }, CURTAIN_TYPE_TOTAL_MS)
-        }, CURTAIN_FADE_OUT_MS)
+        }, CURTAIN_EXIT_MS)
       }
 
       const tickProgress = (now: number) => {
@@ -165,22 +143,19 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
         }
         const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000))
         lastFrameTime = now
-        const ceiling = allLoaded ? 100 : Math.min(99, targetProgress)
+        if (allLoaded) {
+          rafId = 0
+          startExitSequence()
+          return
+        }
+        const ceiling = Math.min(99, targetProgress)
         const diff = ceiling - displayedProgress
-        const speed = allLoaded ? 11 : 7
-        const factor = 1 - Math.exp(-speed * dt)
+        const factor = 1 - Math.exp(-10 * dt)
         displayedProgress += diff * factor
         if (Math.abs(ceiling - displayedProgress) < 0.25) {
           displayedProgress = ceiling
         }
         setProgress(Math.round(displayedProgress))
-
-        const elapsed = now - startTime
-        if (allLoaded && displayedProgress >= 99.5 && elapsed >= minLoadingMs) {
-          rafId = 0
-          startExitSequence()
-          return
-        }
         rafId = window.requestAnimationFrame(tickProgress)
       }
 
@@ -221,14 +196,8 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
           window.cancelAnimationFrame(rafId)
         }
         window.clearTimeout(timeoutTimer)
-        if (fadeTimer !== undefined) {
-          window.clearTimeout(fadeTimer)
-        }
-        if (typeTimer !== undefined) {
-          window.clearTimeout(typeTimer)
-        }
-        if (flyTimer !== undefined) {
-          window.clearTimeout(flyTimer)
+        if (exitTimer !== undefined) {
+          window.clearTimeout(exitTimer)
         }
       }
     },

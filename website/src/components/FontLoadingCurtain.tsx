@@ -78,18 +78,18 @@ export function FontLoadingCurtain(): JSX.Element {
   }
 
   const showOutline = () => phase() === 'loading' || phase() === 'fadingOut' || phase() === 'failed'
-  const showTyped = () => phase() === 'typing' || phase() === 'flying'
+  const showTyped = () => phase() === 'typing'
 
   return (
     <Show when={phase() !== 'done'}>
       <div
         aria-hidden={phase() === 'failed' ? 'false' : 'true'}
-        class="maple-curtain pointer-events-auto fixed inset-0 z-50"
+        class={`maple-curtain fixed inset-0 z-50 ${phase() === 'flying' ? 'pointer-events-none' : 'pointer-events-auto'}`}
         data-phase={phase()}
       >
         {/* Background veil fades out smoothly only after Maple Mono finishes typing */}
         <div
-          class={`fixed inset-0 bg-[var(--bg)] transition-opacity duration-[920ms] ease-out ${
+          class={`fixed inset-0 bg-[var(--bg)] transition-opacity duration-[220ms] ease-out ${
             phase() === 'flying' ? 'pointer-events-none opacity-0' : 'opacity-100'
           }`}
         />

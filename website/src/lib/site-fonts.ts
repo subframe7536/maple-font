@@ -12,6 +12,8 @@ const latin: SiteFont[] = ['', 'NR', 'SL'].flatMap((variant) =>
     family: variant ? `Maple Mono ${variant} VF` : 'Maple Mono VF',
     file: `MapleMono${variant}${style === 'italic' ? '-Italic' : ''}[wght]-VF.woff2`,
     descriptors: { weight: '100 800', style },
+    // Progressive load Narrow/Slim width variants on demand instead of blocking initial paint.
+    lazy: Boolean(variant),
   })),
 )
 
@@ -72,13 +74,16 @@ export async function loadSiteFonts(
       }
     }
   }
-  const fonts = [...latin, ...previews, ...shared, ...local]
+  const progressiveShared = shared.map((font) => ({ ...font, lazy: true }))
+  const fonts = [...latin, ...previews, ...progressiveShared, ...local]
+  const eagerCount = Math.max(1, fonts.filter((font) => !font.lazy).length)
   const progress = fonts.map(() => 0)
   return Promise.all(fonts.map(async ({ family, file, descriptors, lazy }, index) => {
     const url = withBase(`/fonts/${file}`)
     const update = (fraction: number) => {
+      if (lazy) return
       progress[index] = fraction
-      onProgress(100 * progress.reduce((sum, value) => sum + value, 0) / fonts.length)
+      onProgress(100 * progress.reduce((sum, value) => sum + value, 0) / eagerCount)
     }
     if (lazy) {
       update(1)
