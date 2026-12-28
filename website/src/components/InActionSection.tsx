@@ -4,7 +4,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js'
 import { type FontWidth, widthFontFamily } from '../data/features'
 import {
   CJK_MIXED_SCENES,
-  IN_ACTION_AGENT_CODE,
+  IN_ACTION_AGENT_TOOL_CALLS,
   IN_ACTION_DIFF_LINES,
   IN_ACTION_EDITOR_CODE,
   IN_ACTION_MARKDOWN_CODE,
@@ -29,6 +29,16 @@ export function InActionSection(): JSX.Element {
   const [weight, setWeight] = createSignal(400)
   const [width, setWidth] = createSignal<FontWidth>('default')
   const [ligatures, setLigatures] = createSignal(true)
+  const [expandedToolIds, setExpandedToolIds] = createSignal<Set<string>>(new Set(['edit']))
+
+  const toggleToolCall = (id: string) => {
+    setExpandedToolIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
 
   const fontStyle = createMemo<JSX.CSSProperties>(() => {
     const cjk = CJK_FONT_BY_LOCALE[locale()] ?? ''
@@ -185,47 +195,63 @@ export function InActionSection(): JSX.Element {
           {/* Real-font rendered surface */}
           <div class={`overflow-hidden rounded-lg border transition-colors ${frameThemeClass()}`}>
             <TabsPanel value="agent" class="overflow-x-auto p-5 sm:p-7 [[hidden]]:hidden">
-              <div class="space-y-1 text-[13.5px] leading-[1.78] sm:text-[14.5px]" style={fontStyle()}>
-                <pre class="m-0 whitespace-pre bg-transparent" style={fontStyle()}>
-                  <For each={IN_ACTION_AGENT_CODE.split('\n')}>
-                    {(line) => {
-                      if (line.startsWith('# ')) {
-                        return <div class="font-bold text-[var(--accent)]">{line}</div>
-                      }
-                      if (line.startsWith('- [x]')) {
-                        return (
-                          <div>
-                            <span class="text-[var(--syn-string)]">- [x]</span>
-                            <span>{line.slice(5)}</span>
-                          </div>
-                        )
-                      }
-                      if (line.startsWith('- [ ]')) {
-                        return (
-                          <div>
-                            <span class="text-[var(--subtle)]">- [ ]</span>
-                            <span>{line.slice(5)}</span>
-                          </div>
-                        )
-                      }
-                      if (line.startsWith('Running ')) {
-                        return <div class="italic text-[var(--muted)]">{line}</div>
-                      }
-                      if (line.startsWith('  Read ') || line.startsWith('  Search ') || line.startsWith('  Bash ')) {
-                        return (
-                          <div>
-                            <span class="font-semibold text-[var(--syn-func)]">{line.slice(0, 10)}</span>
-                            <span class="text-[var(--ink)]">{line.slice(10)}</span>
-                          </div>
-                        )
-                      }
-                      if (line.startsWith('✓ ')) {
-                        return <div class="font-semibold text-[var(--syn-string)]">{line}</div>
-                      }
-                      return <div>{line || ' '}</div>
+              <div class="space-y-4 text-[13.5px] leading-[1.75] sm:text-[14.5px]" style={fontStyle()}>
+                {/* User prompt */}
+                <div class="flex items-start gap-2.5">
+                  <span class="shrink-0 font-bold text-[var(--accent)]">&gt;</span>
+                  <p class="m-0 font-medium text-[var(--ink)]">{t('inAction.agentPrompt')}</p>
+                </div>
+
+                {/* Expandable tool calls */}
+                <div class="space-y-1.5 border-l-2 border-[var(--border-strong)] pl-3.5">
+                  <For each={IN_ACTION_AGENT_TOOL_CALLS}>
+                    {(call) => {
+                      const isOpen = () => expandedToolIds().has(call.id)
+                      return (
+                        <div class="rounded-sm border border-[var(--border)] bg-[var(--surface-elevated)]/55">
+                          <button
+                            type="button"
+                            aria-expanded={isOpen() ? 'true' : 'false'}
+                            onClick={() => toggleToolCall(call.id)}
+                            class="flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-1.5 text-left transition-colors hover:bg-[var(--surface-elevated)]"
+                          >
+                            <span class="flex min-w-0 items-center gap-2">
+                              <span
+                                class={[
+                                  'i-lucide-chevron-right shrink-0 text-[12px] text-[var(--subtle)] transition-transform',
+                                  isOpen() && 'rotate-90',
+                                ]}
+                              />
+                              <span class="shrink-0 font-semibold text-[var(--syn-func)]">
+                                {call.tool}
+                              </span>
+                              <span class="truncate text-[var(--ink)]">{call.target}</span>
+                            </span>
+                            <span class="shrink-0 text-[12px] text-[var(--subtle)]">
+                              {call.summary}
+                            </span>
+                          </button>
+                          <Show when={isOpen()}>
+                            <pre
+                              class="m-0 overflow-x-auto border-t border-[var(--border)] bg-[var(--bg)]/50 px-3 py-2 text-[12.5px] leading-[1.65] text-[var(--muted)]"
+                              style={fontStyle()}
+                            >
+                              {call.detail}
+                            </pre>
+                          </Show>
+                        </div>
+                      )
                     }}
                   </For>
-                </pre>
+                </div>
+
+                {/* Assistant reply */}
+                <div class="space-y-1">
+                  <p class="m-0 text-[var(--ink)]">{t('inAction.agentReply')}</p>
+                  <p class="m-0 font-semibold text-[var(--syn-string)]">
+                    ✓ 14 focus tests passed (0.38s) · Escape &amp; backdrop restore trigger focus
+                  </p>
+                </div>
               </div>
             </TabsPanel>
 
@@ -250,26 +276,26 @@ export function InActionSection(): JSX.Element {
                 <span class="font-semibold text-[var(--syn-string)]">{'\uea68 variable'}</span>
                 {'\n'}
                 <span class="font-bold text-[var(--syn-string)]">&gt;</span>{' '}
-                <span>pnpm run typecheck &amp;&amp; uv run ruff check .</span>
+                <span>pnpm test dialog.focus.test.ts</span>
                 {'\n'}
                 <span class="text-[var(--syn-string)]">{'\uf00c'}</span>{' '}
-                <span>typecheck passed</span>
-                <span class="text-[var(--subtle)]">  (0.41s)</span>
+                <span>restores trigger focus on Escape</span>
+                <span class="text-[var(--subtle)]">  (18ms)</span>
                 {'\n'}
                 <span class="text-[var(--syn-string)]">{'\uf00c'}</span>{' '}
-                <span>All checks passed!</span>
+                <span>14 passed (0.38s)</span>
                 {'\n\n'}
                 <span class="font-bold text-[var(--syn-string)]">&gt;</span>{' '}
                 <span>git status --short</span>
                 {'\n'}
                 <span class="text-[var(--syn-type)]"> M </span>
-                <span>{'\ue628 website/src/lib/release-matrix.ts'}</span>
+                <span>{'\ue628 src/components/dialog.tsx'}</span>
                 {'\n'}
                 <span class="text-[var(--syn-string)]"> A </span>
-                <span>{'\ue628 website/src/components/InActionSection.tsx'}</span>
+                <span>{'\ue628 src/components/dialog.focus.test.ts'}</span>
                 {'\n'}
-                <span class="text-[var(--syn-func)]"> ? </span>
-                <span>{'\ue609 website/src/data/release-assets.json'}</span>
+                <span class="text-[var(--syn-func)]"> M </span>
+                <span>{'\ue609 docs/dialog-focus.md'}</span>
               </pre>
             </TabsPanel>
 

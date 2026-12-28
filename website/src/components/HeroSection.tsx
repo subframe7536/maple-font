@@ -168,15 +168,6 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
           />
         </p>
 
-        {/* Quiet typographic metadata line instead of marketing badges */}
-        <p
-          data-visible={fontPhase() === 'done' ? 'true' : 'false'}
-          style={{ '--reveal-delay': '420ms' }}
-          class="hero-reveal mt-5 font-mono text-[11.5px] tracking-[0.02em] text-[var(--subtle)]"
-        >
-          {t('hero.metaLine')}
-        </p>
-
         <div
           data-visible={fontPhase() === 'done' ? 'true' : 'false'}
           style={{ '--reveal-delay': '520ms' }}

@@ -240,6 +240,7 @@ export function FeaturesSection(): JSX.Element {
   const [weight, setWeight] = createSignal(400)
   const [stageWidthPx, setStageWidthPx] = createSignal(720)
   const [systemFontMissing, setSystemFontMissing] = createSignal(false)
+  const [optionsOpen, setOptionsOpen] = createSignal(false)
 
   const allOptions = createMemo(() => [...localFonts(), ...BUILTIN_COMPARE_OPTIONS])
   const activeFont = createMemo(() => selectedFont() ?? DEFAULT_COMPARE_OPTION)
@@ -450,9 +451,10 @@ export function FeaturesSection(): JSX.Element {
         </div>
 
         <div class="inview-2 specimen-card w-full overflow-hidden">
-          <div class="grid grid-cols-1 items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-elevated)]/80 p-4 sm:px-5 min-[540px]:grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[auto_minmax(0,1fr)]">
-            <div class="flex min-w-0 items-center gap-2 min-[540px]:col-span-2 lg:col-span-1">
-              <Combobox.Root<FontCompareOption>
+          <div class="border-b border-[var(--border)] bg-[var(--surface-elevated)]/80">
+            <div class="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
+              <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-none">
+                <Combobox.Root<FontCompareOption>
                 items={allOptions()}
                 value={activeFont()}
                 preventScroll
@@ -531,55 +533,75 @@ export function FeaturesSection(): JSX.Element {
                   e.currentTarget.value = ''
                 }}
               />
-            </div>
-            <Select
-              class="min-w-0 lg:row-start-2 lg:w-56"
-              value={activeTab()}
-              options={sampleOptions()}
-              onChange={setActiveTab}
-            />
-            <div class="max-w-full overflow-x-auto min-[540px]:justify-self-end lg:col-start-2 lg:row-start-1">
-              <SegmentedControl<CompareMode>
-                ariaLabel="Comparison mode"
-                value={mode()}
-                onValueChange={setMode}
-                options={[
-                  { value: 'split', label: t('features.modeSplit') },
-                  { value: 'side', label: t('features.modeSide') },
-                  { value: 'toggle', label: t('features.modeToggle') },
-                ]}
-              />
-            </div>
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-3 font-mono text-[12px] text-[var(--muted)] min-[540px]:col-span-2 lg:col-span-1 lg:justify-end">
-              <label class="flex cursor-pointer items-center gap-2">
-                <Switch checked={matchXHeight()} onCheckedChange={setMatchXHeight} ariaLabel={t('features.matchXHeight')} />
-                <span>{t('features.matchXHeight')}</span>
-              </label>
+              </div>
 
-              <label class="flex cursor-pointer items-center gap-2">
-                <Switch checked={ligatures()} onCheckedChange={setLigatures} ariaLabel={t('specimen.ligatures')} />
-                <span>{t('specimen.ligatures')}</span>
-              </label>
-
-              <label class="flex cursor-pointer items-center gap-2">
-                <Switch checked={wordWrap()} onCheckedChange={setWordWrap} ariaLabel={t('features.wordWrap')} />
-                <span>{t('features.wordWrap')}</span>
-              </label>
-
-              <div class="flex items-center gap-2">
-                <span>{t('specimen.weight')}</span>
-                <Slider
-                  min={200}
-                  max={700}
-                  step={50}
-                  value={weight()}
-                  onValueChange={setWeight}
-                  ariaLabel={t('specimen.weight')}
-                  class="w-20"
+              <div class="flex flex-wrap items-center gap-3">
+                <SegmentedControl<CompareMode>
+                  ariaLabel="Comparison mode"
+                  value={mode()}
+                  onValueChange={setMode}
+                  options={[
+                    { value: 'split', label: t('features.modeSplit') },
+                    { value: 'side', label: t('features.modeSide') },
+                    { value: 'toggle', label: t('features.modeToggle') },
+                  ]}
                 />
-                <span class="w-7 tabular-nums text-[var(--ink)]">{weight()}</span>
+
+                <div class="flex items-center gap-2 font-mono text-[12px] text-[var(--muted)]">
+                  <span>{t('specimen.weight')}</span>
+                  <Slider
+                    min={200}
+                    max={700}
+                    step={50}
+                    value={weight()}
+                    onValueChange={setWeight}
+                    ariaLabel={t('specimen.weight')}
+                    class="w-20"
+                  />
+                  <span class="w-7 tabular-nums text-[var(--ink)]">{weight()}</span>
+                </div>
+
+                <button
+                  type="button"
+                  aria-expanded={optionsOpen() ? 'true' : 'false'}
+                  onClick={() => setOptionsOpen((v) => !v)}
+                  class={[
+                    'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border px-2.5 font-mono text-[11.5px] transition-colors',
+                    optionsOpen() || matchXHeight() || !ligatures() || wordWrap() || activeTab() !== 'markdown'
+                      ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)]/50 text-[var(--ink)]'
+                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)]',
+                  ]}
+                >
+                  <span class="i-lucide-sliders-horizontal text-[12.5px]" />
+                  <span>{t('features.moreOptions')}</span>
+                </button>
               </div>
             </div>
+
+            <Show when={optionsOpen()}>
+              <div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-t border-[var(--border)] bg-[var(--surface)]/65 px-4 py-3 font-mono text-[12px] text-[var(--muted)] sm:px-5">
+                <Select
+                  class="min-w-0 w-44"
+                  value={activeTab()}
+                  options={sampleOptions()}
+                  onChange={setActiveTab}
+                />
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-2.5">
+                  <label class="flex cursor-pointer items-center gap-2">
+                    <Switch checked={matchXHeight()} onCheckedChange={setMatchXHeight} ariaLabel={t('features.matchXHeight')} />
+                    <span>{t('features.matchXHeight')}</span>
+                  </label>
+                  <label class="flex cursor-pointer items-center gap-2">
+                    <Switch checked={ligatures()} onCheckedChange={setLigatures} ariaLabel={t('specimen.ligatures')} />
+                    <span>{t('specimen.ligatures')}</span>
+                  </label>
+                  <label class="flex cursor-pointer items-center gap-2">
+                    <Switch checked={wordWrap()} onCheckedChange={setWordWrap} ariaLabel={t('features.wordWrap')} />
+                    <span>{t('features.wordWrap')}</span>
+                  </label>
+                </div>
+              </div>
+            </Show>
           </div>
 
           <Show when={localFontError()}>
@@ -808,7 +830,10 @@ export function FeaturesSection(): JSX.Element {
           {/* Dynamic layout statistics footer */}
           <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--surface-elevated)]/65 px-5 py-2.5 font-mono text-[11px] tabular-nums text-[var(--subtle)]">
             <span>
-              ~{stats().cols} cols · {stats().lines} lines · {stats().wrapped} wrapped
+              ~{stats().cols} {t('features.statsCols')} · {stats().lines} {t('features.statsLines')}
+              <Show when={wordWrap() && stats().wrapped > 0}>
+                {` · ${stats().wrapped} ${t('features.statsWrapped')}`}
+              </Show>
             </span>
             <Show when={matchXHeight()}>
               <span class="text-[var(--ink)]">

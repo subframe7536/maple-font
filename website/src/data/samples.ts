@@ -391,50 +391,95 @@ export const CJK_ALIGNMENT_ROWS: readonly CjkRow[] = [
 
 export type InActionSceneId = 'agent' | 'editor' | 'terminal' | 'markdown' | 'diff'
 
-export const IN_ACTION_AGENT_CODE = `# Refactor the dialog component
-
-- [x] Inspect existing implementation
-- [x] Review accessibility behavior
-- [ ] Update documentation
-
-Running 3 tools in parallel
-
-  Read    src/components/dialog.tsx
-  Search  "createDialog"
-  Bash    pnpm test
-
-✓ 128 tests passed in 1.42s`
-
-export const IN_ACTION_EDITOR_CODE = `// Expressive italics, rounded glyphs, and smart ligatures
-export interface AgentOptions {
-  model: string;
-  temperature?: number; // default 0.2 -> calm output
+export interface AgentToolCall {
+  id: string
+  tool: 'Read' | 'Edit' | 'Bash'
+  target: string
+  summary: string
+  detail: string
 }
 
-export const runTask = async (prompt: string, opts: AgentOptions) => {
-  const ready = opts.model !== "" && (opts.temperature ?? 0.2) <= 1.0;
-  if (!ready) return { ok: false, reason: "invalid_config" };
+export const IN_ACTION_AGENT_TOOL_CALLS: readonly AgentToolCall[] = [
+  {
+    id: 'read',
+    tool: 'Read',
+    target: 'src/components/dialog.tsx',
+    summary: 'lines 42–64',
+    detail: `42 | const onKeyDown = (ev: KeyboardEvent) => {
+43 |   if (ev.key === "Escape" && open()) {
+44 |     setOpen(false); // trigger focus was dropped to <body>
+45 |   }
+46 | };`,
+  },
+  {
+    id: 'edit',
+    tool: 'Edit',
+    target: 'src/components/dialog.tsx',
+    summary: '+7 -3',
+    detail: `- if (ev.key === "Escape" && open()) setOpen(false);
++ if (ev.key === "Escape" && open()) {
++   ev.stopPropagation();
++   closeAndRestoreFocus();
++ }`,
+  },
+  {
+    id: 'bash',
+    tool: 'Bash',
+    target: 'pnpm test dialog.focus.test.ts',
+    summary: '14 passed (0.38s)',
+    detail: `✓ restores trigger focus on Escape (18ms)
+✓ restores trigger focus on backdrop click (12ms)
+✓ skips detached trigger without throwing (9ms)`,
+  },
+]
 
-  const result = await invoke({ prompt, ...opts });
-  return result.status === 200
-    ? { ok: true, tokens: result.usage.total } // 0xA12 / 8070
-    : { ok: false, reason: "retry => backoff" };
+export const IN_ACTION_AGENT_CODE = `# Fix Dialog focus restoration on Escape
+
+- [x] Capture active trigger before opening
+- [x] Restore focus on Escape & backdrop dismiss
+- [x] Verify nested dialog focus tests
+
+  Read  src/components/dialog.tsx (lines 42-64)
+  Edit  src/components/dialog.tsx (+7 -3)
+  Bash  pnpm test dialog.focus.test.ts
+
+✓ 14 focus tests passed in 0.38s`
+
+export const IN_ACTION_EDITOR_CODE = `// src/components/dialog.tsx — restore trigger focus on close
+export interface DialogFocusGuard {
+  trigger: HTMLElement | null;
+  restore: () => void;
+}
+
+export const createDialogFocusGuard = (root: HTMLElement): DialogFocusGuard => {
+  const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+  const restore = () => {
+    if (trigger !== null && trigger.isConnected) {
+      queueMicrotask(() => trigger.focus({ preventScroll: true }));
+    }
+  };
+
+  root.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && ev.keyCode === 0x1B) restore();
+  });
+  return { trigger, restore };
 };`
 
-export const IN_ACTION_MARKDOWN_CODE = `# Release Notes — Maple Mono
+export const IN_ACTION_MARKDOWN_CODE = `# Dialog Focus Restoration
 
-> Rounded monospace for **code**, **terminals**, and **AI conversations**.
+> Return focus to the invoking trigger when closing via \`Escape\` or backdrop click.
 
-## Highlights
-- [x] Smart ligatures: \`===\`, \`!==\`, \`=>\`, \`>>=\`
-- [x] Strict 2:1 CJK alignment across EN / CN / TC / JP / KR
-- [x] Prebuilt static TTF, Variable VF, and Nerd Fonts
+## Checklist
+- [x] Capture \`document.activeElement\` before mount (\`!== null\`)
+- [x] Guard detached triggers with \`trigger.isConnected\`
+- [x] Restore focus with \`preventScroll: true\` -> no viewport jump
 
-| Task     | Status  | Time  |
-| -------- | ------- | ----- |
-| Build    | Success | 1.24s |
-| Typecheck| Passed  | 0.82s |
-| Lint     | Passed  | 0.31s |`
+| Case           | Before       | After          | Time  |
+| -------------- | ------------ | -------------- | ----- |
+| Escape key     | \`<body>\`     | Trigger button | 18ms  |
+| Backdrop click | \`<body>\`     | Trigger button | 12ms  |
+| Nested dialog  | Parent lost  | Parent trigger | 21ms  |`
 
 export interface DiffLine {
   kind: 'context' | 'del' | 'add'
@@ -444,16 +489,16 @@ export interface DiffLine {
 }
 
 export const IN_ACTION_DIFF_LINES: readonly DiffLine[] = [
-  { kind: 'context', oldNum: '12', newNum: '12', text: 'export function resolveWidth(mode: FontWidth) {' },
-  { kind: 'del', oldNum: '13', newNum: '  ', text: '  if (mode == "compact") return 560; // legacy' },
-  { kind: 'add', oldNum: '  ', newNum: '13', text: '  if (mode === "narrow") return 550;' },
-  { kind: 'add', oldNum: '  ', newNum: '14', text: '  if (mode === "slim") return 500;' },
-  { kind: 'context', oldNum: '14', newNum: '15', text: '  return 600;' },
-  { kind: 'context', oldNum: '15', newNum: '16', text: '}' },
-  { kind: 'context', oldNum: '16', newNum: '17', text: '' },
-  { kind: 'del', oldNum: '17', newNum: '  ', text: 'const ratio = (w: number) => w != 0 ? w * 2 : 1200;' },
-  { kind: 'add', oldNum: '  ', newNum: '18', text: '// Exact 2:1 ratio keeps CJK tables aligned' },
-  { kind: 'add', oldNum: '  ', newNum: '19', text: 'const cjkWidth = (w: number) => (w !== 0 ? w * 2 : 1200);' },
+  { kind: 'context', oldNum: '40', newNum: '40', text: 'const closeDialog = (reason: "escape" | "backdrop") => {' },
+  { kind: 'del', oldNum: '41', newNum: '  ', text: '  if (!open()) return;' },
+  { kind: 'del', oldNum: '42', newNum: '  ', text: '  setOpen(false); // drops focus to document.body' },
+  { kind: 'add', oldNum: '  ', newNum: '41', text: '  if (!open()) return;' },
+  { kind: 'add', oldNum: '  ', newNum: '42', text: '  const target = triggerRef;' },
+  { kind: 'add', oldNum: '  ', newNum: '43', text: '  setOpen(false);' },
+  { kind: 'add', oldNum: '  ', newNum: '44', text: '  if (target !== null && target.isConnected) {' },
+  { kind: 'add', oldNum: '  ', newNum: '45', text: '    queueMicrotask(() => target.focus({ preventScroll: true }));' },
+  { kind: 'add', oldNum: '  ', newNum: '46', text: '  }' },
+  { kind: 'context', oldNum: '43', newNum: '47', text: '};' },
 ]
 
 export type CjkSceneId = 'table' | 'terminal' | 'code' | 'punctuation'
