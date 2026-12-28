@@ -108,7 +108,7 @@ export function ChooseView(): JSX.Element {
   const urlStep = createMemo<ChooseStepId>(() => {
     if (!query()) return 'welcome'
     const step = new URLSearchParams(location.search).get('step') as ChooseStepId
-    return step !== 'welcome' && STEPS.includes(step) ? step : 'get'
+    return STEPS.includes(step) ? step : 'get'
   })
   const [step, setStep] = createSignal<ChooseStepId>(() => urlStep())
   const [direction, setDirection] = createSignal<'none' | 'forward' | 'backward'>('none')
@@ -177,14 +177,34 @@ export function ChooseView(): JSX.Element {
     },
   )
 
+  // An edit belongs to the current history entry. Replacing it lets Back and
+  // reload restore the user's selection without creating history per control.
+  const rememberChoice = (next: UnifiedFontConfig | null, at: ChooseStepId) => {
+    const params = new URLSearchParams(location.search)
+    for (const key of new URLSearchParams(fontConfigQuery(location.search)).keys()) params.delete(key)
+    params.delete('step')
+    if (next) {
+      for (const [key, value] of serializeFontConfigToParams(next)) params.set(key, value)
+      params.set('step', at)
+    }
+    const search = params.toString()
+    navigate(`${location.pathname}${search ? `?${search}` : ''}${location.hash}`, { replace: true, scroll: false })
+  }
+  const editConfig = (edit: (current: UnifiedFontConfig) => UnifiedFontConfig) => {
+    const next = edit(config())
+    setConfig(next)
+    rememberChoice(next, step())
+  }
+
   // Sync default preview mode to active question unless user manually selected one.
-  const goToStep = (next: ChooseStepId) => {
+  const goToStep = (next: ChooseStepId, remember = true) => {
     const prevIdx = STEPS.indexOf(step())
     const nextIdx = STEPS.indexOf(next)
     if (prevIdx !== nextIdx) {
       setDirection(nextIdx > prevIdx ? 'forward' : 'backward')
     }
     setStep(next)
+    if (remember && prevIdx !== nextIdx) rememberChoice(config(), next)
     if (!previewLockedByUser()) {
       if (next === 'language') setPreviewMode('cjk')
       else if (next === 'icons') setPreviewMode('terminal')
@@ -276,7 +296,7 @@ export function ChooseView(): JSX.Element {
   })
 
   const updateSelection = (partial: Partial<UnifiedFontConfig['selection']>) => {
-    setConfig((prev) => {
+    editConfig((prev) => {
       const nextSel = { ...prev.selection, ...partial }
       if (partial.cjk !== undefined && partial.cjk !== 'none') {
         nextSel.nerdFont = 'default'
@@ -289,14 +309,14 @@ export function ChooseView(): JSX.Element {
   }
 
   const updateBuild = (partial: Partial<UnifiedFontConfig['build']>) => {
-    setConfig((prev) => ({
+    editConfig((prev) => ({
       ...prev,
       build: { ...prev.build, ...partial },
     }))
   }
 
   const toggleExtraFeature = (id: string) => {
-    setConfig((prev) => {
+    editConfig((prev) => {
       const set = new Set(prev.extraFeatures)
       if (set.has(id)) set.delete(id)
       else set.add(id)
@@ -326,9 +346,9 @@ export function ChooseView(): JSX.Element {
 
   const resetConfig = () => {
     setConfig(getRecommendedConfig(locale()))
-    if (location.search) navigate(location.pathname, { replace: true, scroll: false })
+    if (location.search) rememberChoice(null, 'welcome')
     setPreviewLockedByUser(false)
-    goToStep('welcome')
+    goToStep('welcome', false)
   }
 
   const calcCols = (emRatio: number, fontSizePx = 13) =>

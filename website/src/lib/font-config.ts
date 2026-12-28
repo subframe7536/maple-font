@@ -123,6 +123,7 @@ export function serializeFontConfigToParams(config: PartialFontConfig): URLSearc
   const prev = config.preview
   const bld = config.build
 
+  if (config.exportTarget) params.set('target', config.exportTarget)
   if (sel?.style === 'normal') params.set('st', 'normal')
   if (sel?.ligature === false) params.set('liga', '0')
   if (sel?.width && sel.width !== 'default') params.set('wd', sel.width)
@@ -173,7 +174,7 @@ export function serializeFontConfigToParams(config: PartialFontConfig): URLSearc
 export function fontConfigQuery(search: string): string {
   const params = new URLSearchParams(search)
   const result = new URLSearchParams()
-  for (const key of ['st', 'liga', 'wd', 'cjk', 'nf', 'w', 's', 'lh', 'flh', 'i', 'fmt', 'h', 'name', 'f']) {
+  for (const key of ['st', 'liga', 'wd', 'cjk', 'nf', 'w', 's', 'lh', 'flh', 'i', 'fmt', 'h', 'name', 'f', 'target']) {
     const value = params.get(key)
     if (value !== null) result.set(key, key === 'f' ? value.split(',').sort().join(',') : value)
   }
@@ -274,13 +275,16 @@ export function parseFontConfigFromParams(
     extraFeatures = Array.from(parsed).sort()
   }
 
+  const target = params.get('target')
+  const exportTarget = target === 'desktop' || target === 'terminal' || target === 'web' || target === 'package' || target === 'custom'
+    ? target : fallback.exportTarget
   const output = normalizeBuildSelection({ ...selection, ...build })
   return {
     selection,
     extraFeatures,
     preview,
     build: { ...build, format: output.format, hinted: output.hinted },
-    exportTarget: fallback.exportTarget,
+    exportTarget,
   }
 }
 

@@ -772,7 +772,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
         familyName: familyName().trim() || 'Maple Mono',
         fontLineHeight: fontLineHeight(),
       },
-      exportTarget: 'desktop',
+      exportTarget: urlConfig().exportTarget,
     }
   })
 
