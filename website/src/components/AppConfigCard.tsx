@@ -47,7 +47,7 @@ export function AppConfigCard(props: AppConfigCardProps): JSX.Element {
     const base = widthFontFamily(cfg.selection.width)
     const cjk = CJK_PREVIEW_FALLBACK[cfg.selection.cjk]
     const nf =
-      cfg.selection.nerdFont !== 'none' || cfg.selection.cjk !== 'none'
+      cfg.selection.nerdFont !== 'none'
         ? '"Maple Preview NF", '
         : ''
     return cjk ? `${nf}${cjk}, ${base}` : `${nf}${base}`

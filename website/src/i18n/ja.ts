@@ -510,7 +510,7 @@ export const dict: RawDictionary = {
     appConfigMatchTitle: 'ビルド済み + アプリ設定',
     appConfigMatchHint: 'ビルド済みアーカイブを入手してエディタ設定で {list} を有効化するか、下で焼き込みビルドできます。',
     cliMatchTitle: 'ローカル CLI ビルドを推奨',
-    cliMatchHint: 'Nerd Fonts なしの CJK 構成は配布対象外のため、CLI タブからローカルビルドしてください。',
+    cliMatchHint: 'この構成の配布ファイルはありません。コマンドを使ってローカルでビルドできます。',
     openAppConfig: 'アプリ設定を見る',
     openCliTab: 'CLI コマンドを見る',
     stageCheck: '1. 確認',

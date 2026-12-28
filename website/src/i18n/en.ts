@@ -450,7 +450,7 @@ export const dict = {
     appConfigMatchTitle: 'Prebuilt + App Config',
     appConfigMatchHint: 'Download the prebuilt archive and enable {list} in your editor or terminal config, or freeze them below.',
     cliMatchTitle: 'Local CLI Build Recommended',
-    cliMatchHint: 'CJK without Nerd Fonts is not in prebuilt releases — use the CLI tab to build locally.',
+    cliMatchHint: 'This combination has no release archive. Build it locally with the CLI command.',
     openAppConfig: 'Open App Config',
     openCliTab: 'View CLI Command',
     stageCheck: '1. Check',

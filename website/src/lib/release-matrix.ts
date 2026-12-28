@@ -241,6 +241,16 @@ export function isHintedAllowed(
   return false
 }
 
+/** The source build can make unpublished widths and CJK/NF combinations.
+ * NF/CJK derivatives themselves are TTF (static or variable), never OTF/WOFF2.
+ * Archive normalization below applies only when locating a downloadable base.
+ */
+export function normalizeBuildSelection(raw: ArchiveSelection): ArchiveSelection {
+  const derivative = raw.cjk !== 'none' || raw.nerdFont !== 'none'
+  const format = derivative && (raw.format === 'otf' || raw.format === 'woff2') ? 'ttf' : raw.format
+  return { ...raw, format, hinted: format === 'ttf' && raw.hinted }
+}
+
 /**
  * Clamp an archive selection to a valid combination present in `scripts/task/matrix.py`.
  * Always pulls the default (non-Normal, ligature-enabled) base archive so WASM can
@@ -331,7 +341,7 @@ export function resolveExactFamilyName(options: {
   const ligature = options.ligature !== false
   const width = options.width ?? 'default'
   const cjk = options.cjk ?? 'none'
-  const nerdFont = cjk !== 'none' ? 'default' : (options.nerdFont ?? 'none')
+  const nerdFont = options.nerdFont ?? (cjk !== 'none' ? 'default' : 'none')
 
   const isDefaultBase = trimmed.toLowerCase() === 'maple mono'
   const parts = isDefaultBase ? ['Maple Mono'] : [trimmed]
@@ -386,7 +396,7 @@ export function resolvePrebuiltArchive(
   const target = buildArchiveTargetSuffix(normalized)
   const archiveName = `${prefix}-${target}.zip`
   const channel = getReleaseChannel(tag)
-  const sizeBytes = getArchiveSizeBytes(archiveName)
+  const sizeBytes = tag === RELEASE_ASSETS.tag ? getArchiveSizeBytes(archiveName) : null
   const familyName = resolveExactFamilyName({
     style,
     ligature,

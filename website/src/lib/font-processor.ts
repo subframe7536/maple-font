@@ -1,11 +1,12 @@
-import type { CjkLocale, FontWidth } from '../data/features'
+import sourceDefaults from '../../../config.json'
+import { NORMAL_PRESET_FEATURES, type CjkLocale, type FontWidth } from '../data/features'
 import {
   buildOutputBaseName,
   buildOutputFamilyName,
   DEFAULT_RELEASE_TAG,
   type ExportFontFormat,
   type NerdFontVariant,
-  normalizeArchiveSelection,
+  normalizeBuildSelection,
   resolveReleaseArchive,
 } from './release-matrix'
 
@@ -186,9 +187,15 @@ export function toPatchConfigJson(options: FontBuildOptions): string {
   return JSON.stringify(payload)
 }
 
+function requestedSourceFormat(selection: ReturnType<typeof normalizeBuildSelection>): string {
+  return selection.format === 'ttf' && selection.hinted && selection.cjk === 'none' && selection.nerdFont === 'none'
+    ? 'ttf-autohint'
+    : selection.format
+}
+
 /** Build a deterministic `config.json` snippet matching repository schema. */
 export function toBuildConfigJson(options: FontBuildOptions): string {
-  const normalized = normalizeArchiveSelection({
+  const normalized = normalizeBuildSelection({
     width: options.width,
     format: options.format,
     hinted: options.hinted,
@@ -201,25 +208,31 @@ export function toBuildConfigJson(options: FontBuildOptions): string {
     ...options.weightMapping,
   }
   const config: Record<string, unknown> = {
-    family_name: options.familyName.trim() || 'Maple Mono',
-    normal: options.normalPreset,
+    // Python has a --normal CLI switch, but no 'normal' JSON property.
+    family_name: [options.familyName.trim() || 'Maple Mono', ...(options.normalPreset ? ['Normal'] : [])].join(' '),
+    formats: [requestedSourceFormat(normalized)],
     use_hinted: normalized.hinted,
     standard_zero: options.standardZero,
     legacy_thin_weight_class: options.legacyThinWeightClass,
     line_height: Number(options.lineHeight.toFixed(2)),
     width: normalized.width,
-    enable_liga: options.ligature,
-    feature_freeze: featureFreeze,
+    ligature: options.ligature,
+    feature_freeze: options.normalPreset
+      ? { ...Object.fromEntries(NORMAL_PRESET_FEATURES.map((tag) => [tag, 'enable'])), ...featureFreeze }
+      : featureFreeze,
     weight_mapping: weightMapping,
     nerd_font: {
+      ...sourceDefaults.nerd_font,
       enable: normalized.nerdFont !== 'none',
       mono: normalized.nerdFont === 'mono',
       propo: normalized.nerdFont === 'propo',
-      variable: normalized.nerdFont === 'default' && normalized.format === 'variable',
+      variable: normalized.nerdFont !== 'none' && normalized.format === 'variable',
     },
     cjk: {
-      enable: normalized.cjk !== 'none',
-      locales: normalized.cjk === 'none' ? [] : [normalized.cjk],
+      locales: {
+        cn: normalized.cjk === 'cn', jp: normalized.cjk === 'jp',
+        tc: normalized.cjk === 'tc', kr: normalized.cjk === 'kr', custom: [],
+      },
       variable: normalized.cjk !== 'none' && normalized.format === 'variable',
       use_hinted: normalized.cjk !== 'none' && normalized.hinted,
     },
@@ -229,14 +242,14 @@ export function toBuildConfigJson(options: FontBuildOptions): string {
 
 /** Build the equivalent `build.py` CLI command for local reproduction. */
 export function toBuildCliCommand(options: FontBuildOptions): string {
-  const normalized = normalizeArchiveSelection({
+  const normalized = normalizeBuildSelection({
     width: options.width,
     format: options.format,
     hinted: options.hinted,
     cjk: options.cjk,
     nerdFont: options.nerdFont,
   })
-  const args = ['uv run build.py', '--format', normalized.format]
+  const args = ['uv run build.py', '--format', requestedSourceFormat(normalized)]
   if (options.normalPreset) args.push('--normal')
   if (normalized.width !== 'default') {
     args.push('--width', normalized.width)
@@ -254,16 +267,13 @@ export function toBuildCliCommand(options: FontBuildOptions): string {
   }
   if (normalized.nerdFont === 'none') {
     args.push('--no-nf')
-  } else if (normalized.nerdFont === 'mono') {
-    args.push('--nf-mono')
-  } else if (normalized.nerdFont === 'propo') {
-    args.push('--nf-propo')
-  } else if (normalized.format === 'variable') {
-    args.push('--nf-variable')
+  } else {
+    args.push('--nf')
+    if (normalized.nerdFont === 'mono') args.push('--nf-mono')
+    if (normalized.nerdFont === 'propo') args.push('--nf-propo')
+    if (normalized.format === 'variable') args.push('--nf-variable')
   }
-  if (normalized.format === 'ttf') {
-    args.push(normalized.hinted ? '--hinted' : '--no-hinted')
-  }
+  args.push(normalized.hinted ? '--hinted' : '--no-hinted')
   if (Math.abs(options.lineHeight - 1.0) > 0.001) {
     args.push('--line-height', options.lineHeight.toFixed(2))
   }

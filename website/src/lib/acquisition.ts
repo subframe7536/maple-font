@@ -79,19 +79,17 @@ export function resolveAcquisitionPlan(
   const hasAdvancedOverride = Boolean(options?.hasAdvancedOverride)
   const hasMetricOrNameOverride = hasNameOverride || hasLineHeightOverride || hasAdvancedOverride
   const canApplyViaAppConfig = APP_SUPPORTS_FEATURES[config.exportTarget]
-  const canBuildInBrowser = true
+  const canBuildInBrowser = prebuilt.exactMatch
 
   let mode: AcquisitionMode
-  if (!prebuilt.exactMatch && config.selection.cjk !== 'none' && config.selection.nerdFont === 'none') {
+  if (!canBuildInBrowser) {
     mode = 'cli-build'
-  } else if (remainingFeatures.length === 0 && !hasMetricOrNameOverride && prebuilt.exactMatch) {
+  } else if (remainingFeatures.length === 0 && !hasMetricOrNameOverride) {
     mode = 'prebuilt'
   } else if (remainingFeatures.length > 0 && !hasMetricOrNameOverride && canApplyViaAppConfig) {
     mode = 'app-config'
-  } else if (canBuildInBrowser) {
-    mode = 'browser-build'
   } else {
-    mode = 'cli-build'
+    mode = 'browser-build'
   }
 
   return {

@@ -510,7 +510,7 @@ export const dict: RawDictionary = {
     appConfigMatchTitle: '预构建包 + 应用配置',
     appConfigMatchHint: '可直接下载预构建包并在编辑器或终端启用 {list}，或在下方固化为定制字体。',
     cliMatchTitle: '建议使用本地 CLI 构建',
-    cliMatchHint: '不含 Nerd Fonts 的 CJK 组合不在预构建包中，请切换到 CLI 标签页本地构建。',
+    cliMatchHint: '没有与此配置匹配的发行包。可使用命令在本地构建。',
     openAppConfig: '查看应用配置',
     openCliTab: '查看 CLI 命令',
     stageCheck: '1. 检查',

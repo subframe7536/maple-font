@@ -510,7 +510,7 @@ export const dict: RawDictionary = {
     appConfigMatchTitle: '預建置包 + 應用設定',
     appConfigMatchHint: '可直接下載預建置包並在編輯器或終端啟用 {list}，或在下方固化為客製字型。',
     cliMatchTitle: '建議使用本機 CLI 建置',
-    cliMatchHint: '不含 Nerd Fonts 的 CJK 組合不在預建置包中，請切換到 CLI 分頁本機建置。',
+    cliMatchHint: '沒有符合這組設定的發行檔。可使用指令在本機建置。',
     openAppConfig: '檢視應用設定',
     openCliTab: '檢視 CLI 指令',
     stageCheck: '1. 檢查',

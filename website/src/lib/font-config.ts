@@ -5,7 +5,7 @@ import {
   OPENTYPE_FEATURES,
 } from '../data/features'
 import type { Locale } from '../i18n'
-import type { ExportFontFormat, FontStylePreset, NerdFontVariant } from './release-matrix'
+import { normalizeBuildSelection, type ExportFontFormat, type FontStylePreset, type NerdFontVariant } from './release-matrix'
 
 export type ExportTarget = 'desktop' | 'terminal' | 'web' | 'package' | 'custom'
 
@@ -136,7 +136,7 @@ export function serializeFontConfigToParams(config: PartialFontConfig): URLSearc
     params.set('s', String(clamp(Math.round(prev.fontSize), 12, 28)))
   }
   if (prev?.lineHeight !== undefined && Math.abs(prev.lineHeight - 1.7) > 0.01) {
-    params.set('lh', clamp(Math.round(prev.lineHeight * 10) / 10, 1.2, 2.2).toFixed(1))
+    params.set('lh', String(clamp(Math.round(prev.lineHeight * 100) / 100, 1.2, 2.2)))
   }
   if (prev?.italic) params.set('i', '1')
 
@@ -167,9 +167,16 @@ export function serializeFontConfigToParams(config: PartialFontConfig): URLSearc
   return params
 }
 
-export function hasConfigParams(params: URLSearchParams): boolean {
-  const keys = ['st', 'liga', 'wd', 'cjk', 'nf', 'w', 's', 'lh', 'flh', 'i', 'fmt', 'h', 'name', 'f']
-  return keys.some((k) => params.has(k))
+// Isolate route config from cosmetic query parameters and query-key order, so
+// same-page navigation doesn't reinitialize edits in the wizard or workbench.
+export function fontConfigQuery(search: string): string {
+  const params = new URLSearchParams(search)
+  const result = new URLSearchParams()
+  for (const key of ['st', 'liga', 'wd', 'cjk', 'nf', 'w', 's', 'lh', 'flh', 'i', 'fmt', 'h', 'name', 'f']) {
+    const value = params.get(key)
+    if (value !== null) result.set(key, key === 'f' ? value.split(',').sort().join(',') : value)
+  }
+  return result.toString()
 }
 
 export function parseFontConfigFromParams(
@@ -232,7 +239,7 @@ export function parseFontConfigFromParams(
   }
   const lh = Number(params.get('lh'))
   if (Number.isFinite(lh) && lh > 0) {
-    preview.lineHeight = clamp(Math.round(lh * 10) / 10, 1.2, 2.2)
+    preview.lineHeight = clamp(Math.round(lh * 100) / 100, 1.2, 2.2)
   }
   const i = params.get('i')
   if (i === '0' || i === '1') {
@@ -266,11 +273,12 @@ export function parseFontConfigFromParams(
     extraFeatures = Array.from(parsed).sort()
   }
 
+  const output = normalizeBuildSelection({ ...selection, ...build })
   return {
     selection,
     extraFeatures,
     preview,
-    build,
+    build: { ...build, format: output.format, hinted: output.hinted },
     exportTarget: fallback.exportTarget,
   }
 }

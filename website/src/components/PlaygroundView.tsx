@@ -21,6 +21,7 @@ import { useI18n } from '../i18n'
 import { resolveAcquisitionPlan } from '../lib/acquisition'
 import {
   buildEffectiveFeatureSet,
+  fontConfigQuery,
   loadCustomTextDraft,
   parseFontConfigFromParams,
   saveCustomTextDraft,
@@ -40,6 +41,7 @@ import {
   type ExportFontFormat,
   type NerdFontVariant,
   normalizeArchiveSelection,
+  normalizeBuildSelection,
   resolveReleaseArchive,
 } from '../lib/release-matrix'
 import { createWasmFontProcessor, triggerArtifactDownload } from '../lib/wasm-font-processor'
@@ -543,31 +545,8 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
   // Reactive URL hydration: wait for client hydration to settle so SSG-prerendered
   // HTML matches cleanly, then explicit URL params take precedence over defaults across
   // SPA navigation, full-URL load, reload, and browser Back/Forward.
-  const urlConfig = createMemo<UnifiedFontConfig>(() => {
-    const params = new URLSearchParams(hydrated() ? location.search : '')
-    const parsed = parseFontConfigFromParams(params, PLAYGROUND_DEFAULT_CONFIG)
-    const normalized = normalizeArchiveSelection({
-      width: parsed.selection.width,
-      format: parsed.build.format,
-      hinted: parsed.build.hinted,
-      cjk: parsed.selection.cjk,
-      nerdFont: parsed.selection.nerdFont,
-    })
-    return {
-      ...parsed,
-      selection: {
-        ...parsed.selection,
-        width: normalized.width,
-        cjk: normalized.cjk,
-        nerdFont: normalized.nerdFont,
-      },
-      build: {
-        ...parsed.build,
-        format: normalized.format,
-        hinted: normalized.hinted,
-      },
-    }
-  })
+  const query = createMemo(() => fontConfigQuery(hydrated() ? location.search : ''))
+  const urlConfig = createMemo(() => parseFontConfigFromParams(new URLSearchParams(query()), PLAYGROUND_DEFAULT_CONFIG))
 
   const [weight, setWeight] = createSignal(() => urlConfig().preview.weight)
   const [fontSize, setFontSize] = createSignal(() => urlConfig().preview.fontSize)
@@ -629,13 +608,17 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     cjk?: CjkLocale
     nerdFont?: NerdFontVariant
   }) => {
-    const normalized = normalizeArchiveSelection({
+    // Keep ordinary selector changes on the release defaults; preserve an explicitly
+    // requested source-only profile (e.g. CJK without icons) through subsequent edits.
+    const raw = {
       width: partial.width ?? width(),
       format: partial.format ?? format(),
       hinted: partial.hinted ?? hinted(),
       cjk: partial.cjk ?? cjk(),
       nerdFont: partial.nerdFont ?? nerdFont(),
-    })
+    }
+    const explicitSource = partial.nerdFont === 'none' || acquisitionPlan().mode === 'cli-build'
+    const normalized = explicitSource ? normalizeBuildSelection(raw) : normalizeArchiveSelection(raw)
     setWidth(normalized.width)
     setFormat(normalized.format)
     setHinted(normalized.hinted)
@@ -762,7 +745,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
 
   const unifiedConfig = createMemo<UnifiedFontConfig>(() => {
     const current = enabledFeatures()
-    const isNorm = isNormalFeatureSet(current)
+    const isNorm = NORMAL_PRESET_FEATURES.every((id) => current.has(id))
     const extras = Array.from(current).filter((id) => {
       if (id === 'calt') return false
       if (isNorm && (NORMAL_PRESET_FEATURES as readonly string[]).includes(id)) return false
@@ -886,7 +869,6 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
       return
     }
     const url = buildShareUrl()
-    window.history.replaceState(null, '', `?${url.split('?')[1] ?? ''}`)
     await copyText('share', url)
   }
 
@@ -910,7 +892,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
       .sort()
     return {
       familyName: familyName().trim() || 'Maple Mono',
-      normalPreset: normalPreset(),
+      normalPreset: unifiedConfig().selection.style === 'normal',
       width: width(),
       includeItalic: true,
       ligature: current.has('calt'),

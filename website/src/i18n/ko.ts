@@ -510,7 +510,7 @@ export const dict: RawDictionary = {
     appConfigMatchTitle: '프리빌드 + 앱 설정',
     appConfigMatchHint: '프리빌드 패키지를 받아 에디터·터미널 설정에서 {list}를 켜거나, 아래에서 직접 고정 빌드할 수 있습니다.',
     cliMatchTitle: '로컬 CLI 빌드 권장',
-    cliMatchHint: 'Nerd Fonts 없는 CJK 조합은 프리빌드에 없으므로 CLI 탭에서 로컬 빌드하세요.',
+    cliMatchHint: '이 구성에 맞는 배포 파일이 없습니다. 명령어로 로컬에서 빌드할 수 있습니다.',
     openAppConfig: '앱 설정 보기',
     openCliTab: 'CLI 명령 보기',
     stageCheck: '1. 확인',

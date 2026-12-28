@@ -142,7 +142,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
       { value: 'default', label: 'NF (Default)', disabled: !isNerdFontAllowed('default', cjk, width) },
       { value: 'mono', label: 'NFMono', disabled: !isNerdFontAllowed('mono', cjk, width) },
       { value: 'propo', label: 'NFPropo', disabled: !isNerdFontAllowed('propo', cjk, width) },
-      { value: 'none', label: 'None', disabled: !isNerdFontAllowed('none', cjk, width) },
+      { value: 'none', label: 'None' },
     ]
   })
 
@@ -608,6 +608,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
         </Show>
 
         {/* Actions */}
+        <Show when={props.acquisitionPlan().mode !== 'cli-build'}>
         <div class="flex flex-wrap items-center justify-between gap-3 pt-0.5">
           <a
             href={props.resolvedArchive().githubUrl}
@@ -649,6 +650,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
             </button>
           </div>
         </div>
+        </Show>
       </TabsPanel>
 
       <TabsPanel value="apps" class="export-panel-max-h overflow-y-auto pr-1 [[hidden]]:hidden">

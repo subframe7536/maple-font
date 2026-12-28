@@ -1,4 +1,4 @@
-import { useLocation } from '@solidjs/router'
+import { useLocation, useNavigate } from '@solidjs/router'
 import { Stepper } from 'brace-ui/stepper'
 import type { JSX } from '@solidjs/web'
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
@@ -18,7 +18,7 @@ import {
   buildEffectiveFeatureSet,
   buildHrefWithConfig,
   getRecommendedConfig,
-  hasConfigParams,
+  fontConfigQuery,
   parseFontConfigFromParams,
   saveSessionConfig,
   serializeFontConfigToParams,
@@ -27,6 +27,7 @@ import {
 import {
   type ExportFontFormat,
   formatFileSize,
+  isFormatAllowed,
   REPO_RELEASES_URL,
   resolveExactFamilyName,
 } from '../../lib/release-matrix'
@@ -102,27 +103,21 @@ export function ChooseView(): JSX.Element {
   onSettled(() => {
     setHydrated(true)
   })
-  const urlHydration = createMemo(() => {
-    const params = new URLSearchParams(hydrated() ? location.search : '')
-    const active = hasConfigParams(params)
-    const stepParam = params.get('step') as ChooseStepId | null
-    const nextStep: ChooseStepId = active
-      ? stepParam && stepParam !== 'welcome' && STEPS.includes(stepParam)
-        ? stepParam
-        : 'get'
-      : 'welcome'
-    const nextConfig = active
-      ? parseFontConfigFromParams(params, getRecommendedConfig('en'))
-      : getRecommendedConfig(locale())
-    return { active, step: nextStep, config: nextConfig }
+  const navigate = useNavigate()
+  const query = createMemo(() => fontConfigQuery(hydrated() ? location.search : ''))
+  const urlStep = createMemo<ChooseStepId>(() => {
+    if (!query()) return 'welcome'
+    const step = new URLSearchParams(location.search).get('step') as ChooseStepId
+    return step !== 'welcome' && STEPS.includes(step) ? step : 'get'
   })
-  const [step, setStep] = createSignal<ChooseStepId>(() => urlHydration().step)
+  const [step, setStep] = createSignal<ChooseStepId>(() => urlStep())
   const [direction, setDirection] = createSignal<'none' | 'forward' | 'backward'>('none')
-  const [config, setConfig] = createSignal<UnifiedFontConfig>(() => urlHydration().config)
+  const [config, setConfig] = createSignal<UnifiedFontConfig>(() =>
+    query() ? parseFontConfigFromParams(new URLSearchParams(query()), getRecommendedConfig('en')) : getRecommendedConfig(locale()),
+  )
   const [previewMode, setPreviewMode] = createSignal<PreviewMode>('code')
   const [previewLockedByUser, setPreviewLockedByUser] = createSignal(false)
   const [mobilePreviewOpen, setMobilePreviewOpen] = createSignal(false)
-  const recipes = createMemo(() => buildPackageRecipes(config()).filter((recipe) => recipe.exactSupport))
   const [getTab, setGetTab] = createSignal<GetTab>('download')
   const [advancedFormatOpen, setAdvancedFormatOpen] = createSignal(false)
   const [copiedKey, setCopiedKey] = createSignal<string | null>(null)
@@ -200,6 +195,8 @@ export function ChooseView(): JSX.Element {
 
   const stepIndex = createMemo(() => STEPS.indexOf(step()))
   const plan = createMemo(() => resolveAcquisitionPlan(config()))
+  const downloadable = createMemo(() => plan().mode === 'prebuilt' || plan().mode === 'app-config')
+  const recipes = createMemo(() => downloadable() ? buildPackageRecipes(config()).filter((recipe) => recipe.exactSupport) : [])
   const welcomeCards = createMemo(() => {
     const base = getRecommendedConfig(locale())
     const latinConfig: UnifiedFontConfig = {
@@ -272,7 +269,7 @@ export function ChooseView(): JSX.Element {
     const cfg = config()
     const cjkPrefix = cfg.selection.cjk !== 'none' ? PREVIEW_CJK_FONT[cfg.selection.cjk] : ''
     const nfPrefix =
-      cfg.selection.nerdFont !== 'none' || cfg.selection.cjk !== 'none'
+      cfg.selection.nerdFont !== 'none'
         ? '"Maple Preview NF", '
         : ''
     return `${nfPrefix}${cjkPrefix}${widthFontFamily(cfg.selection.width)}`
@@ -328,7 +325,8 @@ export function ChooseView(): JSX.Element {
   }
 
   const resetConfig = () => {
-    setConfig(getRecommendedConfig('en'))
+    setConfig(getRecommendedConfig(locale()))
+    if (location.search) navigate(location.pathname, { replace: true, scroll: false })
     setPreviewLockedByUser(false)
     goToStep('welcome')
   }
@@ -440,13 +438,13 @@ export function ChooseView(): JSX.Element {
               <span class="font-semibold text-[var(--syn-type)]">subf</span>
               <span class="text-[var(--muted)]"> in </span>
               <span class="font-semibold text-[var(--syn-func)]">
-                {config().selection.nerdFont !== 'none' || config().selection.cjk !== 'none'
+                {config().selection.nerdFont !== 'none'
                   ? '\uf07b maple-font'
                   : 'maple-font'}
               </span>
               <span class="text-[var(--muted)]"> on </span>
               <span class="font-semibold text-[var(--syn-string)]">
-                {config().selection.nerdFont !== 'none' || config().selection.cjk !== 'none'
+                {config().selection.nerdFont !== 'none'
                   ? '\uea68 main'
                   : 'main'}
               </span>
@@ -455,25 +453,25 @@ export function ChooseView(): JSX.Element {
               <span>ls -la</span>
               {'\n'}
               <span class="text-[var(--syn-func)]">
-                {config().selection.nerdFont !== 'none' || config().selection.cjk !== 'none'
+                {config().selection.nerdFont !== 'none'
                   ? '\uf07b src'
                   : 'src/'}
               </span>
               {'\n'}
               <span>
-                {config().selection.nerdFont !== 'none' || config().selection.cjk !== 'none'
+                {config().selection.nerdFont !== 'none'
                   ? '\ueae9 index.ts'
                   : 'index.ts'}
               </span>
               {'\n'}
               <span>
-                {config().selection.nerdFont !== 'none' || config().selection.cjk !== 'none'
+                {config().selection.nerdFont !== 'none'
                   ? '\ue609 README.md'
                   : 'README.md'}
               </span>
               {'\n'}
               <span class="text-[var(--syn-string)]">
-                {config().selection.nerdFont !== 'none' || config().selection.cjk !== 'none'
+                {config().selection.nerdFont !== 'none'
                   ? '\uf00c 128 passed'
                   : 'ok 128 passed'}
               </span>
@@ -498,6 +496,7 @@ export function ChooseView(): JSX.Element {
         </div>
 
         {/* Dynamic matched archive bar */}
+        <Show when={downloadable()}>
         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--bg)]/70 px-4 py-3 sm:px-5">
           <div class="min-w-0 space-y-0.5">
             <div class="flex items-center gap-2">
@@ -516,12 +515,12 @@ export function ChooseView(): JSX.Element {
             </div>
             <p class="font-mono text-[11px] text-[var(--subtle)]">
               {plan().prebuilt.releaseTag}
-              {sizeLabel() ? ` · ${sizeLabel()}` : ''}
+              {downloadable() && sizeLabel() ? ` · ${sizeLabel()}` : ''}
               {' · '}
-              {formatLabel(plan().prebuilt.normalized.format, plan().prebuilt.normalized.hinted)}
+              {formatLabel(config().build.format, config().build.hinted)}
             </p>
           </div>
-          <Show when={step() !== 'welcome' && step() !== 'get'}>
+          <Show when={downloadable() && step() !== 'welcome' && step() !== 'get'}>
             <a
               href={plan().prebuilt.githubUrl}
               target="_blank"
@@ -533,6 +532,7 @@ export function ChooseView(): JSX.Element {
             </a>
           </Show>
         </div>
+        </Show>
       </div>
     )
   }
@@ -962,7 +962,7 @@ export function ChooseView(): JSX.Element {
                   </p>
                 </div>
 
-                <Show when={config().selection.cjk !== 'none'}>
+                <Show when={config().selection.cjk !== 'none' && config().selection.nerdFont !== 'none'}>
                   <div class="rounded-md border border-[var(--sage)]/45 bg-[var(--sage-soft)]/55 px-4 py-3 font-mono text-[12px] text-[var(--ink)]">
                     {t('choose.cjkIncludesNfNote')}
                   </div>
@@ -971,7 +971,6 @@ export function ChooseView(): JSX.Element {
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <button
                     type="button"
-                    disabled={config().selection.cjk !== 'none'}
                     aria-pressed={config().selection.nerdFont === 'none' ? 'true' : 'false'}
                     onClick={() => updateSelection({ nerdFont: 'none' })}
                     class={`flex flex-col gap-3 rounded-md border p-5 text-left transition-colors disabled:(cursor-not-allowed opacity-45) ${
@@ -1230,19 +1229,19 @@ export function ChooseView(): JSX.Element {
                         </span>
                       </div>
                       <p class="m-0 font-mono text-[12px] tabular-nums text-[var(--subtle)]">
-                        {plan().prebuilt.archiveName} · {plan().prebuilt.releaseTag}
-                        {sizeLabel() ? ` · ${sizeLabel()}` : ''}
+                        {downloadable() ? `${plan().prebuilt.archiveName} · ` : ''}{plan().prebuilt.releaseTag}
+                        {downloadable() && sizeLabel() ? ` · ${sizeLabel()}` : ''}
                       </p>
                     </div>
 
                     <a
-                      href={plan().prebuilt.githubUrl}
-                      target="_blank"
+                      href={downloadable() ? plan().prebuilt.githubUrl : playgroundHref()}
+                      target={downloadable() ? '_blank' : undefined}
                       rel="noreferrer"
                       class="pill-primary shrink-0"
                     >
-                      <span class="i-lucide-download text-[14px]" />
-                      <span>{t('choose.downloadNow')}</span>
+                      <span class={downloadable() ? 'i-lucide-download text-[14px]' : 'i-lucide-sliders-horizontal text-[14px]'} />
+                      <span>{downloadable() ? t('choose.downloadNow') : t('choose.openInPlayground')}</span>
                     </a>
                   </div>
 
@@ -1261,7 +1260,7 @@ export function ChooseView(): JSX.Element {
                       {t('choose.stepIcons')}: {config().selection.nerdFont === 'none' ? t('choose.noIcons') : config().selection.nerdFont === 'default' ? 'NF' : `NF ${config().selection.nerdFont}`}
                     </span>
                     <span class="rounded-full bg-[var(--bg)] px-2.5 py-1">
-                      {t('playground.format')}: {formatLabel(plan().prebuilt.normalized.format, plan().prebuilt.normalized.hinted)}
+                      {t('playground.format')}: {formatLabel(config().build.format, config().build.hinted)}
                     </span>
                   </div>
 
@@ -1332,6 +1331,7 @@ export function ChooseView(): JSX.Element {
                                 return (
                                   <button
                                     type="button"
+                                    disabled={!isFormatAllowed(opt.fmt, config().selection.cjk, config().selection.nerdFont, config().selection.width) && (opt.fmt === 'otf' || opt.fmt === 'woff2')}
                                     onClick={() =>
                                       updateBuild({ format: opt.fmt, hinted: opt.hinted })
                                     }
