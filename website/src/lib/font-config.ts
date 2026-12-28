@@ -132,10 +132,11 @@ export function serializeFontConfigToParams(config: PartialFontConfig): URLSearc
   if (prev?.weight !== undefined && prev.weight !== 400) {
     params.set('w', String(clamp(Math.round(prev.weight / 10) * 10, 100, 800)))
   }
-  if (prev?.fontSize !== undefined && prev.fontSize !== 16) {
+  // Choose and Playground have different defaults. Keep supplied values explicit.
+  if (prev?.fontSize !== undefined) {
     params.set('s', String(clamp(Math.round(prev.fontSize), 12, 28)))
   }
-  if (prev?.lineHeight !== undefined && Math.abs(prev.lineHeight - 1.7) > 0.01) {
+  if (prev?.lineHeight !== undefined) {
     params.set('lh', String(clamp(Math.round(prev.lineHeight * 100) / 100, 1.2, 2.2)))
   }
   if (prev?.italic) params.set('i', '1')

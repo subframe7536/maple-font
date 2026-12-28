@@ -15,6 +15,8 @@ try {
   assert.equal(resolveAcquisitionPlan(home).prebuilt.archiveName, 'MapleMonoSL-NF-CN-unhinted.zip')
   const edited = read('wd=slim&cjk=cn&nf=default&liga=0&f=zero')
   assert.deepEqual(read(serializeFontConfigToParams(edited)), edited)
+  const explicitDefaults = read('s=16&lh=1.7')
+  assert.deepEqual(read(serializeFontConfigToParams(explicitDefaults)), explicitDefaults)
   assert.equal(resolveAcquisitionPlan(edited).mode, 'app-config')
   assert.equal(resolveAcquisitionPlan(edited, undefined, { hasAdvancedOverride: true }).mode, 'browser-build')
   assert.equal(fontConfigQuery('wd=slim&f=zero,calt&utm_source=x'), fontConfigQuery('f=calt,zero&wd=slim'))
