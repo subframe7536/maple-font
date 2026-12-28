@@ -157,7 +157,7 @@ export function IconsSection(): JSX.Element {
   }
 
   return (
-    <section id="icons" class="editorial-rule py-24 sm:py-28">
+    <section id="icons" class="editorial-section">
       <div class="section-shell space-y-12">
         <SectionHeader
           eyebrow={t('icons.eyebrow')}

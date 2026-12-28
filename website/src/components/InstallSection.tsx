@@ -71,7 +71,7 @@ export function InstallSection(): JSX.Element {
   }
 
   return (
-    <section id="install" class="editorial-rule py-24 sm:py-28">
+    <section id="install" class="editorial-section">
       <div class="section-shell grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1.28fr)] lg:gap-16">
         <div class="space-y-6">
           <SectionHeader

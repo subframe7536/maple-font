@@ -433,7 +433,7 @@ export function FeaturesSection(): JSX.Element {
   }
 
   return (
-    <section ref={sectionRef} id="compare" class="editorial-rule py-24 sm:py-28">
+    <section ref={sectionRef} id="compare" class="editorial-section">
       <div class="section-shell space-y-8">
         <div class="flex flex-wrap items-end justify-between gap-6">
           <SectionHeader

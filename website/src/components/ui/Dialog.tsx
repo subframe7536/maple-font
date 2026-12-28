@@ -1,6 +1,8 @@
 import { Dialog as BraceDialog } from 'brace-ui/dialog'
 import type { JSX } from '@solidjs/web'
 
+import { useI18n } from '../../i18n'
+
 export const DialogRoot = BraceDialog.Root
 export const DialogTrigger = BraceDialog.Trigger
 export const DialogClose = BraceDialog.Close
@@ -10,16 +12,24 @@ export interface DialogContentProps {
   badge?: string
   description?: string
   children?: JSX.Element
+  size?: 'menu' | 'features' | 'export'
   class?: string
 }
 
+const dialogWidths = {
+  menu: 'max-w-[360px]',
+  features: 'max-w-[520px]',
+  export: 'max-w-[660px]',
+} as const
+
 export function DialogContent(props: DialogContentProps): JSX.Element {
+  const { t } = useI18n()
   return (
     <BraceDialog.Portal>
       <BraceDialog.Backdrop class="fixed inset-0 z-50 bg-black/45 backdrop-blur-[3px] transition-opacity duration-180 ease-out data-[starting-style]:opacity-0 data-[ending-style]:opacity-0" />
-      <BraceDialog.Viewport class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 sm:p-6">
+      <BraceDialog.Viewport class="fixed inset-0 z-50 flex flex-col items-center overflow-y-auto p-4 sm:p-6">
         <BraceDialog.Popup
-          class={`relative w-full max-w-[600px] rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-6 text-[var(--ink)] shadow-[0_24px_64px_rgba(0,0,0,0.28)] outline-none [transition-property:opacity,transform] duration-180 ease-out data-[starting-style]:(scale-[0.97] translate-y-1.5 opacity-0) data-[ending-style]:(scale-[0.97] translate-y-1.5 opacity-0) sm:p-7 ${props.class ?? ''}`}
+          class={`relative my-auto w-full shrink-0 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-5 text-[var(--ink)] shadow-[0_24px_64px_rgba(0,0,0,0.28)] outline-none [transition-property:opacity,transform] duration-180 ease-out data-[starting-style]:(scale-[0.97] translate-y-1.5 opacity-0) data-[ending-style]:(scale-[0.97] translate-y-1.5 opacity-0) sm:p-6 ${props.size ? dialogWidths[props.size] : 'max-w-[600px]'} ${props.class ?? ''}`}
         >
           <div class="mb-5 flex items-start justify-between gap-4">
             <div class="min-w-0 space-y-1.5">
@@ -40,7 +50,7 @@ export function DialogContent(props: DialogContentProps): JSX.Element {
               )}
             </div>
             <BraceDialog.Close
-              aria-label="Close"
+              aria-label={t('nav.close')}
               class="-mt-1 -mr-1 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-[var(--subtle)] outline-none transition-colors hover:(bg-[var(--surface)] text-[var(--ink)]) focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2)"
             >
               <span class="i-lucide-x block size-4" />

@@ -61,7 +61,7 @@ export function NormalPresetSection(): JSX.Element {
   }
 
   return (
-    <section id="presets" class="editorial-rule py-24 sm:py-32">
+    <section id="presets" class="editorial-section">
       <div class="section-shell grid grid-cols-1 items-start gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16">
         <div>
           <SectionHeader

@@ -31,7 +31,7 @@ export function ArrowsSection(): JSX.Element {
   const [gtsOn, setGtsOn] = createSignal(true)
 
   return (
-    <section id="arrows" class="editorial-rule py-24 sm:py-28">
+    <section id="arrows" class="editorial-section">
       <div class="section-shell space-y-14">
         <SectionHeader
           eyebrow={t('arrows.eyebrow')}

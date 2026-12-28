@@ -142,8 +142,10 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
   })
 
   const [categoriesOpen, setCategoriesOpen] = createSignal(false)
-  const showCategories = () =>
-    categoriesOpen() || (props.filter() !== 'all' && props.filter() !== 'active')
+  const categoryLabel = () => {
+    const chosen = FEATURE_CATEGORIES.find((cat) => cat.id === props.filter())
+    return chosen && !categoriesOpen() ? t(chosen.labelKey) : t('playground.categoriesBtn')
+  }
   const activeCount = () => props.enabledFeatures().size
   const showItalicHint = () =>
     !props.italic() &&
@@ -188,6 +190,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
             <div class="flex items-center gap-1.5">
               <button
                 type="button"
+                aria-pressed={props.filter() === 'all' ? 'true' : 'false'}
                 onClick={() => props.setFilter('all')}
                 class={filterChipClass(props.filter() === 'all')}
               >
@@ -195,6 +198,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
               </button>
               <button
                 type="button"
+                aria-pressed={props.filter() === 'active' ? 'true' : 'false'}
                 onClick={() => props.setFilter('active')}
                 class={filterChipClass(props.filter() === 'active')}
               >
@@ -203,25 +207,26 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
             </div>
             <button
               type="button"
-              aria-expanded={showCategories() ? 'true' : 'false'}
+              aria-expanded={categoriesOpen() ? 'true' : 'false'}
               onClick={() => setCategoriesOpen((v) => !v)}
               class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--border)] px-2.5 py-1 font-mono text-[10.5px] text-[var(--muted)] transition-colors hover:(border-[var(--border-strong)] text-[var(--ink)])"
             >
-              <span>{t('playground.categoriesBtn')}</span>
+              <span>{categoryLabel()}</span>
               <span
                 class={[
                   'i-lucide-chevron-down text-[11px] transition-transform',
-                  showCategories() && 'rotate-180',
+                  categoriesOpen() && 'rotate-180',
                 ]}
               />
             </button>
           </div>
-          <Show when={showCategories()}>
+          <Show when={categoriesOpen()}>
             <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
               <For each={FEATURE_CATEGORIES}>
                 {(cat) => (
                   <button
                     type="button"
+                    aria-pressed={props.filter() === cat.id ? 'true' : 'false'}
                     onClick={() => props.setFilter(cat.id)}
                     class={filterChipClass(props.filter() === cat.id)}
                   >
@@ -295,7 +300,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                               class={[
                                 'rounded-xs px-1.5 py-0.5 font-mono text-[10.5px] font-bold leading-none',
                                 active()
-                                  ? 'bg-[var(--accent)] text-white'
+                                  ? 'bg-[var(--cta-bg)] text-[var(--cta-ink)]'
                                   : 'bg-[var(--surface-elevated)] text-[var(--muted)]',
                               ]}
                             >
@@ -487,6 +492,7 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
 
 interface PlaygroundSnapshot {
   features: string[]
+  fontSize: number
   width: FontWidth
   weight: number
   lineHeight: number
@@ -711,6 +717,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
 
   const captureSnapshot = (): PlaygroundSnapshot => ({
     features: Array.from(enabledFeatures()).sort(),
+    fontSize: fontSize(),
     width: width(),
     weight: weight(),
     lineHeight: lineHeight(),
@@ -719,17 +726,38 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
 
   const restoreSnapshot = (snap: PlaygroundSnapshot) => {
     setEnabledFeatures(new Set(snap.features))
+    setFontSize(snap.fontSize)
     applySelection({ width: snap.width })
     setWeight(snap.weight)
     setLineHeight(snap.lineHeight)
     setItalic(snap.italic)
   }
 
+  const describeSnapshotDiff = (a: PlaygroundSnapshot, b: PlaygroundSnapshot): string[] => {
+    const changes: string[] = []
+    const { added, removed } = computeFeatureDiff(new Set(b.features), new Set(a.features))
+    if (added.length) changes.push(`+${added.join(', ')}`)
+    if (removed.length) changes.push(`−${removed.join(', ')}`)
+    const widths = {
+      default: t('specimen.widthDefault'),
+      narrow: t('specimen.widthNarrow'),
+      slim: t('specimen.widthSlim'),
+    }
+    const compare = (label: string, before: string | number, after: string | number) => {
+      if (before !== after) changes.push(`${label}: ${before} → ${after}`)
+    }
+    compare(t('specimen.width'), widths[a.width], widths[b.width])
+    compare(t('specimen.weight'), a.weight, b.weight)
+    compare(t('playground.size'), `${a.fontSize}px`, `${b.fontSize}px`)
+    compare(t('playground.lineHeight'), a.lineHeight, b.lineHeight)
+    compare(t('playground.italic'), a.italic ? 'Italic' : 'Regular', b.italic ? 'Italic' : 'Regular')
+    return changes
+  }
+
   const abDiff = createMemo(() => {
     const a = slotA()
     const b = slotB()
-    if (!a || !b) return null
-    return computeFeatureDiff(new Set(b.features), new Set(a.features))
+    return a && b ? describeSnapshotDiff(a, b) : null
   })
 
   const unifiedConfig = createMemo<UnifiedFontConfig>(() => {
@@ -978,7 +1006,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
                   type="button"
                   aria-pressed={activePreset() === preset.id ? 'true' : 'false'}
                   onClick={() => applyPreset(preset.id)}
-                  class={`cursor-pointer rounded-full px-2.5 py-0.5 font-mono text-[11px] capitalize transition-colors ${
+                  class={`min-h-7 shrink-0 cursor-pointer rounded-full px-2.5 py-0.5 font-mono text-[11px] capitalize transition-colors ${
                     activePreset() === preset.id
                       ? 'bg-[var(--pill-active-bg)] font-semibold text-[var(--ink)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
                       : 'text-[var(--muted)] hover:text-[var(--ink)]'
@@ -1045,12 +1073,13 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
           <DialogRoot>
             <DialogTrigger class="pill-secondary h-9 cursor-pointer px-2.5 text-[11px] sm:h-8.5 sm:px-3 sm:text-[12px] lg:hidden">
               <span class="i-lucide-sliders-horizontal text-[13px]" />
-              <span>{activeCountLabel()}</span>
+              <span>{t('playground.featuresBtn')} ({enabledFeatures().size})</span>
             </DialogTrigger>
             <DialogContent
               title={t('playground.featuresTitle')}
               badge={activeCountLabel()}
-              class="dialog-max-h flex max-w-[520px] flex-col overflow-hidden p-5 sm:p-6"
+              size="features"
+              class="dialog-max-h flex flex-col overflow-hidden"
             >
               <div class="-mx-5 -mb-5 flex min-h-0 flex-1 flex-col overflow-hidden sm:-mx-6 sm:-mb-6">
                 <FeaturesPanelContent
@@ -1104,7 +1133,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
             </DialogTrigger>
             <DialogContent
               title={t('playground.exportTitle')}
-              class="max-w-[660px]"
+              size="export"
             >
               <ExportDialogContent
                 width={width}
@@ -1157,44 +1186,49 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
       <Show when={abDiffOpen()}>
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 font-mono text-[11.5px] text-[var(--muted)]">
           <div class="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (slotA()) restoreSnapshot(slotA()!)
-                else setSlotA(captureSnapshot())
+            <For each={['A', 'B'] as const}>
+              {(slot) => {
+                const snapshot = slot === 'A' ? slotA : slotB
+                const setSnapshot = slot === 'A' ? setSlotA : setSlotB
+                const save = () => setSnapshot(captureSnapshot())
+                const matchesPreview = () => {
+                  const saved = snapshot()
+                  return saved !== null && describeSnapshotDiff(saved, captureSnapshot()).length === 0
+                }
+                return (
+                  <div class="flex items-center gap-1">
+                    <button
+                      type="button"
+                      class="pill-secondary h-8 px-3 text-[11.5px]"
+                      onClick={() => {
+                        const saved = snapshot()
+                        if (saved) restoreSnapshot(saved)
+                        else save()
+                      }}
+                    >
+                      {t(snapshot() ? 'playground.abApply' : 'playground.abSave').replace('{slot}', slot)}
+                    </button>
+                    <Show when={snapshot()}>
+                      <button
+                        type="button"
+                        disabled={matchesPreview()}
+                        class="min-h-8 cursor-pointer rounded-sm px-2 text-[var(--muted)] underline underline-offset-3 hover:text-[var(--ink)] disabled:(cursor-default no-underline opacity-60)"
+                        onClick={save}
+                      >
+                        {t('playground.abUpdate').replace('{slot}', slot)}
+                      </button>
+                    </Show>
+                  </div>
+                )
               }}
-              onDblClick={() => setSlotA(captureSnapshot())}
-              title={t('playground.abSaveHint')}
-              class={`cursor-pointer rounded-full border px-2.5 py-0.5 transition-colors ${
-                slotA()
-                  ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] font-semibold text-[var(--ink)]'
-                  : 'border-[var(--border)] bg-[var(--bg)]/60 text-[var(--muted)] hover:text-[var(--ink)]'
-              }`}
-            >
-              {slotA() ? 'A' : '+ A'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (slotB()) restoreSnapshot(slotB()!)
-                else setSlotB(captureSnapshot())
-              }}
-              onDblClick={() => setSlotB(captureSnapshot())}
-              title={t('playground.abSaveHint')}
-              class={`cursor-pointer rounded-full border px-2.5 py-0.5 transition-colors ${
-                slotB()
-                  ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] font-semibold text-[var(--ink)]'
-                  : 'border-[var(--border)] bg-[var(--bg)]/60 text-[var(--muted)] hover:text-[var(--ink)]'
-              }`}
-            >
-              {slotB() ? 'B' : '+ B'}
-            </button>
+            </For>
             <Show when={abDiff()}>
               {(diff) => (
                 <div class="flex flex-wrap items-center gap-2.5 pl-1">
                   <span class="font-semibold text-[var(--ink)]">A → B</span>
-                  <span>+{diff().added.join(', ') || '—'}</span>
-                  <span>-{diff().removed.join(', ') || '—'}</span>
+                  <For each={diff()} fallback={<span>{t('playground.abSame')}</span>}>
+                    {(change) => <span>{change}</span>}
+                  </For>
                 </div>
               )}
             </Show>

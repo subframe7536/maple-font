@@ -63,7 +63,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
 
   return (
     <header class="sticky top-0 z-40 h-[var(--header-height)] w-full border-b border-[var(--border)] bg-[var(--bg)]/84 backdrop-blur-md">
-      <div class="section-shell flex h-full items-center justify-between gap-3 px-4 sm:px-10 lg:px-12">
+      <div class="section-shell flex h-full items-center justify-between gap-3">
         <a
           href={homePath()}
           class="inline-flex shrink-0 items-center gap-2 font-mono text-[14px] font-semibold tracking-[-0.02em] text-[var(--ink)] sm:gap-2.5"
@@ -82,6 +82,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
             {(item) => (
               <a
                 href={item.href}
+                aria-current={item.active ? 'page' : undefined}
                 class={`${navLinkClass} ${item.active ? 'font-medium text-[var(--accent)]' : ''}`}
               >
                 {item.label}
@@ -94,7 +95,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
           {/* Inline language switcher on tablet/desktop */}
           <div
             role="group"
-            aria-label="Language"
+            aria-label={t('nav.language')}
             class="hidden items-center gap-0.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/70 px-1.5 py-0.5 font-mono text-[11px] md:flex"
           >
             <For each={LOCALE_OPTIONS}>
@@ -145,7 +146,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
             target="_blank"
             rel="noreferrer"
             aria-label={t('nav.github')}
-            class="inline-flex size-8 shrink-0 items-center justify-center gap-1.5 rounded-full font-mono text-[13px] text-[var(--muted)] transition-colors hover:(bg-[var(--surface)] text-[var(--ink)]) xl:(size-auto rounded-none px-0 hover:bg-transparent)"
+            class="max-[374px]:hidden inline-flex size-8 shrink-0 items-center justify-center gap-1.5 rounded-full font-mono text-[13px] text-[var(--muted)] transition-colors hover:(bg-[var(--surface)] text-[var(--ink)]) xl:(size-auto rounded-none px-0 hover:bg-transparent)"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" class="size-4 shrink-0 fill-current">
               <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
@@ -163,18 +164,19 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
           {/* Mobile navigation & language drawer */}
           <DialogRoot open={menuOpen()} onOpenChange={setMenuOpen}>
             <DialogTrigger
-              aria-label="Menu"
+              aria-label={t('nav.menu')}
               class="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm border border-[var(--border)] bg-[var(--surface)]/70 text-[var(--ink)] transition-colors hover:bg-[var(--surface)] lg:hidden"
             >
               <span class="i-lucide-menu block size-4" />
             </DialogTrigger>
-            <DialogContent title="Maple Mono" class="max-w-[360px]">
+            <DialogContent title="Maple Mono" size="menu">
               <div class="space-y-5">
-                <nav aria-label="Mobile" class="flex flex-col gap-1">
+                <nav aria-label={t('nav.menu')} class="flex flex-col gap-1">
                   <For each={navItems()}>
                     {(item) => (
                       <a
                         href={item.href}
+                        aria-current={item.active ? 'page' : undefined}
                         onClick={() => setMenuOpen(false)}
                         class={`flex items-center justify-between rounded-md px-3 py-2.5 font-mono text-[14px] transition-colors ${
                           item.active
@@ -187,11 +189,19 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                       </a>
                     )}
                   </For>
+                  <a
+                    href="https://github.com/subframe7536/maple-font"
+                    target="_blank"
+                    rel="noreferrer"
+                    class="hidden items-center justify-between rounded-md px-3 py-2.5 font-mono text-[14px] hover:bg-[var(--surface)] max-[374px]:flex"
+                  >
+                    {t('nav.github')}
+                  </a>
                 </nav>
 
                 <div class="space-y-2">
                   <p class="px-1 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--subtle)]">
-                    Language
+                    {t('nav.language')}
                   </p>
                   <div class="grid grid-cols-2 gap-1.5">
                     <For each={LOCALE_OPTIONS}>
@@ -199,6 +209,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                         <a
                           href={`${buildLocalePath(opt.code, location.pathname)}${location.search}`}
                           lang={opt.code}
+                          aria-current={locale() === opt.code ? 'true' : undefined}
                           onClick={() => {
                             saveLocalePreference(opt.code)
                             setMenuOpen(false)

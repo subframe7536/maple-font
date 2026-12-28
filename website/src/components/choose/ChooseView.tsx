@@ -580,14 +580,14 @@ export function ChooseView(): JSX.Element {
             <button
               type="button"
               onClick={resetConfig}
-              class="cursor-pointer text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
+              class="min-h-8 cursor-pointer text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
             >
               {t('choose.restart')}
             </button>
             <button
               type="button"
               onClick={handleShare}
-              class="inline-flex cursor-pointer items-center gap-1 text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
+              class="inline-flex min-h-8 cursor-pointer items-center gap-1 text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
             >
               <span
                 class={copiedKey() === 'share' ? 'i-lucide-check text-[var(--sage)]' : 'i-lucide-link'}
@@ -601,11 +601,12 @@ export function ChooseView(): JSX.Element {
         <div class="lg:hidden">
           <button
             type="button"
+            aria-expanded={mobilePreviewOpen() ? 'true' : 'false'}
             onClick={() => setMobilePreviewOpen((v) => !v)}
             class="flex w-full cursor-pointer items-center justify-between rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-3 font-mono text-[12px] text-[var(--ink)]"
           >
             <span class="truncate font-semibold">
-              {exactFamily()} · {plan().prebuilt.archiveName}
+              {t('choose.preview')} · {exactFamily()}
             </span>
             <span
               class={`i-lucide-chevron-down shrink-0 transition-transform ${

@@ -93,7 +93,7 @@ export function InActionSection(): JSX.Element {
       : 'bg-[var(--surface)]/92 text-[var(--ink)] border-[var(--border)]'
 
   return (
-    <section id="in-action" class="editorial-rule py-20 sm:py-24">
+    <section id="in-action" class="editorial-section">
       <div class="section-shell space-y-8">
         <div class="flex flex-wrap items-end justify-between gap-6">
           <SectionHeader

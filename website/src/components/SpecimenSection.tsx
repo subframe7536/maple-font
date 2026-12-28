@@ -55,7 +55,7 @@ export function SpecimenSection(): JSX.Element {
   )
 
   return (
-    <section id="variable" class="editorial-rule py-24 sm:py-28">
+    <section id="variable" class="editorial-section">
       <div class="section-shell space-y-12">
         <div class="flex flex-wrap items-end justify-between gap-6">
           <SectionHeader

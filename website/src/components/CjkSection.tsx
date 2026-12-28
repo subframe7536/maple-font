@@ -72,7 +72,7 @@ export function CjkSection(): JSX.Element {
   const [useFallback, setUseFallback] = createSignal(false)
 
   return (
-    <section id="cjk" class="editorial-rule py-24 sm:py-28">
+    <section id="cjk" class="editorial-section">
       <div class="section-shell space-y-12">
         <SectionHeader
           eyebrow={t('cjk.eyebrow')}

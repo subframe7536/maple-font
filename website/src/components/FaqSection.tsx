@@ -61,7 +61,7 @@ export function FaqSection(): JSX.Element {
     })
 
   return (
-    <section id="faq" class="editorial-rule py-24 sm:py-32">
+    <section id="faq" class="editorial-section">
       <script type="application/ld+json" innerHTML={faqJsonLd()} />
       <div class="section-shell space-y-10">
         <SectionHeader

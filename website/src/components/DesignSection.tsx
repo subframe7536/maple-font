@@ -86,7 +86,7 @@ export function DesignSection(): JSX.Element {
   const featureSettings = '"zero" 0'
 
   return (
-    <section id="design" class="editorial-rule py-24 sm:py-28">
+    <section id="design" class="editorial-section">
       <div class="section-shell space-y-16">
         {/* Section header */}
         <SectionHeader
