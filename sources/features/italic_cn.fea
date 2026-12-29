@@ -12,27 +12,27 @@
 @C = [C c];
 @D = [D d];
 @E = [E e];
-@F = [F f f.cv32 f.cv47];
+@F = [F f f.cv32 f.cv44 f.cv47];
 @G = [G g g.cv38];
 @H = [H h];
 @I = [I i i.cv33 i.cv39];
 @J = [J j j.cv33 J.cv40];
 @K = [K k k.cv34];
-@L = [L l l.cv35];
+@L = [L l l.cv35 l.cv46];
 @M = [M m];
 @N = [N n];
 @O = [O o];
 @P = [P p];
 @Q = [Q q Q.cv01];
-@R = [R r];
+@R = [R r r.cv41];
 @S = [S s];
 @T = [T t];
-@U = [U u];
+@U = [U u u.cv45];
 @V = [V v];
 @W = [W w];
 @X = [X x x.cv36];
 @Y = [Y y y.cv37];
-@Z = [Z z];
+@Z = [Z z Z.cv43 z.cv43];
 @AL = [a_l.liga a_l.liga.cv31 a_l.liga.cv35 a_l.liga.cv31.cv35 a_l.liga.cv46 a_l.liga.cv31.cv46 a_l.liga.ss06];
 @Var = [underscore underscore_underscore.liga @A @B @C @D @E @F @G @H @I @J @K @L @M @N @O @P @Q @R @S @T @U @V @W @X @Y @Z @Digit];
 @HexLetter = [@A @B @C @D @E @F];
@@ -1724,6 +1724,7 @@ feature calt {
 
   @BgJ = [J.bg J.bg.cv40];
   @BgQ = [Q.bg Q.bg.cv01];
+  @BgZ = [Z.bg Z.bg.cv43];
 
   # [TRACE]
   lookup tag_trace {
