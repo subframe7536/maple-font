@@ -1,10 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use fontoxide_pens::recording_pen::DecomposingRecordingPen;
 use fontoxide_ttlib::ot::types::{ExtensionSubst, LookupList, LookupSubTable};
-use fontoxide_ttlib::pens::TtGlyphPen;
-use fontoxide_ttlib::tables::{Cff, Cff2, Glyf, Gsub, Gvar, Hmtx};
-use fontoxide_ttlib::{Font, GlyphSet, Tag};
+use fontoxide_ttlib::tables::{Cff, Cff2, Glyf, Gsub, Gvar, Hmtx, Maxp, Post, Vmtx};
+use fontoxide_ttlib::{Font, Tag};
 
 use crate::PatchError;
 use crate::config::{FreezeStatus, OutlineFormat, PatchConfig};
@@ -21,6 +19,7 @@ pub fn swap_standard_zero(font: &mut Font, warnings: &mut Vec<String>) -> Result
     let format = detect_outline_format(font);
     match format {
         OutlineFormat::Glyf => {
+            font.get::<Gvar>()?;
             if let Some(glyf) = font.get::<Glyf>()?
                 && let (Some(ga), Some(gb)) =
                     (glyf.glyphs.get(&a).cloned(), glyf.glyphs.get(&b).cloned())
@@ -78,7 +77,8 @@ pub fn freeze_features(
         .unwrap_or(FreezeStatus::Ignore);
     let enable_calt = calt_status != FreezeStatus::Disable;
 
-    let mut substitutions: Vec<(u32, u32)> = Vec::new();
+    let mut enabled = BTreeSet::new();
+    let mut substitutions = Vec::new();
     let mut disable_tags: BTreeSet<String> = BTreeSet::new();
 
     if let Some(gsub) = font.get::<Gsub>()? {
@@ -98,7 +98,11 @@ pub fn freeze_features(
             }
         }
 
-        let mut moved_lookup_indices: Vec<u16> = Vec::new();
+        let has_calt = feature_list
+            .feature_record
+            .iter()
+            .any(|rec| rec.feature_tag == Tag::new(b"calt") && rec.feature.is_some());
+        let mut moved_lookup_indices = BTreeSet::new();
 
         for (tag, &status) in &config.feature_freeze {
             if tag == "calt" || status == FreezeStatus::Ignore {
@@ -121,13 +125,21 @@ pub fn freeze_features(
                 continue;
             }
 
-            if enable_calt && moving_rules.contains(tag.as_str()) {
+            if enable_calt && has_calt && moving_rules.contains(tag.as_str()) {
                 moved_lookup_indices.extend(matching_indices);
-            } else if let Some(lookups) = lookup_list {
-                collect_single_substitutions(lookups, &matching_indices, &mut substitutions);
+            } else {
+                if enable_calt && moving_rules.contains(tag.as_str()) {
+                    warnings.push(format!(
+                        "No calt destination for {tag}, baking supported single substitutions"
+                    ));
+                }
+                enabled.extend(matching_indices);
             }
         }
 
+        if let Some(lookups) = lookup_list {
+            substitutions = collect_single_substitutions(lookups, enabled);
+        }
         if !moved_lookup_indices.is_empty() {
             for rec in &mut feature_list.feature_record {
                 if rec.feature_tag == Tag::new(b"calt")
@@ -160,38 +172,41 @@ pub fn freeze_features(
 
 fn collect_single_substitutions(
     lookup_list: &LookupList,
-    lookup_indices: &[u16],
-    out: &mut Vec<(u32, u32)>,
-) {
-    for &lookup_index in lookup_indices {
-        let Some(Some(lookup)) = lookup_list.lookup.get(lookup_index as usize) else {
+    lookup_indices: BTreeSet<u16>,
+) -> Vec<(u32, u32)> {
+    // Apply lookups in LookupList order. Within a lookup the first matching
+    // subtable wins and every replacement reads the same pre-lookup state.
+    let mut result = BTreeMap::new();
+    for index in lookup_indices {
+        let Some(Some(lookup)) = lookup_list.lookup.get(index as usize) else {
             continue;
         };
-        if !matches!(lookup.lookup_type, 1 | 7) {
-            continue;
-        }
+        let mut step = BTreeMap::new();
         for subtable in lookup.sub_table.iter().flatten() {
-            match subtable.as_ref() {
-                LookupSubTable::SingleSubst(single) => {
-                    for (&src, &dst) in &single.mapping {
-                        out.push((src, dst));
-                    }
-                }
+            let inner = match subtable.as_ref() {
                 LookupSubTable::ExtensionSubst(ExtensionSubst::Format1(ext))
                     if ext.extension_lookup_type == 1 =>
                 {
-                    if let Some(inner) = ext.ext_sub_table.as_deref()
-                        && let LookupSubTable::SingleSubst(single) = inner
-                    {
-                        for (&src, &dst) in &single.mapping {
-                            out.push((src, dst));
-                        }
-                    }
+                    ext.ext_sub_table.as_deref()
                 }
-                _ => {}
+                other => Some(other),
+            };
+            if let Some(LookupSubTable::SingleSubst(single)) = inner {
+                for (&src, &dst) in &single.mapping {
+                    step.entry(src).or_insert(dst);
+                }
             }
         }
+        for target in result.values_mut() {
+            if let Some(&next) = step.get(target) {
+                *target = next;
+            }
+        }
+        for (src, dst) in step {
+            result.entry(src).or_insert(dst);
+        }
     }
+    result.into_iter().filter(|(a, b)| a != b).collect()
 }
 
 fn bake_substitutions(
@@ -204,78 +219,7 @@ fn bake_substitutions(
 
     match format {
         OutlineFormat::Glyf => {
-            let mut self_ref_targets: BTreeMap<u32, u32> = BTreeMap::new();
-            let order = font.glyph_order()?;
-
-            {
-                let Some(glyf) = font.get::<Glyf>()? else {
-                    return Ok(());
-                };
-                for &(old_gid, new_gid) in substitutions {
-                    let Some(target) = glyf.glyphs.get(&new_gid) else {
-                        continue;
-                    };
-                    if !glyf.glyphs.contains_key(&old_gid) {
-                        continue;
-                    }
-                    if target.is_composite() && target.components.iter().any(|c| c.glyph == old_gid)
-                    {
-                        self_ref_targets.insert(old_gid, new_gid);
-                    }
-                }
-            }
-
-            // Decompose self-referential composites before mutating `glyf` so
-            // `GlyphSet` sees the original component outlines.
-            let mut decomposed: BTreeMap<u32, fontoxide_ttlib::tables::glyf::Glyph> =
-                BTreeMap::new();
-            if !self_ref_targets.is_empty() {
-                let glyph_set = GlyphSet::new(font)?;
-                for (&old_gid, &new_gid) in &self_ref_targets {
-                    let name = order.name(new_gid);
-                    let mut recorder = DecomposingRecordingPen::new(&glyph_set);
-                    glyph_set.draw(&name, &mut recorder)?;
-                    let mut tt_pen = TtGlyphPen::new(None);
-                    recorder.recording.replay(&mut tt_pen)?;
-                    let mut glyph = tt_pen.glyph(&order)?;
-                    glyph.data = None;
-                    decomposed.insert(old_gid, glyph);
-                }
-            }
-
-            for &(old_gid, new_gid) in substitutions {
-                let mut copied_glyph = false;
-                let mut was_decomposed = false;
-                if let Some(glyph) = decomposed.remove(&old_gid) {
-                    if let Some(glyf) = font.get::<Glyf>()? {
-                        glyf.glyphs.insert(old_gid, glyph);
-                        copied_glyph = true;
-                        was_decomposed = true;
-                    }
-                } else if let Some(glyf) = font.get::<Glyf>()?
-                    && let Some(target) = glyf.glyphs.get(&new_gid).cloned()
-                    && glyf.glyphs.contains_key(&old_gid)
-                {
-                    let mut target = target;
-                    target.data = None;
-                    glyf.glyphs.insert(old_gid, target);
-                    copied_glyph = true;
-                }
-
-                if copied_glyph {
-                    applied_metrics.push((old_gid, new_gid));
-                    if let Some(gvar) = font.get::<Gvar>()? {
-                        if was_decomposed {
-                            // Clear stale component deltas after decomposing into contours.
-                            gvar.set(old_gid, Vec::new());
-                        } else {
-                            let target_vars =
-                                gvar.get(new_gid).map(|v| v.to_vec()).unwrap_or_default();
-                            gvar.set(old_gid, target_vars);
-                        }
-                    }
-                }
-            }
+            applied_metrics = bake_glyf(font, substitutions)?;
         }
         OutlineFormat::Cff => {
             copy_cff_substitutions(font, substitutions, false, &mut applied_metrics)?;
@@ -290,15 +234,114 @@ fn bake_substitutions(
     }
 
     if let Some(hmtx) = font.get::<Hmtx>()? {
-        for (old_gid, new_gid) in applied_metrics {
-            if hmtx.get(old_gid).is_some()
-                && let Some(target_metric) = hmtx.get(new_gid)
-            {
-                hmtx.set(old_gid, target_metric);
-            }
+        let metrics: Vec<_> = applied_metrics
+            .iter()
+            .filter_map(|&(dst, src)| hmtx.get(src).map(|m| (dst, m)))
+            .collect();
+        for (gid, m) in metrics {
+            hmtx.set(gid, m);
+        }
+    }
+    if let Some(vmtx) = font.get::<Vmtx>()? {
+        let metrics: Vec<_> = applied_metrics
+            .iter()
+            .filter_map(|&(dst, src)| vmtx.get(src).map(|m| (dst, m)))
+            .collect();
+        for (gid, m) in metrics {
+            vmtx.set(gid, m);
         }
     }
     Ok(())
+}
+
+fn bake_glyf(font: &mut Font, substitutions: &[(u32, u32)]) -> Result<Vec<(u32, u32)>, PatchError> {
+    let order = font.glyph_order()?;
+    // gvar decoding depends on the original contour/component counts.
+    font.get::<Gvar>()?;
+    let Some(glyf) = font.get::<Glyf>()? else {
+        return Ok(Vec::new());
+    };
+    let mut copies: Vec<_> = substitutions
+        .iter()
+        .copied()
+        .filter(|(dst, src)| glyf.glyphs.contains_key(dst) && glyf.glyphs.contains_key(src))
+        .collect();
+
+    // Preserve original components that would otherwise refer back to a
+    // replaced glyph. Keep the topology so component and point deltas survive.
+    let mut affected: BTreeSet<_> = copies.iter().map(|&(dst, _)| dst).collect();
+    let mut parents: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+    for (&gid, glyph) in &glyf.glyphs {
+        for comp in &glyph.components {
+            parents.entry(comp.glyph).or_default().push(gid);
+        }
+    }
+    let mut stack: Vec<_> = affected.iter().copied().collect();
+    while let Some(child) = stack.pop() {
+        for &parent in parents.get(&child).into_iter().flatten() {
+            if affected.insert(parent) {
+                stack.push(parent);
+            }
+        }
+    }
+
+    let mut private = BTreeMap::new();
+    let mut pending = Vec::new();
+    let mut i = 0;
+    while i < copies.len() {
+        let (dst, src) = copies[i];
+        i += 1;
+        let mut glyph = glyf
+            .glyphs
+            .get(&src)
+            .ok_or_else(|| PatchError::InvalidConfig(format!("missing component {src}")))?
+            .clone();
+        glyph.data = None;
+        for comp in &mut glyph.components {
+            if affected.contains(&comp.glyph) {
+                let next = (order.names().len() + private.len()) as u32;
+                comp.glyph = *private.entry(comp.glyph).or_insert_with(|| {
+                    copies.push((next, comp.glyph));
+                    next
+                });
+            }
+        }
+        pending.push((dst, glyph));
+    }
+    glyf.glyphs.extend(pending);
+    if let Some(gvar) = font.get::<Gvar>()? {
+        let vars: Vec<_> = copies
+            .iter()
+            .map(|&(dst, src)| (dst, gvar.get(src).unwrap_or_default().to_vec()))
+            .collect();
+        for (gid, v) in vars {
+            gvar.set(gid, v);
+        }
+    }
+    if !private.is_empty() {
+        let mut names = order.names().to_vec();
+        if names.len() + private.len() > u16::MAX as usize {
+            return Err(PatchError::InvalidConfig(
+                "too many glyphs after feature freeze".into(),
+            ));
+        }
+        // Load per-glyph tables with their original glyph count before extending it.
+        font.get::<Hmtx>()?;
+        font.get::<Vmtx>()?;
+        font.get::<Post>()?;
+        for gid in names.len()..names.len() + private.len() {
+            let mut name = format!("maple.private.{gid}");
+            while order.id(&name).is_some() {
+                name.push('_');
+            }
+            names.push(name);
+        }
+        if let Some(maxp) = font.get::<Maxp>()? {
+            maxp.num_glyphs = names.len() as u32;
+        }
+        font.set_glyph_order(names);
+    }
+    Ok(copies)
 }
 
 fn copy_cff_substitutions(
@@ -327,6 +370,7 @@ fn copy_cff_substitutions(
     // `fontoxide-ttlib` compiles `top_dict.fd_select.gid_array` when non-empty,
     // ignoring `char_strings.fd_select`, so both must be updated together.
     let mut top_gid_array = top_fd_select.map(|fd| &mut fd.gid_array);
+    let mut pending = Vec::new();
     for &(old_gid, new_gid) in substitutions {
         let old_name = order.name(old_gid);
         let new_name = order.name(new_gid);
@@ -335,29 +379,40 @@ fn copy_cff_substitutions(
         else {
             continue;
         };
-        let cs = char_strings.items[new_idx].clone();
-        let private = char_strings.privates[new_idx].clone();
-        char_strings.items[old_idx] = cs;
-        char_strings.privates[old_idx] = private;
-        if let Some(fd_select) = char_strings.fd_select.as_mut()
-            && let Some(&fd) = fd_select.get(new_idx)
-            && old_idx < fd_select.len()
-        {
-            fd_select[old_idx] = fd;
-        }
-        if let Some(gid_array) = top_gid_array.as_deref_mut()
-            && let Some(&fd) = gid_array.get(new_idx)
-            && old_idx < gid_array.len()
-        {
-            gid_array[old_idx] = fd;
-        } else if let Some(gid_array) = top_gid_array.as_deref_mut()
-            && let Some(fd_select) = char_strings.fd_select.as_ref()
-            && let Some(&fd) = fd_select.get(new_idx)
-            && old_idx < gid_array.len()
-        {
-            gid_array[old_idx] = fd;
-        }
+        let fd = char_strings
+            .fd_select
+            .as_ref()
+            .and_then(|a| a.get(new_idx))
+            .copied();
+        let top_fd = top_gid_array
+            .as_deref()
+            .and_then(|a| a.get(new_idx))
+            .copied()
+            .or(fd);
+        pending.push((
+            old_idx,
+            char_strings.items[new_idx].clone(),
+            char_strings.privates[new_idx].clone(),
+            fd,
+            top_fd,
+        ));
         applied.push((old_gid, new_gid));
+    }
+    for (idx, cs, private, fd, top_fd) in pending {
+        char_strings.items[idx] = cs;
+        char_strings.privates[idx] = private;
+        if let (Some(dest), Some(value)) = (
+            char_strings.fd_select.as_mut().and_then(|a| a.get_mut(idx)),
+            fd,
+        ) {
+            *dest = value;
+        }
+        if let (Some(dest), Some(value)) = (
+            top_gid_array.as_deref_mut().and_then(|a| a.get_mut(idx)),
+            top_fd,
+        ) {
+            *dest = value;
+        }
     }
     Ok(())
 }

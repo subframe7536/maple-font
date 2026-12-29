@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use fontoxide_ttlib::Font;
-use fontoxide_ttlib::tables::{Cmap, CmapSubtable};
+use fontoxide_ttlib::tables::{Cmap, CmapSubtable, Os2};
 
 use crate::PatchError;
 
@@ -39,7 +39,7 @@ pub fn alias_codepoints(
         full.platform_id = 3;
         full.plat_enc_id = 10;
         full.language = Some(0);
-        *full.cmap_mut() = best_cmap.clone();
+        *full.cmap_mut() = best_cmap;
         cmap.tables.push(full);
     }
 
@@ -58,6 +58,19 @@ pub fn alias_codepoints(
             if fits {
                 map.insert(cp, gid);
             }
+        }
+    }
+    // Loading OS/2 also ensures its compiler refreshes first/last character indices.
+    let unicodes = cmap
+        .tables
+        .iter()
+        .filter(|t| t.is_unicode() && !t.is_symbol() && t.format != 14)
+        .flat_map(|t| t.cmap.keys().copied())
+        .collect();
+    if let Some(os2) = font.get::<Os2>()? {
+        os2.recalc_unicode_ranges(&unicodes, false)?;
+        if os2.version >= 1 {
+            os2.recalc_code_page_ranges(&unicodes, false)?;
         }
     }
     Ok(())

@@ -144,14 +144,19 @@ pub fn apply_name_updates(
         };
 
         let mut suffix = String::new();
-        if is_variable && !orig_unique_id.contains("Variable;") {
+        if !config.append_freeze_suffix_only && is_variable && !orig_unique_id.contains("Variable;")
+        {
             suffix.push_str("Variable;");
         }
         if let Some(extra) = &config.extra_id_suffix {
             suffix.push_str(extra);
         }
         suffix.push_str(&freeze_suffix);
-        let unique_id = format!("{effective_version};SUBF;{new_ps_6};2026;FL830;{suffix}");
+        let unique_id = if config.append_freeze_suffix_only {
+            format!("{orig_unique_id}{suffix}")
+        } else {
+            format!("{effective_version};SUBF;{new_ps_6};2026;FL830;{suffix}")
+        };
 
         // Update variable font instance PostScript names in place before writing `name`.
         if is_variable {

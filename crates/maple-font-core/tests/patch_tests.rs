@@ -2,8 +2,13 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use fontoxide_pens::recording_pen::RecordingPen;
-use fontoxide_ttlib::tables::{Cff, Cff2, Cmap, Hhea, Hmtx, Os2};
-use fontoxide_ttlib::{Font, GlyphSet, ReadOptions};
+use fontoxide_ttlib::ot::types::{
+    AxisRecord, AxisRecordArray, AxisValue, AxisValueArray, AxisValueFormat2, LookupSubTable,
+};
+use fontoxide_ttlib::tables::{Avar, Cff, Cff2, Cmap, Gsub, Head, Hhea, Hmtx, Name, Os2, Stat};
+use fontoxide_ttlib::{Font, GlyphSet, ReadOptions, Tag};
+#[cfg(all(feature = "woff", feature = "cjk"))]
+use maple_font_core::cjk::{InstanceSpec, instantiate_variable_font};
 use maple_font_core::patch::metrics::calculate_line_height_metrics;
 use maple_font_core::patch::names::parse_style_name;
 use maple_font_core::patch::weights::{compose_wght_avar_segments, resolve_weight_mapping};
@@ -19,6 +24,10 @@ fn nf_base_font_bytes() -> Vec<u8> {
 
 #[test]
 fn line_height_formula_matches_python() {
+    assert_eq!(
+        calculate_line_height_metrics(1.25, (802., -222.)),
+        (1002, -278)
+    );
     assert_eq!(
         calculate_line_height_metrics(1.0, (1020.0, -300.0)),
         (1020, -300)
@@ -341,4 +350,184 @@ fn freeze_cid_keyed_cff_updates_top_dict_fd_select_and_local_subrs() {
         .get(1)
         .expect("cid00001 metric");
     assert_eq!(got_hmtx, expected_hmtx);
+}
+
+#[test]
+fn explicit_timestamp_and_non_bmp_coverage_survive_serialization() {
+    let bytes = fixture_bytes("cff_simple.otf");
+    for ts in [1_700_000_000, 1_800_000_000] {
+        let cfg = PatchConfig {
+            timestamp: Some(ts as f64),
+            codepoint_alias: BTreeMap::from([("0x10000".into(), "0x0030".into())]),
+            ..Default::default()
+        };
+        let mut f =
+            Font::read(patch_font(&bytes, &cfg).unwrap().bytes, Default::default()).unwrap();
+        assert_eq!(f.require::<Head>().unwrap().modified, ts + 2_082_844_800u64);
+        assert_eq!(f.require::<Os2>().unwrap().us_last_char_index, 0xffff);
+    }
+}
+
+#[test]
+fn missing_calt_bakes_single_substitution_and_preserves_requested_id() {
+    let mut f = Font::read(fixture_bytes("cff_simple.otf"), Default::default()).unwrap();
+    f.require::<Name>()
+        .unwrap()
+        .set_name("Original;".to_string(), 3, 3, 1, 0x409);
+    let cfg = PatchConfig {
+        family_name: Some("Custom".into()),
+        append_freeze_suffix_only: true,
+        moving_rules: vec!["zero".into()],
+        feature_freeze: BTreeMap::from([("zero".into(), FreezeStatus::Enable)]),
+        ..Default::default()
+    };
+    let result = patch_font(&f.write(&Default::default()).unwrap(), &cfg).unwrap();
+    assert_eq!(
+        inspect_font(&result.bytes)
+            .unwrap()
+            .names
+            .unique_id
+            .as_deref(),
+        Some("Original;+zero;")
+    );
+    let mut out = Font::read(result.bytes, Default::default()).unwrap();
+    assert_eq!(out.require::<Hmtx>().unwrap().get(1), Some((700, 50)));
+}
+
+#[test]
+fn simultaneous_cff_substitutions_swap_outlines_and_advances() {
+    let mut f = Font::read(fixture_bytes("cff_simple.otf"), Default::default()).unwrap();
+    let a = record_glyph_ops(&mut f, "zero");
+    let b = record_glyph_ops(&mut f, "zero.zero");
+    let list = f
+        .require::<Gsub>()
+        .unwrap()
+        .table
+        .lookup_list
+        .as_mut()
+        .unwrap();
+    for lookup in list.lookup.iter_mut().flatten() {
+        for sub in lookup.sub_table.iter_mut().flatten() {
+            if let LookupSubTable::SingleSubst(single) = sub.as_mut() {
+                single.mapping.insert(2, 1);
+            }
+        }
+    }
+    let mut cfg = PatchConfig::default();
+    cfg.feature_freeze
+        .insert("zero".into(), FreezeStatus::Enable);
+    maple_font_core::patch::feature::freeze_features(&mut f, &cfg, &mut vec![]).unwrap();
+    assert_eq!(record_glyph_ops(&mut f, "zero"), b);
+    assert_eq!(record_glyph_ops(&mut f, "zero.zero"), a);
+    let metrics = f.require::<Hmtx>().unwrap();
+    assert_eq!(
+        (metrics.get(1), metrics.get(2)),
+        (Some((700, 50)), Some((600, 50)))
+    );
+}
+
+#[test]
+fn weight_mapping_retains_breakpoints_and_is_repeatable() {
+    let mapping = resolve_weight_mapping(&BTreeMap::new()).unwrap();
+    let extra = [(-1., -1.), (0., 0.), (0.125, 0.1875), (1., 1.)];
+    assert!(compose_wght_avar_segments(100., 400., 800., &extra, &mapping).contains(&extra[2]));
+    let mut bytes =
+        include_bytes!("../../../sources/cjk/variable-source/MapleMono-CJK-Base-VF.ttf").to_vec();
+    let mut cfg = PatchConfig::default();
+    cfg.weight_mapping.insert("regular".into(), 350);
+    let mut maps = Vec::new();
+    for _ in 0..2 {
+        bytes = patch_font(&bytes, &cfg).unwrap().bytes;
+        let mut font = Font::read(bytes.clone(), Default::default()).unwrap();
+        maps.push(font.require::<Avar>().unwrap().segments.clone());
+    }
+    assert_eq!(maps[0], maps[1]);
+}
+
+#[cfg(all(feature = "woff", feature = "cjk"))]
+#[test]
+fn cv10_freeze_commutes_with_instantiation() {
+    let bytes = include_bytes!("../../../woff2/variable/MapleMono[wght]-VF.woff2");
+    let mut source = Font::read(bytes.to_vec(), Default::default()).unwrap();
+    source.flavor = None;
+    source.flavor_data = None;
+    let bytes = source.write(&Default::default()).unwrap();
+    let mut cfg = PatchConfig::default();
+    cfg.feature_freeze
+        .insert("cv10".into(), FreezeStatus::Enable);
+    let frozen = patch_font(&bytes, &cfg).unwrap().bytes;
+    for w in [100., 400., 800.] {
+        let spec = InstanceSpec {
+            axes: BTreeMap::from([("wght".into(), w)]),
+            ..Default::default()
+        };
+        let mut actual = Font::read(
+            instantiate_variable_font(&frozen, &spec).unwrap(),
+            Default::default(),
+        )
+        .unwrap();
+        let mut reference = Font::read(
+            instantiate_variable_font(&bytes, &spec).unwrap(),
+            Default::default(),
+        )
+        .unwrap();
+        for name in ["Z", "z"] {
+            let gid = actual.glyph_id(name).unwrap();
+            let alt = reference.glyph_id(&format!("{name}.cv10")).unwrap();
+            let order = actual.glyph_order().unwrap();
+            let orig = reference.glyph_order().unwrap();
+            let expected = reference
+                .require::<fontoxide_ttlib::tables::Glyf>()
+                .unwrap()
+                .coordinates(alt, &orig, false)
+                .unwrap();
+            let got = actual
+                .require::<fontoxide_ttlib::tables::Glyf>()
+                .unwrap()
+                .coordinates(gid, &order, false)
+                .unwrap();
+            assert_eq!(got.0, expected.0, "{name} at {w}");
+            assert_eq!(got.1, expected.1);
+        }
+    }
+}
+
+#[test]
+fn stat_range_tracks_remapped_regular_weight() {
+    let mut font = Font::read(
+        include_bytes!("../../../sources/cjk/variable-source/MapleMono-CJK-Base-VF.ttf").as_slice(),
+        ReadOptions::default(),
+    )
+    .unwrap();
+    let mut stat = Stat::default();
+    stat.design_axis_record = Some(Box::new(AxisRecordArray {
+        axis: vec![AxisRecord {
+            axis_tag: Tag::new(b"wght"),
+            ..Default::default()
+        }],
+    }));
+    stat.axis_value_array = Some(Box::new(AxisValueArray {
+        axis_value: vec![Some(Box::new(AxisValue::Format2(AxisValueFormat2 {
+            nominal_value: 400.,
+            range_min_value: 350.,
+            range_max_value: 449.,
+            ..Default::default()
+        })))],
+    }));
+    font.insert(Box::new(stat));
+    let mut cfg = PatchConfig::default();
+    cfg.weight_mapping.insert("regular".into(), 320);
+    maple_font_core::patch::weights::apply_weight_mapping(&mut font, &cfg).unwrap();
+    let values = font
+        .require::<Stat>()
+        .unwrap()
+        .axis_value_array
+        .as_ref()
+        .unwrap();
+    let Some(AxisValue::Format2(v)) = values.axis_value[0].as_deref() else {
+        panic!("missing STAT range")
+    };
+    assert_eq!(v.nominal_value, 320.);
+    assert_eq!(v.range_min_value, 310.);
+    assert!((v.range_max_value - 408.2).abs() < 1e-6);
 }

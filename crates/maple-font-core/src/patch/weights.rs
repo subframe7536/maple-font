@@ -171,23 +171,44 @@ pub fn compose_wght_avar_segments(
     existing_avar: &[(f64, f64)],
     mapping: &BTreeMap<String, u16>,
 ) -> Vec<(f64, f64)> {
-    let defaults = default_weight_mapping();
-    let new_min = mapping["thin"] as f64;
-    let new_default = mapping["regular"] as f64;
-    let new_max = mapping["extrabold"] as f64;
+    let mut old = default_weight_mapping()
+        .into_iter()
+        .map(|(k, v)| (k, f64::from(v)))
+        .collect::<BTreeMap<_, _>>();
+    old.insert("thin".into(), old_min);
+    old.insert("regular".into(), old_default);
+    old.insert("extrabold".into(), old_max);
+    compose_segments(&weight_pairs(&old, mapping), existing_avar)
+}
 
-    let mut segments: Vec<(f64, f64)> = WEIGHT_NAMES_ORDERED
+fn weight_pairs(old: &BTreeMap<String, f64>, mapping: &BTreeMap<String, u16>) -> Vec<(f64, f64)> {
+    WEIGHT_NAMES_ORDERED
         .iter()
-        .map(|&name| {
-            let old_user = defaults[name] as f64;
-            let new_user = mapping[name] as f64;
-            let from = normalize_coord(new_user, new_min, new_default, new_max);
-            let old_norm = normalize_coord(old_user, old_min, old_default, old_max);
-            let to = eval_segment_map(existing_avar, old_norm);
-            (round_f2dot14(from), round_f2dot14(to))
+        .map(|&name| (old[name], f64::from(mapping[name])))
+        .collect()
+}
+
+fn compose_segments(pairs: &[(f64, f64)], existing_avar: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    // Normalize the old and new user knots on the same grid used by avar.
+    let knots: Vec<_> = pairs
+        .iter()
+        .map(|&(old, new)| {
+            (
+                round_f2dot14(normalize_coord(old, pairs[0].0, pairs[3].0, pairs[7].0)),
+                round_f2dot14(normalize_coord(new, pairs[0].1, pairs[3].1, pairs[7].1)),
+            )
         })
         .collect();
-
+    let mut segments: Vec<_> = knots
+        .iter()
+        .map(|&(old, new)| (new, round_f2dot14(eval_segment_map(existing_avar, old))))
+        .collect();
+    // Pull back all intermediate design breakpoints, including those between named instances.
+    segments.extend(
+        existing_avar
+            .iter()
+            .map(|&(x, y)| (round_f2dot14(eval_segment_map(&knots, x)), y)),
+    );
     segments.sort_by(|a, b| a.0.total_cmp(&b.0));
     segments.dedup_by(|a, b| a.0 == b.0);
     segments
@@ -202,7 +223,10 @@ fn apply_variable_weight_mapping(
     mapping: &BTreeMap<String, u16>,
 ) -> Result<(), PatchError> {
     let wght_tag = Tag::new(b"wght");
-    let defaults = default_weight_mapping();
+    let mut old: BTreeMap<_, _> = default_weight_mapping()
+        .into_iter()
+        .map(|(k, v)| (k, f64::from(v)))
+        .collect();
     let new_default = mapping["regular"] as f64;
 
     // Collect `fvar` axis metadata and remap named instance coordinates.
@@ -238,7 +262,7 @@ fn apply_variable_weight_mapping(
     };
 
     // Update `fvar` axis default and named instance `wght` coordinates.
-    let mut old_to_new_coords: Vec<(f64, f64)> = Vec::new();
+
     if let Some(fvar) = font.get::<Fvar>()? {
         if let Some(wght_axis) = fvar.axes.iter_mut().find(|a| a.tag() == wght_tag) {
             wght_axis.default_value = new_default;
@@ -251,7 +275,7 @@ fn apply_variable_weight_mapping(
                 continue;
             };
             if let Some(coord) = instance.coordinates.get_mut(&wght_tag) {
-                old_to_new_coords.push((*coord, new_weight as f64));
+                old.insert(key.to_string(), *coord);
                 *coord = new_weight as f64;
             }
         }
@@ -262,8 +286,16 @@ fn apply_variable_weight_mapping(
         Some(avar) => avar.segments.get(&wght_tag).cloned().unwrap_or_default(),
         None => Vec::new(),
     };
-    let composed =
-        compose_wght_avar_segments(old_min, old_default, old_max, &existing_segments, mapping);
+    old.insert("thin".into(), old_min);
+    old.insert("regular".into(), old_default);
+    old.insert("extrabold".into(), old_max);
+    let pairs = weight_pairs(&old, mapping);
+    if old_min != 100.0 || old_max != 800.0 || pairs.windows(2).any(|p| p[0].0 >= p[1].0) {
+        return Err(PatchError::InvalidConfig(
+            "expected increasing Maple weights from 100 to 800".into(),
+        ));
+    }
+    let composed = compose_segments(&pairs, &existing_segments);
     if let Some(avar) = font.get::<Avar>()? {
         avar.segments.insert(wght_tag, composed);
     } else {
@@ -285,16 +317,7 @@ fn apply_variable_weight_mapping(
     }
 
     // Update `STAT` `wght` axis values (matching by `ValueNameID` first, then old coordinate).
-    let coord_lookup: BTreeMap<i64, f64> = defaults
-        .iter()
-        .map(|(k, &old_w)| (old_w as i64, mapping[k] as f64))
-        .chain(
-            old_to_new_coords
-                .into_iter()
-                .map(|(old_w, new_w)| (old_w.round() as i64, new_w)),
-        )
-        .collect();
-    update_stat_weight_values(font, wght_tag, mapping, &coord_lookup)?;
+    update_stat_weight_values(font, wght_tag, mapping, &pairs)?;
 
     if let Some(os2) = font.get::<Os2>()? {
         os2.us_weight_class = mapping["regular"];
@@ -306,8 +329,15 @@ fn update_stat_weight_values(
     font: &mut Font,
     wght_tag: Tag,
     mapping: &BTreeMap<String, u16>,
-    coord_lookup: &BTreeMap<i64, f64>,
+    pairs: &[(f64, f64)],
 ) -> Result<(), PatchError> {
+    let remap = |value: f64| {
+        if value < pairs[0].0 || value > pairs[7].0 {
+            value
+        } else {
+            eval_segment_map(pairs, value)
+        }
+    };
     if !font.has::<Stat>() {
         return Ok(());
     }
@@ -375,40 +405,30 @@ fn update_stat_weight_values(
         for av in arr.axis_value.iter_mut().flatten() {
             match av.as_mut() {
                 AxisValue::Format1(v) if v.axis_index == wght_axis_index => {
-                    if let Some(&new_w) = weight_by_name_id
+                    v.value = weight_by_name_id
                         .get(&v.value_name_id)
-                        .or_else(|| coord_lookup.get(&(v.value.round() as i64)))
-                    {
-                        v.value = new_w;
-                    }
+                        .copied()
+                        .unwrap_or_else(|| remap(v.value));
                 }
                 AxisValue::Format2(v) if v.axis_index == wght_axis_index => {
-                    if let Some(&new_w) = weight_by_name_id
+                    v.nominal_value = weight_by_name_id
                         .get(&v.value_name_id)
-                        .or_else(|| coord_lookup.get(&(v.nominal_value.round() as i64)))
-                    {
-                        v.nominal_value = new_w;
-                    }
+                        .copied()
+                        .unwrap_or_else(|| remap(v.nominal_value));
+                    v.range_min_value = remap(v.range_min_value);
+                    v.range_max_value = remap(v.range_max_value);
                 }
                 AxisValue::Format3(v) if v.axis_index == wght_axis_index => {
-                    if let Some(&new_w) = weight_by_name_id
+                    v.value = weight_by_name_id
                         .get(&v.value_name_id)
-                        .or_else(|| coord_lookup.get(&(v.value.round() as i64)))
-                    {
-                        v.value = new_w;
-                    }
-                    if let Some(&new_linked) = coord_lookup.get(&(v.linked_value.round() as i64)) {
-                        v.linked_value = new_linked;
-                    }
+                        .copied()
+                        .unwrap_or_else(|| remap(v.value));
+                    v.linked_value = remap(v.linked_value);
                 }
                 AxisValue::Format4(v) => {
                     for rec in &mut v.axis_value_record {
-                        if rec.axis_index == wght_axis_index
-                            && let Some(&new_w) = weight_by_name_id
-                                .get(&v.value_name_id)
-                                .or_else(|| coord_lookup.get(&(rec.value.round() as i64)))
-                        {
-                            rec.value = new_w;
+                        if rec.axis_index == wght_axis_index {
+                            rec.value = remap(rec.value);
                         }
                     }
                 }
