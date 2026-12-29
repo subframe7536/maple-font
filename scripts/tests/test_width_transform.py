@@ -29,6 +29,7 @@ from scripts.font_ops.transform.glyph import (
 )
 from scripts.pipeline.format.cjk.postprocess import apply_cjk_metrics
 from scripts.pipeline.format.cjk.variable import _postprocess_cjk_variable_font
+from scripts.tests.cjk_fixture import write_tiny_cjk_vf
 from scripts.tests.helpers import scratch
 
 
@@ -304,6 +305,30 @@ class TestAvgCharWidthAndCjk(unittest.TestCase):
             self.assertEqual(list(glyf[name].getCoordinates(glyf)[0]), points)
         self.assertEqual(font["hmtx"]["unmatched"], (500, 45))
         self.assertEqual(font["hmtx"]["nested"], (500, 55))
+
+    @patch(
+        "scripts.font_ops.transform.cjk._try_native_change_glyph_width_or_scale",
+        return_value=False,
+    )
+    def test_cjk_rejects_gvar_and_scales_zero_width_special_glyphs(
+        self, _native: object
+    ) -> None:
+        font = _build_test_ttfont(
+            {".notdef": Glyph(), "sp": _rect_glyph(10, 0, 110, 100)},
+            {".notdef": (500, 0), "sp": (0, 10)},
+        )
+        change_glyph_width_or_scale(font, 1000, 1200, (1.0, 1.0), special_names=["sp"])
+        self.assertEqual(font["glyf"]["sp"].xMin, 12)
+        self.assertEqual(font["glyf"]["sp"].xMax, 132)
+
+        with scratch() as tmp:
+            vf_path = Path(tmp) / "vf.ttf"
+            write_tiny_cjk_vf(vf_path, light_x=50, regular_x=100, bold_x=150)
+            with (
+                TTFont(vf_path) as vf,
+                self.assertRaisesRegex(ValueError, "instantiate the variable font"),
+            ):
+                change_glyph_width_or_scale(vf, 1000, 1200, (0.9, 1.0))
 
     def test_x_avg_char_width_uses_cell_width(self) -> None:
         cfg = ResolvedConfig(

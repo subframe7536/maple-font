@@ -311,7 +311,7 @@ def install_glyf_tables(
         for glyph, table in zip(glyphs, glyf_tables, strict=False):
             glyf = cast("GlyfTable", table)
             glyf.glyphs[glyph_name] = glyph
-            if getattr(glyph, "numberOfContours", 0) > 0:
+            if getattr(glyph, "numberOfContours", 0) != 0:
                 glyph.recalcBounds(glyf)
             else:
                 glyph.xMin = glyph.yMin = glyph.xMax = glyph.yMax = 0
@@ -407,7 +407,7 @@ def add_converted_glyphs_to_glyf_tables(
     for glyph_name, glyphs in converted_glyphs.items():
         for glyph, glyf in zip(glyphs, glyf_tables, strict=False):
             glyf.glyphs[glyph_name] = glyph
-            if getattr(glyph, "numberOfContours", 0) > 0:
+            if getattr(glyph, "numberOfContours", 0) != 0:
                 glyph.recalcBounds(glyf)
             else:
                 glyph.xMin = glyph.yMin = glyph.xMax = glyph.yMax = 0

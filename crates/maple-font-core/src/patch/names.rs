@@ -158,7 +158,7 @@ pub fn apply_name_updates(
         }
         suffix.push_str(&freeze_suffix);
         let unique_id = if config.append_freeze_suffix_only {
-            format!("{orig_unique_id}{suffix}")
+            append_unique_id_suffix(&orig_unique_id, &suffix)
         } else {
             format!("{effective_version};SUBF;{new_ps_6};2026;FL830;{suffix}")
         };
@@ -197,11 +197,8 @@ pub fn apply_name_updates(
             if is_variable {
                 set_win_name(name, new_base_family, 16);
                 set_win_name(name, &new_style_2, 17);
-                // ID 25 only allows ASCII letters and digits, even on italic faces.
-                let mut prefix = ascii_component(new_base_family, |c| c.is_ascii_alphanumeric());
-                if parsed.is_italic {
-                    prefix.push_str("Italic");
-                }
+                // ID 25 only allows ASCII letters and digits (max 63 bytes), even on italic faces.
+                let prefix = variation_ps_prefix(new_base_family, parsed.is_italic);
                 set_shared_name(name, &prefix, 25);
             } else if !parsed.is_skip_subfamily {
                 set_win_name(name, new_base_family, 16);
@@ -237,7 +234,7 @@ pub fn apply_name_updates(
 
         if let Some(name) = font.get::<Name>()? {
             if !suffix_to_append.is_empty() {
-                let updated_id = format!("{orig_unique_id}{suffix_to_append}");
+                let updated_id = append_unique_id_suffix(&orig_unique_id, &suffix_to_append);
                 set_win_name(name, &updated_id, 3);
             }
             if version_override.is_some() {
@@ -317,4 +314,23 @@ fn cff_ascii_name(display: &str, fallback: &str) -> String {
     } else {
         fallback.to_owned()
     }
+}
+
+fn append_unique_id_suffix(orig: &str, suffix: &str) -> String {
+    if orig.is_empty() || suffix.is_empty() || orig.ends_with(';') || suffix.starts_with(';') {
+        format!("{orig}{suffix}")
+    } else {
+        format!("{orig};{suffix}")
+    }
+}
+
+fn variation_ps_prefix(family: &str, is_italic: bool) -> String {
+    let mut prefix = ascii_component(family, |c| c.is_ascii_alphanumeric());
+    if is_italic {
+        prefix.truncate(prefix.len().min(63 - "Italic".len()));
+        prefix.push_str("Italic");
+    } else {
+        prefix.truncate(prefix.len().min(63));
+    }
+    prefix
 }

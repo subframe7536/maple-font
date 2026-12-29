@@ -251,12 +251,20 @@ fn merge_ttfonts_in_memory(
 
     if base.has::<Os2>() {
         let unicodes: BTreeSet<u32> = base
-            .get_best_cmap(&CMAP_PREFERENCES)?
-            .map(|m| m.keys().copied().collect())
+            .get::<Cmap>()?
+            .map(|cmap| {
+                cmap.tables
+                    .iter()
+                    .filter(|t| t.is_unicode() && !t.is_symbol() && t.format != 14)
+                    .flat_map(|t| t.cmap.keys().copied())
+                    .collect()
+            })
             .unwrap_or_default();
         if let Some(os2) = base.get::<Os2>()? {
-            let _ = os2.recalc_unicode_ranges(&unicodes, false)?;
-            let _ = os2.recalc_code_page_ranges(&unicodes, false)?;
+            os2.recalc_unicode_ranges(&unicodes, false)?;
+            if os2.version >= 1 {
+                os2.recalc_code_page_ranges(&unicodes, false)?;
+            }
         }
     }
 
@@ -465,7 +473,7 @@ pub(crate) fn merge_cmap_entries(
         let map = table.cmap_mut();
         for (&cp, &gid) in &entries {
             let fits = match fmt {
-                0 => cp <= 0xFF,
+                0 => cp <= 0xFF && gid <= 0xFF,
                 2 | 4 | 6 => cp <= 0xFFFF,
                 _ => true,
             };

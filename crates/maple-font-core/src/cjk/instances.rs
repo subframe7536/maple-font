@@ -404,10 +404,15 @@ fn apply_source_master_transform(
         if glyph.is_composite() {
             composites.push(gid);
             for comp in &mut glyph.components {
-                // Referenced outlines already include the global translation.
+                // Referenced outlines include the global translation unless they are zero-width.
                 if let ComponentPlacement::Offset { x, y } = &mut comp.placement {
-                    *x = Number::Int((x.value() * transform.x_scale).round_ties_even() as i64);
-                    *y = Number::Int((y.value() * transform.y_scale).round_ties_even() as i64);
+                    let (dx, dy) = if zero_width_gids.contains(&comp.glyph) {
+                        (transform.x_shift as f64, transform.y_shift as f64)
+                    } else {
+                        (0.0, 0.0)
+                    };
+                    *x = Number::Int((x.value() * transform.x_scale + dx).round_ties_even() as i64);
+                    *y = Number::Int((y.value() * transform.y_scale + dy).round_ties_even() as i64);
                 }
             }
             glyph.data = None;
@@ -470,9 +475,8 @@ fn transform_cff_source_glyphs(
             let name = order.name(gid);
             let mut t2_pen = T2CharStringPen::new(None, None, 0.5, is_cff2)?;
             let mut tp = TransformPen::new(&mut t2_pen, affine);
-            if glyph_set.draw(&name, &mut tp).is_ok() {
-                rebuilt.push((name.into_owned(), t2_pen.get_char_string(true)?));
-            }
+            glyph_set.draw(&name, &mut tp)?;
+            rebuilt.push((name.into_owned(), t2_pen.get_char_string(true)?));
         }
     }
 
@@ -536,16 +540,11 @@ fn recalculate_font(font: &mut Font, target_advance_width: u16) -> Result<(), Pa
     }
 
     let unicodes: BTreeSet<u32> = collect_unicode_cmap(font)?.into_keys().collect();
-    let widths: Vec<u16> = font
-        .get::<Hmtx>()?
-        .map(|h| h.metrics.values().map(|&(w, _)| w).collect())
-        .unwrap_or_default();
     if let Some(os2) = font.get::<Os2>()? {
-        if !widths.is_empty() {
-            os2.recalc_avg_char_width(widths);
-        }
         os2.recalc_unicode_ranges(&unicodes, false)?;
-        os2.recalc_code_page_ranges(&unicodes, false)?;
+        if os2.version >= 1 {
+            os2.recalc_code_page_ranges(&unicodes, false)?;
+        }
         os2.x_avg_char_width = (target_advance_width / 2) as i16;
     }
     Ok(())

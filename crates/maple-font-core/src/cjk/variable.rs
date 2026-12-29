@@ -302,9 +302,12 @@ fn merge_vf_in_memory(
                     .get(comp_name.as_ref())
                     .map(String::as_str)
                     .unwrap_or(comp_name.as_ref());
-                if let Some(&new_gid) = updated_name_to_gid.get(target_name) {
-                    comp.glyph = new_gid;
-                }
+                comp.glyph = updated_name_to_gid
+                    .get(target_name)
+                    .copied()
+                    .ok_or_else(|| {
+                        PatchError::InvalidConfig(format!("missing component for {source_name}"))
+                    })?;
             }
         }
         let metric = extra
@@ -584,7 +587,9 @@ fn merge_master_inputs(
         .collect();
 
     let reg_h_metrics = std::mem::take(&mut regular_master.require::<Hmtx>()?.metrics);
+    let mut pending_vars = Vec::with_capacity(glyphs_to_add.len());
 
+    // Compute all master deltas while regular_master.glyf still contains every component.
     for (dest_name, source_name) in glyphs_to_add.iter().zip(source_names.iter()) {
         let dest_gid = updated_name_to_gid[dest_name];
         let Some(reg_gid) = reg_order.id(source_name) else {
@@ -616,6 +621,11 @@ fn merge_master_inputs(
             };
             build_weight_variations(&regular_coords, min_coords, max_coords, dest_name, axis_tag)?
         };
+        pending_vars.push((dest_gid, reg_gid, source_name, vars));
+    }
+
+    for (dest_gid, reg_gid, source_name, vars) in pending_vars {
+        let glyf = regular_master.require::<Glyf>()?;
         let mut glyph = glyf.glyphs.remove(&reg_gid).ok_or_else(|| {
             PatchError::InvalidConfig(format!("missing Regular glyph {source_name}"))
         })?;
@@ -630,9 +640,12 @@ fn merge_master_inputs(
                     .get(comp_name.as_ref())
                     .map(String::as_str)
                     .unwrap_or(comp_name.as_ref());
-                if let Some(&new_gid) = updated_name_to_gid.get(target_name) {
-                    comp.glyph = new_gid;
-                }
+                comp.glyph = updated_name_to_gid
+                    .get(target_name)
+                    .copied()
+                    .ok_or_else(|| {
+                        PatchError::InvalidConfig(format!("missing component for {source_name}"))
+                    })?;
             }
         }
         let metric = reg_h_metrics.get(&reg_gid).copied().unwrap_or((0, 0));

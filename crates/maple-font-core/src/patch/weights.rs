@@ -251,7 +251,7 @@ fn apply_variable_weight_mapping(
             .map(|&id| {
                 name_table
                     .as_deref()
-                    .and_then(|n| n.get_debug_name(id))
+                    .and_then(|n| read_win_name(n, id))
                     .map(|s| style_to_weight_key(&s))
             })
             .collect()
@@ -373,7 +373,7 @@ fn stat_weights(font: &mut Font, tag: Tag) -> Result<Option<StatWeights>, PatchE
     if let Some(name) = font.get::<Name>()? {
         for (id, value) in coordinates {
             if id != 0
-                && let Some(label) = name.get_debug_name(id)
+                && let Some(label) = read_win_name(name, id)
             {
                 records.insert(id, (style_to_weight_key(&label), value));
             }

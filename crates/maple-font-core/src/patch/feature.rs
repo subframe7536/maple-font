@@ -17,44 +17,22 @@ pub fn swap_standard_zero(font: &mut Font, warnings: &mut Vec<String>) -> Result
         return Ok(());
     };
     let format = detect_outline_format(font);
-    match format {
-        OutlineFormat::Glyf => {
-            font.get::<Gvar>()?;
-            if let Some(glyf) = font.get::<Glyf>()?
-                && let (Some(ga), Some(gb)) =
-                    (glyf.glyphs.get(&a).cloned(), glyf.glyphs.get(&b).cloned())
-            {
-                let mut ga = ga;
-                let mut gb = gb;
-                ga.data = None;
-                gb.data = None;
-                glyf.glyphs.insert(a, gb);
-                glyf.glyphs.insert(b, ga);
-            }
-            if let Some(gvar) = font.get::<Gvar>()? {
-                let va = gvar.get(a).map(|v| v.to_vec());
-                let vb = gvar.get(b).map(|v| v.to_vec());
-                gvar.set(a, vb.unwrap_or_default());
-                gvar.set(b, va.unwrap_or_default());
-            }
-        }
+    let applied_metrics = match format {
+        OutlineFormat::Glyf => bake_glyf(font, &[(a, b), (b, a)])?,
         OutlineFormat::Cff => {
             swap_cff_charstrings(font, a, b, false)?;
+            vec![(a, b), (b, a)]
         }
         OutlineFormat::Cff2 => {
             swap_cff_charstrings(font, a, b, true)?;
+            vec![(a, b), (b, a)]
         }
         OutlineFormat::Unknown => {
             warnings.push("Skipped standard_zero: unsupported outline format".into());
             return Ok(());
         }
-    }
-    if let Some(hmtx) = font.get::<Hmtx>()?
-        && let (Some(ma), Some(mb)) = (hmtx.get(a), hmtx.get(b))
-    {
-        hmtx.set(a, mb);
-        hmtx.set(b, ma);
-    }
+    };
+    copy_metrics(font, &applied_metrics)?;
     Ok(())
 }
 
@@ -159,6 +137,7 @@ pub fn freeze_features(
         } else {
             enabled.clear();
         }
+        moved_lookup_indices.retain(|index| !enabled.contains(index));
         if !moved_lookup_indices.is_empty() {
             for rec in &mut feature_list.feature_record {
                 if rec.feature_tag == Tag::new(b"calt")
@@ -272,6 +251,14 @@ fn bake_substitutions(
         }
     }
 
+    copy_metrics(font, &applied_metrics)?;
+    Ok(())
+}
+
+fn copy_metrics(font: &mut Font, applied_metrics: &[(u32, u32)]) -> Result<(), PatchError> {
+    if applied_metrics.is_empty() {
+        return Ok(());
+    }
     if let Some(hmtx) = font.get::<Hmtx>()? {
         let metrics: Vec<_> = applied_metrics
             .iter()
@@ -383,12 +370,19 @@ fn bake_glyf(font: &mut Font, substitutions: &[(u32, u32)]) -> Result<Vec<(u32, 
                 )
             })
             .collect();
+        let mut out_of_order = false;
         for (gid, v) in vars {
             if let Some(&i) = positions.get(&gid) {
                 gvar.variations[i].1 = v;
             } else {
+                if gvar.variations.last().is_some_and(|&(last, _)| gid < last) {
+                    out_of_order = true;
+                }
                 gvar.variations.push((gid, v));
             }
+        }
+        if out_of_order {
+            gvar.variations.sort_by_key(|&(gid, _)| gid);
         }
     }
     if !private.is_empty() {

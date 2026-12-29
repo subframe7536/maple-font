@@ -7,6 +7,7 @@ from typing import Any
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphComponent
 from fontTools.ttLib.tables._g_v_a_r import TupleVariation, table__g_v_a_r
 
 from scripts.cjk.feature_filter import CNFeatureFilter
@@ -141,6 +142,90 @@ class CJKVariableGsubTest(unittest.TestCase):
 
                 self.assertEqual(target["hmtx"].metrics["uniFF0C"], (1200, 500))
                 self.assertEqual(len(target["gvar"].variations["uniFF0C"]), 1)
+
+    def test_freeze_variable_gsub_handles_cycles_swaps_and_detach(self) -> None:
+        with scratch() as tmp:
+            font_path = Path(tmp) / "vf_cycle.ttf"
+            builder = FontBuilder(1000, isTTF=True)
+            builder.setupGlyphOrder([".notdef", "Z", "Z.alt", "A", "B"])
+            builder.setupCharacterMap({ord("Z"): "Z", ord("A"): "A", ord("B"): "B"})
+            comp = Glyph()
+            comp.numberOfContours = -1
+            child = GlyphComponent()
+            child.glyphName = "Z"
+            child.x = 10
+            child.y = 0
+            child.flags = 0x0002
+            comp.components = [child]
+            builder.setupGlyf(
+                {
+                    ".notdef": _make_square(500),
+                    "Z": _make_square(300),
+                    "Z.alt": comp,
+                    "A": _make_square(200),
+                    "B": _make_square(400),
+                }
+            )
+            builder.setupHorizontalMetrics(
+                {
+                    ".notdef": (500, 0),
+                    "Z": (500, 0),
+                    "Z.alt": (600, 10),
+                    "A": (500, 0),
+                    "B": (700, 20),
+                }
+            )
+            builder.setupHorizontalHeader(ascent=800, descent=-200)
+            builder.setupNameTable({"familyName": "T", "styleName": "Regular"})
+            builder.setupOS2()
+            builder.setupPost()
+            builder.save(font_path)
+            with load_font(font_path, decompile=True) as font:
+                gvar = table__g_v_a_r()
+                z_delta = TupleVariation(
+                    {"wght": (0.0, 1.0, 1.0)},
+                    [(10, 0), (10, 0), (0, 0), (0, 0), None, None, None, None],
+                )
+                alt_delta = TupleVariation(
+                    {"wght": (0.0, 1.0, 1.0)},
+                    [(25, 0), None, None, None, None],
+                )
+                gvar.variations = {
+                    ".notdef": [],
+                    "Z": [z_delta],
+                    "Z.alt": [alt_delta],
+                    "A": [],
+                    "B": [],
+                }
+                font["gvar"] = gvar
+
+                addOpenTypeFeaturesFromString(
+                    font,
+                    "feature cv10 { sub Z by Z.alt; sub A by B; sub B by A; } cv10;",
+                )
+
+                freeze_variable_gsub_features(font, font, {"cv10"})
+
+                z_glyph = font["glyf"]["Z"]
+                self.assertTrue(z_glyph.isComposite())
+                private_name = z_glyph.components[0].glyphName
+                self.assertNotEqual(private_name, "Z")
+                self.assertIn(private_name, font.getGlyphOrder())
+                self.assertEqual(font["hmtx"].metrics["Z"], (600, 10))
+                self.assertEqual(font["hmtx"].metrics["A"], (700, 20))
+                self.assertEqual(font["hmtx"].metrics["B"], (500, 0))
+                self.assertEqual(
+                    font["gvar"].variations["Z"][0].coordinates[0], (25, 0)
+                )
+                self.assertEqual(
+                    font["gvar"].variations[private_name][0].coordinates[0], (10, 0)
+                )
+                self.assertEqual(
+                    font["GSUB"]
+                    .table.FeatureList.FeatureRecord[0]
+                    .Feature.LookupListIndex,
+                    [],
+                )
 
 
 if __name__ == "__main__":

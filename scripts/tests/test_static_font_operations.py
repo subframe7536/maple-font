@@ -6,14 +6,28 @@ from io import BytesIO
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphComponent
 
 from scripts.cjk.outlines import convert_cff_static_to_glyf
 from scripts.cjk.source import convert_cff_master_files_to_glyf
 from scripts.font_ops.fonttools import TTFont, load_font
 from scripts.font_ops.merge import merge_ttfonts
+from scripts.font_ops.opentype import alias_codepoints
 from scripts.tests.helpers import ROOT, scratch
 from scripts.tests.test_merge import make_font
+
+
+def _make_rect():
+    pen = TTGlyphPen(None)
+    pen.moveTo((0, 0))
+    pen.lineTo((0, 100))
+    pen.lineTo((100, 100))
+    pen.lineTo((100, 0))
+    pen.closePath()
+    return pen.glyph()
+
 
 CFF_FIXTURE = (
     ROOT / "crates" / "maple-font-core" / "tests" / "fixtures" / "cff_simple.otf"
@@ -119,3 +133,58 @@ class StaticFontOperationsTest(unittest.TestCase):
                     str(base), str(extra), remove_extra_overlaps=remove
                 ) as font:
                     self.assertEqual(font["glyf"]["B"].numberOfContours, count)
+
+    @patch("scripts.font_ops.merge.load_native_module", return_value=None)
+    def test_static_merge_remaps_renamed_composite_components(
+        self, _loader: Mock
+    ) -> None:
+        with scratch() as tmp:
+            base_path, extra_path = Path(tmp) / "b.ttf", Path(tmp) / "e.ttf"
+            fbb = FontBuilder(1000, isTTF=True)
+            fbb.setupGlyphOrder([".notdef", "shared"])
+            fbb.setupCharacterMap({0x41: "shared"})
+            fbb.setupGlyf({".notdef": Glyph(), "shared": _make_rect()})
+            fbb.setupHorizontalMetrics({".notdef": (500, 0), "shared": (500, 0)})
+            fbb.setupHorizontalHeader()
+            fbb.setupNameTable({"familyName": "T", "styleName": "Regular"})
+            fbb.setupOS2()
+            fbb.setupPost()
+            fbb.font.save(base_path)
+
+            parent = Glyph()
+            parent.numberOfContours = -1
+            comp = GlyphComponent()
+            comp.glyphName = "shared"
+            comp.x = 0
+            comp.y = 0
+            comp.flags = 0x0002
+            parent.components = [comp]
+            fbe = FontBuilder(1000, isTTF=True)
+            fbe.setupGlyphOrder([".notdef", "shared", "parent"])
+            fbe.setupCharacterMap({0x42: "shared", 0x43: "parent"})
+            fbe.setupGlyf(
+                {".notdef": Glyph(), "shared": _make_rect(), "parent": parent}
+            )
+            fbe.setupHorizontalMetrics(
+                {".notdef": (500, 0), "shared": (500, 0), "parent": (500, 0)}
+            )
+            fbe.setupHorizontalHeader()
+            fbe.setupNameTable({"familyName": "T", "styleName": "Regular"})
+            fbe.setupOS2()
+            fbe.setupPost()
+            fbe.font.save(extra_path)
+
+            with merge_ttfonts(str(base_path), str(extra_path)) as merged:
+                self.assertEqual(
+                    [c.glyphName for c in merged["glyf"]["parent"].components],
+                    ["shared.extra"],
+                )
+
+    def test_alias_codepoints_refreshes_os2_ranges(self) -> None:
+        with load_font(CFF_FIXTURE) as font:
+            alias_codepoints(font, {0x10000: 0x0030})
+            self.assertIn(57, font["OS/2"].getUnicodeRanges())
+            output = BytesIO()
+            font.save(output)
+        with TTFont(BytesIO(output.getvalue())) as reloaded:
+            self.assertEqual(reloaded["OS/2"].usLastCharIndex, 0xFFFF)

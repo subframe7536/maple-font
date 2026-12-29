@@ -238,13 +238,13 @@ def _apply_cjk_variable_features(
                 cn_feat_font["name"] = deepcopy(merged_font["name"])
             addOpenTypeFeaturesFromString(cn_feat_font, fea_source)
             if "GSUB" in cn_feat_font:
-                _merge_gsub_table(merged_font, cn_feat_font)
-                if "name" in cn_feat_font:
-                    merged_font["name"] = cn_feat_font["name"]
                 if freeze_tags:
                     freeze_variable_gsub_features(
                         merged_font, cn_feat_font, freeze_tags
                     )
+                _merge_gsub_table(merged_font, cn_feat_font)
+                if "name" in cn_feat_font:
+                    merged_font["name"] = cn_feat_font["name"]
         finally:
             cn_feat_font.close()
 

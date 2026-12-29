@@ -63,7 +63,17 @@ def alias_codepoints(
         if table.format in (2, 4, 6):
             supported = {cp: g for cp, g in dst_glyphs.items() if cp <= 0xFFFF}
         elif table.format == 0:
-            supported = {cp: g for cp, g in dst_glyphs.items() if cp <= 0xFF}
+            supported = {
+                cp: g
+                for cp, g in dst_glyphs.items()
+                if cp <= 0xFF and font.getGlyphID(g) <= 0xFF
+            }
         else:
             supported = dst_glyphs
         table.cmap.update(supported)
+
+    if "OS/2" in font:
+        os2 = font.table("OS/2")
+        os2.recalcUnicodeRanges(font)
+        if os2.version >= 1:
+            os2.recalcCodePageRanges(font)

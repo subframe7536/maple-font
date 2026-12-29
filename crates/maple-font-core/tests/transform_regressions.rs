@@ -124,3 +124,23 @@ fn unmatched_composites_keep_original_outline_and_metrics_across_shared_subtrees
     // The shared boundary is detached once; compatible ancestors can stay composite.
     assert!(after.require::<Glyf>().unwrap().glyphs[&4].is_composite());
 }
+
+#[test]
+fn zero_width_special_glyph_scales_matching_python() {
+    let mut font = Font::read(fixture(), ReadOptions::default()).unwrap();
+    let name = font.glyph_order().unwrap().name(1).into_owned();
+    font.require::<Hmtx>().unwrap().set(1, (0, 30));
+    let cfg = CjkTransformConfig {
+        match_width: 1000,
+        target_width: 1200,
+        scale_factor: (1.0, 1.0),
+        special_names: vec![name],
+        ..Default::default()
+    };
+    let output =
+        change_glyph_width_or_scale(&font.write(&Default::default()).unwrap(), &cfg).unwrap();
+    let mut after = Font::read(output, ReadOptions::default()).unwrap();
+    let g1 = &after.require::<Glyf>().unwrap().glyphs[&1];
+    assert_eq!(g1.x_min, 36);
+    assert_eq!(after.require::<Hmtx>().unwrap().get(1), Some((0, 36)));
+}

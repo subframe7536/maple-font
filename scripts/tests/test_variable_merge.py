@@ -5,6 +5,9 @@ from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphComponent
 from fontTools.varLib.builder import buildVarData, buildVarRegionList, buildVarStore
 
 from scripts.font_ops.fonttools import TTFont, load_font
@@ -12,6 +15,53 @@ from scripts.font_ops.variable import merge_masters_into_vf, merge_vf
 from scripts.tests.cjk_fixture import write_tiny_cjk_vf
 from scripts.tests.helpers import scratch
 from scripts.tests.test_merge import make_font
+
+
+def _make_master(flags_val: int, split_contour: bool = False) -> TTFont:
+    fb = FontBuilder(1000, isTTF=True)
+    fb.setupGlyphOrder([".notdef", "base", "comp"])
+    fb.setupCharacterMap({0xE201: "base", 0xE202: "comp"})
+    pen = TTGlyphPen(None)
+    if not split_contour:
+        for i, pt in enumerate(
+            [
+                (0, 0),
+                (0, 50),
+                (0, 100),
+                (50, 100),
+                (100, 100),
+                (100, 50),
+                (100, 0),
+                (50, 0),
+            ]
+        ):
+            pen.moveTo(pt) if i == 0 else pen.lineTo(pt)
+        pen.closePath()
+    else:
+        for i, pt in enumerate([(0, 0), (0, 50), (50, 50), (50, 0)]):
+            pen.moveTo(pt) if i == 0 else pen.lineTo(pt)
+        pen.closePath()
+        for i, pt in enumerate([(60, 0), (60, 50), (100, 50), (100, 0)]):
+            pen.moveTo(pt) if i == 0 else pen.lineTo(pt)
+        pen.closePath()
+    comp = Glyph()
+    comp.numberOfContours = -1
+    cc = GlyphComponent()
+    cc.glyphName = "base"
+    cc.x = 100
+    cc.y = 0
+    cc.flags = flags_val | 0x0002
+    cc.transform = [[0.5, 0], [0, 1.0]]
+    comp.components = [cc]
+    fb.setupGlyf({".notdef": Glyph(), "base": pen.glyph(), "comp": comp})
+    fb.setupHorizontalMetrics({".notdef": (500, 0), "base": (500, 0), "comp": (500, 0)})
+    fb.setupHorizontalHeader()
+    fb.setupNameTable({"familyName": "T", "styleName": "Regular"})
+    fb.setupOS2()
+    fb.setupPost()
+    buf = BytesIO()
+    fb.font.save(buf)
+    return TTFont(BytesIO(buf.getvalue()))
 
 
 class VariableMergeTest(unittest.TestCase):
@@ -119,3 +169,21 @@ class VariableMergeTest(unittest.TestCase):
                             unchanged.getTableData("HVAR"),
                             original.getTableData("HVAR"),
                         )
+
+    def test_merge_masters_rejects_mismatched_topology_and_offset_flags(self) -> None:
+        with (
+            scratch() as tmp,
+            patch("scripts.font_ops.variable.load_native_module", return_value=None),
+        ):
+            base_path = Path(tmp) / "base.ttf"
+            write_tiny_cjk_vf(base_path, light_x=50, regular_x=100, bold_x=150)
+            with (
+                load_font(base_path) as base,
+                _make_master(0x0800) as reg,
+                _make_master(0x1000) as mn_bad_flag,
+                _make_master(0x0800, split_contour=True) as mn_bad_topo,
+            ):
+                with self.assertRaisesRegex(ValueError, "incompatible topology"):
+                    merge_masters_into_vf(base, mn_bad_flag, reg, reg)
+                with self.assertRaisesRegex(ValueError, "incompatible topology"):
+                    merge_masters_into_vf(base, mn_bad_topo, reg, reg)

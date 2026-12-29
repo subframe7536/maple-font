@@ -189,10 +189,28 @@ pub(crate) fn apply_glyph_width_or_scale_in_place(
         };
 
         if special_gids.contains(&gid) {
+            let factor = active_target_width as f64 / config.match_width as f64;
+            if width == 0 {
+                if factor != 1.0
+                    && transform_glyph_geometry(
+                        font,
+                        &order,
+                        gid,
+                        (factor, 1.0),
+                        0.0,
+                        0.0,
+                        0,
+                        lsb,
+                        false,
+                    )?
+                {
+                    modified_gids.insert(gid);
+                }
+                continue;
+            }
             if width != config.match_width {
                 continue;
             }
-            let factor = active_target_width as f64 / config.match_width as f64;
             let tx = special_cjk_translate_x(&name, active_target_width);
             if factor == 1.0 && tx == 0.0 && active_target_width == width {
                 continue;
@@ -464,7 +482,7 @@ fn transform_glyph_geometry(
                     crate::cjk::clear_glyph_program(glyph);
                     glyph.data = None;
                 }
-                let _ = glyf.recalc_glyph_bounds(gid, order);
+                glyf.recalc_glyph_bounds(gid, order)?;
                 new_lsb = glyf
                     .glyphs
                     .get(&gid)
@@ -709,15 +727,16 @@ fn find_mismatched_cjk_composites(
             .copied()
             .unwrap_or(config.target_width);
         if special_gids.contains(&gid) {
-            return if width == config.match_width {
-                (
-                    (tw as f64 / width as f64, 1.0),
-                    special_cjk_translate_x(&name, tw),
-                    Some(width),
-                )
+            let tx = if width == config.match_width {
+                special_cjk_translate_x(&name, tw)
             } else {
-                ((1.0, 1.0), 0.0, Some(width))
+                0.0
             };
+            return (
+                (tw as f64 / config.match_width as f64, 1.0),
+                tx,
+                Some(width),
+            );
         }
         let scale = if punctuation_gids.contains(&gid) {
             punctuation_factor
@@ -745,7 +764,7 @@ fn find_mismatched_cjk_composites(
         let Some(&(width, _)) = metrics.get(&gid) else {
             continue;
         };
-        let selected = width == config.match_width || (width == 0 && !special_gids.contains(&gid));
+        let selected = width == config.match_width || width == 0;
         if selected && (special_gids.contains(&gid) || has_unsafe_cjk_component(glyph)) {
             result.push(gid);
             continue;

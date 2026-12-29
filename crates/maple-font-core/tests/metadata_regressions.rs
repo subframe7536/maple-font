@@ -163,3 +163,29 @@ fn legacy_weights_follow_static_style_instead_of_remapped_weight_numbers() {
     assert_eq!(wght.default_value, 200.);
     assert_eq!(out.require::<Os2>().unwrap().us_weight_class, 200);
 }
+
+#[test]
+fn append_freeze_suffix_only_inserts_separator_and_caps_id_25() {
+    let mut font = Font::read(VF, Default::default()).unwrap();
+    let name = font.require::<Name>().unwrap();
+    name.set_name("Original".to_string(), 3, 3, 1, 0x409);
+    name.set_name("Original-Italic".to_string(), 6, 3, 1, 0x409);
+    let long_family = "A".repeat(80);
+    let mut cfg = PatchConfig {
+        family_name: Some(long_family),
+        append_freeze_suffix_only: true,
+        ..Default::default()
+    };
+    cfg.feature_freeze
+        .insert("zero".into(), maple_font_core::config::FreezeStatus::Enable);
+    let out = patch_font(&font.write(&Default::default()).unwrap(), &cfg).unwrap();
+    let mut out = Font::read(out.bytes, Default::default()).unwrap();
+    let name = out.require::<Name>().unwrap();
+    assert_eq!(
+        name.get_name(3, 3, 1, Some(0x409)).unwrap().to_str_lossy(),
+        "Original;+zero;"
+    );
+    let prefix = name.get_name(25, 3, 1, Some(0x409)).unwrap().to_str_lossy();
+    assert_eq!(prefix.len(), 63);
+    assert!(prefix.ends_with("Italic"));
+}

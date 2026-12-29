@@ -644,3 +644,124 @@ fn remap_without_named_instances_uses_stat_or_reports_ambiguity() {
     let err = patch_font(&ambiguous, &cfg).unwrap_err();
     assert!(err.to_string().contains("cannot remap bold"), "{err}");
 }
+
+#[test]
+fn standard_zero_isolates_composite_cycles_and_calt_skips_baked_lookups() {
+    let mut font = Font::read(
+        include_bytes!("../../../woff2/variable/MapleMono[wght]-VF.woff2").as_slice(),
+        ReadOptions::default(),
+    )
+    .unwrap();
+    let zero_gid = font.glyph_id("zero").unwrap();
+    let alt_gid = font.glyph_id("zero.zero").unwrap();
+    // Make `zero.zero` reference `zero` so an unisolated swap would create a cycle.
+    font.get::<fontoxide_ttlib::tables::Gvar>().unwrap();
+    let comp = fontoxide_ttlib::tables::glyf::Glyph {
+        number_of_contours: -1,
+        components: vec![fontoxide_ttlib::tables::glyf::GlyphComponent {
+            glyph: zero_gid,
+            flags: 0x0002,
+            placement: fontoxide_ttlib::tables::glyf::ComponentPlacement::Offset {
+                x: fontoxide_ttlib::tables::glyf::Number::Int(0),
+                y: fontoxide_ttlib::tables::glyf::Number::Int(0),
+            },
+            transform: None,
+        }],
+        program: Some(Default::default()),
+        ..Default::default()
+    };
+    font.require::<fontoxide_ttlib::tables::Glyf>()
+        .unwrap()
+        .glyphs
+        .insert(alt_gid, comp);
+    font.require::<fontoxide_ttlib::tables::Gvar>()
+        .unwrap()
+        .set(alt_gid, Vec::new());
+    let patched = patch_font(
+        &font.write(&Default::default()).unwrap(),
+        &PatchConfig {
+            standard_zero: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let mut out = Font::read(patched.bytes, Default::default()).unwrap();
+    let zero_comp = out
+        .require::<fontoxide_ttlib::tables::Glyf>()
+        .unwrap()
+        .glyphs[&zero_gid]
+        .components[0]
+        .glyph;
+    assert_ne!(zero_comp, zero_gid);
+    assert_ne!(zero_comp, alt_gid);
+
+    // Ensure a single-subst lookup shared between a moving rule and a baked rule is not left in calt.
+    let mut shared = Font::read(
+        include_bytes!("../../../woff2/variable/MapleMono[wght]-VF.woff2").as_slice(),
+        ReadOptions::default(),
+    )
+    .unwrap();
+    let z_lookup = {
+        let fl = shared
+            .require::<Gsub>()
+            .unwrap()
+            .table
+            .feature_list
+            .as_ref()
+            .unwrap();
+        let zero_idx = fl
+            .feature_record
+            .iter()
+            .find(|r| r.feature_tag == Tag::new(b"zero"))
+            .unwrap()
+            .feature
+            .as_ref()
+            .unwrap()
+            .lookup_list_index[0];
+        zero_idx
+    };
+    {
+        let fl = shared
+            .require::<Gsub>()
+            .unwrap()
+            .table
+            .feature_list
+            .as_mut()
+            .unwrap();
+        for rec in &mut fl.feature_record {
+            if rec.feature_tag == Tag::new(b"cv01")
+                && let Some(feat) = rec.feature.as_mut()
+            {
+                feat.lookup_list_index.push(z_lookup);
+                feat.lookup_count = Some(feat.lookup_list_index.len() as u32);
+            }
+        }
+    }
+    let mut cfg = PatchConfig {
+        moving_rules: vec!["zero".into()],
+        ..Default::default()
+    };
+    cfg.feature_freeze
+        .insert("zero".into(), FreezeStatus::Enable);
+    cfg.feature_freeze
+        .insert("cv01".into(), FreezeStatus::Enable);
+    let out = patch_font(&shared.write(&Default::default()).unwrap(), &cfg).unwrap();
+    let mut out = Font::read(out.bytes, Default::default()).unwrap();
+    let fl = out
+        .require::<Gsub>()
+        .unwrap()
+        .table
+        .feature_list
+        .as_ref()
+        .unwrap();
+    let calt_lookups = &fl
+        .feature_record
+        .iter()
+        .find(|r| r.feature_tag == Tag::new(b"calt"))
+        .unwrap()
+        .feature
+        .as_ref()
+        .unwrap()
+        .lookup_list_index;
+    assert!(!calt_lookups.contains(&z_lookup));
+}

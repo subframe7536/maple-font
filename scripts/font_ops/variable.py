@@ -11,7 +11,7 @@ from fontTools.ttLib.tables.TupleVariation import TupleVariation
 from fontTools.varLib.instancer import otRound
 from fontTools.varLib.iup import iup_delta
 
-from scripts.font_ops.fonttools import TTFont, load_font
+from scripts.font_ops.fonttools import TTFont, load_font, save_font_atomic
 from scripts.font_ops.merge import (
     allocate_disambiguated_name,
     check_component_references,
@@ -34,6 +34,7 @@ MIN_WEIGHT_SUPPORT = (-1.0, -1.0, 0.0)
 MAX_WEIGHT_SUPPORT = (0.0, 1.0, 1.0)
 CORE_GLYF_TABLES = ("glyf", "hmtx")
 VARIABLE_GLYF_TABLES = (*CORE_GLYF_TABLES, "gvar")
+_OFFSET_SCALING_FLAGS = 0x0800 | 0x1000
 
 
 def drop_font_tables(font: TTFont, table_tags: Iterable[str]) -> bool:
@@ -330,16 +331,22 @@ def merge_masters_into_vf(
     reg_hmtx = regular_master["hmtx"]
 
     conflicting = check_component_references(
-        base, regular_master, source_glyphs, decompose=True
+        base, regular_master, source_glyphs, decompose=False
     )
+    decomposed_overrides: dict[int, dict[str, Any]] = {}
     if conflicting:
-        for master in (min_master, max_master):
+        for master in (regular_master, min_master, max_master):
+            if id(master) in decomposed_overrides:
+                continue
             master_glyf = master["glyf"]
+            overrides: dict[str, Any] = {}
             for name in conflicting:
                 if name in master_glyf and master_glyf[name].isComposite():
                     decomposed = decompose_glyf_composite(master_glyf, name)
                     decomposed.recalcBounds(master_glyf)
-                    master_glyf.glyphs[name] = decomposed
+                    overrides[name] = decomposed
+            if overrides:
+                decomposed_overrides[id(master)] = overrides
 
     # Copy shared components privately so composites retain their own
     # master coordinates/variations instead of inheriting base's gvar deltas.
@@ -347,8 +354,9 @@ def merge_masters_into_vf(
         set(base_glyph_order) | set(regular_master.getGlyphOrder()) | set(glyphs_to_add)
     )
     shared = set(base_glyph_order)
+    reg_overrides = decomposed_overrides.get(id(regular_master), {})
     for name in source_glyphs:
-        glyph = reg_glyf[name]
+        glyph = reg_overrides.get(name, reg_glyf[name])
         if glyph.isComposite():
             for component in glyph.components:
                 child = component.glyphName
@@ -359,27 +367,37 @@ def merge_masters_into_vf(
                     source_glyphs.append(child)
                     glyphs_to_add.append(private)
 
+    updated_glyph_names = set(base_glyph_order) | set(glyphs_to_add)
+    min_glyf = min_master["glyf"]
+    max_glyf = max_master["glyf"]
+    min_overrides = decomposed_overrides.get(id(min_master), {})
+    max_overrides = decomposed_overrides.get(id(max_master), {})
+
     for dest_name, source_name in zip(glyphs_to_add, source_glyphs, strict=True):
-        _copy_glyph_outline_and_metrics(
-            source_name,
-            base_glyf,
-            base_hmtx,
-            reg_glyf,
-            reg_hmtx,
-            dest_name=dest_name,
-        )
+        reg_glyph = reg_overrides.get(source_name, reg_glyf.glyphs[source_name])
+        _validate_master_glyph(source_name, reg_glyph, min_glyf, min_overrides, "Min")
+        _validate_master_glyph(source_name, reg_glyph, max_glyf, max_overrides, "Max")
+        copied = deepcopy(reg_glyph)
         if strip_foreign_hints:
-            clear_glyph_program(base_glyf.glyphs[dest_name])
-        copied = base_glyf[dest_name]
+            clear_glyph_program(copied)
         if copied.isComposite():
             for component in copied.components:
-                component.glyphName = rename_map.get(
-                    component.glyphName, component.glyphName
-                )
+                target_name = rename_map.get(component.glyphName, component.glyphName)
+                if target_name not in updated_glyph_names:
+                    raise ValueError(f"missing component for {source_name}")
+                component.glyphName = target_name
+        base_glyf.glyphs[dest_name] = copied
+        base_hmtx.metrics[dest_name] = reg_hmtx.metrics.get(source_name, (0, 0))
 
-        reg_coords = _glyph_coordinates(regular_master, source_name)
-        min_coords = _glyph_coordinates(min_master, source_name)
-        max_coords = _glyph_coordinates(max_master, source_name)
+        reg_coords = _glyph_coordinates_with_override(
+            regular_master, source_name, reg_overrides
+        )
+        min_coords = _glyph_coordinates_with_override(
+            min_master, source_name, min_overrides
+        )
+        max_coords = _glyph_coordinates_with_override(
+            max_master, source_name, max_overrides
+        )
         base_gvar.variations[dest_name] = _build_weight_variations(
             reg_coords, min_coords, max_coords, dest_name, axis_tag
         )
@@ -429,6 +447,84 @@ def _glyph_coordinates(font: TTFont, glyph_name: str) -> GlyphCoordinates:
         return GlyphCoordinates()
     coordinates, _ = result
     return coordinates
+
+
+def _glyph_coordinates_with_override(
+    font: TTFont, glyph_name: str, overrides: dict[str, Any]
+) -> GlyphCoordinates:
+    if glyph_name not in overrides:
+        return _glyph_coordinates(font, glyph_name)
+    glyf = font.table("glyf")
+    original = glyf.glyphs.get(glyph_name)
+    glyf.glyphs[glyph_name] = overrides[glyph_name]
+    try:
+        return _glyph_coordinates(font, glyph_name)
+    finally:
+        if original is None:
+            glyf.glyphs.pop(glyph_name, None)
+        else:
+            glyf.glyphs[glyph_name] = original
+
+
+def _component_placement_matches(a: Any, b: Any) -> bool:
+    a_offset = hasattr(a, "x") and hasattr(a, "y")
+    b_offset = hasattr(b, "x") and hasattr(b, "y")
+    if a_offset and b_offset:
+        return True
+    if a_offset != b_offset:
+        return False
+    return getattr(a, "firstPt", None) == getattr(b, "firstPt", None) and getattr(
+        a, "secondPt", None
+    ) == getattr(b, "secondPt", None)
+
+
+def _validate_master_glyph(
+    glyph_name: str,
+    regular: Any,
+    master_glyf: Any,
+    overrides: dict[str, Any],
+    label: str,
+) -> None:
+    if glyph_name in overrides:
+        other = overrides[glyph_name]
+    elif glyph_name in master_glyf.glyphs:
+        other = master_glyf.glyphs[glyph_name]
+    else:
+        raise ValueError(f"{label} master missing glyph {glyph_name}")
+
+    reg_contours = getattr(regular, "numberOfContours", 0)
+    other_contours = getattr(other, "numberOfContours", 0)
+    if reg_contours != other_contours:
+        raise ValueError(f"{label} master has incompatible topology for {glyph_name}")
+
+    if reg_contours > 0:
+        if list(regular.endPtsOfContours) != list(other.endPtsOfContours):
+            raise ValueError(
+                f"{label} master has incompatible topology for {glyph_name}"
+            )
+        if [f & 1 for f in regular.flags] != [f & 1 for f in other.flags]:
+            raise ValueError(
+                f"{label} master has incompatible topology for {glyph_name}"
+            )
+        return
+
+    if regular.isComposite() or other.isComposite():
+        reg_comps = list(getattr(regular, "components", ()))
+        other_comps = list(getattr(other, "components", ()))
+        if len(reg_comps) != len(other_comps):
+            raise ValueError(
+                f"{label} master has incompatible topology for {glyph_name}"
+            )
+        for a, b in zip(other_comps, reg_comps, strict=True):
+            if (
+                a.glyphName != b.glyphName
+                or getattr(a, "transform", None) != getattr(b, "transform", None)
+                or ((a.flags ^ b.flags) & _OFFSET_SCALING_FLAGS) != 0
+                or not _component_placement_matches(a, b)
+            ):
+                raise ValueError(
+                    f"{label} master has incompatible topology for {glyph_name}"
+                )
 
 
 def variation_scalar(support: tuple[float, ...], normalized_position: float) -> float:
@@ -595,7 +691,7 @@ def merge_masters_into_vf_from_paths(
             base, min_font, reg_font, max_font, axis_tag=axis_tag
         )
         if output_path is not None:
-            base.save(str(output_path))
+            save_font_atomic(base, output_path)
             base.close()
             return None, added_glyphs, added_codepoints
         return base, added_glyphs, added_codepoints
@@ -710,6 +806,7 @@ def _merge_glyph_tables(
                     source_glyphs.append(child)
                     glyphs_to_add.append(private)
     strip_foreign_hints = not compatible_hint_programs(base, extra)
+    updated_glyph_names = set(base_glyph_order) | set(glyphs_to_add)
     for dest_name, source_name in zip(glyphs_to_add, source_glyphs, strict=True):
         _copy_glyph_outline_and_metrics(
             source_name,
@@ -724,9 +821,10 @@ def _merge_glyph_tables(
         copied = base_glyf[dest_name]
         if copied.isComposite():
             for component in copied.components:
-                component.glyphName = rename_map.get(
-                    component.glyphName, component.glyphName
-                )
+                target_name = rename_map.get(component.glyphName, component.glyphName)
+                if target_name not in updated_glyph_names:
+                    raise ValueError(f"missing component for {source_name}")
+                component.glyphName = target_name
         base_gvar.variations[dest_name] = deepcopy(
             extra_gvar.variations.get(source_name, [])
         )
@@ -757,6 +855,143 @@ def _append_glyph_order(
     font["maxp"].numGlyphs = len(glyph_order)
 
 
+def _extract_single_subst(subtable: Any, lookup_type: int) -> dict[str, str] | None:
+    inner = subtable
+    if lookup_type == 7:
+        if getattr(subtable, "ExtensionLookupType", None) != 1:
+            return None
+        inner = getattr(subtable, "ExtSubTable", None)
+        if inner is None:
+            return None
+    elif lookup_type != 1:
+        return None
+    mapping = getattr(inner, "mapping", None)
+    if mapping is None:
+        return None
+    return mapping
+
+
+def _collect_single_substitutions(
+    lookup_list: Any,
+    lookup_indices: set[int],
+) -> list[tuple[str, str]]:
+    """Apply lookups in LookupList order with simultaneous per-lookup semantics."""
+    result: dict[str, str] = {}
+    for index in sorted(lookup_indices):
+        lookup = lookup_list.Lookup[index]
+        step: dict[str, str] = {}
+        for subtable in lookup.SubTable:
+            mapping = _extract_single_subst(subtable, lookup.LookupType)
+            if mapping is None:
+                continue
+            for src, dst in mapping.items():
+                step.setdefault(src, dst)
+        for src, target in list(result.items()):
+            if target in step:
+                result[src] = step[target]
+        for src, dst in step.items():
+            result.setdefault(src, dst)
+    return [(src, dst) for src, dst in result.items() if src != dst]
+
+
+def _bake_variable_glyf(
+    target_font: TTFont,
+    substitutions: list[tuple[str, str]],
+) -> list[tuple[str, str]]:
+    glyf = target_font["glyf"].glyphs
+    # Decode gvar against the original contour/component counts before editing glyf.
+    gvar = target_font["gvar"].variations if "gvar" in target_font else None
+
+    copies: list[tuple[str, str]] = [
+        (dst, src) for dst, src in substitutions if dst in glyf and src in glyf
+    ]
+    if not copies:
+        return []
+
+    affected: set[str] = set()
+    if any(glyf[src].isComposite() for _, src in copies):
+        replaced = {dst for dst, _ in copies}
+        affected.update(replaced)
+        parents: dict[str, list[str]] = {}
+        for name, glyph in glyf.items():
+            if glyph.isComposite():
+                for comp in glyph.components:
+                    parents.setdefault(comp.glyphName, []).append(name)
+        stack = list(replaced)
+        while stack:
+            child = stack.pop()
+            for parent in parents.get(child, ()):
+                if parent not in affected:
+                    affected.add(parent)
+                    stack.append(parent)
+        alternates = sorted(
+            {src for _, src in copies if src in affected and src not in replaced}
+        )
+        copies.extend((name, name) for name in alternates)
+
+    order = list(target_font.getGlyphOrder())
+    used = set(order)
+    private: dict[str, str] = {}
+    pending: list[tuple[str, Any]] = []
+    index = 0
+    while index < len(copies):
+        dst, src = copies[index]
+        index += 1
+        glyph = deepcopy(glyf[src])
+        if glyph.isComposite():
+            for comp in glyph.components:
+                if comp.glyphName in affected:
+                    if comp.glyphName not in private:
+                        gid = len(order) + len(private)
+                        candidate = f"maple.private.{gid}"
+                        while candidate in used:
+                            candidate += "_"
+                        used.add(candidate)
+                        private[comp.glyphName] = candidate
+                        copies.append((candidate, comp.glyphName))
+                    comp.glyphName = private[comp.glyphName]
+        pending.append((dst, glyph))
+
+    for dst, glyph in pending:
+        glyf[dst] = glyph
+
+    if gvar is not None:
+        gvar_updates = [
+            (dst, deepcopy(gvar.get(src, []))) for dst, src in copies if dst != src
+        ]
+        for dst, variations in gvar_updates:
+            gvar[dst] = variations
+
+    if private:
+        # Touch per-glyph tables before extending glyphOrder.
+        for tag in ("hmtx", "vmtx", "post"):
+            if tag in target_font:
+                _ = target_font[tag]
+        new_order = order + list(private.values())
+        if len(new_order) > 0xFFFF:
+            raise ValueError("too many glyphs after feature freeze")
+        target_font.setGlyphOrder(new_order)
+        if "maxp" in target_font:
+            target_font["maxp"].numGlyphs = len(new_order)
+
+    return copies
+
+
+def _copy_baked_metrics(
+    target_font: TTFont,
+    applied_metrics: list[tuple[str, str]],
+) -> None:
+    for tag in ("hmtx", "vmtx"):
+        if tag not in target_font:
+            continue
+        metrics = target_font[tag].metrics
+        snapshot = [
+            (dst, metrics[src]) for dst, src in applied_metrics if src in metrics
+        ]
+        for dst, value in snapshot:
+            metrics[dst] = value
+
+
 def freeze_variable_gsub_features(
     target_font: TTFont,
     gsub_source_font: TTFont,
@@ -768,31 +1003,42 @@ def freeze_variable_gsub_features(
     gsub = gsub_source_font["GSUB"].table
     if gsub.FeatureList is None or gsub.LookupList is None:
         return
-    glyf = target_font["glyf"].glyphs
-    hmtx = target_font["hmtx"].metrics
-    gvar = target_font["gvar"].variations if "gvar" in target_font else None
+
+    enabled: set[int] = set()
+    baking_records: list[Any] = []
     for record in gsub.FeatureList.FeatureRecord:
-        if record.FeatureTag not in tags:
+        if record.FeatureTag not in tags or record.Feature is None:
             continue
-        for lookup_index in record.Feature.LookupListIndex:
-            lookup = gsub.LookupList.Lookup[lookup_index]
-            if lookup.LookupType not in (1, 7):
-                continue
-            for subtable in lookup.SubTable:
-                if lookup.LookupType == 7:
-                    if getattr(subtable, "ExtensionLookupType", None) != 1:
-                        continue
-                    subtable = getattr(subtable, "ExtSubTable", None)
-                    if subtable is None:
-                        continue
-                mapping = getattr(subtable, "mapping", None)
-                if not mapping:
-                    continue
-                for source, target in mapping.items():
-                    if source not in glyf or target not in glyf:
-                        continue
-                    glyf[source] = deepcopy(glyf[target])
-                    if target in hmtx:
-                        hmtx[source] = hmtx[target]
-                    if gvar is not None:
-                        gvar[source] = deepcopy(gvar.get(target, []))
+        baking_records.append(record)
+        enabled.update(record.Feature.LookupListIndex)
+
+    if not enabled:
+        return
+
+    lookups = gsub.LookupList.Lookup
+    enabled = {
+        idx
+        for idx in enabled
+        if 0 <= idx < len(lookups)
+        and lookups[idx] is not None
+        and lookups[idx].SubTable
+        and all(
+            _extract_single_subst(sub, lookups[idx].LookupType) is not None
+            for sub in lookups[idx].SubTable
+        )
+    }
+    if not enabled:
+        return
+
+    substitutions = _collect_single_substitutions(gsub.LookupList, enabled)
+    if substitutions:
+        applied = _bake_variable_glyf(target_font, substitutions)
+        _copy_baked_metrics(target_font, applied)
+
+    # Detach only baked single-substitution lookups from the frozen features.
+    for record in baking_records:
+        feature = record.Feature
+        feature.LookupListIndex = [
+            idx for idx in feature.LookupListIndex if idx not in enabled
+        ]
+        feature.LookupCount = len(feature.LookupListIndex)

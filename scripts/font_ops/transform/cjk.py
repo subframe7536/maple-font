@@ -243,6 +243,10 @@ def change_glyph_width_or_scale(
     glyph_target_widths: Mapping[str, int] | None = None,
 ):
     """Adjusts the width or scales CJK glyphs based on the specified parameters."""
+    if "gvar" in font:
+        raise ValueError(
+            "instantiate the variable font before applying CJK width transforms"
+        )
     if _try_native_change_glyph_width_or_scale(
         font,
         match_width,
@@ -315,6 +319,7 @@ def change_glyph_width_or_scale(
             if glyph_target_widths
             else target_width
         )
+        width, lsb = hmtx_metrics[glyph_name]
         if glyph_name in special_name_set:
             if _change_special_cjk_glyph(
                 glyf,
@@ -332,7 +337,6 @@ def change_glyph_width_or_scale(
             resolved_punctuation_factor if is_punctuation else scale_factor
         )
         glyph = glyf[glyph_name]
-        width, lsb = hmtx_metrics[glyph_name]
         if width == 0:
             if active_scale_factor != (1.0, 1.0):
                 _scale_zero_width_cjk_glyph(

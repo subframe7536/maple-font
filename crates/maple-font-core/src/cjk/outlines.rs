@@ -101,11 +101,12 @@ pub(crate) fn convert_fonts_to_glyf_in_place(fonts: &mut [Font]) -> Result<(), P
     drop(sets);
     for (font, mut glyf) in fonts.iter_mut().zip(tables) {
         for gid in 0..num_glyphs {
-            let is_positive_contours = glyf
+            let num_contours = glyf
                 .glyphs
                 .get(&(gid as u32))
-                .is_some_and(|g| g.number_of_contours > 0);
-            if is_positive_contours {
+                .map(|g| g.number_of_contours)
+                .unwrap_or(0);
+            if num_contours != 0 {
                 glyf.recalc_glyph_bounds(gid as u32, &shared_order)?;
             } else if let Some(g) = glyf.glyphs.get_mut(&(gid as u32)) {
                 g.x_min = 0;

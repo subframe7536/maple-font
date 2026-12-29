@@ -187,6 +187,7 @@ def merge_cmap_entries(
             codepoint: glyph_name
             for codepoint, glyph_name in entries.items()
             if _supports_codepoint(table.format, codepoint)
+            and (table.format != 0 or base_font.getGlyphID(glyph_name) <= 0xFF)
         }
         table.cmap.update(supported_entries)
         merged_codepoints.update(supported_entries)
@@ -316,17 +317,26 @@ def _merge_ttfonts_python(
 
         strip_foreign_hints = not compatible_hint_programs(base_font, extra_font)
         check_component_references(base_font, extra_font, source_glyphs, decompose=True)
+        updated_glyph_order = base_glyph_order + glyphs_to_add
+        updated_glyph_names = set(updated_glyph_order)
         for dest_name, source_name in zip(glyphs_to_add, source_glyphs, strict=True):
             glyph = extra_glyf.glyphs[source_name]
             if strip_foreign_hints:
                 clear_glyph_program(glyph)
+            if glyph.isComposite():
+                for component in glyph.components:
+                    target_name = rename_map.get(
+                        component.glyphName, component.glyphName
+                    )
+                    if target_name not in updated_glyph_names:
+                        raise ValueError(f"missing component for {source_name}")
+                    component.glyphName = target_name
             base_glyf.glyphs[dest_name] = glyph
             if base_hmtx and extra_hmtx and source_name in extra_hmtx.metrics:
                 base_hmtx.metrics[dest_name] = extra_hmtx.metrics[source_name]
             elif base_hmtx:
                 base_hmtx.metrics[dest_name] = (0, 0)
 
-        updated_glyph_order = base_glyph_order + glyphs_to_add
         base_font.setGlyphOrder(updated_glyph_order)
         base_font["maxp"].numGlyphs = len(updated_glyph_order)
 
@@ -345,7 +355,8 @@ def _merge_ttfonts_python(
         if "OS/2" in base_font:
             os2 = base_font.table("OS/2")
             os2.recalcUnicodeRanges(base_font)
-            os2.recalcCodePageRanges(base_font)
+            if os2.version >= 1:
+                os2.recalcCodePageRanges(base_font)
         return base_font
     except Exception:
         if base_font is not None:
