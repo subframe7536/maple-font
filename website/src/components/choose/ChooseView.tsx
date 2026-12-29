@@ -29,6 +29,9 @@ import {
   type ExportFontFormat,
   formatFileSize,
   isFormatAllowed,
+  isHintedAllowed,
+  isNerdFontAllowed,
+  normalizeArchiveSelection,
   REPO_RELEASES_URL,
   resolveExactFamilyName,
 } from '../../lib/release-matrix'
@@ -691,15 +694,47 @@ export function ChooseView(): JSX.Element {
       if (partial.cjk === 'none' && prev.selection.cjk !== 'none' && partial.nerdFont === undefined) {
         nextSel.nerdFont = 'none'
       }
-      return { ...prev, selection: nextSel }
+      const normalized = normalizeArchiveSelection({
+        width: nextSel.width,
+        format: prev.build.format,
+        hinted: prev.build.hinted,
+        cjk: nextSel.cjk,
+        nerdFont: nextSel.nerdFont,
+      })
+      return {
+        ...prev,
+        selection: {
+          ...nextSel,
+          nerdFont: normalized.nerdFont,
+        },
+        build: {
+          ...prev.build,
+          format: normalized.format,
+          hinted: normalized.hinted,
+        },
+      }
     })
   }
 
   const updateBuild = (partial: Partial<UnifiedFontConfig['build']>) => {
-    editConfig((prev) => ({
-      ...prev,
-      build: { ...prev.build, ...partial },
-    }))
+    editConfig((prev) => {
+      const nextBuild = { ...prev.build, ...partial }
+      const normalized = normalizeArchiveSelection({
+        width: prev.selection.width,
+        format: nextBuild.format,
+        hinted: nextBuild.hinted,
+        cjk: prev.selection.cjk,
+        nerdFont: prev.selection.nerdFont,
+      })
+      return {
+        ...prev,
+        build: {
+          ...nextBuild,
+          format: normalized.format,
+          hinted: normalized.hinted,
+        },
+      }
+    })
   }
 
   const toggleExtraFeature = (id: string) => {
@@ -1164,6 +1199,20 @@ export function ChooseView(): JSX.Element {
                       }}
                     </For>
                   </div>
+                  <Show
+                    when={
+                      !isFormatAllowed(
+                        'variable',
+                        config().selection.cjk,
+                        config().selection.nerdFont,
+                        config().selection.width,
+                      )
+                    }
+                  >
+                    <p class="m-0 rounded-md border border-[var(--border)] bg-[var(--surface)]/70 px-3.5 py-2.5 font-mono text-[11.5px] leading-[1.55] text-[var(--muted)]">
+                      {t('choose.compactWidthNoVariableNote')}
+                    </p>
+                  </Show>
                 </div>
               </div>
             </Stepper.Content>
@@ -1245,6 +1294,12 @@ export function ChooseView(): JSX.Element {
                     }}
                   </For>
                 </div>
+
+                <Show when={config().selection.width !== 'default'}>
+                  <p class="m-0 rounded-md border border-[var(--accent)]/35 bg-[var(--accent-soft)]/45 px-4 py-3 font-mono text-[12px] leading-[1.6] text-[var(--ink)]">
+                    {t('choose.compactWidthLimitsNote')}
+                  </p>
+                </Show>
               </div>
             </Stepper.Content>
 
@@ -1327,10 +1382,14 @@ export function ChooseView(): JSX.Element {
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <button
                     type="button"
+                    disabled={config().selection.cjk !== 'none'}
                     aria-pressed={config().selection.nerdFont === 'none' ? 'true' : 'false'}
-                    onClick={() => updateSelection({ nerdFont: 'none' })}
+                    onClick={() => {
+                      if (config().selection.cjk === 'none') updateSelection({ nerdFont: 'none' })
+                    }}
                     class={[
                       'flex flex-col gap-3 rounded-md border p-5 text-left transition-colors disabled:(cursor-not-allowed opacity-45)',
+                      config().selection.cjk === 'none' ? 'cursor-pointer' : '',
                       config().selection.nerdFont === 'none'
                         ? 'border-[var(--accent)] bg-[var(--accent-soft)]/55'
                         : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]',
@@ -1383,35 +1442,55 @@ export function ChooseView(): JSX.Element {
                 <Show
                   when={
                     config().selection.cjk === 'none' &&
-                    config().selection.nerdFont !== 'none' &&
-                    config().selection.width === 'default'
+                    config().selection.nerdFont !== 'none'
                   }
                 >
-                  <div class="flex flex-wrap gap-2">
-                    <For
-                      each={
-                        [
-                          { id: 'default' as const, label: `NF (${t('choose.defaultStyle')})` },
-                          { id: 'mono' as const, label: 'NF Mono' },
-                          { id: 'propo' as const, label: 'NF Propo' },
-                        ] as const
-                      }
-                    >
-                      {(v) => (
-                        <button
-                          type="button"
-                          onClick={() => updateSelection({ nerdFont: v.id })}
-                          class={[
-                            'cursor-pointer rounded-full border px-3 py-1.5 font-mono text-[11.5px] transition-colors',
-                            config().selection.nerdFont === v.id
-                              ? 'border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-                              : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)]',
-                          ]}
-                        >
-                          {v.label}
-                        </button>
-                      )}
-                    </For>
+                  <div class="space-y-2.5">
+                    <div class="flex flex-wrap gap-2">
+                      <For
+                        each={
+                          [
+                            { id: 'default' as const, label: `NF (${t('choose.defaultStyle')})` },
+                            { id: 'mono' as const, label: 'NF Mono' },
+                            { id: 'propo' as const, label: 'NF Propo' },
+                          ] as const
+                        }
+                      >
+                        {(v) => {
+                          const disabled = () =>
+                            !isNerdFontAllowed(
+                              v.id,
+                              config().selection.cjk,
+                              config().selection.width,
+                            )
+                          return (
+                            <button
+                              type="button"
+                              disabled={disabled()}
+                              aria-pressed={config().selection.nerdFont === v.id ? 'true' : 'false'}
+                              onClick={() => {
+                                if (!disabled()) updateSelection({ nerdFont: v.id })
+                              }}
+                              class={[
+                                'rounded-full border px-3 py-1.5 font-mono text-[11.5px] transition-colors',
+                                disabled()
+                                  ? 'cursor-not-allowed border-dashed border-[var(--border)] bg-[var(--surface)]/45 text-[var(--subtle)] opacity-55'
+                                  : config().selection.nerdFont === v.id
+                                    ? 'cursor-pointer border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                                    : 'cursor-pointer border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)]',
+                              ]}
+                            >
+                              {v.label}
+                            </button>
+                          )
+                        }}
+                      </For>
+                    </div>
+                    <Show when={config().selection.width !== 'default'}>
+                      <p class="m-0 font-mono text-[11.5px] text-[var(--muted)]">
+                        {t('choose.compactWidthNoNfVariantNote')}
+                      </p>
+                    </Show>
                   </div>
                 </Show>
               </div>
@@ -1691,32 +1770,53 @@ export function ChooseView(): JSX.Element {
                                 { fmt: 'otf', hinted: false },
                                 { fmt: 'woff2', hinted: false },
                               ] as const
-                            ).filter((opt) =>
-                              isFormatAllowed(
-                                opt.fmt,
-                                config().selection.cjk,
-                                config().selection.nerdFont,
-                                config().selection.width,
-                              ),
+                            ).filter(
+                              (opt) =>
+                                opt.fmt === 'ttf' ||
+                                opt.fmt === 'variable' ||
+                                isFormatAllowed(
+                                  opt.fmt,
+                                  config().selection.cjk,
+                                  config().selection.nerdFont,
+                                  config().selection.width,
+                                ),
                             )
                           }
                         >
                           {(opt) => {
+                            const disabled = () =>
+                              opt.fmt === 'ttf' && opt.hinted
+                                ? !isHintedAllowed(
+                                    config().selection.cjk,
+                                    config().selection.nerdFont,
+                                    'ttf',
+                                    config().selection.width,
+                                  )
+                                : !isFormatAllowed(
+                                    opt.fmt,
+                                    config().selection.cjk,
+                                    config().selection.nerdFont,
+                                    config().selection.width,
+                                  )
                             const active = () =>
+                              !disabled() &&
                               config().build.format === opt.fmt &&
                               (opt.fmt !== 'ttf' || config().build.hinted === opt.hinted)
                             return (
                               <button
                                 type="button"
+                                disabled={disabled()}
                                 aria-pressed={active() ? 'true' : 'false'}
-                                onClick={() =>
-                                  updateBuild({ format: opt.fmt, hinted: opt.hinted })
-                                }
+                                onClick={() => {
+                                  if (!disabled()) updateBuild({ format: opt.fmt, hinted: opt.hinted })
+                                }}
                                 class={[
-                                  'cursor-pointer rounded-full border px-3 py-1.5 font-mono text-[11.5px] transition-colors',
-                                  active()
-                                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-                                    : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--ink)]',
+                                  'rounded-full border px-3 py-1.5 font-mono text-[11.5px] transition-colors',
+                                  disabled()
+                                    ? 'cursor-not-allowed border-dashed border-[var(--border)] bg-[var(--surface)]/45 text-[var(--subtle)] opacity-55'
+                                    : active()
+                                      ? 'cursor-pointer border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                                      : 'cursor-pointer border-[var(--border)] bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--ink)]',
                                 ]}
                               >
                                 {formatLabel(opt.fmt, opt.hinted)}
@@ -1726,7 +1826,9 @@ export function ChooseView(): JSX.Element {
                         </For>
                       </div>
                       <p class="m-0 font-mono text-[11px] leading-[1.55] text-[var(--subtle)]">
-                        {t('choose.formatConstraintHint')}
+                        {config().selection.width !== 'default'
+                          ? t('choose.compactWidthLimitsNote')
+                          : t('choose.formatConstraintHint')}
                       </p>
                     </div>
 
