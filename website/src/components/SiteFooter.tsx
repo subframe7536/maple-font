@@ -52,13 +52,18 @@ export function SiteFooter(): JSX.Element {
                 href={withBase('/OFL.txt')}
                 target="_blank"
                 rel="license noreferrer"
-                class="underline decoration-[var(--border)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--accent)])"
+                class="inline-flex items-center gap-1.5 underline decoration-[var(--border)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--accent)])"
               >
-                {t('footer.license')}
+                <span aria-hidden="true" class="i-lucide-scale size-3.5 shrink-0" />
+                <span>{t('footer.license')}</span>
               </a>
             </p>
             <div class="flex flex-wrap items-center gap-5 pt-2 font-mono text-[12.5px] font-medium text-[var(--ink)]/82">
-              <a href={buildPlaygroundPath(locale())} class="transition-colors hover:text-[var(--accent)]">
+              <a
+                href={buildPlaygroundPath(locale())}
+                class="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--accent)]"
+              >
+                <span aria-hidden="true" class="i-lucide-sliders-horizontal size-3.5 shrink-0" />
                 <TypewriterText
                   text={t('footer.playground')}
                   mode="chars"
@@ -73,8 +78,9 @@ export function SiteFooter(): JSX.Element {
                 href="https://github.com/subframe7536/maple-font/tree/variable/documentation"
                 target="_blank"
                 rel="noreferrer"
-                class="transition-colors hover:text-[var(--accent)]"
+                class="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--accent)]"
               >
+                <span aria-hidden="true" class="i-lucide-book-open size-3.5 shrink-0" />
                 <TypewriterText
                   text={t('footer.docs')}
                   mode="chars"
@@ -89,8 +95,9 @@ export function SiteFooter(): JSX.Element {
                 href="https://github.com/subframe7536/maple-font/releases"
                 target="_blank"
                 rel="noreferrer"
-                class="transition-colors hover:text-[var(--accent)]"
+                class="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--accent)]"
               >
+                <span aria-hidden="true" class="i-lucide-tag size-3.5 shrink-0" />
                 <TypewriterText
                   text={t('footer.releases')}
                   mode="chars"
@@ -123,7 +130,7 @@ export function SiteFooter(): JSX.Element {
                     href={FOOTER_BASED_ON.url}
                     target="_blank"
                     rel="noreferrer"
-                    class="font-medium text-[var(--ink)] underline decoration-[var(--accent)]/70 underline-offset-4 transition-colors hover:(text-[var(--accent)] decoration-[var(--accent)])"
+                    class="group inline-flex items-center gap-1 font-medium text-[var(--ink)] underline decoration-[var(--accent)]/70 underline-offset-4 transition-colors hover:(text-[var(--accent)] decoration-[var(--accent)])"
                   >
                     <TypewriterText
                       text={FOOTER_BASED_ON.name}
@@ -133,6 +140,10 @@ export function SiteFooter(): JSX.Element {
                       active={entered()}
                       speed={14}
                       delay={140}
+                    />
+                    <span
+                      aria-hidden="true"
+                      class="i-lucide-arrow-up-right size-3.5 shrink-0 text-[var(--accent)]/80 transition-transform group-hover:(translate-x-0.5 -translate-y-0.5)"
                     />
                   </a>
                 </li>
@@ -158,7 +169,7 @@ export function SiteFooter(): JSX.Element {
                         href={item.url}
                         target="_blank"
                         rel="noreferrer"
-                        class="underline decoration-[var(--border)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--accent)])"
+                        class="group inline-flex items-center gap-1 underline decoration-[var(--border)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--accent)])"
                       >
                         <TypewriterText
                           text={item.name}
@@ -168,6 +179,10 @@ export function SiteFooter(): JSX.Element {
                           active={entered()}
                           speed={14}
                           delay={210 + idx() * 55}
+                        />
+                        <span
+                          aria-hidden="true"
+                          class="i-lucide-arrow-up-right size-3.5 shrink-0 text-[var(--subtle)] transition-transform group-hover:(translate-x-0.5 -translate-y-0.5 text-[var(--accent)])"
                         />
                       </a>
                     </li>
@@ -197,7 +212,7 @@ export function SiteFooter(): JSX.Element {
                       href={item.url}
                       target="_blank"
                       rel="noreferrer"
-                      class="underline decoration-[var(--border)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--sage)])"
+                      class="group inline-flex items-center gap-1 underline decoration-[var(--border)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--sage)])"
                     >
                       <TypewriterText
                         text={item.name}
@@ -207,6 +222,10 @@ export function SiteFooter(): JSX.Element {
                         active={entered()}
                         speed={14}
                         delay={240 + idx() * 55}
+                      />
+                      <span
+                        aria-hidden="true"
+                        class="i-lucide-arrow-up-right size-3.5 shrink-0 text-[var(--subtle)] transition-transform group-hover:(translate-x-0.5 -translate-y-0.5 text-[var(--sage)])"
                       />
                     </a>
                   </li>

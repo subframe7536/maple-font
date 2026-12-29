@@ -221,6 +221,7 @@ export const FOOTER_BUILT_WITH: readonly CreditLink[] = [
   { name: 'gftools', url: 'https://github.com/googlefonts/gftools' },
   { name: 'Solid.js', url: 'https://www.solidjs.com' },
   { name: 'UnoCSS', url: 'https://unocss.dev' },
+  { name: 'Brace UI', url: 'https://github.com/subframe7536/brace-ui' },
 ]
 
 export interface ArrowPreset {
