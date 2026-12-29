@@ -17,6 +17,9 @@ def get_lang_list(cn: bool = False):
         langsys("latn", "ROM"),
         langsys("latn", "MOL"),
         langsys("latn", "CAT"),
+        langsys("cyrl", "dflt"),
+        langsys("cyrl", "BGR"),
+        langsys("cyrl", "SRB"),
         *(
             [
                 langsys(script, lang)
