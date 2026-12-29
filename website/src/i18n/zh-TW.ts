@@ -70,8 +70,7 @@ export const dict: RawDictionary = {
     captionIl1: '易混淆字元清晰可辨',
     caption0Oo: '斜線零輕鬆區分於 O 與 o',
     captionRnM: 'rn 與 m 保持清晰間距',
-    explorerTitle: '字形瀏覽器',
-    explorerDesc: '附參考線、線框與斜體預覽的字形瀏覽器。',
+    explorerTitle: '字元一覽',
   },
   why: {
     eyebrow: '設計初衷',

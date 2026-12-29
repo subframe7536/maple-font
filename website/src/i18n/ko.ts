@@ -70,8 +70,7 @@ export const dict: RawDictionary = {
     captionIl1: '비슷한 문자를 분명하게 구분',
     caption0Oo: '사선형 0으로 O·o와 즉시 구별',
     captionRnM: 'rn과 m 사이의 또렷한 간격',
-    explorerTitle: '글리프 탐색기',
-    explorerDesc: '기준선·와이어프레임·이탤릭 미리보기 지원.',
+    explorerTitle: '문자 살펴보기',
   },
   why: {
     eyebrow: '만든 이유',

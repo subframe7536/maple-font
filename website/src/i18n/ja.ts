@@ -70,8 +70,7 @@ export const dict: RawDictionary = {
     captionIl1: '似た文字を明確に区別',
     caption0Oo: 'スラッシュ付きゼロで O・o と区別',
     captionRnM: 'rn と m の明確な間隔',
-    explorerTitle: 'グリフブラウザ',
-    explorerDesc: '基準線・ワイヤーフレーム・イタリック対応。',
+    explorerTitle: '文字一覧',
   },
   why: {
     eyebrow: '制作の背景',

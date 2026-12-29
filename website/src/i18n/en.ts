@@ -70,8 +70,7 @@ export const dict = {
     captionIl1: 'Distinct serifs & tails',
     caption0Oo: 'Slashed zero by default',
     captionRnM: 'Clear gap between rn and m',
-    explorerTitle: 'Glyph Explorer',
-    explorerDesc: 'Browse glyphs with metric guides, wireframe, and italic.',
+    explorerTitle: 'Browse characters',
   },
   why: {
     eyebrow: 'Why Another One',

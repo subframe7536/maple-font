@@ -193,9 +193,6 @@ export function DesignSection(): JSX.Element {
                   caret={false}
                 />
               </h3>
-              <p class="font-mono text-[13px] font-light leading-[1.7] text-[var(--muted)]">
-                {t('design.explorerDesc')}
-              </p>
             </div>
 
             <div class="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)]/80 px-4 py-1.5 font-mono text-[11.5px] tabular-nums text-[var(--muted)]">
