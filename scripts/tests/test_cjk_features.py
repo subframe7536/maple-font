@@ -10,6 +10,7 @@ from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphComponent
 from fontTools.ttLib.tables._g_v_a_r import TupleVariation, table__g_v_a_r
+from fontTools.ttLib.tables.otTables import VarIdxMap
 
 from scripts.cjk.feature_filter import CNFeatureFilter
 from scripts.cjk.postprocess import freeze_base_variable_feature
@@ -89,6 +90,19 @@ class CJKVariableGsubTest(unittest.TestCase):
             self.assertEqual(mapping["Z"], source)
             self.assertEqual(set(mapping), set(frozen.getGlyphOrder()))
             self.assertEqual(len(frozen["hmtx"].metrics), len(mapping))
+
+    def test_freeze_expands_short_explicit_hvar_map(self) -> None:
+        path = ROOT / "woff2/variable/MapleMono[wght]-VF.woff2"
+        with TTFont(path) as font:
+            order = font.getGlyphOrder()
+            vm = VarIdxMap()
+            vm.mapping = {order[0]: 7}
+            font["HVAR"].table.AdvWidthMap = vm
+            freeze_variable_gsub_features(font, font, {"cv10"})
+            mapping = font["HVAR"].table.AdvWidthMap.mapping
+            self.assertEqual(mapping["Z"], 7)
+            self.assertEqual(mapping[order[-1]], 7)
+            self.assertEqual(set(mapping), set(font.getGlyphOrder()))
 
     def test_merge_gsub_and_freeze_copies_glyf_hmtx_and_gvar(self) -> None:
         with scratch() as tmp:

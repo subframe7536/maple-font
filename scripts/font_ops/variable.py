@@ -1004,7 +1004,27 @@ def _copy_metric_variations(
             index_map = getattr(table, field, None)
             if index_map is not None:
                 mapping = index_map.mapping
-                mapping.update({dst: mapping[src] for dst, src in copies})
+                # Explicit DeltaSetIndexMaps may omit trailing glyphs, which reuse the last entry.
+                missing_trailing: list[str] = []
+                last_index: int | None = None
+                for name in reversed(order):
+                    if name in mapping:
+                        last_index = mapping[name]
+                        break
+                    missing_trailing.append(name)
+                if missing_trailing and last_index is None:
+                    raise ValueError(f"missing metric variation index in {tag}.{field}")
+                if last_index is not None:
+                    for name in reversed(missing_trailing):
+                        mapping[name] = last_index
+                updates = {}
+                for dst, src in copies:
+                    if src not in mapping:
+                        raise ValueError(
+                            f"missing metric variation index for glyph {src}"
+                        )
+                    updates[dst] = mapping[src]
+                mapping.update(updates)
 
 
 def _copy_baked_metrics(

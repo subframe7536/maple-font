@@ -660,6 +660,48 @@ fn remap_without_named_instances_uses_stat_or_reports_ambiguity() {
 
 #[cfg(feature = "woff")]
 #[test]
+fn freeze_expands_short_explicit_hvar_map() {
+    let bytes = include_bytes!("../../../woff2/variable/MapleMono[wght]-VF.woff2");
+    let mut font = Font::read(bytes.as_slice(), ReadOptions::default()).unwrap();
+    let order = font.glyph_order().unwrap();
+    let z_gid = order.id("Z").unwrap();
+    let last_gid = order.len() as u32 - 1;
+    let count = order.len() as u32;
+    font.require::<fontoxide_ttlib::tables::Hvar>()
+        .unwrap()
+        .adv_width_map = Some(Box::new(fontoxide_ttlib::ot::varmap::VarIdxMap {
+        mapping: (0..count).map(|gid| (gid, 7)).collect(),
+    }));
+    let encoded = font.write(&Default::default()).unwrap();
+    // Confirm the serialized HVAR actually stores a short 1-entry DeltaSetIndexMap.
+    let mut check = Font::read(encoded.as_slice(), Default::default()).unwrap();
+    let raw_hvar = check.table_data(Tag::new(b"HVAR")).unwrap();
+    let adv_map_off = u32::from_be_bytes(raw_hvar[8..12].try_into().unwrap()) as usize;
+    let map_count = u16::from_be_bytes(
+        raw_hvar[adv_map_off + 2..adv_map_off + 4]
+            .try_into()
+            .unwrap(),
+    );
+    assert_eq!(map_count, 1);
+
+    let mut cfg = PatchConfig::default();
+    cfg.feature_freeze
+        .insert("cv10".into(), FreezeStatus::Enable);
+    let frozen = patch_font(&encoded, &cfg).unwrap().bytes;
+    let mut out = Font::read(frozen, Default::default()).unwrap();
+    let mapping = &out
+        .require::<fontoxide_ttlib::tables::Hvar>()
+        .unwrap()
+        .adv_width_map
+        .as_ref()
+        .unwrap()
+        .mapping;
+    assert_eq!(mapping[&z_gid], 7);
+    assert_eq!(mapping[&last_gid], 7);
+}
+
+#[cfg(feature = "woff")]
+#[test]
 fn standard_zero_isolates_composite_cycles_and_calt_skips_baked_lookups() {
     let mut font = Font::read(
         include_bytes!("../../../woff2/variable/MapleMono[wght]-VF.woff2").as_slice(),

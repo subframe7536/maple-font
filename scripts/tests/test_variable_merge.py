@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib.tables import ttProgram
 from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphComponent
 from fontTools.varLib.builder import buildVarData, buildVarRegionList, buildVarStore
 
@@ -77,10 +78,16 @@ class VariableMergeTest(unittest.TestCase):
             transform=CJKTransformConfig(x_shift=100),
         )
         with _make_master(0x1000) as font:
-            apply_source_master_transform(font, config)
             glyf = font["glyf"]
+            for name in ("base", "comp"):
+                program = ttProgram.Program()
+                program.fromBytecode(b"\x00")
+                glyf[name].program = program
+            apply_source_master_transform(font, config)
             self.assertEqual(glyf["base"].xMin, 100)
             self.assertEqual(glyf["comp"].getCoordinates(glyf)[0][0], (200, 0))
+            self.assertEqual(glyf["base"].program.getBytecode(), b"")
+            self.assertEqual(glyf["comp"].program.getBytecode(), b"")
 
     def test_fallback_preserves_nonzero_hvar_on_noop_and_rejects_additions(
         self,

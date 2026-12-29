@@ -444,11 +444,21 @@ pub(crate) fn merge_cmap_entries(
     let Some(cmap) = base.get::<Cmap>()? else {
         return Ok(0);
     };
-    let needs_full = entries.keys().any(|&cp| cp > 0xFFFF)
-        && !cmap
-            .tables
-            .iter()
-            .any(|t| t.is_unicode() && !t.is_symbol() && matches!(t.format, 10 | 12 | 13));
+    let capacity = cmap
+        .tables
+        .iter()
+        .filter(|t| t.is_unicode() && !t.is_symbol())
+        .filter_map(|t| match t.format {
+            0 => Some(0xFFu32),
+            2 | 4 | 6 => Some(0xFFFFu32),
+            10 | 12 | 13 => Some(0x10FFFFu32),
+            _ => None,
+        })
+        .max();
+    let needs_full = entries
+        .keys()
+        .next_back()
+        .is_some_and(|&cp| capacity.is_none_or(|max| cp > max));
 
     if needs_full {
         let mut full_map = cmaps.base;

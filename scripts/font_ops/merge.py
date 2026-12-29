@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, cast
 from fontTools.fontBuilder import buildCmapSubTable
 
 from scripts.font_ops.fonttools import TTFont, load_font, remove_overlaps
+from scripts.font_ops.opentype import cmap_format_capacity
 from scripts.font_ops.transform.cjk import decompose_glyf_composite
 from scripts.font_ops.transform.glyph import clear_glyph_program
 from scripts.utils.logging import logger
@@ -157,10 +158,7 @@ def merge_cmap_entries(
         )
 
     tables = base_font["cmap"].tables
-    if any(codepoint > 0xFFFF for codepoint in entries) and not any(
-        table.isUnicode() and _supports_codepoint(table.format, 0x10000)
-        for table in tables
-    ):
+    if entries and max(entries) > cmap_format_capacity(tables):
         # The new full cmap takes precedence, so retain fallback-only BMP mappings.
         full_cmap = base_cmap.copy()
         for table in tables:

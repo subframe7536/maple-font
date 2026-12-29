@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from fontTools.fontBuilder import FontBuilder
+from fontTools.fontBuilder import FontBuilder, buildCmapSubTable
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 from scripts.font_ops.fonttools import load_font
@@ -51,6 +51,22 @@ class MergeTtfontsTest(unittest.TestCase):
                 merge_ttfonts(str(vertical), str(extra))
             with merge_ttfonts(str(vertical), str(base)) as merged:
                 self.assertEqual(merged["vmtx"].metrics["A"], (1000, 50))
+
+    def test_merge_beyond_format_zero_creates_format_12(self) -> None:
+        with (
+            scratch() as tmp,
+            patch("scripts.font_ops.merge.load_native_module", return_value=None),
+        ):
+            base, extra = Path(tmp) / "base.ttf", Path(tmp) / "extra.ttf"
+            make_font(base, {"A": 0x41})
+            make_font(extra, {"uni4E00": 0x4E00})
+            with load_font(base) as font:
+                font["cmap"].tables = [buildCmapSubTable({0x41: "A"}, 0, 0, 0)]
+                font.save(base)
+            with merge_ttfonts(str(base), str(extra)) as merged:
+                cmap = merged["cmap"].getBestCmap() or {}
+                self.assertEqual(cmap[0x4E00], "uni4E00")
+                self.assertIn(12, [t.format for t in merged["cmap"].tables])
 
     def test_adds_only_glyphs_the_base_lacks(self) -> None:
         with scratch() as tmp:

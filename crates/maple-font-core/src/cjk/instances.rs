@@ -421,8 +421,15 @@ fn apply_source_master_transform(
                         && (comp.transform.is_some()
                             || !matches!(comp.placement, ComponentPlacement::Offset { .. })))
             }) {
-                let (coordinates, end_pts_of_contours, flags) =
+                let (mut coordinates, end_pts_of_contours, flags) =
                     glyf.coordinates(gid, order, false)?;
+                if !selected {
+                    // Selected coordinates are rounded after the full transform.
+                    for (x, y) in &mut coordinates {
+                        *x = (*x + 0.5).floor();
+                        *y = (*y + 0.5).floor();
+                    }
+                }
                 let mut outline = Glyph {
                     number_of_contours: end_pts_of_contours.len() as i64,
                     coordinates,

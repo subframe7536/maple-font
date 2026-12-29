@@ -35,6 +35,30 @@ def remove_target_glyph(font: TTFont, glyph_name_suffix: str) -> None:
     )
 
 
+_CMAP_FORMAT_LIMITS = {
+    0: 0xFF,
+    2: 0xFFFF,
+    4: 0xFFFF,
+    6: 0xFFFF,
+    10: 0x10FFFF,
+    12: 0x10FFFF,
+    13: 0x10FFFF,
+}
+
+
+def cmap_format_capacity(tables: list[object]) -> int:
+    """Return the highest codepoint supported by existing Unicode non-symbol subtables."""
+    return max(
+        (
+            _CMAP_FORMAT_LIMITS.get(getattr(t, "format", -1), -1)
+            for t in tables
+            if getattr(t, "isUnicode", lambda: False)()
+            and not getattr(t, "isSymbol", lambda: True)()
+        ),
+        default=-1,
+    )
+
+
 def alias_codepoints(
     font: TTFont,
     code_mapping: dict[int, int] | None = None,
@@ -52,24 +76,7 @@ def alias_codepoints(
         return
 
     tables = font["cmap"].tables
-    limits = {
-        0: 0xFF,
-        2: 0xFFFF,
-        4: 0xFFFF,
-        6: 0xFFFF,
-        10: 0x10FFFF,
-        12: 0x10FFFF,
-        13: 0x10FFFF,
-    }
-    capacity = max(
-        (
-            limits.get(t.format, -1)
-            for t in tables
-            if t.isUnicode() and not t.isSymbol()
-        ),
-        default=-1,
-    )
-    if max(dst_glyphs) > capacity:
+    if max(dst_glyphs) > cmap_format_capacity(tables):
         tables.append(buildCmapSubTable(dict(best_cmap), 12, 3, 10))
 
     for table in tables:

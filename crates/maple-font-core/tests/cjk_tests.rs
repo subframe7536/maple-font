@@ -614,3 +614,54 @@ fn source_transform_applies_translation_after_component_scale() {
     };
     assert_eq!(left(100) - left(0), 100);
 }
+
+#[test]
+fn merge_beyond_format_zero_creates_format_12() {
+    let mut base = Font::read(
+        read_fixture("sources/MapleMono-NF-Base.ttf"),
+        Default::default(),
+    )
+    .unwrap();
+    let mut extra = Font::read(
+        read_fixture("sources/MapleMono-NF-Base.ttf"),
+        Default::default(),
+    )
+    .unwrap();
+    let mut base_cmap = fontoxide_ttlib::tables::CmapSubtable::new(0);
+    base_cmap.platform_id = 0;
+    base_cmap.plat_enc_id = 0;
+    base_cmap.language = Some(0);
+    base_cmap.cmap_mut().insert(0x41, 1);
+    base.insert(Box::new(fontoxide_ttlib::tables::Cmap {
+        table_version: 0,
+        tables: vec![base_cmap],
+    }));
+
+    let mut extra_cmap = fontoxide_ttlib::tables::CmapSubtable::new(4);
+    extra_cmap.platform_id = 3;
+    extra_cmap.plat_enc_id = 1;
+    extra_cmap.language = Some(0);
+    extra_cmap.cmap_mut().insert(0x4E00, 1);
+    extra.insert(Box::new(fontoxide_ttlib::tables::Cmap {
+        table_version: 0,
+        tables: vec![extra_cmap],
+    }));
+    let mut names = extra.glyph_order().unwrap().names().to_vec();
+    names[1] = "uni4E00".into();
+    extra.set_glyph_order(names);
+
+    let merged = maple_font_core::cjk::merge_ttfonts(
+        &base.write(&Default::default()).unwrap(),
+        &extra.write(&Default::default()).unwrap(),
+        false,
+    )
+    .unwrap();
+    let mut out = Font::read(merged.bytes, Default::default()).unwrap();
+    let cmap = out.require::<fontoxide_ttlib::tables::Cmap>().unwrap();
+    assert!(cmap.tables.iter().any(|t| t.format == 12));
+    assert!(
+        cmap.tables
+            .iter()
+            .any(|t| t.format == 12 && t.cmap.contains_key(&0x4E00))
+    );
+}

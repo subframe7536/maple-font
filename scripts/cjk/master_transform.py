@@ -11,6 +11,7 @@ from fontTools.pens.transformPen import TransformPen
 
 from scripts.cjk.outlines import as_fonttools_glyph_mapping
 from scripts.font_ops.transform.cjk import decompose_glyf_composite
+from scripts.font_ops.transform.glyph import clear_glyph_program
 from scripts.font_ops.variable import get_unicode_cmap
 
 if TYPE_CHECKING:
@@ -39,12 +40,20 @@ def transform_glyph(
         return
     glyf = font["glyf"]
     glyph = glyf[glyph_name]
+    is_identity = (
+        transform.x_scale,
+        transform.y_scale,
+        transform.x_shift,
+        transform.y_shift,
+    ) == (1, 1, 0, 0)
     if glyph.isComposite():
         for component in glyph.components:
             # The referenced outline already includes the global translation.
             if hasattr(component, "x") and hasattr(component, "y"):
                 component.x = round(component.x * transform.x_scale)
                 component.y = round(component.y * transform.y_scale)
+        if not is_identity:
+            clear_glyph_program(glyph)
     elif getattr(glyph, "numberOfContours", 0) > 0:
         coordinates = glyph.coordinates
         if coordinates is None:
@@ -53,6 +62,8 @@ def transform_glyph(
         coordinates.scale((transform.x_scale, transform.y_scale))
         coordinates.translate((transform.x_shift, transform.y_shift))
         coordinates.toInt()
+        if not is_identity:
+            clear_glyph_program(glyph)
     glyph.recalcBounds(glyf)
 
 

@@ -270,6 +270,12 @@ fn copy_delta_map(
         }));
     }
     if let Some(map) = map {
+        // Explicit DeltaSetIndexMaps may omit trailing GIDs, which reuse the last entry.
+        if let Some((&max_gid, &last_index)) = map.mapping.iter().max_by_key(|&(&gid, _)| gid) {
+            for gid in (max_gid + 1)..count {
+                map.mapping.insert(gid, last_index);
+            }
+        }
         let mut updates = Vec::with_capacity(copies.len());
         for &(dst, src) in copies {
             let index = map.mapping.get(&src).ok_or_else(|| {
