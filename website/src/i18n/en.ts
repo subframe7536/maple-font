@@ -65,19 +65,6 @@ export const dict = {
     captionRnM: 'Clear gap between rn and m',
     explorerTitle: 'Browse characters',
   },
-  why: {
-    eyebrow: 'Why Another One',
-    title: 'Why Another Font?',
-    lead: 'There are plenty of well-crafted monospace fonts already, yet each left a small friction point in daily reading and writing:',
-    pointJbm: 'Refined glyph shapes and tidy layout, though a bit __rigid in tone__',
-    pointFira: 'Rich ligatures, yet __missing true italics__ with an overly steep fallback slant',
-    pointVictor: 'Expressive cursive italics, though __slightly exaggerated__ for long sessions',
-    pointSarasa: 'Strict 2:1 CJK alignment, though __Latin glyphs feel narrow__ and cramped',
-    pointRound: 'Very few monospace fonts feature **soft rounded corners**',
-    pointPriority: 'Very few prioritize **Nerd Font icons** and **CJK harmony** from day one',
-    conclusion:
-      '**Maple Mono** brings clean __rounded glyphs__, balanced __cursive italics__, fine-grained OpenType options, **Nerd Font icons**, and strict **2:1 CJK alignment** into one calm typeface',
-  },
   specimen: {
     eyebrow: '03 / Weight & Width',
     title: 'Variable Weight, Three Widths',
@@ -210,85 +197,6 @@ export const dict = {
     localFontHint: 'Compare a local .ttf, .otf, or .woff2 file in memory (never uploaded)',
     localFontError: 'Could not load that local font file. Try a valid .ttf, .otf, or .woff2.',
   },
-  testimonials: {
-    eyebrow: '08 / Community',
-    title: 'What developers say',
-    copy: 'How Maple Mono fits into everyday work, from terminals to notebooks.',
-    items: [
-      {
-        content:
-          'Last week I switched from JetBrains Mono to Maple Mono in Neovim. I love the cursive comments and keywords. With the NF edition, I didn’t have to patch in the icons myself.',
-        author: 'r/neovim Community',
-        platform: 'Reddit',
-      },
-      {
-        content:
-          'Maple Mono CN gives each Chinese character exactly two Latin columns. My Markdown tables and terminal output finally line up, and the rounded strokes look great on my Mac’s Retina display.',
-        author: 'V2EX Developer',
-        platform: 'V2EX',
-      },
-      {
-        content:
-          'The little details stand out in v7. The rounded stroke ends soften the letters, but I can still read my code easily after hours at the keyboard.',
-        author: 'HN Community',
-        platform: 'Hacker News',
-      },
-      {
-        content:
-          'I can pick the ligatures, stylistic sets and letterforms I want at build time. That kind of control is rare in an open-source coding font.',
-        author: 'GitHub Community',
-        platform: 'GitHub',
-      },
-      {
-        content:
-          'I wanted a font with a little character that wouldn’t distract me. The arrows and [TODO] ligatures are just noticeable enough to help me scan the code.',
-        author: 'X Developer',
-        platform: 'Twitter',
-      },
-      {
-        content:
-          'I switched from Fira Code and stayed. The cursive italics make it easy to pick out different parts of the code, and I can dial in the exact weight I like.',
-        author: 'Juejin Developer',
-        platform: 'Juejin',
-      },
-      {
-        content:
-          'I found Maple Mono on Xiaohongshu and tried it in VS Code right away. The editor looks cleaner, and the rounded letters are easy on my eyes even at the end of the day.',
-        author: 'Xiaohongshu Frontend Dev',
-        platform: 'Xiaohongshu',
-      },
-      {
-        content:
-          'I followed a setup guide and installed Maple Mono NF CN. Seeing terminal icons, Chinese comments and English code all line up is so satisfying.',
-        author: 'Bilibili Neovim User',
-        platform: 'Bilibili',
-      },
-      {
-        content:
-          'After seeing Maple Mono recommended on Linux.do, I tried it with italic ligatures on. Comments and keywords really stand out. I also like that it’s free, open source and actively maintained.',
-        author: 'Linux.do Community',
-        platform: 'Linux.do',
-      },
-      {
-        content:
-          'I switched both Ghostty and Zed to Maple Mono today. The rounded letters and cursive italics give it a playful touch that still feels right for work.',
-        author: 'Mastodon Developer',
-        platform: 'Mastodon',
-      },
-      {
-        content:
-          'Half the comments on my terminal setup videos ask what font I use. With ligatures on, even short snippets look clean on screen.',
-        author: 'YouTube Tech Creator',
-        platform: 'YouTube',
-      },
-      {
-        content:
-          'I use Maple Mono for both inline code and code blocks in Obsidian. The rounded shapes sit nicely alongside the body text, so switching between prose and code feels natural.',
-        author: 'Zhihu Productivity User',
-        platform: 'Zhihu',
-      },
-    ],
-  },
   faq: {
     eyebrow: '09 / FAQ',
     title: 'Frequently Asked Questions',
@@ -338,17 +246,6 @@ export const dict = {
       },
     ],
   },
-  credits: {
-    eyebrow: '10 / Credits',
-    title: 'Credits',
-    copy: 'Maple Mono stands on the shoulders of generous open-source font designers and tools',
-    base: 'Base font',
-    icon: 'Icon integration',
-    cjk: 'CJK bases',
-    inspiration: 'Design inspiration',
-    fontTools: 'Font tooling',
-    web: 'Web stack',
-  },
   install: {
     eyebrow: 'Get Font',
     title: 'Install Maple Mono',
@@ -356,15 +253,6 @@ export const dict = {
     chooseGuideCta: 'Custom',
     copyBtn: 'Copy',
     copiedBtn: 'Copied',
-    moreNote: 'Scoop, Arch, Nix, CDN & manual downloads',
-    fullGuide: 'Installation guide',
-    guideTitle: 'Which package should I choose?',
-    colUseCase: 'Use case',
-    colChoose: 'Choose',
-    pkgCoding: 'General coding',
-    pkgTerminal: 'Terminal icons',
-    pkgCjk: 'Icons and CJK together',
-    pkgWeb: 'Web pages',
   },
   footer: {
     license: 'Licensed under SIL Open Font License 1.1',
@@ -374,18 +262,12 @@ export const dict = {
     basedOn: 'Based on',
     inspiredBy: 'Inspired by',
     builtWith: 'Built with',
-    note: 'V8 Preview · Crafted for comfortable reading',
   },
   featureLabels: Object.fromEntries(OPENTYPE_FEATURES.map(({ id, label }) => [id, label])),
   playground: {
-    eyebrow: 'Interactive Lab',
     title: 'Playground',
-    copy: 'Preview variable weights, widths, italics, and OpenType features live, then patch pre-built GitHub Release fonts directly in your browser with fontoxide WASM.',
-    backHome: 'Back to Overview',
-    styleTitle: 'Typography',
     size: 'Size',
     lineHeight: 'Line height',
-    normalPreset: 'Normal preset',
     italic: 'Style',
     width: 'Width',
     featuresTitle: 'OpenType Features',
@@ -395,7 +277,6 @@ export const dict = {
     catCn: 'CJK Punctuation',
     catSs: 'Stylistic Sets',
     reset: 'Reset',
-    applyNormal: 'Apply Normal',
     exportTitle: 'Export / Build',
     shareBtn: 'Share',
     sharedBtn: 'Link copied',
@@ -410,10 +291,6 @@ export const dict = {
     tabConfig: 'config.json',
     tabCli: 'CLI',
     tabProcessor: 'Browser Build',
-    processorBadge: 'WASM Ready',
-    processorTitle: 'Patch release fonts in-browser',
-    processorCopy:
-      'Downloads the matching un-frozen release archive through a CORS proxy (or uses a local file you drop in), patches features/metrics/names inside a Web Worker with bundled fontoxide WASM, and outputs a ready-to-install zip.',
     processorCta: 'Download base zip manually',
     processorPending: 'In-browser font processing failed.',
     wasmUnsupported:
@@ -443,8 +320,9 @@ export const dict = {
     warningsTitle: 'Patch warnings',
     doneSummary: 'Downloaded {file} ({n} font(s))',
     prebuiltMatchTitle: 'Exact prebuilt release available — no build needed',
-    sampleLangEn: 'Sample: EN',
-    sampleLangLocal: 'Sample: Local',
+    sampleLangEn: 'EN',
+    sampleLangLocal: 'Local',
+    sampleLangTooltip: 'Switch sample text language',
     textPresetLabel: 'Sample text preset',
     presetMarkdown: 'Markdown',
     presetMath: 'Math',
@@ -468,13 +346,6 @@ export const dict = {
     buildFailedHint: 'Try again, download the base archive manually above, or drop it into the local offline field.',
     retryBtn: 'Retry',
     errorDetailsToggle: 'Technical details',
-    preset_default: 'Default',
-    preset_normal: 'Normal',
-    preset_minimal: 'Minimal',
-    preset_expressive: 'Expressive',
-    preset_terminal: 'Terminal',
-    preset_reading: 'Reading',
-    presetModified: 'Modified (+{a}/-{r})',
     featuresBtn: 'Features',
     copyBtn: 'Copy',
     copiedBtn: 'Copied',
@@ -549,19 +420,7 @@ export const dict = {
     iconsOffDesc: 'Lighter download — best for pure editors, notes, and web pages.',
     iconsOnTitle: 'With Nerd Fonts',
     iconsOnDesc: 'Adds terminal prompt, Git, folder, and file-type icons.',
-    detailsQuestion: 'Any details you’d like to change?',
-    detailsHelp: 'Prebuilt releases keep defaults. Toggle tags here to preview and generate app config — to bake them into the font file, build in Playground.',
     ligaturesLabel: 'Coding ligatures',
-    feat_zero: 'Dotted zero',
-    feat_cv01: 'Normalize @ $ & % Q',
-    feat_cv02: 'Alternative a',
-    feat_cv04: 'Alternative l',
-    feat_cv05: 'Double-story g',
-    feat_ss01: 'Broken === / !==',
-    feat_ss08: 'Reverse & double arrows',
-    feat_ss06: 'Break italic connections',
-    requiresLigatures: 'Requires ligatures',
-    customizeAllFeatures: 'Want to bake features or build in browser? Open Playground',
     getTitle: 'Matched prebuilt release',
     getCopy: 'Choose only matches official Release archives. For custom builds, continue in Playground with these options.',
     downloadNow: 'Download Zip',
@@ -595,6 +454,11 @@ export const dict = {
     compareDefault: 'Compare default',
     comparingDefaultBadge: 'Default Maple Mono',
     cjkOffPreviewNote: 'Select a CJK language step to include matched CJK glyphs instead of system fallback.',
+  },
+  notFound: {
+    title: 'Glyph not found.',
+    description: 'The page you are looking for does not exist or has moved.',
+    back: 'Back to Overview',
   },
 }
 

@@ -14,3 +14,13 @@ export {
   type PillTabProps,
   type PillTabsListProps,
 } from './Tabs'
+export {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+  type TooltipContentProps,
+  type TooltipProviderProps,
+  type TooltipRootProps,
+  type TooltipTriggerProps,
+} from './Tooltip'

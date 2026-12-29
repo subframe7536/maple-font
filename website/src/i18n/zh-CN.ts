@@ -65,19 +65,6 @@ export const dict: RawDictionary = {
     captionRnM: 'rn 与 m 保持清晰间距',
     explorerTitle: '字符一览',
   },
-  why: {
-    eyebrow: '设计初衷',
-    title: '为什么再做一个字体？',
-    lead: '市面上已有不少优秀的等宽字体，但在日常长时间阅读与协作中，它们各自仍有让人不太满意的地方：',
-    pointJbm: '字形精炼、排版整齐划一，但风格__略显死板__',
-    pointFira: '连字丰富，但__缺少原生斜体__，自动倾斜角度过大',
-    pointVictor: '具备手写风格斜体，但__略显夸张__的笔触不太适合长时间阅读',
-    pointSarasa: '中英文 2:1 等宽，但__英文部分过于狭窄__，阅读体验受影响',
-    pointRound: '很少有等宽字体专门设计**圆润边角**',
-    pointPriority: '很少有等宽字体从一开始就优先兼顾 **Nerd Font 图标**与**中文对齐**',
-    conclusion:
-      '因此有了 **Maple Mono**：兼具__圆润整洁__的字形、克制自然的__手写斜体__、细粒度 OpenType 定制、内置 **Nerd Font 图标**与严格的**中英文 2:1 等宽**',
-  },
   specimen: {
     eyebrow: '03 / 字重与字宽',
     title: '可变字重，三档字宽',
@@ -210,85 +197,6 @@ export const dict: RawDictionary = {
     localFontHint: '拖入或选择本地 .ttf / .otf / .woff2 仅在浏览器内存中对比',
     localFontError: '无法读取该本地字体文件，请选择有效的 .ttf、.otf 或 .woff2。',
   },
-  testimonials: {
-    eyebrow: '08 / 社区反馈',
-    title: '开发者怎么说',
-    copy: '从终端到笔记，看看大家平时怎么用 Maple Mono。',
-    items: [
-      {
-        content:
-          '上周把 Neovim 的字体从 JetBrains Mono 换成了 Maple Mono。最喜欢注释和关键字的手写斜体。选了 NF 版，连图标都不用自己打补丁了。',
-        author: 'r/neovim 社区用户',
-        platform: 'Reddit',
-      },
-      {
-        content:
-          '用上 Maple Mono CN 后，一个汉字正好占两个英文字符的位置，Markdown 表格和终端输出终于对齐了。圆润的笔画在 Mac 高分屏上也很耐看。',
-        author: 'V2EX 开发者',
-        platform: 'V2EX',
-      },
-      {
-        content:
-          'v7 最打动我的是笔画收尾的小圆角。字看起来柔和了，写上几个小时代码，细节依然看得很清楚。',
-        author: 'HN 社区用户',
-        platform: 'Hacker News',
-      },
-      {
-        content:
-          '构建时可以自己选连字、样式集和喜欢的字形。开源编程字体里，能让人调得这么细的真不多。',
-        author: 'GitHub 社区用户',
-        platform: 'GitHub',
-      },
-      {
-        content:
-          '一直想找款有点个性、又不会分散注意力的等宽字体。箭头和 [TODO] 的连字刚刚好，扫一眼就能找到重点。',
-        author: 'X 开发者用户',
-        platform: 'Twitter',
-      },
-      {
-        content:
-          '从 Fira Code 换过来就没再换回去。手写斜体和正体一眼就能分清，可变字体还能让我把字重调到最顺眼的位置。',
-        author: '掘金开发者',
-        platform: 'Juejin',
-      },
-      {
-        content:
-          '在小红书上刷到 Maple Mono，马上就换到了 VS Code 里。编辑器看着清爽多了，圆润的字形看上一整天也很舒服。',
-        author: '小红书前端开发者',
-        platform: 'Xiaohongshu',
-      },
-      {
-        content:
-          '跟着教程装了 Maple Mono NF CN。终端图标、中文注释和英文代码排得整整齐齐，看着特别舒心。',
-        author: 'B站 Neovim 玩家',
-        platform: 'Bilibili',
-      },
-      {
-        content:
-          '在 Linux.do 看到好多人推荐，就试了一下。开了斜体连字，注释和关键字特别好认。免费开源，还有人一直在维护，这点也很难得。',
-        author: 'Linux.do 社区用户',
-        platform: 'Linux.do',
-      },
-      {
-        content:
-          '今天把 Ghostty 和 Zed 都换成了 Maple Mono。圆角配上手写斜体，多了几分活泼，用来写正经项目也很合适。',
-        author: 'Mastodon 开发者',
-        platform: 'Mastodon',
-      },
-      {
-        content:
-          '每次发终端美化视频，评论区一半的人都在问字体。Maple Mono 开了连字，哪怕只截几行代码，画面都很利落。',
-        author: 'YouTube 科技创作者',
-        platform: 'YouTube',
-      },
-      {
-        content:
-          '我在 Obsidian 里把行内代码和代码块都设成了 Maple Mono。圆润的字形和正文很搭，读笔记时在文字和代码之间来回切换也不费劲。',
-        author: '知乎效率工具玩家',
-        platform: 'Zhihu',
-      },
-    ],
-  },
   faq: {
     eyebrow: '09 / FAQ',
     title: '常见问题',
@@ -338,17 +246,6 @@ export const dict: RawDictionary = {
       },
     ],
   },
-  credits: {
-    eyebrow: '10 / 鸣谢',
-    title: '鸣谢',
-    copy: 'Maple Mono 站在众多优秀开源字体设计与工具的肩膀上',
-    base: '基础字体',
-    icon: '图标集成',
-    cjk: '中日韩字体来源',
-    inspiration: '字形灵感',
-    fontTools: '字体构建工具',
-    web: '网站技术栈',
-  },
   install: {
     eyebrow: '获取字体',
     title: '安装 Maple Mono',
@@ -356,15 +253,6 @@ export const dict: RawDictionary = {
     chooseGuideCta: '自定义',
     copyBtn: '复制',
     copiedBtn: '已复制',
-    moreNote: 'Scoop、Arch、Nix、CDN 与手动下载',
-    fullGuide: '查看安装指南',
-    guideTitle: '应该选择哪个版本？',
-    colUseCase: '使用场景',
-    colChoose: '推荐版本',
-    pkgCoding: '日常编码',
-    pkgTerminal: '终端图标',
-    pkgCjk: '同时需要图标与中文',
-    pkgWeb: '网页嵌入',
   },
   footer: {
     license: '基于 SIL Open Font License 1.1 开源',
@@ -374,7 +262,6 @@ export const dict: RawDictionary = {
     basedOn: '基于',
     inspiredBy: '灵感致谢',
     builtWith: '构建依赖',
-    note: 'V8 预览 · 为舒适阅读而生',
   },
   featureLabels: {
     calt: '代码与箭头连字',
@@ -438,14 +325,9 @@ export const dict: RawDictionary = {
     ss13: '塞尔维亚语西里尔字形',
   },
   playground: {
-    eyebrow: '交互实验室',
     title: '演练场',
-    copy: '实时预览可变字重、字宽、斜体与全部 OpenType 特性，并直接在浏览器内通过 fontoxide WASM 对预构建 Release 字体打补丁下载。',
-    backHome: '返回总览',
-    styleTitle: '排版参数',
     size: '字号',
     lineHeight: '行高',
-    normalPreset: 'Normal 预设',
     italic: '样式',
     width: '字宽',
     featuresTitle: 'OpenType 特性',
@@ -455,7 +337,6 @@ export const dict: RawDictionary = {
     catCn: '中文标点',
     catSs: '样式集',
     reset: '重置',
-    applyNormal: '应用 Normal',
     exportTitle: '导出 / 构建',
     shareBtn: '分享',
     sharedBtn: '已复制链接',
@@ -470,10 +351,6 @@ export const dict: RawDictionary = {
     tabConfig: 'config.json',
     tabCli: '命令行',
     tabProcessor: '浏览器构建',
-    processorBadge: 'WASM 已就绪',
-    processorTitle: '浏览器端直接修改 Release 字体',
-    processorCopy:
-      '通过支持 CORS 的镜像拉取未预冻结的对应底包（或拖入本地文件），在 Web Worker 中使用随站点打包的 fontoxide WASM 冻结特性、调整行高与名称并重新打包下载。',
     processorCta: '手动下载底包',
     processorPending: '浏览器端字体处理失败。',
     wasmUnsupported:
@@ -503,8 +380,9 @@ export const dict: RawDictionary = {
     warningsTitle: '构建提示',
     doneSummary: '已下载 {file}（共 {n} 个字体）',
     prebuiltMatchTitle: '已有完全匹配的预构建发行包，可直接下载',
-    sampleLangEn: '样张：英文',
-    sampleLangLocal: '样张：中文',
+    sampleLangEn: '英文',
+    sampleLangLocal: '中文',
+    sampleLangTooltip: '切换示例文本语言',
     textPresetLabel: '示例文本预设',
     presetMarkdown: 'Markdown',
     presetMath: '数学',
@@ -528,13 +406,6 @@ export const dict: RawDictionary = {
     buildFailedHint: '可以点击重试、手动下载上方底包，或切换至本地离线模式拖入文件。',
     retryBtn: '重试',
     errorDetailsToggle: '展开技术详情',
-    preset_default: '默认',
-    preset_normal: 'Normal',
-    preset_minimal: '极简',
-    preset_expressive: '表现力',
-    preset_terminal: '终端',
-    preset_reading: '阅读',
-    presetModified: '已调整 (+{a}/-{r})',
     featuresBtn: '字体特性',
     copyBtn: '复制',
     copiedBtn: '已复制',
@@ -609,19 +480,7 @@ export const dict: RawDictionary = {
     iconsOffDesc: '体积更轻巧，适合纯代码编辑、笔记与网页。',
     iconsOnTitle: '需要 Nerd Fonts',
     iconsOnDesc: '内置终端 Prompt、Git 分支、文件夹与文件类型图标。',
-    detailsQuestion: '还有想微调的细节吗？',
-    detailsHelp: '预构建发行版保持默认特性；这里的开关用于预览并生成应用配置。如需固化进字体文件，请前往演练场构建。',
     ligaturesLabel: '编程连字',
-    feat_zero: '点状零',
-    feat_cv01: '传统 @ $ & % Q',
-    feat_cv02: '带顶钩的 a',
-    feat_cv04: '带底衬线的 l',
-    feat_cv05: '双层 g',
-    feat_ss01: '断开 === / !==',
-    feat_ss08: '双向与反向箭头',
-    feat_ss06: '断开斜体连笔',
-    requiresLigatures: '需开启连字',
-    customizeAllFeatures: '需要固化特性或浏览器构建？前往演练场',
     getTitle: '匹配的预构建发行版',
     getCopy: '此处仅匹配官方 Release 预构建包。如需自定义构建，请携带当前选项前往演练场。',
     downloadNow: '下载压缩包',
@@ -655,5 +514,10 @@ export const dict: RawDictionary = {
     compareDefault: '对比默认',
     comparingDefaultBadge: '默认 Maple Mono',
     cjkOffPreviewNote: '选择 CJK 语言版本后，将使用对应字体而非系统回退字体。',
+  },
+  notFound: {
+    title: '未找到该页面',
+    description: '你访问的页面不存在或已被移动。',
+    back: '返回总览',
   },
 }

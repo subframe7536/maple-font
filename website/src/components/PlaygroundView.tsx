@@ -55,6 +55,9 @@ import {
   LigatureTextarea,
   SegmentedControl,
   Slider,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from './ui'
 
 type FeatureFilter = 'all' | 'active' | OpenTypeFeatureDef['category']
@@ -289,71 +292,79 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                       const sampleText = feat.compareSample ?? feat.sample
                       const sizing = compareSampleSizing(sampleText)
                       return (
-                        <button
-                          type="button"
-                          title={featureLabel(feat)}
-                          aria-pressed={active() ? 'true' : 'false'}
-                          onClick={() => props.onToggleFeature(feat)}
-                          class={[
-                            'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-md border p-2 text-left transition-colors',
-                            active()
-                              ? 'border-accent/60 bg-accent-soft text-ink'
-                              : 'border-border/80 bg-bg/55 text-muted hover:(border-border-strong bg-surface-elevated text-ink)',
-                          ]}
-                        >
-                          <div class="flex w-full items-center justify-between gap-1.5">
-                            <span
-                              class={[
-                                'rounded-xs px-1.5 py-0.5 font-mono text-xs font-bold leading-none',
-                                active()
-                                  ? 'bg-cta-bg text-cta-ink'
-                                  : 'bg-surface-elevated text-muted',
-                              ]}
-                            >
-                              {feat.id}
-                            </span>
-                            <span
-                              class={[
-                                'size-1.5 shrink-0 rounded-full',
-                                active() ? 'bg-accent' : 'bg-border-strong',
-                              ]}
-                            />
-                          </div>
-                          <div
-                            aria-hidden="true"
+                        <Tooltip>
+                          <TooltipTrigger
+                            type="button"
+                            aria-label={`${feat.id}: ${featureLabel(feat)}`}
+                            aria-pressed={active() ? 'true' : 'false'}
+                            onClick={() => props.onToggleFeature(feat)}
                             class={[
-                              'flex h-12 w-full items-center justify-center overflow-hidden rounded-sm border border-dashed px-1.5 transition-colors',
-                              sizing.gapClass,
+                              'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-md border p-2 text-left transition-colors',
                               active()
-                                ? 'border-accent/45 bg-bg/75'
-                                : 'border-border-strong bg-surface/75',
+                                ? 'border-accent/60 bg-accent-soft text-ink'
+                                : 'border-border/80 bg-bg/55 text-muted hover:(border-border-strong bg-surface-elevated text-ink)',
                             ]}
                           >
-                            <span
+                            <div class="flex w-full items-center justify-between gap-1.5">
+                              <span
+                                class={[
+                                  'rounded-xs px-1.5 py-0.5 font-mono text-xs font-bold leading-none',
+                                  active()
+                                    ? 'bg-cta-bg text-cta-ink'
+                                    : 'bg-surface-elevated text-muted',
+                                ]}
+                              >
+                                {feat.id}
+                              </span>
+                              <span
+                                class={[
+                                  'size-1.5 shrink-0 rounded-full',
+                                  active() ? 'bg-accent' : 'bg-border-strong',
+                                ]}
+                              />
+                            </div>
+                            <div
+                              aria-hidden="true"
                               class={[
-                                'shrink-0 whitespace-pre font-mono font-medium leading-none text-ink',
-                                sizing.textClass,
-                                { italic: Boolean(feat.italicOnly) },
+                                'flex h-12 w-full items-center justify-center overflow-hidden rounded-sm border border-dashed px-1.5 transition-colors',
+                                sizing.gapClass,
+                                active()
+                                  ? 'border-accent/45 bg-bg/75'
+                                  : 'border-border-strong bg-surface/75',
                               ]}
-                              style={styles.off}
                             >
-                              {sampleText}
-                            </span>
-                            <span
-                              class={[
-                                'shrink-0 whitespace-pre font-mono font-medium leading-none text-sage',
-                                sizing.textClass,
-                                { italic: Boolean(feat.italicOnly) },
-                              ]}
-                              style={styles.on}
-                            >
-                              {sampleText}
-                            </span>
-                          </div>
-                          <p class="truncate font-mono text-xs leading-tight text-subtle">
-                            {featureLabel(feat)}
-                          </p>
-                        </button>
+                              <span
+                                class={[
+                                  'shrink-0 whitespace-pre font-mono font-medium leading-none text-ink',
+                                  sizing.textClass,
+                                  { italic: Boolean(feat.italicOnly) },
+                                ]}
+                                style={styles.off}
+                              >
+                                {sampleText}
+                              </span>
+                              <span
+                                class={[
+                                  'shrink-0 whitespace-pre font-mono font-medium leading-none text-sage',
+                                  sizing.textClass,
+                                  { italic: Boolean(feat.italicOnly) },
+                                ]}
+                                style={styles.on}
+                              >
+                                {sampleText}
+                              </span>
+                            </div>
+                          </TooltipTrigger>
+                          <TooltipContent class="space-y-1">
+                            <div class="flex items-center justify-between gap-2">
+                              <span class="font-bold">{feat.id}</span>
+                              <Show when={feat.since}>
+                                <span class="text-bg/70">{feat.since}</span>
+                              </Show>
+                            </div>
+                            <p class="m-0">{featureLabel(feat)}</p>
+                          </TooltipContent>
+                        </Tooltip>
                       )
                     }}
                   </For>
@@ -1005,21 +1016,25 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
         <div class="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap sm:gap-2">
           {/* Explicit sample-text language toggle (distinct from site UI language) */}
           <Show when={locale() !== 'en' && textPreset() === 'markdown'}>
-            <button
-              type="button"
-              onClick={() => {
-                const next = sampleMode() === 'localized' ? 'en' : 'localized'
-                setSampleMode(next)
-              }}
-              class="pill-secondary h-9 cursor-pointer px-2.5 text-xs sm:h-8 sm:px-3"
-            >
-              <span class="i-lucide-file-code-2 text-sm" />
-              <span>
-                {sampleMode() === 'localized'
-                  ? t('playground.sampleLangLocal')
-                  : t('playground.sampleLangEn')}
-              </span>
-            </button>
+            <Tooltip>
+              <TooltipTrigger
+                type="button"
+                aria-label={t('playground.sampleLangTooltip')}
+                onClick={() => {
+                  const next = sampleMode() === 'localized' ? 'en' : 'localized'
+                  setSampleMode(next)
+                }}
+                class="pill-secondary h-9 cursor-pointer px-2.5 text-xs sm:h-8 sm:px-3"
+              >
+                <span class="i-lucide-file-code-2 text-sm" />
+                <span>
+                  {sampleMode() === 'localized'
+                    ? t('playground.sampleLangLocal')
+                    : t('playground.sampleLangEn')}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{t('playground.sampleLangTooltip')}</TooltipContent>
+            </Tooltip>
           </Show>
 
           {/* Mobile features drawer trigger */}

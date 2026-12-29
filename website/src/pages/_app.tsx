@@ -3,6 +3,7 @@ import { defineRoute } from 'solid-file-router'
 
 import { FontLoadingCurtain } from '../components/FontLoadingCurtain'
 import { LocaleSuggestionBanner } from '../components/LocaleSuggestionBanner'
+import { TooltipProvider } from '../components/ui'
 import { FontStatusProvider, useFontStatus } from '../hooks/use-font-ready.tsx'
 import { ThemeProvider } from '../hooks/use-theme.tsx'
 import { I18nProvider } from '../i18n'
@@ -56,7 +57,9 @@ export default function AppLayout(props: { children?: JSX.Element }): JSX.Elemen
     <ThemeProvider>
       <I18nProvider>
         <FontStatusProvider>
-          <AppShell>{props.children}</AppShell>
+          <TooltipProvider>
+            <AppShell>{props.children}</AppShell>
+          </TooltipProvider>
         </FontStatusProvider>
       </I18nProvider>
     </ThemeProvider>

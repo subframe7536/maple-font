@@ -65,19 +65,6 @@ export const dict: RawDictionary = {
     captionRnM: 'rn と m の明確な間隔',
     explorerTitle: '文字一覧',
   },
-  why: {
-    eyebrow: '制作の背景',
-    title: 'なぜ新しいフォントを？',
-    lead: '優れた等幅フォントは数多くありますが、毎日の長時間の読み書きでは少しずつ不満が残りました：',
-    pointJbm: '洗練された字形と整った組版ですが、__少し硬い印象__です',
-    pointFira: 'リガチャは豊富ですが、__真のイタリック体が無く__傾きが強くなりがちです',
-    pointVictor: '筆記体風イタリックが魅力ですが、__やや誇張された__表現に感じます',
-    pointSarasa: '厳密な 2:1 の CJK 等幅ですが、__英数字の幅がやや狭く__窮屈です',
-    pointRound: '**丸みのある角**を備えた等幅フォントはほとんどありません',
-    pointPriority: '**Nerd Font アイコン**と **CJK 調和**を最初から重視したフォントは希少です',
-    conclusion:
-      'そこで、__丸みと清潔感__を持ち、程よい__筆記体イタリック__、細かな OpenType 設定、**Nerd Font**、そして厳密な **2:1 CJK 等幅**を備えた **Maple Mono** を作りました',
-  },
   specimen: {
     eyebrow: '03 / ウェイトと字幅',
     title: '可変ウェイト、3種の字幅',
@@ -210,85 +197,6 @@ export const dict: RawDictionary = {
     localFontHint: 'ローカルの .ttf / .otf / .woff2 をメモリ上だけで比較',
     localFontError: 'ローカルフォントを読み込めませんでした。',
   },
-  testimonials: {
-    eyebrow: '08 / コミュニティ',
-    title: '開発者の声',
-    copy: 'ターミナルからノートまで、Maple Mono の使い方を聞きました。',
-    items: [
-      {
-        content:
-          '先週、Neovim のフォントを JetBrains Mono から Maple Mono に替えました。コメントやキーワードの手書き風の斜体が特に気に入っています。NF 版ならアイコン用のパッチを自分で当てる手間も省けます。',
-        author: 'r/neovim コミュニティ',
-        platform: 'Reddit',
-      },
-      {
-        content:
-          'Maple Mono CN だと漢字 1 文字がちょうど英字 2 文字分。Markdown の表もターミナルの出力もきれいに揃います。丸みのある字形が Mac の Retina ディスプレイによく映えます。',
-        author: 'V2EX 開発者',
-        platform: 'V2EX',
-      },
-      {
-        content:
-          'v7 で特に印象に残ったのは、線の先の小さな丸みです。柔らかい雰囲気なのに、何時間コードを書いても一文字ずつはっきり読めます。',
-        author: 'HN コミュニティ',
-        platform: 'Hacker News',
-      },
-      {
-        content:
-          '合字もスタイルセットも字形も、ビルド時に好みで選べます。ここまで細かく調整できるオープンソースの開発用フォントは珍しいですね。',
-        author: 'GitHub コミュニティ',
-        platform: 'GitHub',
-      },
-      {
-        content:
-          '個性があって、しかも気が散らない等幅フォントを探していました。矢印や [TODO] の合字がさりげなく目に留まるので、コードをざっと読むときに助かります。',
-        author: 'X 開発者',
-        platform: 'Twitter',
-      },
-      {
-        content:
-          'Fira Code から替えて以来、ずっと使っています。手書き風の斜体と立体の違いがひと目でわかるし、バリアブルフォントで太さも思いどおりに調整できます。',
-        author: 'Juejin 開発者',
-        platform: 'Juejin',
-      },
-      {
-        content:
-          '小紅書で見かけて、さっそく VS Code で試しました。画面がすっきりして、丸みのある文字は一日中見ていても楽です。',
-        author: 'Xiaohongshu フロントエンド開発者',
-        platform: 'Xiaohongshu',
-      },
-      {
-        content:
-          '解説を見ながら Maple Mono NF CN を導入しました。ターミナルのアイコンも中国語のコメントも英語のコードも、ぴたりと揃うのが気持ちいいです。',
-        author: 'Bilibili Neovim ユーザー',
-        platform: 'Bilibili',
-      },
-      {
-        content:
-          'Linux.do でよく勧められていたので試してみました。斜体の合字を有効にするとコメントやキーワードが見つけやすいです。無料でソースも公開され、今も更新が続いているのがうれしいですね。',
-        author: 'Linux.do コミュニティ',
-        platform: 'Linux.do',
-      },
-      {
-        content:
-          '今日は Ghostty と Zed の両方を Maple Mono に替えました。丸い字形に手書き風の斜体が加わって、仕事でも使いやすい、ほどよい遊び心があります。',
-        author: 'Mastodon 開発者',
-        platform: 'Mastodon',
-      },
-      {
-        content:
-          'ターミナルのカスタマイズ動画を出すたびに、コメントの半分はフォントの質問です。合字を有効にした Maple Mono は、短いコードでも画面にきれいに収まります。',
-        author: 'YouTube テッククリエイター',
-        platform: 'YouTube',
-      },
-      {
-        content:
-          'Obsidian ではインラインコードもコードブロックも Maple Mono です。丸みのある字形が本文になじむので、文章とコードを交互に読んでも目が疲れにくいです。',
-        author: 'Zhihu ツールユーザー',
-        platform: 'Zhihu',
-      },
-    ],
-  },
   faq: {
     eyebrow: '09 / FAQ',
     title: 'よくある質問',
@@ -338,17 +246,6 @@ export const dict: RawDictionary = {
       },
     ],
   },
-  credits: {
-    eyebrow: '10 / クレジット',
-    title: '謝辞',
-    copy: 'Maple Mono は多くのオープンソースフォントとツールに支えられています',
-    base: 'ベースフォント',
-    icon: 'アイコン統合',
-    cjk: 'CJK ベース',
-    inspiration: '着想元',
-    fontTools: 'フォントツール',
-    web: 'Web スタック',
-  },
   install: {
     eyebrow: 'ダウンロード',
     title: 'Maple Mono をインストール',
@@ -356,15 +253,6 @@ export const dict: RawDictionary = {
     chooseGuideCta: 'カスタム',
     copyBtn: 'コピー',
     copiedBtn: 'コピー済み',
-    moreNote: 'Scoop・Arch・Nix・CDN・手動ダウンロード',
-    fullGuide: 'インストールガイド',
-    guideTitle: 'どのパッケージを選べばよいですか？',
-    colUseCase: '用途',
-    colChoose: '推奨パッケージ',
-    pkgCoding: '一般的なコーディング',
-    pkgTerminal: 'ターミナルアイコン',
-    pkgCjk: 'アイコンと CJK を併用',
-    pkgWeb: 'Web ページ',
   },
   footer: {
     license: 'SIL Open Font License 1.1 の下で公開',
@@ -374,7 +262,6 @@ export const dict: RawDictionary = {
     basedOn: 'ベース',
     inspiredBy: '着想元',
     builtWith: '使用技術',
-    note: 'V8 プレビュー · 快適な読書体験のために',
   },
   featureLabels: {
     calt: 'コードと矢印の合字',
@@ -438,14 +325,9 @@ export const dict: RawDictionary = {
     ss13: 'セルビア語のキリル文字',
   },
   playground: {
-    eyebrow: 'インタラクティブラボ',
     title: 'プレイグラウンド',
-    copy: 'バリアブルウェイト・字幅・イタリック・OpenType 機能をリアルタイムで試し、ブラウザ内の fontoxide WASM でリリース版フォントに直接パッチを適用できます。',
-    backHome: '概要へ戻る',
-    styleTitle: 'タイポグラフィ',
     size: 'サイズ',
     lineHeight: '行間',
-    normalPreset: 'Normal プリセット',
     italic: 'スタイル',
     width: '字幅',
     featuresTitle: 'OpenType 機能',
@@ -455,7 +337,6 @@ export const dict: RawDictionary = {
     catCn: 'CJK 句読点',
     catSs: 'スタイルセット',
     reset: 'リセット',
-    applyNormal: 'Normal を適用',
     exportTitle: '書き出し / ビルド',
     shareBtn: '共有',
     sharedBtn: 'リンクをコピー済み',
@@ -470,10 +351,6 @@ export const dict: RawDictionary = {
     tabConfig: 'config.json',
     tabCli: 'CLI',
     tabProcessor: 'ブラウザビルド',
-    processorBadge: 'WASM 対応済み',
-    processorTitle: 'ブラウザでリリース版フォントを直接パッチ',
-    processorCopy:
-      'CORS 対応ミラー経由でベースアーカイブを取得（またはローカルファイルをドロップ）し、サイトに同梱された fontoxide WASM を Web Worker 上で実行して ZIP を出力します。',
     processorCta: 'ベース ZIP を手動ダウンロード',
     processorPending: 'ブラウザ内フォント処理に失敗しました。',
     wasmUnsupported:
@@ -503,8 +380,9 @@ export const dict: RawDictionary = {
     warningsTitle: 'パッチの警告',
     doneSummary: '{file} をダウンロードしました（{n} ファイル）',
     prebuiltMatchTitle: '一致するビルド済みリリースがあります',
-    sampleLangEn: 'サンプル: EN',
-    sampleLangLocal: 'サンプル: 日本語',
+    sampleLangEn: 'EN',
+    sampleLangLocal: '日本語',
+    sampleLangTooltip: 'サンプルテキストの言語を切り替え',
     textPresetLabel: 'サンプルテキスト切替',
     presetMarkdown: 'Markdown',
     presetMath: '数式',
@@ -528,13 +406,6 @@ export const dict: RawDictionary = {
     buildFailedHint: '再試行するか、ベース ZIP を手動ダウンロードしてドロップしてください。',
     retryBtn: '再試行',
     errorDetailsToggle: '技術詳細',
-    preset_default: 'Default',
-    preset_normal: 'Normal',
-    preset_minimal: 'Minimal',
-    preset_expressive: 'Expressive',
-    preset_terminal: 'Terminal',
-    preset_reading: 'Reading',
-    presetModified: '変更 (+{a}/-{r})',
     featuresBtn: '字形機能',
     copyBtn: 'コピー',
     copiedBtn: 'コピー済み',
@@ -609,19 +480,7 @@ export const dict: RawDictionary = {
     iconsOffDesc: '軽量で、エディタ・ノート・Web 埋め込みに最適です。',
     iconsOnTitle: 'Nerd Fonts あり',
     iconsOnDesc: 'プロンプト・Git・フォルダ・ファイルアイコンを同梱します。',
-    detailsQuestion: '細かく調整したい項目はありますか？',
-    detailsHelp: '配布版は既定の設定です。ここではプレビューとアプリ設定の生成ができます。フォントに固定するにはプレイグラウンドでビルドしてください。',
     ligaturesLabel: 'コーディングリガチャ',
-    feat_zero: 'ドット付きゼロ',
-    feat_cv01: '標準的な @ $ & % Q',
-    feat_cv02: '上腕付きの a',
-    feat_cv04: '下部セリフ付き l',
-    feat_cv05: '二階建て g',
-    feat_ss01: '分割された === / !==',
-    feat_ss08: '双方向・逆向き矢印',
-    feat_ss06: 'イタリック連結を解除',
-    requiresLigatures: '合字が必要',
-    customizeAllFeatures: '機能の固定やブラウザビルドはプレイグラウンドへ',
     getTitle: '一致する配布版',
     getCopy: 'ここでは公式 Release のビルド済み配布版のみを案内します。カスタムビルドはプレイグラウンドへお進みください。',
     downloadNow: 'ZIP をダウンロード',
@@ -655,5 +514,10 @@ export const dict: RawDictionary = {
     compareDefault: '既定と比較',
     comparingDefaultBadge: '既定 Maple Mono',
     cjkOffPreviewNote: 'CJK 言語を選ぶとシステム代替ではなく対象フォントで表示されます。',
+  },
+  notFound: {
+    title: 'ページが見つかりません',
+    description: 'お探しのページは存在しないか、移動された可能性があります。',
+    back: 'トップに戻る',
   },
 }
