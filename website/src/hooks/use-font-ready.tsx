@@ -4,7 +4,7 @@ import { createContext, createEffect, createMemo, createSignal, onSettled, useCo
 import { getCjkStylesheetHref, useI18n } from '../i18n'
 import { type CjkLoadProgress, loadCjkFonts, loadSiteFonts } from '../lib/site-fonts'
 
-export type FontLoadingPhase = 'loading' | 'failed' | 'exiting' | 'done'
+export type FontLoadingPhase = 'loading' | 'failed' | 'fadingOut' | 'typing' | 'flying' | 'done'
 export type CjkFontPhase = 'idle' | 'loading' | 'loaded' | 'failed'
 
 const CJK_CONSENT_KEY = 'maple-mono-cjk-font-consent'
@@ -44,7 +44,11 @@ interface FontStatusContextValue {
 
 const FontStatusContext = createContext<FontStatusContextValue>()
 
-export const CURTAIN_EXIT_MS = 220
+// Matches FontLoadingCurtain TypewriterText timing: 10 chars * 72ms + brief admire pause.
+export const CURTAIN_TYPE_SPEED_MS = 72
+const CURTAIN_FADE_OUT_MS = 440
+const CURTAIN_TYPE_TOTAL_MS = 10 * CURTAIN_TYPE_SPEED_MS + 300
+const CURTAIN_FLY_MS = 920
 
 const ZERO_CJK_PROGRESS: CjkLoadProgress = { loadedBytes: 0, totalBytes: 0, percent: 0 }
 
@@ -67,11 +71,11 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
     if (phase() === 'failed') setAttempt((value) => value + 1)
   }
 
-  const ready = createMemo(() => phase() === 'exiting' || phase() === 'done')
+  const ready = createMemo(() => phase() === 'flying' || phase() === 'done')
   const settled = createMemo(() => phase() === 'done')
   const localeUrl = createMemo(() => getCjkStylesheetHref(locale()))
   // Memoize boolean so the scroll-lock effect only runs when lock state actually flips.
-  const scrollLocked = createMemo(() => phase() === 'loading' || phase() === 'failed')
+  const scrollLocked = createMemo(() => phase() !== 'done')
 
   onSettled(() => {
     if (readCjkConsent() === 'accepted') {
@@ -82,7 +86,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
     }
   })
 
-  // Release the scroll lock as soon as the curtain starts to fade.
+  // Lock page scrolling until the curtain + hero wordmark staggered fly animation finishes.
   createEffect(
     () => scrollLocked(),
     (locked) => {
@@ -162,7 +166,11 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
       let startedExit = false
       let rafId = 0
       let lastFrameTime = performance.now()
-      let exitTimer: number | undefined
+      let fadeTimer: number | undefined
+      let typeTimer: number | undefined
+      let flyTimer: number | undefined
+      const startTime = lastFrameTime
+      const minLoadingMs = prefersReduced ? 0 : 320
 
       const startExitSequence = () => {
         if (cancelled || startedExit) {
@@ -170,20 +178,35 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
         }
         startedExit = true
         setProgress(100)
-        document.documentElement.dataset.fontsReady = 'true'
 
         if (prefersReduced) {
           setPhase('done')
+          document.documentElement.dataset.fontsReady = 'true'
           return
         }
 
-        // Release interaction immediately once fonts hit 100% and fade out cleanly.
-        setPhase('exiting')
-        exitTimer = window.setTimeout(() => {
-          if (!cancelled) {
-            setPhase('done')
+        // Phase 1: fade hollow outline out to opacity 0.
+        setPhase('fadingOut')
+        fadeTimer = window.setTimeout(() => {
+          if (cancelled) {
+            return
           }
-        }, CURTAIN_EXIT_MS)
+          // Phase 2: typewriter-reveal solid Maple Mono using the loaded VF font.
+          setPhase('typing')
+          typeTimer = window.setTimeout(() => {
+            if (cancelled) {
+              return
+            }
+            // Phase 3: slowly fade curtain veil while gliding typed wordmark to hero h1.
+            setPhase('flying')
+            document.documentElement.dataset.fontsReady = 'true'
+            flyTimer = window.setTimeout(() => {
+              if (!cancelled) {
+                setPhase('done')
+              }
+            }, CURTAIN_FLY_MS + 40)
+          }, CURTAIN_TYPE_TOTAL_MS)
+        }, CURTAIN_FADE_OUT_MS)
       }
 
       const tickProgress = (now: number) => {
@@ -193,19 +216,22 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
         }
         const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000))
         lastFrameTime = now
-        if (allLoaded) {
-          rafId = 0
-          startExitSequence()
-          return
-        }
-        const ceiling = Math.min(99, targetProgress)
+        const ceiling = allLoaded ? 100 : Math.min(99, targetProgress)
         const diff = ceiling - displayedProgress
-        const factor = 1 - Math.exp(-10 * dt)
+        const speed = allLoaded ? 11 : 7
+        const factor = 1 - Math.exp(-speed * dt)
         displayedProgress += diff * factor
         if (Math.abs(ceiling - displayedProgress) < 0.25) {
           displayedProgress = ceiling
         }
         setProgress(Math.round(displayedProgress))
+
+        const elapsed = now - startTime
+        if (allLoaded && displayedProgress >= 99.5 && elapsed >= minLoadingMs) {
+          rafId = 0
+          startExitSequence()
+          return
+        }
         rafId = window.requestAnimationFrame(tickProgress)
       }
 
@@ -246,8 +272,14 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
           window.cancelAnimationFrame(rafId)
         }
         window.clearTimeout(timeoutTimer)
-        if (exitTimer !== undefined) {
-          window.clearTimeout(exitTimer)
+        if (fadeTimer !== undefined) {
+          window.clearTimeout(fadeTimer)
+        }
+        if (typeTimer !== undefined) {
+          window.clearTimeout(typeTimer)
+        }
+        if (flyTimer !== undefined) {
+          window.clearTimeout(flyTimer)
         }
       }
     },
@@ -255,9 +287,9 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
 
   // Prompt before downloading any CJK WOFF2 files; never auto-load unless confirmed.
   createEffect(
-    () => ({ isReady: ready(), url: localeUrl(), consented: cjkConsented() }),
-    ({ isReady, url, consented }) => {
-      if (typeof document === 'undefined' || !isReady || !url) {
+    () => ({ isSettled: settled(), url: localeUrl(), consented: cjkConsented() }),
+    ({ isSettled, url, consented }) => {
+      if (typeof document === 'undefined' || !isSettled || !url) {
         setCjkPromptOpen(false)
         return
       }

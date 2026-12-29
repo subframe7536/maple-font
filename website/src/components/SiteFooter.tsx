@@ -104,63 +104,77 @@ export function SiteFooter(): JSX.Element {
             </div>
           </div>
 
-          {/* Based on JetBrains Mono & Inspired by */}
-          <div class="space-y-3">
-            <p class="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ink)]/80">
-              <TypewriterText
-                text={t('footer.inspiredBy')}
-                mode="chars"
-                immediate
-                active={entered()}
-                speed={24}
-                delay={100}
-              />
-            </p>
-            <p class="m-0 flex flex-wrap items-baseline gap-x-2 font-mono text-[12px]">
-              <span class="font-light italic text-[var(--subtle)]">
-                {t('footer.basedOn')}
-              </span>
-              <a
-                href={FOOTER_BASED_ON.url}
-                target="_blank"
-                rel="noreferrer"
-                class="text-[13.5px] font-semibold text-[var(--ink)] underline decoration-[var(--accent)]/70 decoration-2 underline-offset-4 transition-colors hover:(text-[var(--accent)] decoration-[var(--accent)])"
-              >
+          {/* Based on & Inspired by */}
+          <div class="space-y-6">
+            <div class="space-y-3">
+              <p class="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ink)]/80">
                 <TypewriterText
-                  text={FOOTER_BASED_ON.name}
+                  text={t('footer.basedOn')}
                   mode="chars"
-                  caret={false}
                   immediate
                   active={entered()}
-                  speed={14}
-                  delay={140}
+                  speed={24}
+                  delay={100}
                 />
-              </a>
-            </p>
-            <ul class="m-0 flex flex-wrap gap-x-4 gap-y-2 p-0 list-none font-mono text-[12px] font-light text-[var(--muted)]">
-              <For each={FOOTER_INSPIRED_BY}>
-                {(item, idx) => (
-                  <li>
-                    <a
-                      href={item.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      class="underline decoration-[var(--border)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--accent)])"
-                    >
-                      <TypewriterText
-                        text={item.name}
-                        mode="chars"
-                        caret={false}
-                        immediate
-                        active={entered()}
-                        speed={14}
-                        delay={210 + idx() * 55}
-                      />
-                    </a>
-                  </li>
-                )}
-              </For>
-            </ul>
+              </p>
+              <ul class="m-0 flex flex-wrap gap-x-4 gap-y-2 p-0 list-none font-mono text-[12px]">
+                <li>
+                  <a
+                    href={FOOTER_BASED_ON.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    class="font-medium text-[var(--ink)] underline decoration-[var(--accent)]/70 underline-offset-4 transition-colors hover:(text-[var(--accent)] decoration-[var(--accent)])"
+                  >
+                    <TypewriterText
+                      text={FOOTER_BASED_ON.name}
+                      mode="chars"
+                      caret={false}
+                      immediate
+                      active={entered()}
+                      speed={14}
+                      delay={140}
+                    />
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            <div class="space-y-3">
+              <p class="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ink)]/80">
+                <TypewriterText
+                  text={t('footer.inspiredBy')}
+                  mode="chars"
+                  immediate
+                  active={entered()}
+                  speed={24}
+                  delay={160}
+                />
+              </p>
+              <ul class="m-0 flex flex-wrap gap-x-4 gap-y-2 p-0 list-none font-mono text-[12px] font-light text-[var(--muted)]">
+                <For each={FOOTER_INSPIRED_BY}>
+                  {(item, idx) => (
+                    <li>
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        class="underline decoration-[var(--border)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--accent)])"
+                      >
+                        <TypewriterText
+                          text={item.name}
+                          mode="chars"
+                          caret={false}
+                          immediate
+                          active={entered()}
+                          speed={14}
+                          delay={210 + idx() * 55}
+                        />
+                      </a>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </div>
           </div>
 
           {/* Built with */}

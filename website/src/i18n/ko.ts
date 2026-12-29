@@ -193,8 +193,8 @@ export const dict: RawDictionary = {
       '{url} 문서를 읽고 제 환경(에디터/터미널, CJK 필요 여부, Nerd Font 선호도, OpenType 기능)에 가장 알맞은 Maple Mono 버전을 선택하거나 빌드하도록 도와주세요.',
   },
   features: {
-    eyebrow: '08 / 비교 및 미리보기',
-    title: '다른 글꼴 비교 및 미리보기',
+    eyebrow: '08 / 글꼴 비교',
+    title: '다른 글꼴과 비교',
     copy: '실제 코드와 Markdown 스니펫에서 여러 고정폭 글꼴을 바꿔 가며 가독성과 합자를 비교해 보세요',
     fontPlaceholder: '글꼴 선택…',
     fontSearchEmpty: '일치하는 글꼴 없음',

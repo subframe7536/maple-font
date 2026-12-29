@@ -193,8 +193,8 @@ export const dict: RawDictionary = {
       '{url} を読み込み、私の環境（エディタ／ターミナル、CJK の要否、Nerd Font の好み、OpenType 機能）に最適な Maple Mono の選択またはカスタムビルドを手伝ってください。',
   },
   features: {
-    eyebrow: '08 / 比較とプレビュー',
-    title: '他フォントとの比較・プレビュー',
+    eyebrow: '08 / フォント比較',
+    title: '他フォントとの比較',
     copy: '実際のコードや Markdown スニペットで複数の等幅フォントを切り替え、可読性やリガチャを見比べられます',
     fontPlaceholder: 'フォントを選択…',
     fontSearchEmpty: '一致するフォントがありません',

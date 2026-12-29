@@ -193,8 +193,8 @@ export const dict: RawDictionary = {
       '請閱讀 {url}，並根據我的使用情境（編輯器/終端機、CJK 需求、Nerd Font 偏好與 OpenType 特性）幫我選擇或建置最適合的 Maple Mono 版本。',
   },
   features: {
-    eyebrow: '08 / 比較與預覽',
-    title: '其他字型比較與預覽',
+    eyebrow: '08 / 字型比較',
+    title: '與其他字型比較',
     copy: '在真實程式碼與 Markdown 片段中切換不同等寬字型，直覺比較字寬、清晰度與連字效果',
     fontPlaceholder: '選擇字型…',
     fontSearchEmpty: '找不到相符字型',

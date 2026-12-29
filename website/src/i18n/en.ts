@@ -193,8 +193,8 @@ export const dict = {
       'Please read {url} and help me choose or build the best Maple Mono variant for my setup. Ask about my editor/terminal, CJK needs, Nerd Font preference, and OpenType features.',
   },
   features: {
-    eyebrow: '08 / Comparison & Preview',
-    title: 'Compare & Live Preview',
+    eyebrow: '08 / Comparison',
+    title: 'Compare with other fonts',
     copy: 'Switch monospace fonts and real code snippets side by side to inspect clarity, rhythm, and ligatures',
     fontPlaceholder: 'Choose font…',
     fontSearchEmpty: 'No matching font',
