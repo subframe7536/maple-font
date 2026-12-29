@@ -103,12 +103,12 @@ export function TestimonialsSection(): JSX.Element {
                     ]}
                   >
                     <figure class="specimen-card m-0 flex h-full min-h-[220px] flex-col justify-between gap-6 p-6 sm:p-7">
-                      <blockquote class="m-0 font-mono text-sm font-light leading-relaxed text-[var(--ink)]">
+                      <blockquote class="m-0 font-mono text-sm font-light leading-relaxed text-ink">
                         “{item.content}”
                       </blockquote>
-                      <figcaption class="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-3.5 font-mono text-xs">
-                        <span class="font-semibold text-[var(--ink)]">{item.author}</span>
-                        <span class="text-[var(--subtle)]">{item.platform}</span>
+                      <figcaption class="flex items-center justify-between gap-3 border-t border-border pt-3.5 font-mono text-xs">
+                        <span class="font-semibold text-ink">{item.author}</span>
+                        <span class="text-subtle">{item.platform}</span>
                       </figcaption>
                     </figure>
                   </Carousel.Item>
@@ -124,7 +124,7 @@ export function TestimonialsSection(): JSX.Element {
                   <Carousel.Indicator
                     index={idx()}
                     aria-label={`Slide ${idx() + 1}`}
-                    class="relative h-2 w-2 cursor-pointer rounded-full border border-[var(--border-strong)] bg-[var(--border-strong)]/25 [transition-property:width,background-color,border-color,transform] duration-320 ease-[cubic-bezier(0.22,1,0.36,1)] hover:(scale-110 border-[var(--accent)]/70) data-[active]:(w-7 scale-100 border-[var(--accent)] bg-[var(--accent)])"
+                    class="relative h-2 w-2 cursor-pointer rounded-full border border-border-strong bg-border-strong/25 [transition-property:width,background-color,border-color,transform] duration-320 ease-[cubic-bezier(0.22,1,0.36,1)] hover:(scale-110 border-accent/70) data-[active]:(w-7 scale-100 border-accent bg-accent)"
                   />
                 )}
               </For>
@@ -133,13 +133,13 @@ export function TestimonialsSection(): JSX.Element {
             <div class="flex items-center gap-2">
               <Carousel.Previous
                 aria-label="Previous testimonial"
-                class="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)] [transition-property:border-color,color,transform,opacity] duration-180 ease-out hover:(border-[var(--accent)] text-[var(--accent-ink)]) active:scale-95 disabled:(cursor-not-allowed opacity-40)"
+                class="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-surface text-ink [transition-property:border-color,color,transform,opacity] duration-180 ease-out hover:(border-accent text-accent-ink) active:scale-95 disabled:(cursor-not-allowed opacity-40)"
               >
                 <span class="i-lucide-chevron-left block size-4" />
               </Carousel.Previous>
               <Carousel.Next
                 aria-label="Next testimonial"
-                class="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)] [transition-property:border-color,color,transform,opacity] duration-180 ease-out hover:(border-[var(--accent)] text-[var(--accent-ink)]) active:scale-95 disabled:(cursor-not-allowed opacity-40)"
+                class="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-surface text-ink [transition-property:border-color,color,transform,opacity] duration-180 ease-out hover:(border-accent text-accent-ink) active:scale-95 disabled:(cursor-not-allowed opacity-40)"
               >
                 <span class="i-lucide-chevron-right block size-4" />
               </Carousel.Next>

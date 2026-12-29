@@ -183,30 +183,30 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
   const filterChipClass = (active: boolean): JSX.ClassValue => [
     'shrink-0 cursor-pointer rounded-full border px-2.5 py-1 font-mono text-xs transition-colors whitespace-nowrap',
     active
-      ? 'border-[var(--cta-border)] bg-[var(--cta-bg)] font-medium text-[var(--cta-ink)]'
-      : 'border-[var(--border)] bg-[var(--bg)]/60 text-[var(--muted)] hover:(border-[var(--border-strong)] text-[var(--ink)])',
+      ? 'border-cta-border bg-cta-bg font-medium text-cta-ink'
+      : 'border-border bg-bg/60 text-muted hover:(border-border-strong text-ink)',
   ]
 
   return (
     <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* Pinned search & category filter bar */}
-      <div class="space-y-2.5 border-b border-[var(--border)] p-3.5">
+      <div class="space-y-2.5 border-b border-border p-3.5">
         <div class="relative flex items-center">
-          <span class="i-lucide-search pointer-events-none absolute left-3 size-3.5 text-[var(--subtle)]" />
+          <span class="i-lucide-search pointer-events-none absolute left-3 size-3.5 text-subtle" />
           <input
             type="text"
             value={props.query}
             onInput={(e) => props.setQuery(e.currentTarget.value)}
             placeholder={t('playground.searchPlaceholder')}
             aria-label={t('playground.searchPlaceholder')}
-            class="h-8 w-full rounded-sm border border-[var(--border)] bg-[var(--bg)]/80 pl-8.5 pr-8 font-mono text-xs text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--subtle)] focus:(border-[var(--accent)] ring-2 ring-[var(--accent-soft)])"
+            class="h-8 w-full rounded-sm border border-border bg-bg/80 pl-8.5 pr-8 font-mono text-xs text-ink outline-none transition-colors placeholder:text-subtle focus:(border-accent ring-2 ring-accent-soft)"
           />
           <Show when={props.query}>
             <button
               type="button"
               onClick={() => props.setQuery('')}
               aria-label="Clear search"
-              class="absolute right-2 flex size-5 cursor-pointer items-center justify-center rounded-xs text-[var(--subtle)] hover:(bg-[var(--surface-elevated)] text-[var(--ink)])"
+              class="absolute right-2 flex size-5 cursor-pointer items-center justify-center rounded-xs text-subtle hover:(bg-surface-elevated text-ink)"
             >
               <span class="i-lucide-x size-3" />
             </button>
@@ -237,7 +237,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
               type="button"
               aria-expanded={categoriesOpen() ? 'true' : 'false'}
               onClick={() => setCategoriesOpen((v) => !v)}
-              class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--border)] px-2.5 py-1 font-mono text-xs text-[var(--muted)] transition-colors hover:(border-[var(--border-strong)] text-[var(--ink)])"
+              class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border px-2.5 py-1 font-mono text-xs text-muted transition-colors hover:(border-border-strong text-ink)"
             >
               <span>{categoryLabel()}</span>
               <span
@@ -270,7 +270,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
           <Show
             when={filteredGroups().length > 0}
             fallback={
-              <div class="py-12 text-center font-mono text-xs text-[var(--subtle)]">
+              <div class="py-12 text-center font-mono text-xs text-subtle">
                 {t('playground.emptyFeatures')}
               </div>
             }
@@ -278,7 +278,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
           <For each={filteredGroups()}>
             {(group) => (
               <div class="space-y-1.5">
-                <h3 class="px-0.5 font-mono text-xs font-medium uppercase tracking-wider text-[var(--subtle)]">
+                <h3 class="px-0.5 font-mono text-xs font-medium uppercase tracking-wider text-subtle">
                   {t(group.category.labelKey)}
                 </h3>
                 <div class="grid grid-cols-[repeat(auto-fill,minmax(152px,1fr))] gap-2">
@@ -297,8 +297,8 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                           class={[
                             'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-md border p-2 text-left transition-colors',
                             active()
-                              ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--ink)]'
-                              : 'border-[var(--border)]/80 bg-[var(--bg)]/55 text-[var(--muted)] hover:(border-[var(--border-strong)] bg-[var(--surface-elevated)] text-[var(--ink)])',
+                              ? 'border-accent/60 bg-accent-soft text-ink'
+                              : 'border-border/80 bg-bg/55 text-muted hover:(border-border-strong bg-surface-elevated text-ink)',
                           ]}
                         >
                           <div class="flex w-full items-center justify-between gap-1.5">
@@ -306,8 +306,8 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                               class={[
                                 'rounded-xs px-1.5 py-0.5 font-mono text-xs font-bold leading-none',
                                 active()
-                                  ? 'bg-[var(--cta-bg)] text-[var(--cta-ink)]'
-                                  : 'bg-[var(--surface-elevated)] text-[var(--muted)]',
+                                  ? 'bg-cta-bg text-cta-ink'
+                                  : 'bg-surface-elevated text-muted',
                               ]}
                             >
                               {feat.id}
@@ -315,7 +315,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                             <span
                               class={[
                                 'size-1.5 shrink-0 rounded-full',
-                                active() ? 'bg-[var(--accent)]' : 'bg-[var(--border-strong)]',
+                                active() ? 'bg-accent' : 'bg-border-strong',
                               ]}
                             />
                           </div>
@@ -325,13 +325,13 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                               'flex h-12 w-full items-center justify-center overflow-hidden rounded-sm border border-dashed px-1.5 transition-colors',
                               sizing.gapClass,
                               active()
-                                ? 'border-[var(--accent)]/45 bg-[var(--bg)]/75'
-                                : 'border-[var(--border-strong)] bg-[var(--surface)]/75',
+                                ? 'border-accent/45 bg-bg/75'
+                                : 'border-border-strong bg-surface/75',
                             ]}
                           >
                             <span
                               class={[
-                                'shrink-0 whitespace-pre font-mono font-medium leading-none text-[var(--ink)]',
+                                'shrink-0 whitespace-pre font-mono font-medium leading-none text-ink',
                                 sizing.textClass,
                                 { italic: Boolean(feat.italicOnly) },
                               ]}
@@ -341,7 +341,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                             </span>
                             <span
                               class={[
-                                'shrink-0 whitespace-pre font-mono font-medium leading-none text-[var(--sage)]',
+                                'shrink-0 whitespace-pre font-mono font-medium leading-none text-sage',
                                 sizing.textClass,
                                 { italic: Boolean(feat.italicOnly) },
                               ]}
@@ -350,7 +350,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                               {sampleText}
                             </span>
                           </div>
-                          <p class="truncate font-mono text-xs leading-tight text-[var(--subtle)]">
+                          <p class="truncate font-mono text-xs leading-tight text-subtle">
                             {featureLabel(feat)}
                           </p>
                         </button>
@@ -370,8 +370,8 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
             class="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex flex-col gap-1.5"
           >
             <Show when={showItalicHint()}>
-              <div class="pointer-events-auto flex items-center justify-between gap-2 overflow-hidden rounded-sm border border-[var(--accent)]/40 bg-[var(--surface-elevated)]/95 shadow-sm backdrop-blur-sm">
-                <div class="flex w-full items-center justify-between gap-2 bg-[var(--accent-soft)] px-3 py-1.5 font-mono text-xs text-[var(--accent-ink)]">
+              <div class="pointer-events-auto flex items-center justify-between gap-2 overflow-hidden rounded-sm border border-accent/40 bg-surface-elevated/95 shadow-sm backdrop-blur-sm">
+                <div class="flex w-full items-center justify-between gap-2 bg-accent-soft px-3 py-1.5 font-mono text-xs text-accent-ink">
                   <span class="truncate">{t('playground.italicHint')}</span>
                   <button
                     type="button"
@@ -385,8 +385,8 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
             </Show>
 
             <Show when={props.italicNotice && props.italic}>
-              <div class="pointer-events-auto overflow-hidden rounded-sm border border-[var(--sage)]/40 bg-[var(--surface-elevated)]/95 shadow-sm backdrop-blur-sm">
-                <div class="bg-[var(--diff-normal-bg)] px-3 py-1.5 font-mono text-xs text-[var(--diff-normal-ink)]">
+              <div class="pointer-events-auto overflow-hidden rounded-sm border border-sage/40 bg-surface-elevated/95 shadow-sm backdrop-blur-sm">
+                <div class="bg-diff-normal-bg px-3 py-1.5 font-mono text-xs text-diff-normal-ink">
                   {props.italicNotice}
                 </div>
               </div>
@@ -436,10 +436,10 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
   return (
     <div class="specimen-card flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* Unified typography header */}
-      <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-[var(--border)] bg-[var(--surface-elevated)]/80 px-5 py-4">
+      <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-border bg-surface-elevated/80 px-5 py-4">
         <div class="flex w-full flex-wrap items-center gap-x-6 gap-y-3">
           <div class="flex min-w-[180px] max-w-[320px] flex-1 items-center gap-2.5">
-            <span class="shrink-0 font-mono text-xs text-[var(--muted)]">
+            <span class="shrink-0 font-mono text-xs text-muted">
               {t('specimen.weight')}
             </span>
             <Slider
@@ -451,13 +451,13 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
               ariaLabel={t('specimen.weight')}
               class="min-w-[100px] flex-1"
             />
-            <span class="w-8 shrink-0 font-mono text-xs font-semibold tabular-nums text-[var(--ink)]">
+            <span class="w-8 shrink-0 font-mono text-xs font-semibold tabular-nums text-ink">
               {props.weight}
             </span>
           </div>
 
           <div class="flex min-w-[180px] max-w-[320px] flex-1 items-center gap-2.5">
-            <span class="shrink-0 font-mono text-xs text-[var(--muted)]">
+            <span class="shrink-0 font-mono text-xs text-muted">
               {t('playground.size')}
             </span>
             <Slider
@@ -469,13 +469,13 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
               ariaLabel={t('playground.size')}
               class="min-w-[100px] flex-1"
             />
-            <span class="w-9 shrink-0 font-mono text-xs font-semibold tabular-nums text-[var(--ink)]">
+            <span class="w-9 shrink-0 font-mono text-xs font-semibold tabular-nums text-ink">
               {props.fontSize}px
             </span>
           </div>
 
           <div class="flex min-w-[180px] max-w-[320px] flex-1 items-center gap-2.5">
-            <span class="shrink-0 font-mono text-xs text-[var(--muted)]">
+            <span class="shrink-0 font-mono text-xs text-muted">
               {t('playground.lineHeight')}
             </span>
             <Slider
@@ -487,7 +487,7 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
               ariaLabel={t('playground.lineHeight')}
               class="min-w-[100px] flex-1"
             />
-            <span class="w-7 shrink-0 font-mono text-xs font-semibold tabular-nums text-[var(--ink)]">
+            <span class="w-7 shrink-0 font-mono text-xs font-semibold tabular-nums text-ink">
               {props.lineHeight.toFixed(1)}
             </span>
           </div>
@@ -495,7 +495,7 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
 
         <div class="flex flex-wrap items-center gap-x-6 gap-y-2.5">
           <div class="flex items-center gap-2.5">
-            <span class="shrink-0 font-mono text-xs text-[var(--muted)]">
+            <span class="shrink-0 font-mono text-xs text-muted">
               {t('playground.width')}
             </span>
             <SegmentedControl<FontWidth>
@@ -524,7 +524,7 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
           </div>
 
           <div class="flex items-center gap-2.5">
-            <span class="shrink-0 font-mono text-xs text-[var(--muted)]">
+            <span class="shrink-0 font-mono text-xs text-muted">
               {t('playground.italic')}
             </span>
             <SegmentedControl<'normal' | 'italic'>
@@ -979,8 +979,8 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
       <div class="flex flex-wrap items-center justify-between gap-3 py-0.5">
         <div class="flex min-w-0 flex-wrap items-center gap-3">
           <div class="flex shrink-0 items-center gap-2.5">
-            <span class="size-2 shrink-0 rounded-full bg-[var(--accent)]" />
-            <h1 class="m-0 truncate font-mono text-base font-bold tracking-tight text-[var(--ink)] sm:text-lg">
+            <span class="size-2 shrink-0 rounded-full bg-accent" />
+            <h1 class="m-0 truncate font-mono text-base font-bold tracking-tight text-ink sm:text-lg">
               {t('playground.title')}
             </h1>
           </div>
@@ -1058,7 +1058,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
             <span
               class={
                 copiedKey() === 'share'
-                  ? 'i-lucide-check text-sm text-[var(--sage)]'
+                  ? 'i-lucide-check text-sm text-sage'
                   : 'i-lucide-link-2 text-sm'
               }
             />
@@ -1189,11 +1189,11 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
 
           <Resizable.Handle
             aria-label="Resize editor and OpenType features panels"
-            class="group relative mx-1 flex w-2.5 shrink-0 cursor-ew-resize items-center justify-center rounded-full outline-none focus-visible:(ring-2 ring-[var(--accent)])"
+            class="group relative mx-1 flex w-2.5 shrink-0 cursor-ew-resize items-center justify-center rounded-full outline-none focus-visible:(ring-2 ring-accent)"
           >
             <span
               aria-hidden="true"
-              class="h-12 w-[3px] rounded-full bg-[var(--border-strong)] transition-colors duration-150 group-hover:bg-[var(--accent)] group-data-[active]:bg-[var(--accent)] group-data-[dragging]:bg-[var(--accent)]"
+              class="h-12 w-[3px] rounded-full bg-border-strong transition-colors duration-150 group-hover:bg-accent group-data-[active]:bg-accent group-data-[dragging]:bg-accent"
             />
           </Resizable.Handle>
 

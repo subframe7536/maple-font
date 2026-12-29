@@ -179,7 +179,7 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
           {(parts) => (
             <>
               {renderSegments(parts().before)}
-              <span class="underline decoration-[var(--accent)] decoration-dotted underline-offset-4">
+              <span class="underline decoration-accent decoration-dotted underline-offset-4">
                 {parts().active}
               </span>
               {renderSegments(parts().after)}
@@ -188,7 +188,7 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
         </Show>
       }
     >
-      <span class="text-[var(--subtle)]">{props.placeholder}</span>
+      <span class="text-subtle">{props.placeholder}</span>
     </Show>
   )
 
@@ -201,7 +201,7 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
             ref={setMirrorEl}
             aria-hidden="true"
             class={[
-              'maple-editor-code pointer-events-none col-start-1 row-start-1 m-0 min-h-[1.45em] min-w-0 whitespace-pre-wrap break-words bg-transparent font-mono text-[var(--ink)]',
+              'maple-editor-code pointer-events-none col-start-1 row-start-1 m-0 min-h-[1.45em] min-w-0 whitespace-pre-wrap break-words bg-transparent font-mono text-ink',
               props.class,
             ]}
             style={props.style}
@@ -238,7 +238,7 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
           ref={setMirrorEl}
           aria-hidden="true"
           class={[
-            'maple-editor-code pointer-events-none absolute top-0 left-0 m-0 overflow-visible whitespace-pre-wrap break-words bg-transparent font-mono text-[var(--ink)]',
+            'maple-editor-code pointer-events-none absolute top-0 left-0 m-0 overflow-visible whitespace-pre-wrap break-words bg-transparent font-mono text-ink',
             props.class,
           ]}
           style={props.style}

@@ -12,8 +12,8 @@ const NORMAL_SETTINGS = `"calt" 1, ${NORMAL_PRESET_FEATURES.map((id) => `"${id}"
 function PresetDiffCode(props: { variant: 'default' | 'normal'; featureSettings: string }): JSX.Element {
   const highlightClass = () =>
     props.variant === 'default'
-      ? 'rounded-xs bg-[var(--diff-default-bg)] text-[var(--diff-default-ink)]'
-      : 'rounded-xs bg-[var(--diff-normal-bg)] text-[var(--diff-normal-ink)]'
+      ? 'rounded-xs bg-diff-default-bg text-diff-default-ink'
+      : 'rounded-xs bg-diff-normal-bg text-diff-normal-ink'
 
   return (
     <pre
@@ -29,7 +29,7 @@ function PresetDiffCode(props: { variant: 'default' | 'normal'; featureSettings:
                   <span
                     class={[
                       { italic: Boolean(seg.italic) },
-                      seg.changed ? highlightClass() : 'text-[var(--muted)]',
+                      seg.changed ? highlightClass() : 'text-muted',
                     ]}
                   >
                     {seg.text}
@@ -72,17 +72,17 @@ export function NormalPresetSection(): JSX.Element {
           />
 
           {/* Highlight prebuilt Maple Mono Normal availability */}
-          <div class="inview-1 mt-6 rounded-md border border-[var(--sage)]/45 bg-[var(--diff-normal-bg)] px-4 py-3 font-mono text-xs leading-relaxed text-[var(--diff-normal-ink)]">
+          <div class="inview-1 mt-6 rounded-md border border-sage/45 bg-diff-normal-bg px-4 py-3 font-mono text-xs leading-relaxed text-diff-normal-ink">
             {t('preset.prebuiltNote')}
           </div>
 
           <div class="inview-2 mt-6 space-y-4">
-            <div class="space-y-3 rounded-md border border-[var(--border)] bg-[var(--surface)]/75 p-4">
+            <div class="space-y-3 rounded-md border border-border bg-surface/75 p-4">
               <div class="space-y-1">
-                <p class="font-mono text-xs font-semibold text-[var(--ink)]">
+                <p class="font-mono text-xs font-semibold text-ink">
                   {t('preset.aiGuideTitle')}
                 </p>
-                <p class="font-mono text-xs font-light leading-relaxed text-[var(--muted)]">
+                <p class="font-mono text-xs font-light leading-relaxed text-muted">
                   {t('preset.aiGuideDesc')}
                 </p>
               </div>
@@ -95,7 +95,7 @@ export function NormalPresetSection(): JSX.Element {
                   <span
                     class={
                       copiedPrompt()
-                        ? 'i-lucide-check text-sm text-[var(--sage)]'
+                        ? 'i-lucide-check text-sm text-sage'
                         : 'i-lucide-copy text-sm'
                     }
                   />
@@ -105,7 +105,7 @@ export function NormalPresetSection(): JSX.Element {
                   href={withBase('/custom.md')}
                   target="_blank"
                   rel="noreferrer"
-                  class="font-mono text-xs text-[var(--subtle)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--accent)])"
+                  class="font-mono text-xs text-subtle underline decoration-border-strong underline-offset-4 transition-colors hover:(text-ink decoration-accent)"
                 >
                   {t('preset.aiGuideLink')}
                 </a>
@@ -133,24 +133,24 @@ export function NormalPresetSection(): JSX.Element {
 
         {/* Vertical stacked comparison cards with exact Default vs Normal OpenType settings */}
         <div class="flex flex-col gap-5">
-          <div class="inview-1 rounded-lg border border-[var(--border)] bg-[var(--surface)]/80 p-6 sm:p-7">
-            <div class="mb-4 flex items-center justify-between gap-2 border-b border-[var(--border)]/70 pb-3">
-              <span class="font-mono text-sm font-semibold text-[var(--ink)]">
+          <div class="inview-1 rounded-lg border border-border bg-surface/80 p-6 sm:p-7">
+            <div class="mb-4 flex items-center justify-between gap-2 border-b border-border/70 pb-3">
+              <span class="font-mono text-sm font-semibold text-ink">
                 {t('preset.defaultLabel')}
               </span>
-              <span class="rounded-full bg-[var(--diff-default-bg)] px-2.5 py-0.5 font-mono text-xs font-medium text-[var(--diff-default-ink)]">
+              <span class="rounded-full bg-diff-default-bg px-2.5 py-0.5 font-mono text-xs font-medium text-diff-default-ink">
                 {t('preset.defaultBadge')}
               </span>
             </div>
             <PresetDiffCode variant="default" featureSettings='"calt" 1' />
           </div>
 
-          <div class="inview-2 rounded-lg border border-[var(--border)] bg-[var(--surface)]/80 p-6 sm:p-7">
-            <div class="mb-4 flex items-center justify-between gap-2 border-b border-[var(--border)]/70 pb-3">
-              <span class="font-mono text-sm font-semibold text-[var(--ink)]">
+          <div class="inview-2 rounded-lg border border-border bg-surface/80 p-6 sm:p-7">
+            <div class="mb-4 flex items-center justify-between gap-2 border-b border-border/70 pb-3">
+              <span class="font-mono text-sm font-semibold text-ink">
                 {t('preset.normalLabel')}
               </span>
-              <span class="rounded-full bg-[var(--diff-normal-bg)] px-2.5 py-0.5 font-mono text-xs font-medium text-[var(--diff-normal-ink)]">
+              <span class="rounded-full bg-diff-normal-bg px-2.5 py-0.5 font-mono text-xs font-medium text-diff-normal-ink">
                 {t('preset.normalBadge')}
               </span>
             </div>

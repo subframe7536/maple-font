@@ -123,7 +123,7 @@ export function InActionSection(): JSX.Element {
           class="inview-2 specimen-card overflow-hidden"
         >
           {/* Row 1: Scene tabs + preview surface theme toggle */}
-          <div class="flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-elevated)]/80 px-4 py-3 sm:px-6">
+          <div class="flex items-center justify-between gap-3 border-b border-border bg-surface-elevated/80 px-4 py-3 sm:px-6">
             <div class="min-w-0 overflow-x-auto">
               <PillTabsList>
                 <PillTab value="agent">{t('inAction.sceneAgent')}</PillTab>
@@ -141,10 +141,10 @@ export function InActionSection(): JSX.Element {
               title={t('inAction.toggleSurface')}
               onClick={() => setLocalInvert((v) => !v)}
               class={[
-                'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2)',
+                'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors focus-visible:(outline-2 outline-accent outline-offset-2)',
                 localInvert()
-                  ? 'border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent-ink)]'
-                  : 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--muted)] hover:(border-[var(--ink)]/30 text-[var(--ink)])',
+                  ? 'border-accent/50 bg-accent-soft text-accent-ink'
+                  : 'border-border-strong bg-surface text-muted hover:(border-ink/30 text-ink)',
               ]}
             >
               <span
@@ -157,9 +157,9 @@ export function InActionSection(): JSX.Element {
           </div>
 
           {/* Row 2: Live typography controls */}
-          <div class="flex flex-wrap items-center gap-x-6 gap-y-2.5 border-b border-[var(--border)] bg-[var(--surface)]/65 px-4 py-2.5 sm:px-6">
+          <div class="flex flex-wrap items-center gap-x-6 gap-y-2.5 border-b border-border bg-surface/65 px-4 py-2.5 sm:px-6">
             <div class="flex items-center gap-2.5">
-              <span class="font-mono text-xs font-medium text-[var(--muted)]">
+              <span class="font-mono text-xs font-medium text-muted">
                 {t('specimen.weight')}
               </span>
               <Slider
@@ -171,13 +171,13 @@ export function InActionSection(): JSX.Element {
                 ariaLabel={t('specimen.weight')}
                 class="w-24 sm:w-28"
               />
-              <span class="w-7 font-mono text-xs font-semibold tabular-nums text-[var(--ink)]">
+              <span class="w-7 font-mono text-xs font-semibold tabular-nums text-ink">
                 {weight()}
               </span>
             </div>
 
             <div class="flex items-center gap-2.5">
-              <span class="font-mono text-xs font-medium text-[var(--muted)]">
+              <span class="font-mono text-xs font-medium text-muted">
                 {t('specimen.width')}
               </span>
               <SegmentedControl<FontWidth>
@@ -192,7 +192,7 @@ export function InActionSection(): JSX.Element {
               />
             </div>
 
-            <label class="flex cursor-pointer items-center gap-2 font-mono text-xs font-medium text-[var(--muted)] select-none">
+            <label class="flex cursor-pointer items-center gap-2 font-mono text-xs font-medium text-muted select-none">
               <Switch
                 checked={ligatures()}
                 onCheckedChange={setLigatures}
@@ -206,7 +206,7 @@ export function InActionSection(): JSX.Element {
               <button
                 type="button"
                 onClick={reset}
-                class="cursor-pointer font-mono text-xs text-[var(--subtle)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-[var(--ink)]"
+                class="cursor-pointer font-mono text-xs text-subtle underline decoration-border-strong underline-offset-4 transition-colors hover:text-ink"
               >
                 {t('playground.reset')}
               </button>
@@ -216,45 +216,45 @@ export function InActionSection(): JSX.Element {
           {/* Real-font rendered surface (scopes all light/dark CSS tokens independently) */}
           <div
             data-surface={effectiveSurface()}
-            class="bg-[var(--surface)] text-[var(--ink)] transition-colors"
+            class="bg-surface text-ink transition-colors"
           >
             <TabsPanel value="agent" class="overflow-x-auto p-5 sm:p-7 [[hidden]]:hidden">
               <div class="space-y-4 text-sm leading-relaxed" style={fontStyle()}>
                 {/* User prompt */}
                 <div class="flex items-start gap-2.5">
-                  <span class="shrink-0 font-bold text-[var(--accent-ink)]">&gt;</span>
-                  <p class="m-0 font-medium text-[var(--ink)]">{t('inAction.agentPrompt')}</p>
+                  <span class="shrink-0 font-bold text-accent-ink">&gt;</span>
+                  <p class="m-0 font-medium text-ink">{t('inAction.agentPrompt')}</p>
                 </div>
 
                 {/* Expandable tool calls */}
-                <div class="space-y-1.5 border-l-2 border-[var(--border-strong)] pl-3.5">
+                <div class="space-y-1.5 border-l-2 border-border-strong pl-3.5">
                   <For each={IN_ACTION_AGENT_TOOL_CALLS}>
                     {(call) => {
                       const isOpen = () => expandedToolIds().has(call.id)
                       return (
-                        <div class="rounded-sm border border-[var(--border)] bg-[var(--surface-elevated)] transition-colors">
+                        <div class="rounded-sm border border-border bg-surface-elevated transition-colors">
                           <button
                             type="button"
                             aria-expanded={isOpen() ? 'true' : 'false'}
                             onClick={() => toggleToolCall(call.id)}
-                            class="flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-1.5 text-left transition-colors hover:bg-[var(--bg)]/50"
+                            class="flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-1.5 text-left transition-colors hover:bg-bg/50"
                           >
                             <span class="flex min-w-0 items-center gap-2">
                               <span
-                                class={['i-lucide-chevron-right shrink-0 text-xs text-[var(--subtle)] transition-transform', { 'rotate-90': isOpen() }]}
+                                class={['i-lucide-chevron-right shrink-0 text-xs text-subtle transition-transform', { 'rotate-90': isOpen() }]}
                               />
-                              <span class="shrink-0 font-semibold text-[var(--syn-func)]">
+                              <span class="shrink-0 font-semibold text-syn-func">
                                 {call.tool}
                               </span>
-                              <span class="truncate text-[var(--ink)]">{call.target}</span>
+                              <span class="truncate text-ink">{call.target}</span>
                             </span>
-                            <span class="shrink-0 text-xs text-[var(--subtle)]">
+                            <span class="shrink-0 text-xs text-subtle">
                               {call.summary}
                             </span>
                           </button>
                           <Show when={isOpen()}>
                             <pre
-                              class="m-0 overflow-x-auto border-t border-[var(--border)] bg-[var(--bg)]/75 px-3 py-2 text-xs leading-relaxed text-[var(--muted)] transition-colors"
+                              class="m-0 overflow-x-auto border-t border-border bg-bg/75 px-3 py-2 text-xs leading-relaxed text-muted transition-colors"
                               style={fontStyle()}
                             >
                               {call.detail}
@@ -268,8 +268,8 @@ export function InActionSection(): JSX.Element {
 
                 {/* Assistant reply */}
                 <div class="space-y-1">
-                  <p class="m-0 text-[var(--ink)]">{t('inAction.agentReply')}</p>
-                  <p class="m-0 font-semibold text-[var(--syn-string)]">
+                  <p class="m-0 text-ink">{t('inAction.agentReply')}</p>
+                  <p class="m-0 font-semibold text-syn-string">
                     ✓ 14 focus tests passed (0.38s) · Escape &amp; backdrop restore trigger focus
                   </p>
                 </div>
@@ -290,32 +290,32 @@ export function InActionSection(): JSX.Element {
                 class="m-0 whitespace-pre text-sm leading-relaxed"
                 style={fontStyle()}
               >
-                <span class="font-semibold text-[var(--syn-type)]">subf</span>
-                <span class="text-[var(--muted)]"> in </span>
-                <span class="font-semibold text-[var(--syn-func)]">{'\uf07b maple-font'}</span>
-                <span class="text-[var(--muted)]"> on </span>
-                <span class="font-semibold text-[var(--syn-string)]">{'\uea68 variable'}</span>
+                <span class="font-semibold text-syn-type">subf</span>
+                <span class="text-muted"> in </span>
+                <span class="font-semibold text-syn-func">{'\uf07b maple-font'}</span>
+                <span class="text-muted"> on </span>
+                <span class="font-semibold text-syn-string">{'\uea68 variable'}</span>
                 {'\n'}
-                <span class="font-bold text-[var(--syn-string)]">&gt;</span>{' '}
+                <span class="font-bold text-syn-string">&gt;</span>{' '}
                 <span>pnpm test dialog.focus.test.ts</span>
                 {'\n'}
-                <span class="text-[var(--syn-string)]">{'\uf00c'}</span>{' '}
+                <span class="text-syn-string">{'\uf00c'}</span>{' '}
                 <span>restores trigger focus on Escape</span>
-                <span class="text-[var(--subtle)]">  (18ms)</span>
+                <span class="text-subtle">  (18ms)</span>
                 {'\n'}
-                <span class="text-[var(--syn-string)]">{'\uf00c'}</span>{' '}
+                <span class="text-syn-string">{'\uf00c'}</span>{' '}
                 <span>14 passed (0.38s)</span>
                 {'\n\n'}
-                <span class="font-bold text-[var(--syn-string)]">&gt;</span>{' '}
+                <span class="font-bold text-syn-string">&gt;</span>{' '}
                 <span>git status --short</span>
                 {'\n'}
-                <span class="text-[var(--syn-type)]"> M </span>
+                <span class="text-syn-type"> M </span>
                 <span>{'\ue628 src/components/dialog.tsx'}</span>
                 {'\n'}
-                <span class="text-[var(--syn-string)]"> A </span>
+                <span class="text-syn-string"> A </span>
                 <span>{'\ue628 src/components/dialog.focus.test.ts'}</span>
                 {'\n'}
-                <span class="text-[var(--syn-func)]"> M </span>
+                <span class="text-syn-func"> M </span>
                 <span>{'\ue609 docs/dialog-focus.md'}</span>
               </pre>
             </TabsPanel>
@@ -340,14 +340,14 @@ export function InActionSection(): JSX.Element {
                       class={[
                         'flex min-w-max px-4 sm:px-6',
                         {
-                          'bg-[var(--diff-normal-bg)]': line.kind === 'add',
-                          'bg-[var(--diff-default-bg)]': line.kind === 'del',
+                          'bg-diff-normal-bg': line.kind === 'add',
+                          'bg-diff-default-bg': line.kind === 'del',
                         },
                       ]}
                     >
                       <span
                         aria-hidden="true"
-                        class="mr-3 w-12 shrink-0 select-none text-[var(--subtle)]"
+                        class="mr-3 w-12 shrink-0 select-none text-subtle"
                       >
                         {line.oldNum.padStart(2, ' ')} {line.newNum.padStart(2, ' ')}
                       </span>
@@ -355,10 +355,10 @@ export function InActionSection(): JSX.Element {
                         class={[
                           'mr-2 select-none font-bold',
                           line.kind === 'add'
-                            ? 'text-[var(--syn-string)]'
+                            ? 'text-syn-string'
                             : line.kind === 'del'
-                              ? 'text-[var(--syn-keyword)]'
-                              : 'text-[var(--subtle)]',
+                              ? 'text-syn-keyword'
+                              : 'text-subtle',
                         ]}
                       >
                         {line.kind === 'add' ? '+' : line.kind === 'del' ? '-' : ' '}

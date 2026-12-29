@@ -20,13 +20,13 @@ function TerminalPane(props: TerminalPaneProps): JSX.Element {
   const iconChar = (glyph: string) => (iconsOn() ? glyph : '□')
   return (
     <div class={['specimen-card flex flex-col overflow-hidden', props.class]}>
-      <div class="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface-elevated)]/85 px-4 py-2">
+      <div class="flex items-center justify-between border-b border-border bg-surface-elevated/85 px-4 py-2">
         <div aria-hidden="true" class="flex items-center gap-1.5">
-          <span class="size-2.5 rounded-full bg-[var(--border-strong)]" />
-          <span class="size-2.5 rounded-full bg-[var(--border-strong)]" />
-          <span class="size-2.5 rounded-full bg-[var(--border-strong)]" />
+          <span class="size-2.5 rounded-full bg-border-strong" />
+          <span class="size-2.5 rounded-full bg-border-strong" />
+          <span class="size-2.5 rounded-full bg-border-strong" />
         </div>
-        <span class="font-mono text-xs text-[var(--subtle)]">{props.title}</span>
+        <span class="font-mono text-xs text-subtle">{props.title}</span>
         <Switch
           checked={iconsOn()}
           onCheckedChange={setIconsOn}
@@ -93,9 +93,9 @@ const VARIANT_ROWS: readonly VariantRow[] = [
     label: 'NF (Default)',
     fontFamily: '"Maple Preview NF"',
     inlineFontFamily: '"Maple Preview NF", "Maple Mono VF", monospace',
-    headingClass: 'text-[var(--sage)]',
-    borderClass: 'border-[var(--sage)]/70',
-    barClass: 'bg-[var(--sage)]',
+    headingClass: 'text-sage',
+    borderClass: 'border-sage/70',
+    barClass: 'bg-sage',
     barUnits: (item) => item.inkWidth,
     advanceUnits: () => 600,
     inviewClass: 'inview-1',
@@ -105,9 +105,9 @@ const VARIANT_ROWS: readonly VariantRow[] = [
     label: 'NF Mono',
     fontFamily: '"Maple Preview NF Mono"',
     inlineFontFamily: '"Maple Preview NF Mono", "Maple Mono VF", monospace',
-    headingClass: 'text-[var(--syn-func)]',
-    borderClass: 'border-[var(--syn-func)]/70',
-    barClass: 'bg-[var(--syn-func)]',
+    headingClass: 'text-syn-func',
+    borderClass: 'border-syn-func/70',
+    barClass: 'bg-syn-func',
     barUnits: () => 600,
     advanceUnits: () => 600,
     inviewClass: 'inview-2',
@@ -117,9 +117,9 @@ const VARIANT_ROWS: readonly VariantRow[] = [
     label: 'NF Propo',
     fontFamily: '"Maple Preview NF Propo"',
     inlineFontFamily: '"Maple Preview NF Propo", "Maple Mono VF", monospace',
-    headingClass: 'text-[var(--syn-type)]',
-    borderClass: 'border-[var(--syn-type)]/70',
-    barClass: 'bg-[var(--syn-type)]',
+    headingClass: 'text-syn-type',
+    borderClass: 'border-syn-type/70',
+    barClass: 'bg-syn-type',
     barUnits: (item) => item.inkWidth,
     advanceUnits: (item) => item.inkWidth,
     inviewClass: 'inview-3',
@@ -133,11 +133,11 @@ const TERM_FONT_STYLE: JSX.CSSProperties = {
 }
 
 function permCharClass(ch: string): string {
-  if (ch === 'd') return 'text-[var(--syn-func)] font-semibold'
-  if (ch === 'r') return 'text-[var(--syn-type)]'
-  if (ch === 'w') return 'text-[var(--syn-keyword)]'
-  if (ch === 'x') return 'text-[var(--syn-string)]'
-  return 'text-[var(--subtle)]'
+  if (ch === 'd') return 'text-syn-func font-semibold'
+  if (ch === 'r') return 'text-syn-type'
+  if (ch === 'w') return 'text-syn-keyword'
+  if (ch === 'x') return 'text-syn-string'
+  return 'text-subtle'
 }
 
 export function IconsSection(): JSX.Element {
@@ -176,37 +176,37 @@ export function IconsSection(): JSX.Element {
                 class="m-0 whitespace-pre p-4 font-mono icon-demo-code leading-relaxed"
                 style={TERM_FONT_STYLE}
               >
-                <span class="text-[var(--subtle)]">{'╭────────────────────────────────────────────╮\n│ '}</span>
-                <span class="font-semibold text-[var(--accent-ink)]">{iconChar('\uf013')}</span>
-                <span class="font-semibold text-[var(--ink)]">{' maple-agent'}</span>
-                <span class="text-[var(--subtle)]">{' · '}</span>
-                <span class="text-[var(--syn-string)]">{`${iconChar('\ue0a0')} variable`}</span>
-                <span class="text-[var(--subtle)]">{' · '}</span>
-                <span class="text-[var(--syn-func)]">{`${iconChar('\uf017')} 0.82s`}</span>
-                <span class="text-[var(--subtle)]">{'       │\n╰────────────────────────────────────────────╯\n\n'}</span>
-                <span class="font-bold text-[var(--accent-ink)]">{'❯ '}</span>
-                <span class="font-semibold text-[var(--ink)]">{'Tighten statusline icon spacing\n\n'}</span>
-                <span class="text-[var(--syn-func)]">{`  ▸ ${iconChar('\uf15c')} Read    `}</span>
-                <span class="text-[var(--muted)]">{'components/IconsSection.tsx\n'}</span>
-                <span class="text-[var(--syn-type)]">{`  ▸ ${iconChar('\uf002')} Search  `}</span>
-                <span class="text-[var(--muted)]">{'"statusline" (3 matches)\n'}</span>
-                <span class="text-[var(--syn-keyword)]">{`  ▸ ${iconChar('\ue628')} Edit    `}</span>
-                <span class="text-[var(--ink)]">{'IconsSection.tsx '}</span>
-                <span class="text-[var(--syn-string)]">{'(+13 '}</span>
-                <span class="text-[var(--syn-keyword)]">{'-24)'}</span>
+                <span class="text-subtle">{'╭────────────────────────────────────────────╮\n│ '}</span>
+                <span class="font-semibold text-accent-ink">{iconChar('\uf013')}</span>
+                <span class="font-semibold text-ink">{' maple-agent'}</span>
+                <span class="text-subtle">{' · '}</span>
+                <span class="text-syn-string">{`${iconChar('\ue0a0')} variable`}</span>
+                <span class="text-subtle">{' · '}</span>
+                <span class="text-syn-func">{`${iconChar('\uf017')} 0.82s`}</span>
+                <span class="text-subtle">{'       │\n╰────────────────────────────────────────────╯\n\n'}</span>
+                <span class="font-bold text-accent-ink">{'❯ '}</span>
+                <span class="font-semibold text-ink">{'Tighten statusline icon spacing\n\n'}</span>
+                <span class="text-syn-func">{`  ▸ ${iconChar('\uf15c')} Read    `}</span>
+                <span class="text-muted">{'components/IconsSection.tsx\n'}</span>
+                <span class="text-syn-type">{`  ▸ ${iconChar('\uf002')} Search  `}</span>
+                <span class="text-muted">{'"statusline" (3 matches)\n'}</span>
+                <span class="text-syn-keyword">{`  ▸ ${iconChar('\ue628')} Edit    `}</span>
+                <span class="text-ink">{'IconsSection.tsx '}</span>
+                <span class="text-syn-string">{'(+13 '}</span>
+                <span class="text-syn-keyword">{'-24)'}</span>
                 {'\n'}
-                <span class="text-[var(--syn-string)]">{`  ▸ ${iconChar('\uf013')} Run     `}</span>
-                <span class="text-[var(--muted)]">{'pnpm run typecheck && build\n\n'}</span>
-                <span class="font-semibold text-[var(--syn-string)]">{`  ${iconChar('\uf00c')} Build passed`}</span>
-                <span class="text-[var(--muted)]">{' · 19 routes in 1.42s\n'}</span>
-                <span class="text-[var(--syn-type)]">{`  ${iconChar('\uea74')} 0 errors`}</span>
-                <span class="text-[var(--subtle)]">{' · '}</span>
-                <span class="text-[var(--syn-string)]">{'git diff --check clean\n\n'}</span>
-                <span class="text-[var(--border-strong)]">{'──────────────────────────────────────────────\n'}</span>
-                <span class="font-bold text-[var(--accent-ink)]">{'❯ '}</span>
-                <span class="text-[var(--subtle)]">{'Ask anything…                         '}</span>
-                <span class="text-[var(--syn-func)]">{'/model\n'}</span>
-                <span class="text-[var(--border-strong)]">{'──────────────────────────────────────────────'}</span>
+                <span class="text-syn-string">{`  ▸ ${iconChar('\uf013')} Run     `}</span>
+                <span class="text-muted">{'pnpm run typecheck && build\n\n'}</span>
+                <span class="font-semibold text-syn-string">{`  ${iconChar('\uf00c')} Build passed`}</span>
+                <span class="text-muted">{' · 19 routes in 1.42s\n'}</span>
+                <span class="text-syn-type">{`  ${iconChar('\uea74')} 0 errors`}</span>
+                <span class="text-subtle">{' · '}</span>
+                <span class="text-syn-string">{'git diff --check clean\n\n'}</span>
+                <span class="text-border-strong">{'──────────────────────────────────────────────\n'}</span>
+                <span class="font-bold text-accent-ink">{'❯ '}</span>
+                <span class="text-subtle">{'Ask anything…                         '}</span>
+                <span class="text-syn-func">{'/model\n'}</span>
+                <span class="text-border-strong">{'──────────────────────────────────────────────'}</span>
               </pre>
               )}
             </TerminalPane>
@@ -217,15 +217,15 @@ export function IconsSection(): JSX.Element {
                 class="m-0 whitespace-pre bg-transparent p-4 font-mono icon-demo-code leading-relaxed"
                 style={TERM_FONT_STYLE}
               >
-                <span class="font-semibold text-[var(--syn-type)]">subf</span>
-                <span class="text-[var(--muted)]">{' in '}</span>
-                <span class="font-semibold text-[var(--syn-func)]">{`${iconChar('\uf07b')} maple-font`}</span>
-                <span class="text-[var(--muted)]">{' on '}</span>
-                <span class="font-semibold text-[var(--syn-string)]">{`${iconChar('\uea68')} variable`}</span>
-                <span class="text-[var(--muted)]">{' v8.0'}</span>
+                <span class="font-semibold text-syn-type">subf</span>
+                <span class="text-muted">{' in '}</span>
+                <span class="font-semibold text-syn-func">{`${iconChar('\uf07b')} maple-font`}</span>
+                <span class="text-muted">{' on '}</span>
+                <span class="font-semibold text-syn-string">{`${iconChar('\uea68')} variable`}</span>
+                <span class="text-muted">{' v8.0'}</span>
                 {'\n'}
-                <span class="font-bold text-[var(--syn-string)]">&gt;</span>
-                <span class="text-[var(--syn-string)]">{' ll'}</span>
+                <span class="font-bold text-syn-string">&gt;</span>
+                <span class="text-syn-string">{' ll'}</span>
                 {'\n\n'}
                 <For each={TERMINAL_ROWS}>
                   {(row, idx) => (
@@ -233,13 +233,13 @@ export function IconsSection(): JSX.Element {
                       <For each={Array.from(row.perms)} keyed={false}>
                         {(ch) => <span class={permCharClass(ch())}>{ch()}</span>}
                       </For>
-                      <span class="text-[var(--syn-type)]">{` ${row.size}`}</span>
-                      <span class="text-[var(--syn-string)]">{` ${row.date}`}</span>
+                      <span class="text-syn-type">{` ${row.size}`}</span>
+                      <span class="text-syn-string">{` ${row.date}`}</span>
                       <span
                         class={
                           row.isDir
-                            ? 'font-semibold text-[var(--syn-func)]'
-                            : 'text-[var(--ink)]'
+                            ? 'font-semibold text-syn-func'
+                            : 'text-ink'
                         }
                       >
                         {` ${iconChar(TERM_NF_GLYPHS[row.icon])} ${row.name}`}
@@ -261,16 +261,16 @@ export function IconsSection(): JSX.Element {
                 class="m-0 whitespace-pre p-4 font-mono icon-demo-code leading-relaxed"
                 style={TERM_FONT_STYLE}
               >
-                <span class="font-semibold text-[var(--syn-func)]">{`${iconChar('\uf07c')} maple-font`}</span>
+                <span class="font-semibold text-syn-func">{`${iconChar('\uf07c')} maple-font`}</span>
                 {'\n'}
-                {`├── `}<span class="text-[var(--syn-func)]">{`${iconChar('\uf07b')} crates`}</span>{'\n'}
-                {`│   └── `}<span class="text-[var(--syn-accent)]">{`${iconChar('\ue7a8')} maple-font-core`}</span>{'\n'}
-                {`├── `}<span class="text-[var(--syn-func)]">{`${iconChar('\uf07b')} website`}</span>{'\n'}
-                {`│   ├── `}<span class="text-[var(--syn-type)]">{`${iconChar('\ue628')} ChooseView.tsx`}</span>{'\n'}
-                {`│   ├── `}<span class="text-[var(--syn-type)]">{`${iconChar('\ue60b')} package.json`}</span>{'\n'}
-                {`│   └── `}<span class="text-[var(--ink)]">{`${iconChar('\ue609')} README.md`}</span>{'\n'}
-                {`├── `}<span class="text-[var(--syn-string)]">{`${iconChar('\ue606')} build.py`}</span>{'\n'}
-                {`└── `}<span class="text-[var(--muted)]">{`${iconChar('\uf023')} uv.lock`}</span>
+                {`├── `}<span class="text-syn-func">{`${iconChar('\uf07b')} crates`}</span>{'\n'}
+                {`│   └── `}<span class="text-syn-accent">{`${iconChar('\ue7a8')} maple-font-core`}</span>{'\n'}
+                {`├── `}<span class="text-syn-func">{`${iconChar('\uf07b')} website`}</span>{'\n'}
+                {`│   ├── `}<span class="text-syn-type">{`${iconChar('\ue628')} ChooseView.tsx`}</span>{'\n'}
+                {`│   ├── `}<span class="text-syn-type">{`${iconChar('\ue60b')} package.json`}</span>{'\n'}
+                {`│   └── `}<span class="text-ink">{`${iconChar('\ue609')} README.md`}</span>{'\n'}
+                {`├── `}<span class="text-syn-string">{`${iconChar('\ue606')} build.py`}</span>{'\n'}
+                {`└── `}<span class="text-muted">{`${iconChar('\uf023')} uv.lock`}</span>
               </pre>
               )}
             </TerminalPane>
@@ -280,16 +280,16 @@ export function IconsSection(): JSX.Element {
                 {(iconChar) => (
                 <div class="flex items-center p-4">
                   <pre
-                    class="m-0 inline-flex whitespace-pre rounded-xs bg-[var(--bg)] font-mono icon-demo-code leading-snug"
+                    class="m-0 inline-flex whitespace-pre rounded-xs bg-bg font-mono icon-demo-code leading-snug"
                     style={TERM_FONT_STYLE}
                   >
-                    <span class="bg-[var(--cta-bg)] font-semibold text-[var(--cta-ink)]">{` ${iconChar('\ue6ae')} NORMAL `}</span>
-                    <span class="bg-[var(--surface-elevated)] text-[var(--cta-bg)]">{iconChar('\ue0b0')}</span>
-                    <span class="bg-[var(--surface-elevated)] text-[var(--ink)]">{` ${iconChar('\ue0a0')} variable `}</span>
-                    <span class="bg-[var(--surface-elevated)] text-[var(--syn-string)]">{`${iconChar('\uf00c')} 0 `}</span>
-                    <span class="bg-[var(--surface-elevated)] text-[var(--syn-type)]">{`${iconChar('\uea6c')} 1 `}</span>
-                    <span class="bg-[var(--bg)] text-[var(--surface-elevated)]">{iconChar('\ue0b0')}</span>
-                    <span class="bg-[var(--bg)] text-[var(--muted)]">{` ${iconChar('\ue628')} App.tsx `}</span>
+                    <span class="bg-cta-bg font-semibold text-cta-ink">{` ${iconChar('\ue6ae')} NORMAL `}</span>
+                    <span class="bg-surface-elevated text-cta-bg">{iconChar('\ue0b0')}</span>
+                    <span class="bg-surface-elevated text-ink">{` ${iconChar('\ue0a0')} variable `}</span>
+                    <span class="bg-surface-elevated text-syn-string">{`${iconChar('\uf00c')} 0 `}</span>
+                    <span class="bg-surface-elevated text-syn-type">{`${iconChar('\uea6c')} 1 `}</span>
+                    <span class="bg-bg text-surface-elevated">{iconChar('\ue0b0')}</span>
+                    <span class="bg-bg text-muted">{` ${iconChar('\ue628')} App.tsx `}</span>
                   </pre>
                 </div>
                 )}
@@ -302,7 +302,7 @@ export function IconsSection(): JSX.Element {
                   style={TERM_FONT_STYLE}
                 >
                   {`┌─────────────────────────────────────┐\n`}
-                  {`│ `}<span class="text-[var(--syn-string)]">{`${iconChar('\uf00c')} Build complete`}</span>{`             1.42s  │\n`}
+                  {`│ `}<span class="text-syn-string">{`${iconChar('\uf00c')} Build complete`}</span>{`             1.42s  │\n`}
                   {`├─────────────────────────────────────┤\n`}
                   {`│ Latin   ██████████████████   100%   │\n`}
                   {`│ CJK CN  ██████████████░░░░    80%   │\n`}
@@ -318,14 +318,14 @@ export function IconsSection(): JSX.Element {
         {/* Variant comparison (NF / NF Mono / NF Propo) — real width comparison visible; exact units & full breakdown collapsible */}
         <div class="space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <h3 class="m-0 font-mono text-lg font-bold text-[var(--ink)]">
+            <h3 class="m-0 font-mono text-lg font-bold text-ink">
               <TypewriterText text={t('icons.variantsTitle')} speed={TYPEWRITER_SPEED.title} caret />
             </h3>
             <button
               type="button"
               aria-expanded={detailsOpen() ? 'true' : 'false'}
               onClick={() => setDetailsOpen((v) => !v)}
-              class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 font-mono text-xs text-[var(--muted)] transition-colors hover:(border-[var(--border-strong)] text-[var(--ink)])"
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 font-mono text-xs text-muted transition-colors hover:(border-border-strong text-ink)"
             >
               <span>{detailsOpen() ? t('icons.detailsHide') : t('icons.detailsToggle')}</span>
               <span
@@ -334,7 +334,7 @@ export function IconsSection(): JSX.Element {
             </button>
           </div>
 
-          <div class="specimen-card divide-y divide-[var(--border)] overflow-hidden">
+          <div class="specimen-card divide-y divide-border overflow-hidden">
             <For each={VARIANT_ROWS}>
               {(row) => (
                 <div class={[row.inviewClass, 'space-y-4 p-5 sm:px-7 sm:py-5']}>
@@ -343,13 +343,13 @@ export function IconsSection(): JSX.Element {
                       <h4 class={['m-0 font-mono text-base font-bold tracking-tight', row.headingClass]}>
                         {row.label}
                       </h4>
-                      <p class="m-0 font-mono text-xs text-[var(--muted)]">
+                      <p class="m-0 font-mono text-xs text-muted">
                         {detailsOpen() ? descFor(row.id) : shortDescFor(row.id)}
                       </p>
                     </div>
                     {/* Real rendered inline width specimen comparing actual NF / NF Mono / NF Propo glyph widths */}
                     <div
-                      class="overflow-x-auto whitespace-pre rounded-sm bg-[var(--bg)]/70 px-3.5 py-2 font-mono text-[clamp(11px,3.1vw,15px)] leading-snug text-[var(--ink)]"
+                      class="overflow-x-auto whitespace-pre rounded-sm bg-bg/70 px-3.5 py-2 font-mono text-[clamp(11px,3.1vw,15px)] leading-snug text-ink"
                       style={{
                         'font-family': row.inlineFontFamily,
                         'font-feature-settings': 'normal',
@@ -361,17 +361,17 @@ export function IconsSection(): JSX.Element {
                   </div>
 
                   <Show when={detailsOpen()}>
-                    <div class="grid grid-cols-3 gap-x-4 gap-y-6 border-t border-[var(--border)] pt-5 [--nf-px:clamp(54px,11vw,76px)] md:gap-x-5 lg:grid-cols-6 lg:[--nf-px:62px]">
+                    <div class="grid grid-cols-3 gap-x-4 gap-y-6 border-t border-border pt-5 [--nf-px:clamp(54px,11vw,76px)] md:gap-x-5 lg:grid-cols-6 lg:[--nf-px:62px]">
                       <For each={NERD_FONT_ICON_SAMPLES}>
                         {(item) => (
                           <figure class="m-0 space-y-2">
-                            <div class="relative flex h-[calc(var(--nf-px)+18px)] w-full items-end justify-start border-b border-[var(--border-strong)]">
+                            <div class="relative flex h-[calc(var(--nf-px)+18px)] w-full items-end justify-start border-b border-border-strong">
                               <div
                                 class={['absolute bottom-0 left-0 flex h-[calc(var(--nf-px)+10px)] items-end justify-start border-x border-dashed', row.borderClass]}
                               >
                                 <span
                                   aria-hidden="true"
-                                  class="relative z-10 inline-block leading-none text-[var(--ink)] select-none"
+                                  class="relative z-10 inline-block leading-none text-ink select-none"
                                   style={{
                                     'font-family': row.fontFamily,
                                     'font-size': 'var(--nf-px)',
@@ -385,7 +385,7 @@ export function IconsSection(): JSX.Element {
                             </div>
 
                             <div
-                              class="relative h-1.5 border-t border-[var(--border-strong)]"
+                              class="relative h-1.5 border-t border-border-strong"
                               style={{ width: 'var(--nf-px)' }}
                             >
                               <span
@@ -399,9 +399,9 @@ export function IconsSection(): JSX.Element {
                             </div>
 
                             <figcaption class="space-y-0.5 font-mono leading-snug">
-                              <div class="truncate text-xs text-[var(--subtle)]">{item.name}</div>
-                              <div class="text-xs tabular-nums text-[var(--ink)]">
-                                {row.advanceUnits(item)} <span class="text-[var(--muted)]">u</span>
+                              <div class="truncate text-xs text-subtle">{item.name}</div>
+                              <div class="text-xs tabular-nums text-ink">
+                                {row.advanceUnits(item)} <span class="text-muted">u</span>
                               </div>
                             </figcaption>
                           </figure>

@@ -1,5 +1,6 @@
 :root,
 [data-surface='light'] {
+  /* Surfaces & borders */
   --bg-rgb: 247 245 240;
   --bg: rgb(var(--bg-rgb));
   --surface-rgb: 241 238 231;
@@ -11,23 +12,24 @@
   --un-default-border-color: var(--border);
   --border-strong-rgb: 212 205 192;
   --border-strong: rgb(var(--border-strong-rgb));
+  --backdrop: rgb(0 0 0 / 0.45);
+
+  /* Ink & text */
   --ink-rgb: 24 23 21;
   --ink: rgb(var(--ink-rgb));
   --muted: rgb(102 97 89);
   --subtle-rgb: 111 105 94;
   --subtle: rgb(var(--subtle-rgb));
+
+  /* Brand & semantic accents */
   --accent-rgb: 217 93 57;
   --accent: rgb(var(--accent-rgb));
   --accent-ink: rgb(176 60 28);
   --accent-soft: rgb(var(--accent-rgb) / 0.12);
   --accent-line: rgb(var(--accent-rgb) / 0.42);
-  --accent-line-55: rgb(var(--accent-rgb) / 0.231);
-  --accent-line-75: rgb(var(--accent-rgb) / 0.315);
-  --accent-line-80: rgb(var(--accent-rgb) / 0.336);
   --sage-rgb: 79 111 82;
   --sage: rgb(var(--sage-rgb));
   --sage-soft: rgb(var(--sage-rgb) / 0.11);
-  --sage-soft-35: rgb(var(--sage-rgb) / 0.0385);
   --danger-rgb: 185 48 38;
   --danger: rgb(var(--danger-rgb));
   --danger-soft: rgb(var(--danger-rgb) / 0.1);
@@ -36,9 +38,6 @@
   --warning: rgb(var(--warning-rgb));
   --warning-soft: rgb(var(--warning-rgb) / 0.12);
   --warning-ink: rgb(138 79 4);
-  --backdrop: rgb(0 0 0 / 0.45);
-  --glyph-dim: rgb(var(--ink-rgb) / 0.11);
-  --glyph-lit: rgb(var(--ink-rgb) / 0.62);
 
   /* Syntax highlighting (archival warm light) */
   --syn-keyword: rgb(181 69 42);
@@ -64,32 +63,31 @@
   --pill-active-bg: rgb(253 251 247);
   --pill-active-border: rgb(197 189 176);
 
-  /* Unified primary accent & secondary sage action buttons */
+  /* Primary accent action / solid badge */
   --cta-bg: rgb(171 66 38);
   --cta-ink: rgb(250 248 244);
   --cta-border: var(--cta-bg);
-  --cta-sage-bg: rgb(62 92 65);
-  --cta-sage-ink: rgb(250 248 244);
-  --cta-sage-border: var(--cta-sage-bg);
 
-  /* Unified elevation scale */
+  /* Elevation scale */
   --shadow-card: 0 1px 0 rgb(0 0 0 / 0.02);
   --shadow-control: 0 1px 2px rgb(0 0 0 / 0.08);
   --shadow-pop: 0 10px 28px rgb(0 0 0 / 0.18);
   --shadow-dialog: 0 24px 64px rgb(0 0 0 / 0.28);
 
-  /* Unified border-radius scale (concentric: lg 16 -> md 12 -> sm 8 -> xs 4) */
+  /* Border-radius scale (concentric: lg 16 -> md 12 -> sm 8 -> xs 4) */
   --radius-xs: 4px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
 
+  /* Layout */
   --header-height: 64px;
   color-scheme: light;
 }
 
 .dark,
 [data-surface='dark'] {
+  /* Surfaces & borders */
   --bg-rgb: 22 21 19;
   --bg: rgb(var(--bg-rgb));
   --surface-rgb: 29 27 24;
@@ -101,23 +99,24 @@
   --un-default-border-color: var(--border);
   --border-strong-rgb: 59 54 48;
   --border-strong: rgb(var(--border-strong-rgb));
+  --backdrop: rgb(0 0 0 / 0.58);
+
+  /* Ink & text */
   --ink-rgb: 236 232 223;
   --ink: rgb(var(--ink-rgb));
   --muted: rgb(161 154 142);
   --subtle-rgb: 145 137 125;
   --subtle: rgb(var(--subtle-rgb));
+
+  /* Brand & semantic accents */
   --accent-rgb: 224 110 77;
   --accent: rgb(var(--accent-rgb));
   --accent-ink: rgb(243 161 136);
   --accent-soft: rgb(var(--accent-rgb) / 0.18);
   --accent-line: rgb(var(--accent-rgb) / 0.48);
-  --accent-line-55: rgb(var(--accent-rgb) / 0.264);
-  --accent-line-75: rgb(var(--accent-rgb) / 0.36);
-  --accent-line-80: rgb(var(--accent-rgb) / 0.384);
   --sage-rgb: 143 166 142;
   --sage: rgb(var(--sage-rgb));
   --sage-soft: rgb(var(--sage-rgb) / 0.16);
-  --sage-soft-35: rgb(var(--sage-rgb) / 0.056);
   --danger-rgb: 224 96 85;
   --danger: rgb(var(--danger-rgb));
   --danger-soft: rgb(var(--danger-rgb) / 0.16);
@@ -126,9 +125,6 @@
   --warning: rgb(var(--warning-rgb));
   --warning-soft: rgb(var(--warning-rgb) / 0.16);
   --warning-ink: rgb(240 200 120);
-  --backdrop: rgb(0 0 0 / 0.58);
-  --glyph-dim: rgb(var(--ink-rgb) / 0.1);
-  --glyph-lit: rgb(var(--ink-rgb) / 0.7);
 
   /* Syntax highlighting (warm dark charcoal) */
   --syn-keyword: rgb(232 131 107);
@@ -154,15 +150,12 @@
   --pill-active-bg: rgb(54 49 43);
   --pill-active-border: rgb(82 75 66);
 
-  /* Unified primary accent & secondary sage action buttons */
+  /* Primary accent action / solid badge */
   --cta-bg: var(--accent);
   --cta-ink: rgb(24 23 21);
   --cta-border: var(--cta-bg);
-  --cta-sage-bg: var(--sage);
-  --cta-sage-ink: rgb(24 23 21);
-  --cta-sage-border: var(--cta-sage-bg);
 
-  /* Unified elevation scale */
+  /* Elevation scale */
   --shadow-card: 0 1px 0 rgb(0 0 0 / 0.2);
   --shadow-control: 0 1px 2px rgb(0 0 0 / 0.35);
   --shadow-pop: 0 10px 28px rgb(0 0 0 / 0.45);
@@ -342,12 +335,12 @@ pre {
   pointer-events: none;
   background-image: repeating-linear-gradient(
     to right,
-    var(--accent-line-55) 0px,
-    var(--accent-line-55) 1px,
+    rgb(var(--accent-rgb) / 0.25) 0px,
+    rgb(var(--accent-rgb) / 0.25) 1px,
     transparent 1px,
     transparent 1.2em
   );
-  border-right: 1px solid var(--accent-line-80);
+  border-right: 1px solid rgb(var(--accent-rgb) / 0.35);
   mask-image: repeating-linear-gradient(
     to bottom,
     rgb(0 0 0) 0px,

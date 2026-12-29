@@ -66,6 +66,77 @@ export default defineConfig({
     }),
   ],
   theme: {
+    colors: {
+      // Surfaces & borders (RGB channels enable native /opacity modifiers)
+      bg: 'rgb(var(--bg-rgb) / <alpha-value>)',
+      surface: {
+        DEFAULT: 'rgb(var(--surface-rgb) / <alpha-value>)',
+        elevated: 'rgb(var(--surface-elevated-rgb) / <alpha-value>)',
+      },
+      border: {
+        DEFAULT: 'rgb(var(--border-rgb) / <alpha-value>)',
+        strong: 'rgb(var(--border-strong-rgb) / <alpha-value>)',
+      },
+      backdrop: 'var(--backdrop)',
+
+      // Ink & text
+      ink: 'rgb(var(--ink-rgb) / <alpha-value>)',
+      muted: 'var(--muted)',
+      subtle: 'rgb(var(--subtle-rgb) / <alpha-value>)',
+
+      // Brand & semantic accents
+      accent: {
+        DEFAULT: 'rgb(var(--accent-rgb) / <alpha-value>)',
+        ink: 'var(--accent-ink)',
+        soft: 'var(--accent-soft)',
+        line: 'var(--accent-line)',
+      },
+      sage: {
+        DEFAULT: 'rgb(var(--sage-rgb) / <alpha-value>)',
+        soft: 'var(--sage-soft)',
+      },
+      danger: {
+        DEFAULT: 'rgb(var(--danger-rgb) / <alpha-value>)',
+        soft: 'var(--danger-soft)',
+        ink: 'var(--danger-ink)',
+      },
+      warning: {
+        DEFAULT: 'rgb(var(--warning-rgb) / <alpha-value>)',
+        soft: 'var(--warning-soft)',
+        ink: 'var(--warning-ink)',
+      },
+
+      // Syntax highlighting
+      syn: {
+        keyword: 'var(--syn-keyword)',
+        func: 'rgb(var(--syn-func-rgb) / <alpha-value>)',
+        type: 'rgb(var(--syn-type-rgb) / <alpha-value>)',
+        string: 'var(--syn-string)',
+        number: 'var(--syn-number)',
+        comment: 'var(--syn-comment)',
+        punct: 'var(--syn-punct)',
+        accent: 'var(--syn-accent)',
+      },
+
+      // CTA, diff, and pill controls
+      cta: {
+        bg: 'var(--cta-bg)',
+        ink: 'var(--cta-ink)',
+        border: 'var(--cta-border)',
+      },
+      diff: {
+        'default-bg': 'var(--diff-default-bg)',
+        'default-ink': 'var(--diff-default-ink)',
+        'normal-bg': 'var(--diff-normal-bg)',
+        'normal-ink': 'var(--diff-normal-ink)',
+      },
+      pill: {
+        'track-bg': 'var(--pill-track-bg)',
+        'track-border': 'var(--pill-track-border)',
+        'active-bg': 'var(--pill-active-bg)',
+        'active-border': 'var(--pill-active-border)',
+      },
+    },
     borderRadius: {
       xs: 'var(--radius-xs)',
       inner: 'calc(var(--radius-sm) - 2px)',
@@ -123,72 +194,45 @@ export default defineConfig({
         ['font-size', 'clamp(1.35rem, 8.2cqw, 6.2rem)'],
       ],
     ],
-    [
-      /^(bg|text|border|border-t|border-b|border-l|border-r|border-x|border-y|decoration|outline|ring|fill|stroke)-\[var\((--[a-z0-9-]+)\)\]\/(\d+(?:\.\d+)?)$/,
-      ([, kind, variable, alpha]) => {
-        const color =
-          variable === '--accent-line' || variable === '--sage-soft'
-            ? `var(${variable}-${alpha})`
-            : `rgb(var(${variable}-rgb) / ${Number(alpha) / 100})`
-        if (kind === 'bg') return { 'background-color': color }
-        if (kind === 'text') return { color }
-        if (kind === 'border') return { 'border-color': color }
-        if (kind === 'border-t') return { 'border-top-color': color }
-        if (kind === 'border-b') return { 'border-bottom-color': color }
-        if (kind === 'border-l') return { 'border-left-color': color }
-        if (kind === 'border-r') return { 'border-right-color': color }
-        if (kind === 'border-x') {
-          return { 'border-left-color': color, 'border-right-color': color }
-        }
-        if (kind === 'border-y') {
-          return { 'border-top-color': color, 'border-bottom-color': color }
-        }
-        if (kind === 'decoration') return { 'text-decoration-color': color }
-        if (kind === 'outline') return { 'outline-color': color }
-        if (kind === 'fill') return { fill: color }
-        if (kind === 'stroke') return { stroke: color }
-        return undefined
-      },
-    ],
   ],
   shortcuts: [
     {
       'section-shell': 'mx-auto w-full max-w-[1160px] px-5 sm:px-10 lg:px-12',
       'section-eyebrow':
-        'font-mono text-xs font-medium tracking-widest uppercase text-[var(--muted)] flex items-center gap-2',
+        'font-mono text-xs font-medium tracking-widest uppercase text-muted flex items-center gap-2',
       'section-title':
-        'mt-3 font-mono text-[clamp(1.65rem,2.8vw,2.2rem)] font-bold leading-tight tracking-tight text-[var(--ink)] [text-wrap:balance]',
-      'section-copy': 'mt-4 max-w-[44ch] text-base leading-relaxed text-[var(--muted)]',
-      'editorial-rule': 'border-t border-[var(--border)]',
+        'mt-3 font-mono text-[clamp(1.65rem,2.8vw,2.2rem)] font-bold leading-tight tracking-tight text-ink [text-wrap:balance]',
+      'section-copy': 'mt-4 max-w-[44ch] text-base leading-relaxed text-muted',
+      'editorial-rule': 'border-t border-border',
       'editorial-section': 'editorial-rule py-16 sm:py-24 lg:py-28',
       'pill-primary':
-        'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[var(--cta-border)] bg-[var(--cta-bg)] px-5 font-mono text-sm font-semibold text-[var(--cta-ink)] transition-colors hover:opacity-90 focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2)',
+        'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-cta-border bg-cta-bg px-5 font-mono text-sm font-semibold text-cta-ink transition-colors hover:opacity-90 focus-visible:(outline-2 outline-accent outline-offset-2)',
       'pill-sage':
-        'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[var(--sage)]/45 bg-[var(--sage-soft)] px-5 font-mono text-sm font-medium text-[var(--diff-normal-ink)] transition-colors hover:(border-[var(--sage)]/75 bg-[var(--sage)]/18) focus-visible:(outline-2 outline-[var(--sage)] outline-offset-2)',
+        'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-sage/45 bg-sage-soft px-5 font-mono text-sm font-medium text-diff-normal-ink transition-colors hover:(border-sage/75 bg-sage/18) focus-visible:(outline-2 outline-sage outline-offset-2)',
       'pill-secondary':
-        'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg)]/80 px-5 font-mono text-sm font-medium text-[var(--ink)] backdrop-blur-[2px] transition-colors hover:(bg-[var(--surface)] border-[var(--ink)]/30) focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2)',
+        'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-border-strong bg-bg/80 px-5 font-mono text-sm font-medium text-ink backdrop-blur-[2px] transition-colors hover:(bg-surface border-ink/30) focus-visible:(outline-2 outline-accent outline-offset-2)',
       'specimen-card':
-        'rounded-lg border border-[var(--border)] bg-[var(--surface)]/92 shadow-card backdrop-blur-[2px]',
+        'rounded-lg border border-border bg-surface/92 shadow-card backdrop-blur-[2px]',
       'pill-track':
-        'relative isolate inline-flex items-center rounded-sm border border-[var(--pill-track-border)] bg-[var(--pill-track-bg)] p-0.5',
+        'relative isolate inline-flex items-center rounded-sm border border-pill-track-border bg-pill-track-bg p-0.5',
       'pill-tab':
-        'relative z-10 min-h-6.5 cursor-pointer whitespace-nowrap rounded-inner px-3 py-0.5 font-mono text-xs text-[var(--muted)] outline-none focus-visible:(outline-2 outline-[var(--accent)] outline-offset-0) transition-colors hover:text-[var(--ink)] data-[active]:(font-semibold text-[var(--ink)] hover:text-[var(--ink)])',
+        'relative z-10 min-h-6.5 cursor-pointer whitespace-nowrap rounded-inner px-3 py-0.5 font-mono text-xs text-muted outline-none focus-visible:(outline-2 outline-accent outline-offset-0) transition-colors hover:text-ink data-[active]:(font-semibold text-ink hover:text-ink)',
       'pill-tab-indicator':
-        'pointer-events-none absolute top-0.5 left-0 z-0 h-[calc(100%-0.25rem)] w-[var(--active-tab-width)] translate-x-[var(--active-tab-left)] rounded-inner border border-[var(--pill-active-border)] bg-[var(--pill-active-bg)] shadow-control [transition-property:transform,width] duration-220 ease-out',
+        'pointer-events-none absolute top-0.5 left-0 z-0 h-[calc(100%-0.25rem)] w-$active-tab-width translate-x-$active-tab-left rounded-inner border border-pill-active-border bg-pill-active-bg shadow-control [transition-property:transform,width] duration-220 ease-out',
       'pill-segment-indicator':
-        'pointer-events-none absolute z-0 rounded-inner border border-[var(--pill-active-border)] bg-[var(--pill-active-bg)] shadow-control top-[var(--segmented-control-indicator-top)] left-[var(--segmented-control-indicator-left)] w-[var(--segmented-control-indicator-width)] h-[var(--segmented-control-indicator-height)] [transition-property:top,left,width,height] duration-200 ease-out opacity-0 data-[visible]:opacity-100',
+        'pointer-events-none absolute z-0 rounded-inner border border-pill-active-border bg-pill-active-bg shadow-control top-$segmented-control-indicator-top left-$segmented-control-indicator-left w-$segmented-control-indicator-width h-$segmented-control-indicator-height [transition-property:top,left,width,height] duration-200 ease-out opacity-0 data-[visible]:opacity-100',
       'pill-segment-item':
-        'relative z-10 min-h-6.5 cursor-pointer whitespace-nowrap rounded-inner px-2.5 py-0.5 text-center font-mono text-xs text-[var(--muted)] outline-none focus-visible:(outline-2 outline-[var(--accent)] outline-offset-0) transition-colors hover:text-[var(--ink)] data-[checked]:(font-semibold text-[var(--ink)] hover:text-[var(--ink)])',
+        'relative z-10 min-h-6.5 cursor-pointer whitespace-nowrap rounded-inner px-2.5 py-0.5 text-center font-mono text-xs text-muted outline-none focus-visible:(outline-2 outline-accent outline-offset-0) transition-colors hover:text-ink data-[checked]:(font-semibold text-ink hover:text-ink)',
       'glyph-cell': 'aspect-square',
       'ligature-container': '[container-type:inline-size]',
       'icon-demo-code': 'text-[clamp(9px,3.3cqi,13.5px)]',
       'agent-highlight':
-        "text-[var(--accent-ink)] italic font-bold [font-variation-settings:'wght'_700] underline decoration-[var(--accent-line)] decoration-2 underline-offset-[0.18em]",
+        "text-accent-ink italic font-bold [font-variation-settings:'wght'_700] underline decoration-accent-line decoration-2 underline-offset-[0.18em]",
       'animate-wave-weight':
         "animate-[maple-wave-weight_2.2s_ease-in-out_infinite] motion-reduce:(animate-none [font-variation-settings:'wght'_500])",
       'maple-editor-code': '[font-variant-ligatures:contextual] [tab-size:2]',
       'maple-typewriter-caret':
-        'absolute top-0 left-0 w-[max(2px,0.075em)] rounded-full pointer-events-none bg-[var(--accent)]',
+        'absolute top-0 left-0 w-[max(2px,0.075em)] rounded-full pointer-events-none bg-accent',
       'maple-tw-char': 'opacity-0 motion-reduce:!opacity-100',
       'maple-outline-pulse':
         'animate-[maple-outline-pulse_1.8s_ease-in-out_infinite] motion-reduce:(animate-none opacity-45)',

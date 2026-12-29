@@ -78,7 +78,7 @@ export function Combobox<T extends ComboboxOption>(props: ComboboxProps<T>): JSX
     >
       <BraceCombobox.InputGroup
         class={[
-          'relative flex min-w-0 items-center rounded-sm border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 transition-colors focus-within:(border-[var(--accent)] ring-2 ring-[var(--accent-soft)])',
+          'relative flex min-w-0 items-center rounded-sm border border-border-strong bg-surface-elevated px-3 transition-colors focus-within:(border-accent ring-2 ring-accent-soft)',
           props.size === 'sm' ? 'h-8' : 'h-9',
           props.class,
         ]}
@@ -86,11 +86,11 @@ export function Combobox<T extends ComboboxOption>(props: ComboboxProps<T>): JSX
         <BraceCombobox.Input
           placeholder={props.placeholder}
           aria-label={props.ariaLabel ?? props.placeholder}
-          class="w-full min-w-0 bg-transparent pr-2 font-mono text-xs text-[var(--ink)] outline-none placeholder:text-[var(--subtle)]"
+          class="w-full min-w-0 bg-transparent pr-2 font-mono text-xs text-ink outline-none placeholder:text-subtle"
         />
         <BraceCombobox.Trigger
           aria-label={props.ariaLabel ?? props.placeholder}
-          class="flex shrink-0 cursor-pointer items-center text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
+          class="flex shrink-0 cursor-pointer items-center text-muted transition-colors hover:text-ink"
         >
           <BraceCombobox.Icon class="transition-transform duration-150 data-[popup-open]:rotate-180">
             <span class="i-lucide-chevrons-up-down block size-3.5" />
@@ -107,12 +107,12 @@ export function Combobox<T extends ComboboxOption>(props: ComboboxProps<T>): JSX
           <BraceCombobox.Popup
             ref={(el) => setPopupEl(el)}
             class={[
-              'min-w-[var(--anchor-width)] origin-top overscroll-contain data-[side=top]:origin-bottom rounded-md border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-1 text-[var(--ink)] shadow-pop [transition-property:opacity,transform] duration-160 ease-out data-[starting-style]:(scale-[0.96] opacity-0) data-[side=bottom]:data-[starting-style]:-translate-y-1.5 data-[side=top]:data-[starting-style]:translate-y-1.5 data-[ending-style]:(scale-[0.96] opacity-0) data-[side=bottom]:data-[ending-style]:-translate-y-1.5 data-[side=top]:data-[ending-style]:translate-y-1.5',
+              'min-w-$anchor-width origin-top overscroll-contain data-[side=top]:origin-bottom rounded-md border border-border-strong bg-surface-elevated p-1 text-ink shadow-pop [transition-property:opacity,transform] duration-160 ease-out data-[starting-style]:(scale-[0.96] opacity-0) data-[side=bottom]:data-[starting-style]:-translate-y-1.5 data-[side=top]:data-[starting-style]:translate-y-1.5 data-[ending-style]:(scale-[0.96] opacity-0) data-[side=bottom]:data-[ending-style]:-translate-y-1.5 data-[side=top]:data-[ending-style]:translate-y-1.5',
               props.popupClass,
             ]}
           >
             <Show when={props.emptyText}>
-              <BraceCombobox.Empty class="px-3 py-2 font-mono text-xs text-[var(--subtle)] empty:hidden">
+              <BraceCombobox.Empty class="px-3 py-2 font-mono text-xs text-subtle empty:hidden">
                 {props.emptyText}
               </BraceCombobox.Empty>
             </Show>
@@ -120,13 +120,13 @@ export function Combobox<T extends ComboboxOption>(props: ComboboxProps<T>): JSX
               {(item: T) => (
                 <BraceCombobox.Item
                   value={item}
-                  class="flex cursor-pointer items-center justify-between gap-3 rounded-sm px-2.5 py-1.5 font-mono text-xs text-[var(--muted)] outline-none select-none data-[highlighted]:(bg-[var(--surface)] text-[var(--ink)]) data-[selected]:(font-medium text-[var(--ink)])"
+                  class="flex cursor-pointer items-center justify-between gap-3 rounded-sm px-2.5 py-1.5 font-mono text-xs text-muted outline-none select-none data-[highlighted]:(bg-surface text-ink) data-[selected]:(font-medium text-ink)"
                 >
                   <span class="min-w-0 truncate" style={item.style}>
                     {item.label}
                   </span>
                   <span class="flex size-3.5 shrink-0 items-center justify-center">
-                    <BraceCombobox.ItemIndicator class="flex items-center justify-center text-[var(--accent-ink)]">
+                    <BraceCombobox.ItemIndicator class="flex items-center justify-center text-accent-ink">
                       <span class="i-lucide-check block size-3.5" />
                     </BraceCombobox.ItemIndicator>
                   </span>

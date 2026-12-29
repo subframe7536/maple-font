@@ -2,43 +2,51 @@
 
 Single source of truth for visual tokens, typography, radii, elevation, spacing, control sizing, and accessibility rules across `website/`.
 
-All semantic tokens live in [`website/theme.css`](./theme.css) and utility mappings live in [`website/uno.config.ts`](./uno.config.ts). Components must consume these tokens instead of hardcoded Tailwind palette colors, arbitrary `text-[Npx]` sizes, or one-off `rounded-[Npx]` / `shadow-[...]` values.
+All semantic tokens live in [`website/theme.css`](./theme.css) and are mapped into UnoCSS `theme.colors`, `theme.borderRadius`, and `theme.boxShadow` in [`website/uno.config.ts`](./uno.config.ts). Components must consume these utilities instead of hardcoded Tailwind palette colors, arbitrary `text-[Npx]` sizes, one-off `rounded-[Npx]` / `shadow-[...]` values, or verbose `-[var(--...)]` syntax.
 
 ## 1. Color Tokens
 
 Warm archival-paper light theme (`:root`, `[data-surface='light']`) paired with a warm charcoal dark theme (`.dark`, `[data-surface='dark']`).
 
+Colors with an `-rgb` channel are registered in `theme.colors` as `rgb(var(--<name>-rgb) / <alpha-value>)`, enabling native UnoCSS opacity modifiers (`bg-bg/80`, `border-danger/35`, `bg-accent/8`, etc.) without custom rules.
+
 ### Surfaces & Borders
-| Token | Role |
+| Utility / Token | Role |
 | --- | --- |
-| `--bg` | Primary page background |
-| `--surface` | Cards, panels, preview stages |
-| `--surface-elevated` | Elevated headers, popovers, dialogs, switch thumb |
-| `--border` | Default hairline divider |
-| `--border-strong` | Interactive borders, inputs, dashed comparison frames |
-| `--backdrop` | Modal dialog overlay scrim |
+| `bg` (`--bg`) | Primary page background (supports `/alpha`) |
+| `surface` (`--surface`) | Cards, panels, preview stages (supports `/alpha`) |
+| `surface-elevated` (`--surface-elevated`) | Elevated headers, popovers, dialogs, switch thumb (supports `/alpha`) |
+| `border` (`--border`) | Default hairline divider (supports `/alpha`) |
+| `border-strong` (`--border-strong`) | Interactive borders, inputs, dashed comparison frames (supports `/alpha`) |
+| `backdrop` (`--backdrop`) | Modal dialog overlay scrim |
 
 ### Ink & Semantic Accents
-| Token | Role | Light / Dark Contrast |
+| Utility / Token | Role | Light / Dark Contrast |
 | --- | --- | --- |
-| `--ink` | Primary text & headings | 16.4:1 / 14.9:1 on `--bg` |
-| `--muted` | Secondary copy & labels | 5.6:1 / 6.5:1 on `--bg` |
-| `--subtle` | Tertiary metadata & hints | 4.7:1 / 5.0:1 on `--surface` |
-| `--accent` | Decorative terracotta dots, active borders, graphic accents | Graphic/border only in light |
-| `--accent-ink` | Readable accent text & small icons | 5.2:1 / 8.4:1 on `--surface`, ≥4.5:1 on `--accent-soft` |
-| `--accent-soft` | Tinted accent background | — |
-| `--sage` | Modified/success glyph accent & secondary semantic highlight | 4.9:1 / 6.6:1 on `--surface` |
-| `--sage-soft` | Tinted sage background | — |
-| `--cta-bg` / `--cta-ink` | Primary accent button / solid badge fill & text | 5.6:1 / 5.6:1 |
-| `--cta-sage-bg` / `--cta-sage-ink` | Solid sage CTA fill & text | 7.0:1 / 6.8:1 |
-| `--danger` / `--danger-soft` / `--danger-ink` | Error borders, backgrounds, and text | 5.4:1 / 6.5:1 on `--danger-soft` |
-| `--warning` / `--warning-soft` / `--warning-ink` | Warning borders, backgrounds, and text | 4.9:1 / 7.8:1 on `--warning-soft` |
-| `--syn-comment` | Code comments | 4.7:1 / 4.7:1 on `--surface` |
+| `ink` (`--ink`) | Primary text & headings (supports `/alpha`) | 16.4:1 / 14.9:1 on `--bg` |
+| `muted` (`--muted`) | Secondary copy & labels | 5.6:1 / 6.5:1 on `--bg` |
+| `subtle` (`--subtle`) | Tertiary metadata & hints (supports `/alpha`) | 4.7:1 / 5.0:1 on `--surface` |
+| `accent` (`--accent`) | Decorative terracotta dots, active borders, graphic accents (supports `/alpha`) | Graphic/border only in light |
+| `accent-ink` (`--accent-ink`) | Readable accent text & small icons | 5.2:1 / 8.4:1 on `--surface`, ≥4.5:1 on `--accent-soft` |
+| `accent-soft` (`--accent-soft`) | Tinted accent background | — |
+| `accent-line` (`--accent-line`) | Accent underline / divider | — |
+| `sage` (`--sage`) | Modified/success glyph accent & secondary semantic highlight (supports `/alpha`) | 4.9:1 / 6.6:1 on `--surface` |
+| `sage-soft` (`--sage-soft`) | Tinted sage background | — |
+| `cta-bg` / `cta-ink` / `cta-border` | Primary accent button / solid badge fill & text | 5.6:1 / 5.6:1 |
+| `diff-default-bg` / `diff-default-ink` | Default preset diff highlight | — |
+| `diff-normal-bg` / `diff-normal-ink` | Normal preset diff highlight & sage pill text | — |
+| `pill-track-*` / `pill-active-*` | Segmented control & tab track/indicator surfaces | — |
+| `danger` / `danger-soft` / `danger-ink` | Error borders (`danger` supports `/alpha`), backgrounds, and text | 5.4:1 / 6.5:1 on `--danger-soft` |
+| `warning` / `warning-soft` / `warning-ink` | Warning borders (`warning` supports `/alpha`), backgrounds, and text | 4.9:1 / 7.8:1 on `--warning-soft` |
+| `syn-*` | Code syntax tokens (`syn-func` and `syn-type` support `/alpha`; `syn-comment` ≥4.65:1) | 4.7:1 / 4.7:1 on `--surface` (`syn-comment`) |
 
 Rules:
 - Never use raw Tailwind palette classes (`red-*`, `amber-*`, `white`, `black`) inside components.
-- Always pair solid accent backgrounds with `--cta-ink` (`--cta-bg` + `--cta-ink`), never `bg-[var(--accent)] text-white`.
-- Use `--accent-ink` (not `--accent`) for text and small inline icons so light mode meets WCAG AA (4.5:1).
+- Use `theme.colors` utility names (`text-ink`, `bg-surface/80`, `border-danger/35`) rather than `-[var(--...)]`.
+- For non-color runtime/layout CSS variables, use UnoCSS `-$var` syntax (`h-$header-height`, `min-w-$anchor-width`, `w-$active-tab-width`, `h-$accordion-panel-height`) instead of `-[var(--...)]`. Reserve `-[calc(...)]` only for expressions.
+- Note: Do **not** apply `/alpha` to `-$var` utilities or to tokens without `<alpha-value>` (e.g. `accent-soft`, `sage-soft`), because UnoCSS `presetWind3` silently ignores the opacity modifier. Use `bg-accent/6..10` or `bg-sage/6..8` for lighter tints.
+- Always pair solid accent backgrounds with `cta-ink` (`bg-cta-bg text-cta-ink`), never `bg-accent text-white`.
+- Use `accent-ink` (not `accent`) for text and small inline icons so light mode meets WCAG AA (4.5:1).
 
 ## 2. Typography
 

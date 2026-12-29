@@ -79,7 +79,7 @@ export function SpecimenSection(): JSX.Element {
 
         {/* Animated wave-weight "Variable" display */}
         <div class="inview-2 flex overflow-hidden py-2">
-          <div class="flex whitespace-nowrap font-mono text-[clamp(2.5rem,9vw,7.4rem)] leading-none tracking-tight text-[var(--accent-ink)]">
+          <div class="flex whitespace-nowrap font-mono text-[clamp(2.5rem,9vw,7.4rem)] leading-none tracking-tight text-accent-ink">
             <For each={WAVE_CHARS} keyed={false}>
               {(char, index) => (
                 <span
@@ -94,10 +94,10 @@ export function SpecimenSection(): JSX.Element {
         </div>
 
         <div class="inview-3 specimen-card overflow-hidden">
-          <div class="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-b border-[var(--border)] bg-[var(--surface-elevated)]/80 px-6 py-4">
+          <div class="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-b border-border bg-surface-elevated/80 px-6 py-4">
             <div class="flex flex-wrap items-center gap-x-7 gap-y-4">
               <div class="flex items-center gap-3">
-                <span class="font-mono text-xs font-medium text-[var(--muted)]">
+                <span class="font-mono text-xs font-medium text-muted">
                   {t('specimen.weight')}
                 </span>
                 <Slider
@@ -109,13 +109,13 @@ export function SpecimenSection(): JSX.Element {
                   ariaLabel={t('specimen.weight')}
                   class="w-32 sm:w-40"
                 />
-                <span class="w-9 font-mono text-xs font-semibold tabular-nums text-[var(--ink)]">
+                <span class="w-9 font-mono text-xs font-semibold tabular-nums text-ink">
                   {weight()}
                 </span>
               </div>
 
               <div class="flex items-center gap-3">
-                <span class="font-mono text-xs font-medium text-[var(--muted)]">
+                <span class="font-mono text-xs font-medium text-muted">
                   {t('specimen.size')}
                 </span>
                 <Slider
@@ -127,7 +127,7 @@ export function SpecimenSection(): JSX.Element {
                   ariaLabel={t('specimen.size')}
                   class="w-32 sm:w-40"
                 />
-                <span class="w-10 font-mono text-xs font-semibold tabular-nums text-[var(--ink)]">
+                <span class="w-10 font-mono text-xs font-semibold tabular-nums text-ink">
                   {fontSize()}px
                 </span>
               </div>
@@ -135,7 +135,7 @@ export function SpecimenSection(): JSX.Element {
 
             <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
               <div class="flex items-center gap-2.5">
-                <span class="font-mono text-xs font-medium text-[var(--muted)]">
+                <span class="font-mono text-xs font-medium text-muted">
                   {t('specimen.width')}
                 </span>
                 <SegmentedControl<FontWidth>
@@ -150,7 +150,7 @@ export function SpecimenSection(): JSX.Element {
                 />
               </div>
 
-              <label class="flex cursor-pointer items-center gap-2 font-mono text-xs text-[var(--muted)] select-none">
+              <label class="flex cursor-pointer items-center gap-2 font-mono text-xs text-muted select-none">
                 <Switch
                   checked={italic()}
                   onCheckedChange={setItalic}
@@ -159,7 +159,7 @@ export function SpecimenSection(): JSX.Element {
                 <span>{t('specimen.italic')}</span>
               </label>
 
-              <label class="flex cursor-pointer items-center gap-2 font-mono text-xs text-[var(--muted)] select-none">
+              <label class="flex cursor-pointer items-center gap-2 font-mono text-xs text-muted select-none">
                 <Switch
                   checked={ligatures()}
                   onCheckedChange={setLigatures}

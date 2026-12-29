@@ -127,19 +127,19 @@ export function FontLoadingCurtain(): JSX.Element {
         {/* Background veil fades out smoothly only after Maple Mono finishes typing */}
         <div
           class={[
-            'fixed inset-0 bg-[var(--bg)] transition-opacity duration-[920ms] ease-out',
+            'fixed inset-0 bg-bg transition-opacity duration-[920ms] ease-out',
             phase() === 'flying' ? 'pointer-events-none opacity-0' : 'opacity-100',
           ]}
         />
 
         <Show when={phase() === 'failed'}>
-          <div class="maple-load-error fixed inset-0 z-1 flex flex-col items-center justify-center gap-6 px-6 text-center text-[var(--ink)]">
+          <div class="maple-load-error fixed inset-0 z-1 flex flex-col items-center justify-center gap-6 px-6 text-center text-ink">
             <div role="alert">
               <div class="flex items-center justify-center gap-2.5 text-xl font-semibold">
-                <span aria-hidden="true" class="i-lucide-wifi-off shrink-0 text-[var(--accent-ink)]" />
+                <span aria-hidden="true" class="i-lucide-wifi-off shrink-0 text-accent-ink" />
                 {t('fontLoadError')}
               </div>
-              <p class="mt-2 text-sm leading-relaxed text-[var(--muted)]">{t('fontLoadHint')}</p>
+              <p class="mt-2 text-sm leading-relaxed text-muted">{t('fontLoadHint')}</p>
             </div>
             <button
               type="button"
@@ -192,15 +192,15 @@ export function FontLoadingCurtain(): JSX.Element {
 
               {/* Hairline real-progress bar and larger numeric readout */}
               <div class="flex w-[min(72vw,360px)] flex-col items-center gap-3.5">
-                <div class="h-[3px] w-full overflow-hidden rounded-full bg-[var(--border)]">
+                <div class="h-[3px] w-full overflow-hidden rounded-full bg-border">
                   <div
-                    class="h-full origin-left rounded-full bg-[var(--accent)]"
+                    class="h-full origin-left rounded-full bg-accent"
                     style={{
                       transform: `scaleX(${Math.max(0.015, progress() / 100)})`,
                     }}
                   />
                 </div>
-                <span class="font-mono text-base font-medium tracking-wide tabular-nums text-[var(--muted)] sm:text-lg">
+                <span class="font-mono text-base font-medium tracking-wide tabular-nums text-muted sm:text-lg">
                   {progress()}%
                 </span>
               </div>
@@ -214,7 +214,7 @@ export function FontLoadingCurtain(): JSX.Element {
             <div
               ref={typedWrapRef}
               class={[
-                'origin-top-left whitespace-nowrap font-mono text-[clamp(2.4rem,10.5vw,7.8rem)] font-bold leading-snug tracking-tighter text-[var(--ink)]',
+                'origin-top-left whitespace-nowrap font-mono text-[clamp(2.4rem,10.5vw,7.8rem)] font-bold leading-snug tracking-tighter text-ink',
                 { 'maple-flying-wordmark': phase() === 'flying' },
               ]}
               style={{

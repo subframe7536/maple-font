@@ -25,11 +25,11 @@ export function Slider(props: SliderProps): JSX.Element {
       class={props.class}
     >
       <BraceSlider.Control class="flex touch-none items-center py-2 select-none">
-        <BraceSlider.Track class="relative h-[2px] w-full rounded-full bg-[var(--border-strong)]">
-          <BraceSlider.Indicator class="rounded-full bg-[var(--accent)]" />
+        <BraceSlider.Track class="relative h-[2px] w-full rounded-full bg-border-strong">
+          <BraceSlider.Indicator class="rounded-full bg-accent" />
           <BraceSlider.Thumb
             aria-label={props.ariaLabel}
-            class="size-3.5 cursor-grab rounded-full border border-[var(--accent)] bg-[var(--surface-elevated)] shadow-sm active:cursor-grabbing focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2)"
+            class="size-3.5 cursor-grab rounded-full border border-accent bg-surface-elevated shadow-sm active:cursor-grabbing focus-visible:(outline-2 outline-accent outline-offset-2)"
           />
         </BraceSlider.Track>
       </BraceSlider.Control>

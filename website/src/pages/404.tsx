@@ -15,14 +15,14 @@ export default definePage(() => {
   const { theme, toggleTheme } = useSiteTheme()
 
   return (
-    <div class="flex min-h-screen flex-col bg-[var(--bg)] text-[var(--ink)]">
+    <div class="flex min-h-screen flex-col bg-bg text-ink">
       <SiteHeader theme={theme()} toggleTheme={toggleTheme} />
       <main class="flex flex-1 flex-col items-center justify-center px-6 py-24 text-center">
-        <p class="font-mono text-xs tracking-widest uppercase text-[var(--accent-ink)]">404</p>
-        <h1 class="mt-3 font-mono text-[clamp(2rem,4vw,3rem)] font-medium text-[var(--ink)]">
+        <p class="font-mono text-xs tracking-widest uppercase text-accent-ink">404</p>
+        <h1 class="mt-3 font-mono text-[clamp(2rem,4vw,3rem)] font-medium text-ink">
           Glyph not found.
         </h1>
-        <p class="mt-3 max-w-[40ch] text-base text-[var(--muted)]">
+        <p class="mt-3 max-w-[40ch] text-base text-muted">
           The page you are looking for does not exist or has moved.
         </p>
         <a href={withBase('/')} class="pill-primary mt-8">

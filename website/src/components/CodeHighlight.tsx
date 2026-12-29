@@ -93,18 +93,18 @@ const TYPES = new Set([
 ])
 
 const TOKEN_COLORS: Record<TokenKind, string> = {
-  plain: 'text-[var(--ink)]',
-  comment: 'text-[var(--syn-comment)] italic',
-  string: 'text-[var(--syn-string)]',
-  keyword: 'text-[var(--syn-keyword)]',
-  type: 'text-[var(--syn-type)]',
-  number: 'text-[var(--syn-number)]',
-  func: 'text-[var(--syn-func)]',
-  tag: 'text-[var(--syn-accent)] font-medium',
-  decorator: 'text-[var(--syn-accent)]',
-  attr: 'text-[var(--syn-type)]',
-  operator: 'text-[var(--syn-func)]',
-  punct: 'text-[var(--syn-punct)]',
+  plain: 'text-ink',
+  comment: 'text-syn-comment italic',
+  string: 'text-syn-string',
+  keyword: 'text-syn-keyword',
+  type: 'text-syn-type',
+  number: 'text-syn-number',
+  func: 'text-syn-func',
+  tag: 'text-syn-accent font-medium',
+  decorator: 'text-syn-accent',
+  attr: 'text-syn-type',
+  operator: 'text-syn-func',
+  punct: 'text-syn-punct',
 }
 
 const TOKEN_RE =
@@ -279,7 +279,7 @@ export function CodeHighlight(props: CodeHighlightProps): JSX.Element {
                 {props.showLineNumbers && (
                   <span
                     aria-hidden="true"
-                    class="mr-5 w-6 shrink-0 text-right text-[var(--subtle)] select-none"
+                    class="mr-5 w-6 shrink-0 text-right text-subtle select-none"
                   >
                     {String(idx + 1).padStart(2, '0')}
                   </span>
