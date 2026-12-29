@@ -375,8 +375,8 @@ export const CJK_ALIGNMENT_ROWS: readonly CjkRow[] = [
     code: 'KR',
     label: '한국어',
     cells: [
-      '아', '름', '다', '운', ' ', '글', '꼴', '은', ',', ' ', '읽', '기', '가', ' ',
-      '편', '해', '요', '.', ' ', '코', '드', '가', ' ', '깔', '끔', '해', '요', '!',
+      '아', '름', '다', '운', '  ', '글', '꼴', '은', '。', '읽', '기', '가', '  ', '편',
+      '해', '요', '。', '코', '드', '  ', '깔', '끔', '해', '요',
     ],
     source: 'Chiron Go Round (KR)',
     sourceUrl: 'https://github.com/chiron-fonts/chiron-go-round-tc',

@@ -286,14 +286,14 @@ pre {
 .cjk-ruler::after {
   content: '';
   position: absolute;
-  inset: 0 -1px 0 0;
+  inset: 0;
   pointer-events: none;
   background-image: repeating-linear-gradient(
     to right,
     var(--accent-line-55) 0px,
     var(--accent-line-55) 1px,
     transparent 1px,
-    transparent 2ch
+    transparent 1.2em
   );
   border-right: 1px solid var(--accent-line-80);
   mask-image: repeating-linear-gradient(

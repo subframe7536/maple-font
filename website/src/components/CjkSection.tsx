@@ -45,7 +45,7 @@ const UNIFIED_SCENES: Record<CjkSceneId, readonly UnifiedLine[]> = {
     { region: 'kr', text: '| Verify  | ko-KR  | 한글 문자 정렬 확인    | Passed  | 0.31s |' },
   ],
   terminal: [
-    { region: 'cn', text: 'LOCALE  TASK     SUMMARY                 STATUS    TIME' },
+    { region: 'cn', text: 'LOCALE  TASK     SUMMARY                 STATUS    TIME ' },
     { region: 'cn', text: 'zh-CN   build    构建简体中文字体子集    SUCCESS   1.24s' },
     { region: 'tc', text: 'zh-TW   check    型別檢查與繁體字型對齊  PASSED    0.82s' },
     { region: 'jp', text: 'ja-JP   preview  日本語サブセットを更新  SUCCESS   0.56s' },
@@ -93,7 +93,7 @@ export function CjkSection(): JSX.Element {
                     {row.code}
                   </span>
                   <span
-                    class="cjk-ruler text-[15px] leading-[1.2] text-[var(--ink)] md:text-[19px] lg:text-[26px] xl:text-[30px]"
+                    class="cjk-ruler text-[15px] leading-[1.2] text-[var(--ink)] md:text-[20px] lg:text-[25px] xl:text-[30px]"
                     style={{
                       'font-family': ROW_FONT_FAMILY[row.code] ?? REGION_MAPLE_FONT.cn,
                       ...(row.code === 'SYM' ? { 'font-feature-settings': '"calt" 0' } : {}),
@@ -144,7 +144,7 @@ export function CjkSection(): JSX.Element {
                   return (
                     <div class="min-w-max">
                       <span
-                        class="cjk-ruler inline-block whitespace-pre text-[15px] leading-[1.85] text-[var(--ink)] sm:text-[18px]"
+                        class="cjk-ruler inline-block whitespace-pre text-[15px] leading-[1.85] text-[var(--ink)] sm:text-[20px]"
                         style={{
                           'font-family': fontFamily(),
                           'font-feature-settings': useFallback() ? 'normal' : '"calt" 1',
