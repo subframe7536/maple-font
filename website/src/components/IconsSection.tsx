@@ -33,7 +33,7 @@ function TerminalPane(props: TerminalPaneProps): JSX.Element {
           ariaLabel={`${props.title}: ${t('icons.toggleIcons')}`}
         />
       </div>
-      <div class="flex-1 overflow-x-auto">{props.children(iconChar)}</div>
+      <div class="flex-1 overflow-x-auto [container-type:inline-size]">{props.children(iconChar)}</div>
     </div>
   )
 }
@@ -174,7 +174,7 @@ export function IconsSection(): JSX.Element {
             <TerminalPane title="maple-agent — cli">
               {(iconChar) => (
               <pre
-                class="m-0 whitespace-pre p-4 font-mono text-[12px] leading-[1.6]"
+                class="m-0 whitespace-pre p-4 font-mono text-[clamp(8.5px,3.05cqi,13px)] leading-[1.6]"
                 style={TERM_FONT_STYLE}
               >
                 <span class="text-[var(--subtle)]">{'╭────────────────────────────────────────────╮\n│ '}</span>
@@ -215,7 +215,7 @@ export function IconsSection(): JSX.Element {
             <TerminalPane title="maple-font — zsh">
               {(iconChar) => (
               <pre
-                class="m-0 whitespace-pre bg-transparent p-4 font-mono text-[12px] leading-[1.6]"
+                class="m-0 whitespace-pre bg-transparent p-4 font-mono text-[clamp(9px,3.3cqi,13.5px)] leading-[1.6]"
                 style={TERM_FONT_STYLE}
               >
                 <span class="font-semibold text-[var(--syn-type)]">subf</span>
@@ -259,7 +259,7 @@ export function IconsSection(): JSX.Element {
             <TerminalPane title="tree">
               {(iconChar) => (
               <pre
-                class="m-0 whitespace-pre p-4 font-mono text-[12px] leading-[1.6]"
+                class="m-0 whitespace-pre p-4 font-mono text-[clamp(10px,3.6cqi,13.5px)] leading-[1.6]"
                 style={TERM_FONT_STYLE}
               >
                 <span class="font-semibold text-[var(--syn-func)]">{`${iconChar('\uf07c')} maple-font`}</span>
@@ -281,7 +281,7 @@ export function IconsSection(): JSX.Element {
                 {(iconChar) => (
                 <div class="flex items-center p-4">
                   <pre
-                    class="m-0 inline-flex whitespace-pre rounded-xs bg-[var(--bg)] font-mono text-[12px] leading-[1.32]"
+                    class="m-0 inline-flex whitespace-pre rounded-xs bg-[var(--bg)] font-mono text-[clamp(8.5px,3.35cqi,13.5px)] leading-[1.32]"
                     style={TERM_FONT_STYLE}
                   >
                     <span class="bg-[var(--accent)] font-semibold text-white">{` ${iconChar('\ue6ae')} NORMAL `}</span>
@@ -299,7 +299,7 @@ export function IconsSection(): JSX.Element {
               <TerminalPane title="build — progress" class="flex-1">
                 {(iconChar) => (
                 <pre
-                  class="m-0 whitespace-pre p-4 font-mono text-[12px] leading-[1.6]"
+                  class="m-0 whitespace-pre p-4 font-mono text-[clamp(9px,3.5cqi,13.5px)] leading-[1.6]"
                   style={TERM_FONT_STYLE}
                 >
                   {`┌─────────────────────────────────────┐\n`}
@@ -350,7 +350,7 @@ export function IconsSection(): JSX.Element {
                     </div>
                     {/* Real rendered inline width specimen comparing actual NF / NF Mono / NF Propo glyph widths */}
                     <div
-                      class="overflow-x-auto whitespace-pre rounded-sm bg-[var(--bg)]/70 px-3.5 py-2 font-mono text-[15px] leading-[1.4] text-[var(--ink)]"
+                      class="overflow-x-auto whitespace-pre rounded-sm bg-[var(--bg)]/70 px-3.5 py-2 font-mono text-[clamp(11px,3.1vw,15px)] leading-[1.4] text-[var(--ink)]"
                       style={{
                         'font-family': row.inlineFontFamily,
                         'font-feature-settings': 'normal',

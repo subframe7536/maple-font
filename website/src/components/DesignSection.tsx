@@ -315,7 +315,7 @@ export function DesignSection(): JSX.Element {
                                 onClick={() => setSelected({ glyph: glyph(), category: label() })}
                                 aria-label={`${glyph()} ${formatCodepoint(glyph())}`}
                                 class={[
-                                  'glyph-cell flex cursor-pointer items-center justify-center rounded-sm border font-mono text-[20px] leading-none outline-none transition-colors sm:text-[22px]',
+                                  'glyph-cell flex cursor-pointer items-center justify-center rounded-sm border font-mono text-[20px] leading-none outline-none sm:text-[22px]',
                                   italicOn() ? 'italic' : 'not-italic',
                                   isActive()
                                     ? 'border-[var(--sage)] bg-[var(--sage-soft)] text-[var(--diff-normal-ink)]'
