@@ -4,6 +4,7 @@ import type { JSX } from '@solidjs/web'
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 
 import {
+  cjkFontFamily,
   type CjkLocale,
   type FontWidth,
   matchFeatureQuery,
@@ -325,6 +326,8 @@ interface PlaygroundEditorCardProps {
   setLineHeight: (value: number) => void
   width: FontWidth
   setWidth: (value: FontWidth) => void
+  cjk: CjkLocale
+  nerdFont: NerdFontVariant
   italic: boolean
   setItalic: (value: boolean) => void
   code: string
@@ -332,8 +335,21 @@ interface PlaygroundEditorCardProps {
   featureSettings: string
 }
 
+const CJK_REGION_MAP: Record<Exclude<CjkLocale, 'none'>, 'CN' | 'TC' | 'JP' | 'KR'> = {
+  cn: 'CN',
+  tc: 'TC',
+  jp: 'JP',
+  kr: 'KR',
+}
+
 function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
   const { t } = useI18n()
+  const editorFontFamily = createMemo(() => {
+    const nf = props.nerdFont !== 'none' ? '"Maple Preview NF", ' : ''
+    const cjk =
+      props.cjk !== 'none' ? `${cjkFontFamily(CJK_REGION_MAP[props.cjk], props.width)}, ` : ''
+    return `${nf}${cjk}${widthFontFamily(props.width)}`
+  })
 
   return (
     <div class="specimen-card flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -451,7 +467,7 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
         containerClass="min-h-[420px] w-full flex-1 lg:min-h-0"
         class="p-5 sm:p-6"
         style={{
-          'font-family': widthFontFamily(props.width),
+          'font-family': editorFontFamily(),
           'font-size': `${props.fontSize}px`,
           'line-height': String(props.lineHeight),
           'font-weight': String(props.weight),
@@ -1024,6 +1040,8 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
               setLineHeight={setLineHeight}
               width={width()}
               setWidth={(nextWidth) => applySelection({ width: nextWidth })}
+              cjk={cjk()}
+              nerdFont={nerdFont()}
               italic={italic()}
               setItalic={setItalic}
               code={code()}
@@ -1048,6 +1066,8 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
               setLineHeight={setLineHeight}
               width={width()}
               setWidth={(nextWidth) => applySelection({ width: nextWidth })}
+              cjk={cjk()}
+              nerdFont={nerdFont()}
               italic={italic()}
               setItalic={setItalic}
               code={code()}

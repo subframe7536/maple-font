@@ -1331,7 +1331,13 @@ export function ChooseView(): JSX.Element {
                     </span>
                   </div>
 
-                  <Show when={plan().remainingFeatures.length > 0}>
+                  <Show when={!downloadable()}>
+                    <div class="rounded-md border border-[var(--accent)]/40 bg-[var(--accent-soft)]/50 px-3.5 py-2.5 font-mono text-[12px] text-[var(--ink)]">
+                      {t('choose.noPrebuiltMatchNote')}
+                    </div>
+                  </Show>
+
+                  <Show when={downloadable() && plan().remainingFeatures.length > 0}>
                     <div class="rounded-md border border-[var(--accent)]/35 bg-[var(--accent-soft)]/50 px-3.5 py-2.5 font-mono text-[12px] text-[var(--ink)]">
                       {t('choose.extraFeaturesNote').replace('{list}', plan().remainingFeatures.join(', '))}
                     </div>
@@ -1356,12 +1362,14 @@ export function ChooseView(): JSX.Element {
                   </div>
 
                   <TabsPanel value="download" class="space-y-4 [[hidden]]:hidden">
-                    <div class="flex flex-wrap items-center gap-3">
-                      <a href={playgroundHref()} class="pill-sage">
-                        <span class="i-lucide-sliders-horizontal text-[14px]" />
-                        <span>{t('choose.openInPlayground')}</span>
-                      </a>
-                    </div>
+                    <Show when={downloadable()}>
+                      <div class="flex flex-wrap items-center gap-3">
+                        <a href={playgroundHref()} class="pill-sage">
+                          <span class="i-lucide-sliders-horizontal text-[14px]" />
+                          <span>{t('choose.openInPlayground')}</span>
+                        </a>
+                      </div>
+                    </Show>
 
                     {/* Advanced format overrides (static TTF remains default!) */}
                     <div class="rounded-md border border-[var(--border)] bg-[var(--surface)]/65">
