@@ -40,27 +40,64 @@ export function FontLoadingCurtain(): JSX.Element {
         setFlyHidden(true)
         return
       }
-      const originRect = typedWrapRef.getBoundingClientRect()
-      const targetRect = target.getBoundingClientRect()
-      if (
-        originRect.width <= 0 ||
-        targetRect.width <= 0 ||
-        targetRect.bottom <= 0 ||
-        targetRect.top >= window.innerHeight
-      ) {
-        setFlyHidden(true)
+      const updateDelta = () => {
+        if (!typedWrapRef) {
+          return false
+        }
+        const originRect = typedWrapRef.getBoundingClientRect()
+        const targetRect = target.getBoundingClientRect()
+        if (
+          originRect.width <= 0 ||
+          targetRect.width <= 0 ||
+          targetRect.bottom <= 0 ||
+          targetRect.top >= window.innerHeight
+        ) {
+          setFlyHidden(true)
+          return false
+        }
+        setFlyHidden(false)
+        setFlyDelta({
+          dx: targetRect.left - originRect.left,
+          dy: targetRect.top - originRect.top,
+        })
+        return true
+      }
+
+      if (!updateDelta()) {
         return
       }
-      const dx = targetRect.left - originRect.left
-      const dy = targetRect.top - originRect.top
-      setFlyDelta({ dx, dy })
       setFlyActive(false)
+      // Re-measure if CJK subset swap or hero reflow shifts the target h1 mid-flight.
+      const heroContent = target.closest('.section-shell') ?? target.closest('section')
+      const resizeObserver =
+        typeof ResizeObserver !== 'undefined' && heroContent
+          ? new ResizeObserver(() => {
+              updateDelta()
+            })
+          : null
+      if (resizeObserver && heroContent) {
+        resizeObserver.observe(heroContent)
+      }
+      const attrObserver =
+        typeof MutationObserver !== 'undefined'
+          ? new MutationObserver(() => {
+              requestAnimationFrame(() => {
+                updateDelta()
+              })
+            })
+          : null
+      attrObserver?.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-cjk-loaded'],
+      })
       // Trigger on the next frame so each character span transitions from (0, 0) cleanly.
       const rafId = requestAnimationFrame(() => {
         setFlyActive(true)
       })
       return () => {
         cancelAnimationFrame(rafId)
+        resizeObserver?.disconnect()
+        attrObserver?.disconnect()
       }
     },
   )
