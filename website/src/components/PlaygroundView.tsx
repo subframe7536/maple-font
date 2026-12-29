@@ -866,7 +866,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     t('playground.activeCount').replace('{n}', String(enabledFeatures().size))
 
   return (
-    <div class="playground-shell-h flex w-full flex-col gap-4 px-5 py-4 sm:px-6 lg:overflow-hidden lg:px-7">
+    <div class="lg:playground-shell-h flex w-full flex-col gap-4 px-5 py-4 sm:px-6 lg:overflow-hidden lg:px-7">
       {/* Compact single-row workbench header */}
       <div class="flex flex-wrap items-center justify-between gap-3 py-0.5">
         <div class="flex min-w-0 flex-wrap items-center gap-3">
