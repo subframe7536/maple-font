@@ -8,27 +8,6 @@ import { type CjkLoadProgress, loadCjkFonts, loadSiteFonts } from '../lib/site-f
 export type FontLoadingPhase = 'loading' | 'failed' | 'fadingOut' | 'typing' | 'flying' | 'done'
 export type CjkFontPhase = 'idle' | 'loading' | 'loaded' | 'failed'
 
-const CJK_CONSENT_KEY = 'maple-mono-cjk-font-consent'
-
-function readCjkConsent(): 'accepted' | 'declined' | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const value = window.sessionStorage.getItem(CJK_CONSENT_KEY)
-    return value === 'accepted' || value === 'declined' ? value : null
-  } catch {
-    return null
-  }
-}
-
-function writeCjkConsent(value: 'accepted' | 'declined'): void {
-  if (typeof window === 'undefined') return
-  try {
-    window.sessionStorage.setItem(CJK_CONSENT_KEY, value)
-  } catch {
-    // Ignore storage errors in restricted contexts.
-  }
-}
-
 interface FontStatusContextValue {
   ready: () => boolean
   settled: () => boolean
@@ -96,11 +75,8 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
   // Memoize boolean so the scroll-lock effect only runs when lock state actually flips.
   const scrollLocked = createMemo(() => phase() !== 'done')
 
-  onSettled(() => {
-    setCjkConsent(readCjkConsent())
-    return () => {
-      cjkAbort?.abort()
-    }
+  onSettled(() => () => {
+    cjkAbort?.abort()
   })
 
   // Lock page scrolling until the curtain + hero wordmark staggered fly animation finishes.
@@ -373,7 +349,6 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
   )
 
   const confirmCjkLoad = () => {
-    writeCjkConsent('accepted')
     if (!cjkConsented()) {
       setCjkConsent('accepted')
     } else {
@@ -384,7 +359,6 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
   const dismissCjkPrompt = () => {
     cjkAbort?.abort()
     cjkAbort = null
-    writeCjkConsent('declined')
     setCjkConsent('declined')
     setCjkPhase('idle')
     setCjkProgress(ZERO_CJK_PROGRESS)

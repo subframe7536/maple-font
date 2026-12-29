@@ -15,6 +15,7 @@ export interface LigatureTextareaProps {
   rows?: number
   wrap?: 'soft' | 'hard' | 'off'
   spellcheck?: boolean
+  placeholder?: string
 }
 
 const CJK_SCRIPT_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
@@ -169,18 +170,25 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
 
   const mirrorContent = () => (
     <Show
-      when={compositionParts()}
-      fallback={renderSegments(mirrorDisplayText(props.value))}
+      when={!props.value && props.placeholder}
+      fallback={
+        <Show
+          when={compositionParts()}
+          fallback={renderSegments(mirrorDisplayText(props.value))}
+        >
+          {(parts) => (
+            <>
+              {renderSegments(parts().before)}
+              <span class="underline decoration-[var(--accent)] decoration-dotted underline-offset-4">
+                {parts().active}
+              </span>
+              {renderSegments(parts().after)}
+            </>
+          )}
+        </Show>
+      }
     >
-      {(parts) => (
-        <>
-          {renderSegments(parts().before)}
-          <span class="underline decoration-[var(--accent)] decoration-dotted underline-offset-4">
-            {parts().active}
-          </span>
-          {renderSegments(parts().after)}
-        </>
-      )}
+      <span class="text-[var(--subtle)]">{props.placeholder}</span>
     </Show>
   )
 

@@ -8,6 +8,10 @@ export interface OpenTypeFeatureDef {
   since: string
   label: string
   sample: string
+  /** Compact sample shown in Playground OFF vs ON comparison cells. Defaults to `sample`. */
+  compareSample?: string
+  /** Layout for the OFF vs ON comparison cell (`side` for short glyphs, `stack` for wider runs). */
+  compareLayout?: 'side' | 'stack'
   featured?: boolean
   italicOnly?: boolean
   cnOnly?: boolean
@@ -32,6 +36,20 @@ export const NORMAL_PRESET_FEATURES = [
   'ss08',
 ] as const
 
+// Character variants whose rules match `.liga` glyphs produced by `calt`.
+export const CALT_DEPENDENT_CV_IDS: ReadonlySet<string> = new Set([
+  'cv01',
+  'cv61',
+  'cv62',
+  'cv63',
+  'cv64',
+  'cv65',
+  'cv66',
+  'cv67',
+  'cv68',
+  'cv69',
+])
+
 export const OPENTYPE_FEATURES: readonly OpenTypeFeatureDef[] = [
   // Core
   {
@@ -40,6 +58,8 @@ export const OPENTYPE_FEATURES: readonly OpenTypeFeatureDef[] = [
     since: 'v7.0',
     label: 'Smart coding & arrow ligatures',
     sample: '=> !== === -> <==>',
+    compareSample: '=> !== ->',
+    compareLayout: 'stack',
     featured: true,
   },
   {
@@ -48,73 +68,74 @@ export const OPENTYPE_FEATURES: readonly OpenTypeFeatureDef[] = [
     since: 'v7.0',
     label: 'Dotted zero style variant (default is slashed)',
     sample: '0 0xA12 1024',
+    compareSample: '0',
     featured: true,
   },
 
   // Character Variants (cvXX)
-  { id: 'cv01', category: 'cv', since: 'v7.0', label: 'Normalize @ $ & % Q => ->', sample: '@ $ & % Q ->', featured: true },
-  { id: 'cv02', category: 'cv', since: 'v7.0', label: 'Alternative a with top arm', sample: 'alpha data', featured: true },
-  { id: 'cv03', category: 'cv', since: 'v7.0', label: 'Alternative i without left bottom bar', sample: 'init item' },
-  { id: 'cv04', category: 'cv', since: 'v7.0', label: 'Alternative l with left bottom bar', sample: 'list loop' },
-  { id: 'cv05', category: 'cv', since: 'v7.1', label: 'Double-story g', sample: 'glyph grid' },
-  { id: 'cv06', category: 'cv', since: 'v7.1', label: 'Alternative i without bottom bar', sample: 'index info' },
-  { id: 'cv07', category: 'cv', since: 'v7.1', label: 'Alternative J without top bar', sample: 'JSON Java' },
-  { id: 'cv08', category: 'cv', since: 'v7.1', label: 'Alternative r with bottom bar', sample: 'return run' },
-  { id: 'cv09', category: 'cv', since: 'v7.5', label: 'Alternative 7 with middle bar', sample: '7 70 7536' },
-  { id: 'cv10', category: 'cv', since: 'v7.5', label: 'Alternative Z and z with middle bar', sample: 'Z z zero' },
-  { id: 'cv11', category: 'cv', since: 'v7.7', label: 'Alternative f with bottom bar', sample: 'fn float' },
-  { id: 'cv12', category: 'cv', since: 'v8.0', label: 'Alternative u without tail', sample: 'use unit' },
-  { id: 'cv13', category: 'cv', since: 'v8.0', label: 'Rounded y', sample: 'yield type' },
-  { id: 'cv61', category: 'cv', since: 'v7.1', label: 'Straight tail , and ;', sample: 'a, b; c,' },
-  { id: 'cv62', category: 'cv', since: 'v7.1', label: 'Larger opening ?', sample: 'a ?? b : c' },
-  { id: 'cv63', category: 'cv', since: 'v7.1', label: 'Arrow style <=', sample: 'a <= b' },
-  { id: 'cv64', category: 'cv', since: 'v7.3', label: 'Horizontal bar <= and >=', sample: 'x <= y >= z' },
-  { id: 'cv65', category: 'cv', since: 'v7.3', label: 'Handwriting style &', sample: 'A & B && C' },
-  { id: 'cv66', category: 'cv', since: 'v7.8', label: 'Alternative pipe arrows', sample: '|> <| <|>' },
-  { id: 'cv67', category: 'cv', since: 'v8.0', label: 'Longer vertical bar |', sample: 'a | b || c' },
-  { id: 'cv68', category: 'cv', since: 'v8.0', label: 'Two-bar ===', sample: 'a === b' },
-  { id: 'cv69', category: 'cv', since: 'v8.0', label: 'Normalize @', sample: '@Log @user' },
+  { id: 'cv01', category: 'cv', since: 'v7.0', label: 'Normalize @ $ & % Q => ->', sample: '@ $ & % Q ->', compareSample: '@$%&Q => ->', compareLayout: 'stack', featured: true },
+  { id: 'cv02', category: 'cv', since: 'v7.0', label: 'Alternative a with top arm', sample: 'alpha data', compareSample: 'a', featured: true },
+  { id: 'cv03', category: 'cv', since: 'v7.0', label: 'Alternative i without left bottom bar', sample: 'init item', compareSample: 'i' },
+  { id: 'cv04', category: 'cv', since: 'v7.0', label: 'Alternative l with left bottom bar', sample: 'list loop', compareSample: 'l' },
+  { id: 'cv05', category: 'cv', since: 'v7.1', label: 'Double-story g', sample: 'glyph grid', compareSample: 'g' },
+  { id: 'cv06', category: 'cv', since: 'v7.1', label: 'Alternative i without bottom bar', sample: 'index info', compareSample: 'i' },
+  { id: 'cv07', category: 'cv', since: 'v7.1', label: 'Alternative J without top bar', sample: 'JSON Java', compareSample: 'J' },
+  { id: 'cv08', category: 'cv', since: 'v7.1', label: 'Alternative r with bottom bar', sample: 'return run', compareSample: 'r' },
+  { id: 'cv09', category: 'cv', since: 'v7.5', label: 'Alternative 7 with middle bar', sample: '7 70 7536', compareSample: '7' },
+  { id: 'cv10', category: 'cv', since: 'v7.5', label: 'Alternative Z and z with middle bar', sample: 'Z z zero', compareSample: 'Zz' },
+  { id: 'cv11', category: 'cv', since: 'v7.7', label: 'Alternative f with bottom bar', sample: 'fn float', compareSample: 'f' },
+  { id: 'cv12', category: 'cv', since: 'v8.0', label: 'Alternative u without tail', sample: 'use unit', compareSample: 'u' },
+  { id: 'cv13', category: 'cv', since: 'v8.0', label: 'Rounded y', sample: 'yield type', compareSample: 'y' },
+  { id: 'cv61', category: 'cv', since: 'v7.1', label: 'Straight tail , and ;', sample: 'a, b; c,', compareSample: ',;' },
+  { id: 'cv62', category: 'cv', since: 'v7.1', label: 'Larger opening ?', sample: 'a ?? b : c', compareSample: '?' },
+  { id: 'cv63', category: 'cv', since: 'v7.1', label: 'Arrow style <=', sample: 'a <= b', compareSample: '<=' },
+  { id: 'cv64', category: 'cv', since: 'v7.3', label: 'Horizontal bar <= and >=', sample: 'x <= y >= z', compareSample: '<= >=', compareLayout: 'stack' },
+  { id: 'cv65', category: 'cv', since: 'v7.3', label: 'Handwriting style &', sample: 'A & B && C', compareSample: '&' },
+  { id: 'cv66', category: 'cv', since: 'v7.8', label: 'Alternative pipe arrows', sample: '|> <| <|>', compareSample: '|>' },
+  { id: 'cv67', category: 'cv', since: 'v8.0', label: 'Longer vertical bar |', sample: 'a | b || c', compareSample: '|' },
+  { id: 'cv68', category: 'cv', since: 'v8.0', label: 'Two-bar ===', sample: 'a === b', compareSample: '===' },
+  { id: 'cv69', category: 'cv', since: 'v8.0', label: 'Normalize @', sample: '@Log @user', compareSample: '@' },
 
   // Italic Only
-  { id: 'cv31', category: 'cv-italic', since: 'v7.0', label: 'Italic a with top arm', sample: 'alpha class', italicOnly: true },
-  { id: 'cv32', category: 'cv-italic', since: 'v7.0', label: 'Italic f without bottom tail', sample: 'function flow', italicOnly: true },
-  { id: 'cv33', category: 'cv-italic', since: 'v7.0', label: 'Italic i & j with bars', sample: 'import json', italicOnly: true },
-  { id: 'cv34', category: 'cv-italic', since: 'v7.0', label: 'Italic k without center circle', sample: 'key kind', italicOnly: true },
-  { id: 'cv35', category: 'cv-italic', since: 'v7.0', label: 'Italic l without center tail', sample: 'let label', italicOnly: true },
-  { id: 'cv36', category: 'cv-italic', since: 'v7.0', label: 'Italic x without tails', sample: 'export next', italicOnly: true },
-  { id: 'cv37', category: 'cv-italic', since: 'v7.0', label: 'Italic y straight intersection', sample: 'yield async', italicOnly: true },
-  { id: 'cv38', category: 'cv-italic', since: 'v7.1', label: 'Italic double-story g', sample: 'glyph arg', italicOnly: true },
-  { id: 'cv39', category: 'cv-italic', since: 'v7.1', label: 'Italic i without bottom bar', sample: 'item init', italicOnly: true },
-  { id: 'cv40', category: 'cv-italic', since: 'v7.1', label: 'Italic J without top bar', sample: 'JSON Java', italicOnly: true },
-  { id: 'cv41', category: 'cv-italic', since: 'v7.1', label: 'Italic r with bottom bar', sample: 'return ref', italicOnly: true },
-  { id: 'cv42', category: 'cv-italic', since: 'v7.5', label: 'Italic 7 with middle bar', sample: '7 70 7536', italicOnly: true },
-  { id: 'cv43', category: 'cv-italic', since: 'v7.5', label: 'Italic Z and z with middle bar', sample: 'Z z zone', italicOnly: true },
-  { id: 'cv44', category: 'cv-italic', since: 'v7.7', label: 'Italic f with bottom bar', sample: 'for fn', italicOnly: true },
-  { id: 'cv45', category: 'cv-italic', since: 'v8.0', label: 'Italic u without tail', sample: 'use null', italicOnly: true },
-  { id: 'cv46', category: 'cv-italic', since: 'v8.0', label: 'Italic l with left bottom bar', sample: 'local list', italicOnly: true },
-  { id: 'cv47', category: 'cv-italic', since: 'v8.0', label: 'Curly italic f', sample: 'flow final', italicOnly: true },
+  { id: 'cv31', category: 'cv-italic', since: 'v7.0', label: 'Italic a with top arm', sample: 'alpha class', compareSample: 'a', italicOnly: true },
+  { id: 'cv32', category: 'cv-italic', since: 'v7.0', label: 'Italic f without bottom tail', sample: 'function flow', compareSample: 'f', italicOnly: true },
+  { id: 'cv33', category: 'cv-italic', since: 'v7.0', label: 'Italic i & j with bars', sample: 'import json', compareSample: 'ij', italicOnly: true },
+  { id: 'cv34', category: 'cv-italic', since: 'v7.0', label: 'Italic k without center circle', sample: 'key kind', compareSample: 'k', italicOnly: true },
+  { id: 'cv35', category: 'cv-italic', since: 'v7.0', label: 'Italic l without center tail', sample: 'let label', compareSample: 'l', italicOnly: true },
+  { id: 'cv36', category: 'cv-italic', since: 'v7.0', label: 'Italic x without tails', sample: 'export next', compareSample: 'x', italicOnly: true },
+  { id: 'cv37', category: 'cv-italic', since: 'v7.0', label: 'Italic y straight intersection', sample: 'yield async', compareSample: 'y', italicOnly: true },
+  { id: 'cv38', category: 'cv-italic', since: 'v7.1', label: 'Italic double-story g', sample: 'glyph arg', compareSample: 'g', italicOnly: true },
+  { id: 'cv39', category: 'cv-italic', since: 'v7.1', label: 'Italic i without bottom bar', sample: 'item init', compareSample: 'i', italicOnly: true },
+  { id: 'cv40', category: 'cv-italic', since: 'v7.1', label: 'Italic J without top bar', sample: 'JSON Java', compareSample: 'J', italicOnly: true },
+  { id: 'cv41', category: 'cv-italic', since: 'v7.1', label: 'Italic r with bottom bar', sample: 'return ref', compareSample: 'r', italicOnly: true },
+  { id: 'cv42', category: 'cv-italic', since: 'v7.5', label: 'Italic 7 with middle bar', sample: '7 70 7536', compareSample: '7', italicOnly: true },
+  { id: 'cv43', category: 'cv-italic', since: 'v7.5', label: 'Italic Z and z with middle bar', sample: 'Z z zone', compareSample: 'Zz', italicOnly: true },
+  { id: 'cv44', category: 'cv-italic', since: 'v7.7', label: 'Italic f with bottom bar', sample: 'for fn', compareSample: 'f', italicOnly: true },
+  { id: 'cv45', category: 'cv-italic', since: 'v8.0', label: 'Italic u without tail', sample: 'use null', compareSample: 'u', italicOnly: true },
+  { id: 'cv46', category: 'cv-italic', since: 'v8.0', label: 'Italic l with left bottom bar', sample: 'local list', compareSample: 'l', italicOnly: true },
+  { id: 'cv47', category: 'cv-italic', since: 'v8.0', label: 'Curly italic f', sample: 'flow final', compareSample: 'f', italicOnly: true },
 
   // CN Only
-  { id: 'cv95', category: 'cv-cn', since: 'v8.0', label: 'Full-width Roman & enclosed', sample: 'Ⅻ ① ⓐ', cnOnly: true },
-  { id: 'cv96', category: 'cv-cn', since: 'v7.0', label: 'Full-width quotes', sample: '“a” ‘b’', cnOnly: true },
-  { id: 'cv97', category: 'cv-cn', since: 'v7.0', label: 'Full-width ellipsis', sample: 'a…b …', cnOnly: true },
-  { id: 'cv98', category: 'cv-cn', since: 'v7.0', label: 'Full-width emdash', sample: 'a—b —', cnOnly: true },
-  { id: 'cv99', category: 'cv-cn', since: 'v7.0', label: 'Traditional centered punctuation', sample: '，。、；：！？', cnOnly: true },
+  { id: 'cv95', category: 'cv-cn', since: 'v8.0', label: 'Full-width Roman & enclosed', sample: 'Ⅻ ① ⓐ', compareSample: 'Ⅻ①ⓐ', compareLayout: 'stack', cnOnly: true },
+  { id: 'cv96', category: 'cv-cn', since: 'v7.0', label: 'Full-width quotes', sample: '“a” ‘b’', compareSample: '“”', cnOnly: true },
+  { id: 'cv97', category: 'cv-cn', since: 'v7.0', label: 'Full-width ellipsis', sample: 'a…b …', compareSample: '…', cnOnly: true },
+  { id: 'cv98', category: 'cv-cn', since: 'v7.0', label: 'Full-width emdash', sample: 'a—b —', compareSample: '—', cnOnly: true },
+  { id: 'cv99', category: 'cv-cn', since: 'v7.0', label: 'Traditional centered punctuation', sample: '，。、；：！？', compareSample: '，。、；：！？', compareLayout: 'stack', cnOnly: true },
 
   // Stylistic Sets (ssXX)
-  { id: 'ss01', category: 'ss', since: 'v7.0', label: 'Broken multiple equals', sample: '== === != !==', featured: true },
-  { id: 'ss02', category: 'ss', since: 'v7.0', label: 'Broken compare and equal', sample: '<= >= <= >=', },
-  { id: 'ss03', category: 'ss', since: 'v7.0', label: 'Case-insensitive status tags', sample: '[todo] [Info]' },
-  { id: 'ss04', category: 'ss', since: 'v7.0', label: 'Broken multiple underscores', sample: '__ #__ init' },
-  { id: 'ss05', category: 'ss', since: 'v7.0', label: 'Revert thin backslash escapes', sample: "\\\\ \\' \\." },
-  { id: 'ss06', category: 'ss', since: 'v7.0', label: 'Break italic connected strokes', sample: 'all ill ull', italicOnly: true },
-  { id: 'ss07', category: 'ss', since: 'v7.0', label: 'Relax >> and >>> conditions', sample: 'a >> b >>> c' },
-  { id: 'ss08', category: 'ss', since: 'v7.0', label: 'Double-headed & reverse arrows', sample: '>>= -<< ->> >>-', featured: true },
-  { id: 'ss09', category: 'ss', since: 'v7.1', label: 'Tilde equal as not equal', sample: 'a ~= b' },
-  { id: 'ss10', category: 'ss', since: 'v7.1', label: 'Approx equal / not equal', sample: 'a =~ b !~ c' },
-  { id: 'ss11', category: 'ss', since: 'v7.1', label: 'Extra punctuation equals', sample: '|= /= ?= &=' },
-  { id: 'ss12', category: 'ss', since: 'v8.0', label: 'Bulgarian Cyrillic forms', sample: 'д г л п т' },
-  { id: 'ss13', category: 'ss', since: 'v8.0', label: 'Serbian Cyrillic forms', sample: 'б г д п т' },
+  { id: 'ss01', category: 'ss', since: 'v7.0', label: 'Broken multiple equals', sample: '== === != !==', compareSample: '== === != !==', compareLayout: 'stack', featured: true },
+  { id: 'ss02', category: 'ss', since: 'v7.0', label: 'Broken compare and equal', sample: '<= >= <= >=', compareSample: '<= >=', compareLayout: 'stack' },
+  { id: 'ss03', category: 'ss', since: 'v7.0', label: 'Case-insensitive status tags', sample: '[todo] [Info]', compareSample: '[todo] [Info]', compareLayout: 'stack' },
+  { id: 'ss04', category: 'ss', since: 'v7.0', label: 'Broken multiple underscores', sample: '__ #__ init', compareSample: '__' },
+  { id: 'ss05', category: 'ss', since: 'v7.0', label: 'Revert thin backslash escapes', sample: "\\\\ \\' \\.", compareSample: "\\\\ \\' \\.", compareLayout: 'stack' },
+  { id: 'ss06', category: 'ss', since: 'v7.0', label: 'Break italic connected strokes', sample: 'all ill ull', compareSample: 'all', italicOnly: true },
+  { id: 'ss07', category: 'ss', since: 'v7.0', label: 'Relax >> and >>> conditions', sample: 'a >> b >>> c', compareSample: '>> >>>', compareLayout: 'stack' },
+  { id: 'ss08', category: 'ss', since: 'v7.0', label: 'Double-headed & reverse arrows', sample: '>>= -<< ->> >>-', compareSample: '>>= ->>', compareLayout: 'stack', featured: true },
+  { id: 'ss09', category: 'ss', since: 'v7.1', label: 'Tilde equal as not equal', sample: 'a ~= b', compareSample: '~=' },
+  { id: 'ss10', category: 'ss', since: 'v7.1', label: 'Approx equal / not equal', sample: 'a =~ b !~ c', compareSample: '=~ !~', compareLayout: 'stack' },
+  { id: 'ss11', category: 'ss', since: 'v7.1', label: 'Extra punctuation equals', sample: '|= /= ?= &=', compareSample: '|= /= ?=', compareLayout: 'stack' },
+  { id: 'ss12', category: 'ss', since: 'v8.0', label: 'Bulgarian Cyrillic forms', sample: 'д г л п т', compareSample: 'дглпт', compareLayout: 'stack' },
+  { id: 'ss13', category: 'ss', since: 'v8.0', label: 'Serbian Cyrillic forms', sample: 'б г д п т', compareSample: 'бгдпт', compareLayout: 'stack' },
 ]
 
 export function toFontFeatureSettings(enabled: ReadonlySet<string>): string {

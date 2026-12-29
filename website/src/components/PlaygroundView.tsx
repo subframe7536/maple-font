@@ -4,6 +4,7 @@ import type { JSX } from '@solidjs/web'
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 
 import {
+  CALT_DEPENDENT_CV_IDS,
   cjkFontFamily,
   type CjkLocale,
   type FontWidth,
@@ -14,7 +15,12 @@ import {
   toFontFeatureSettings,
   widthFontFamily,
 } from '../data/features'
-import { PLAYGROUND_LOCALIZED_SAMPLES, PLAYGROUND_SAMPLES } from '../data/samples'
+import {
+  PLAYGROUND_LOCALIZED_SAMPLES,
+  PLAYGROUND_SAMPLES,
+  PLAYGROUND_TEXT_PRESETS,
+  type PlaygroundTextPresetId,
+} from '../data/samples'
 import { useI18n } from '../i18n'
 import { resolveAcquisitionPlan } from '../lib/acquisition'
 import {
@@ -72,19 +78,49 @@ const FEATURE_CATEGORIES: ReadonlyArray<{
   { id: 'cv-cn', labelKey: 'playground.catCn' },
 ]
 
-function parseFeatureSampleStyle(feat: OpenTypeFeatureDef): JSX.CSSProperties {
-  return {
-    ...(feat.cnOnly
-      ? { 'font-family': '"Maple Preview CN CV", "Maple Mono VF", monospace' }
-      : {}),
-    'font-feature-settings':
-      feat.id === 'calt'
-        ? '"calt" 1'
-        : feat.category === 'ss'
-          ? `"calt" 1, "${feat.id}" 1`
-          : `"${feat.id}" 1`,
-    'font-variant-ligatures': feat.id === 'calt' || feat.category === 'ss' ? 'contextual' : 'none',
+function parseFeatureCompareStyles(feat: OpenTypeFeatureDef): {
+  off: JSX.CSSProperties
+  on: JSX.CSSProperties
+} {
+  const base: JSX.CSSProperties = feat.cnOnly
+    ? { 'font-family': '"Maple Preview CN CV", "Maple Mono VF", monospace' }
+    : {}
+  if (feat.id === 'calt') {
+    return {
+      off: {
+        ...base,
+        'font-feature-settings': '"calt" 0',
+        'font-variant-ligatures': 'none',
+      },
+      on: {
+        ...base,
+        'font-feature-settings': '"calt" 1',
+        'font-variant-ligatures': 'contextual',
+      },
+    }
   }
+  const needsCalt = feat.category === 'ss' || CALT_DEPENDENT_CV_IDS.has(feat.id)
+  const caltPart = needsCalt ? '"calt" 1, ' : '"calt" 0, '
+  const ligatures = needsCalt ? 'contextual' : 'none'
+  return {
+    off: {
+      ...base,
+      'font-feature-settings': `${caltPart}"${feat.id}" 0`,
+      'font-variant-ligatures': ligatures,
+    },
+    on: {
+      ...base,
+      'font-feature-settings': `${caltPart}"${feat.id}" 1`,
+      'font-variant-ligatures': ligatures,
+    },
+  }
+}
+
+function compareSideSizeClass(text: string): string {
+  const len = Array.from(text).length
+  if (len <= 1) return 'text-[22px]'
+  if (len === 2) return 'text-[18.5px]'
+  return 'text-[15.5px]'
 }
 
 interface FeaturesPanelProps {
@@ -239,7 +275,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
         </Show>
       </div>
 
-      {/* Scrollable 2-column compact feature grid */}
+      {/* Scrollable compact feature comparison grid */}
       <div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         <Show
           when={filteredGroups().length > 0}
@@ -255,10 +291,13 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                 <h3 class="px-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--subtle)]">
                   {t(group.category.labelKey)}
                 </h3>
-                <div class="grid grid-cols-[repeat(auto-fill,minmax(148px,1fr))] gap-1.5">
+                <div class="grid grid-cols-[repeat(auto-fill,minmax(152px,1fr))] gap-2">
                   <For each={group.items}>
                     {(feat) => {
                       const active = () => props.enabledFeatures.has(feat.id)
+                      const styles = parseFeatureCompareStyles(feat)
+                      const sampleText = feat.compareSample ?? feat.sample
+                      const isStack = feat.compareLayout === 'stack'
                       return (
                         <button
                           type="button"
@@ -291,14 +330,45 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                             />
                           </div>
                           <div
+                            aria-hidden="true"
                             class={[
-                              'w-full truncate rounded-sm px-2 py-1 font-mono text-[13.5px] font-medium leading-[1.3] text-[var(--ink)]',
-                              active() ? 'bg-[var(--bg)]/65' : 'bg-[var(--surface)]/80',
-                              { italic: Boolean(feat.italicOnly) },
+                              'w-full overflow-hidden rounded-sm border border-dashed transition-colors',
+                              active()
+                                ? 'border-[var(--accent)]/45 bg-[var(--bg)]/75'
+                                : 'border-[var(--border-strong)] bg-[var(--surface)]/75',
+                              isStack
+                                ? 'flex h-13 flex-col items-center justify-center gap-0.5 px-1.5 py-1'
+                                : 'grid h-13 grid-cols-2 items-center divide-x divide-dashed',
+                              !isStack &&
+                                (active()
+                                  ? 'divide-[var(--accent)]/30'
+                                  : 'divide-[var(--border-strong)]/60'),
                             ]}
-                            style={parseFeatureSampleStyle(feat)}
                           >
-                            {feat.sample}
+                            <span
+                              class={[
+                                'flex min-w-0 items-center justify-center whitespace-pre font-mono font-medium text-[var(--ink)]',
+                                isStack
+                                  ? 'text-[12px] leading-[1.25]'
+                                  : `${compareSideSizeClass(sampleText)} leading-none`,
+                                { italic: Boolean(feat.italicOnly) },
+                              ]}
+                              style={styles.off}
+                            >
+                              {sampleText}
+                            </span>
+                            <span
+                              class={[
+                                'flex min-w-0 items-center justify-center whitespace-pre font-mono font-medium text-[var(--sage)]',
+                                isStack
+                                  ? 'text-[12px] leading-[1.25]'
+                                  : `${compareSideSizeClass(sampleText)} leading-none`,
+                                { italic: Boolean(feat.italicOnly) },
+                              ]}
+                              style={styles.on}
+                            >
+                              {sampleText}
+                            </span>
                           </div>
                           <p class="truncate font-mono text-[10px] leading-[1.25] text-[var(--subtle)]">
                             {featureLabel(feat)}
@@ -332,6 +402,7 @@ interface PlaygroundEditorCardProps {
   setItalic: (value: boolean) => void
   code: string
   setCode: (value: string) => void
+  placeholder?: string
   featureSettings: string
 }
 
@@ -463,6 +534,7 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
         mode="scroll"
         value={props.code}
         onInput={props.setCode}
+        placeholder={props.placeholder}
         ariaLabel="Playground code preview"
         containerClass="min-h-[420px] w-full flex-1 lg:min-h-0"
         class="p-5 sm:p-6"
@@ -552,13 +624,19 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     buildEffectiveFeatureSet(urlConfig()),
   )
 
+  const [textPreset, setTextPreset] = createSignal<PlaygroundTextPresetId>('markdown')
   const [sampleMode, setSampleMode] = createSignal<'localized' | 'en'>(() =>
     locale() === 'en' ? 'en' : 'localized',
   )
-  const [codeDraft, setCodeDraft] = createSignal<string | null>(null)
-  const code = createMemo(
-    () => codeDraft() ?? (sampleMode() === 'en' ? defaultSampleForLocale('en') : defaultSampleForLocale(locale())),
-  )
+  const [customDraft, setCustomDraft] = createSignal('')
+  const code = createMemo(() => {
+    const preset = textPreset()
+    if (preset === 'custom') return customDraft()
+    if (preset === 'markdown') {
+      return sampleMode() === 'en' ? defaultSampleForLocale('en') : defaultSampleForLocale(locale())
+    }
+    return PLAYGROUND_TEXT_PRESETS[preset]
+  })
   const [isDesktop, setIsDesktop] = createSignal(true)
   const [copiedKey, setCopiedKey] = createSignal<string | null>(null)
   const [building, setBuilding] = createSignal(false)
@@ -626,7 +704,10 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
   })
 
   const handleCodeInput = (value: string) => {
-    setCodeDraft(value)
+    setCustomDraft(value)
+    if (textPreset() !== 'custom') {
+      setTextPreset('custom')
+    }
   }
 
   const featureSettings = createMemo(() => toFontFeatureSettings(enabledFeatures()))
@@ -886,21 +967,38 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
       {/* Compact single-row workbench header */}
       <div class="flex flex-wrap items-center justify-between gap-3 py-0.5">
         <div class="flex min-w-0 flex-wrap items-center gap-3">
-          <span class="size-2 shrink-0 rounded-full bg-[var(--accent)]" />
-          <h1 class="m-0 truncate font-mono text-[16px] font-bold tracking-[-0.02em] text-[var(--ink)] sm:text-[18px]">
-            {t('playground.title')}
-          </h1>
+          <div class="flex shrink-0 items-center gap-2.5">
+            <span class="size-2 shrink-0 rounded-full bg-[var(--accent)]" />
+            <h1 class="m-0 truncate font-mono text-[16px] font-bold tracking-[-0.02em] text-[var(--ink)] sm:text-[18px]">
+              {t('playground.title')}
+            </h1>
+          </div>
+
+          <div class="max-w-full overflow-x-auto">
+            <SegmentedControl<PlaygroundTextPresetId>
+              ariaLabel={t('playground.textPresetLabel')}
+              value={textPreset()}
+              onValueChange={setTextPreset}
+              options={[
+                { value: 'markdown', label: t('playground.presetMarkdown') },
+                { value: 'math', label: t('playground.presetMath') },
+                { value: 'code', label: t('playground.presetCode') },
+                { value: 'features', label: t('playground.presetFeatures') },
+                { value: 'custom', label: t('playground.presetCustom') },
+              ]}
+              class="min-w-[408px]"
+            />
+          </div>
         </div>
 
         <div class="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap sm:gap-2">
           {/* Explicit sample-text language toggle (distinct from site UI language) */}
-          <Show when={locale() !== 'en'}>
+          <Show when={locale() !== 'en' && textPreset() === 'markdown'}>
             <button
               type="button"
               onClick={() => {
                 const next = sampleMode() === 'localized' ? 'en' : 'localized'
                 setSampleMode(next)
-                setCodeDraft(null)
               }}
               class="pill-secondary h-9 cursor-pointer px-2.5 text-[11px] sm:h-8.5 sm:px-3 sm:text-[11.5px]"
             >
@@ -1046,6 +1144,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
               setItalic={setItalic}
               code={code()}
               setCode={handleCodeInput}
+              placeholder={textPreset() === 'custom' ? t('playground.customPlaceholder') : undefined}
               featureSettings={featureSettings()}
             />
           </div>
@@ -1072,6 +1171,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
               setItalic={setItalic}
               code={code()}
               setCode={handleCodeInput}
+              placeholder={textPreset() === 'custom' ? t('playground.customPlaceholder') : undefined}
               featureSettings={featureSettings()}
             />
           </Resizable.Panel>

@@ -786,6 +786,121 @@ const status = ready('maple') ? 'smooth' : 'retry';
 \`\`\``,
 }
 
+export type PlaygroundTextPresetId = 'markdown' | 'math' | 'code' | 'features' | 'custom'
+
+export const PLAYGROUND_TEXT_PRESETS: Record<Exclude<PlaygroundTextPresetId, 'markdown' | 'custom'>, string> = {
+  math: `// Calculus, Algebra & Analysis
+f(x) = ∫₀^∞ e^(−t²) dt = √π / 2 ≈ 0.886226925
+E = mc²   a² + b² = c²   e^(iπ) + 1 = 0
+∑(i=1..n) i = n(n + 1) / 2   ∏(k=1..n) k = n!
+Δx → 0 : ∂f/∂x = lim (f(x + h) − f(x)) / h
+
+// Logic & Set Theory
+∀ε > 0, ∃δ > 0 : |x − x₀| < δ ⇒ |f(x) − L| < ε
+A ⊆ B ⇔ (∀x ∈ A → x ∈ B) ∧ (A ∪ ∅ = A) ∧ (A ∩ B ≠ ∅)
+(p ∧ q) ∨ ¬r ⇔ ¬(¬p ∨ ¬q) ∨ ¬r   ∴ x ≅ y ∼ z
+⟨u, v⟩ = ∑ uᵢ·vᵢ   ‖v‖ = √⟨v, v⟩   ⌊x⌋ ≤ x ≤ ⌈x⌉
+
+// Greek & Symbols
+α β γ δ ε ζ η θ λ μ π ρ σ τ φ ω  Δ Λ Π Σ Φ Ω
+± ∓ × ÷ · ° ′ ″ ‴ ∞ ∝ ⊕ ⊗ ∠ ⊥ ∥ ½ ¼ ¾  ⁰¹²³⁴⁵⁶⁷⁸⁹  ₀₁₂₃₄₅₆₇₈₉
+
+// Code Operators & Comparisons (toggle calt / cv63 / cv64 / ss01 / ss02 / ss09 / ss10)
+x <= y <= z   a >= b >= c   u == v   u === v   p != q   p !== r
+α ~= β   α =~ β   α !~ β   0xFF >> 2   0b1010 >>> 1   flags |= 0x0F`,
+
+  code: `// [TRACE] bootstrapping font pipeline
+// [DEBUG] connected to wasm bridge 0xA12 (port 8070)
+// [INFO]  variable axis wght = 100..800, width = 600u
+// [WARN]  fallback glyph requested -> retry
+// [ERROR] invalid range: start >= end || len === 0
+// [TODO]  verify escape sequences: \\\\ \\n \\t \\' \\" \\.
+// [NOTE]  status tags support calt + ss03 case-insensitive
+
+@Log({ level: 'info' })
+export const evaluatePipeline = async (input: string, limit = 0.85) => {
+  const __internal = input.trim().replaceAll(\`\\r\\n\`, \`\\n\`);
+  const score = (v: number): string => (v >= limit && v !== 0 ? 'ready' : 'retry');
+  const query = { user: '@agent', path: '$HOME/maple', ratio: '100% & Q' };
+
+  const result = __internal |> parse >>= normalize ->> format;
+  if (result === null || result?.status != 200) {
+    return { ok: false, tag: 'fallback', flags: 0b1010 >> 1, query };
+  }
+
+  return { ok: true, tag: score(result.confidence), check: 'agilr7Zzfuy?.,; | [] {}' };
+};`,
+
+  features: `=== Core ===
+calt : => !== === == != <= >= -> <- <=> |> <| <|> // /* */ <!-- --> [TODO]
+zero : 0 00 0xA12 1024 8070 0123456789
+
+=== Character Variants (cv01-cv13, cv61-cv69) ===
+cv01 : @ $ & % Q  => -> <- <-> ==> <== <=> <!-- <!--- <>
+cv02 : a  alpha data map (regular only)
+cv03 : i  init item index
+cv04 : l  list loop label
+cv05 : g  glyph grid arg (regular only)
+cv06 : i  index info if (regular only)
+cv07 : J  JSON Java join (regular only)
+cv08 : r  return run ref (regular only)
+cv09 : 7  70 7536 17 (regular only)
+cv10 : Z z  zero zone size (regular only)
+cv11 : f  fn float for (regular only)
+cv12 : u  use unit null (regular only)
+cv13 : y Y  yield type sync (regular only)
+cv61 : , ; ;;  a, b; c, d;;
+cv62 : ? ?? ?= ??= ?. ?: #?  a ?? b : c
+cv63 : <=  a <= b
+cv64 : <= >=  x <= y >= z
+cv65 : & && &&&  A & B && C
+cv66 : |> <| <|> ||> <|| |||> <|||
+cv67 : | || ||| _|_ |- -| |- ||- |=
+cv68 : ===  a === b
+cv69 : @ ~@  @Log @user
+
+=== Italic Only (enable Italic preview: cv31-cv47) ===
+cv31 : a  alpha class
+cv32 : f ff  function flow
+cv33 : i j  import json
+cv34 : k  key kind
+cv35 : l  let label
+cv36 : x  export next
+cv37 : y  yield async
+cv38 : g  glyph arg
+cv39 : i  item init
+cv40 : J  JSON Java
+cv41 : r  return ref
+cv42 : 7  70 7536
+cv43 : Z z  zone size
+cv44 : f ff  for fn
+cv45 : u  use null
+cv46 : l  local list
+cv47 : f ff  flow final
+
+=== CJK Punctuation (enable CJK font: cv95-cv99) ===
+cv95 : Ⅰ Ⅱ Ⅲ Ⅻ  ① ② ③ ⑩  ⓐ ⓑ ⓒ ⓩ
+cv96 : “quotes”  ‘single’
+cv97 : …  a…b
+cv98 : —  a—b
+cv99 : ， 。 、 ； ： ！ ？
+
+=== Stylistic Sets (ss01-ss13) ===
+ss01 : == === != !== =/=
+ss02 : <= >=
+ss03 : [trace] [debug] [info] [warn] [error] [fatal] [todo] [fixme] [note] [hack] [mark] [bug] [review]
+ss04 : __ #__ __init__
+ss05 : \\\\ \\' \\" \\. \\n \\t
+ss06 : Cl al cl el il ll tl ul xl all ell ill ull ff tt  (italic only)
+ss07 : >> >>>  a >> b >>> c
+ss08 : <<- >>- <<= >>= -<< ->> =<< =>>
+ss09 : ~=  a ~= b
+ss10 : =~ !~  a =~ b !~ c
+ss11 : |= ||= /= //= ^= &= &&= ?= ??=
+ss12 : Д Л Ф в г д ж з и й ѝ к л п т ц ш щ ь ъ ю  (Bulgarian Cyrillic)
+ss13 : б г д п т  (Serbian Cyrillic)`,
+}
+
 export interface ChoosePreviewLocaleSample {
   agent: string
   agentPromptPlaceholder: string
