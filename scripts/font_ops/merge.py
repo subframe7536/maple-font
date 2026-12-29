@@ -309,6 +309,10 @@ def _merge_ttfonts_python(
         base_hmtx = cast("MetricsTable | None", base_font.get("hmtx", None))
         extra_hmtx = cast("MetricsTable | None", extra_font.get("hmtx", None))
         glyphs_to_add, rename_map = resolve_glyph_additions(base_font, extra_font)
+        if glyphs_to_add and "vmtx" in base_font:
+            raise ValueError(
+                "cannot add glyphs to a base font with vmtx: vertical metrics are not merged"
+            )
         reverse_rename = {target: source for source, target in rename_map.items()}
         source_glyphs = [reverse_rename.get(name, name) for name in glyphs_to_add]
 

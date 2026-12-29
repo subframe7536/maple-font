@@ -509,6 +509,19 @@ fn cv10_freeze_commutes_with_instantiation() {
     cfg.feature_freeze
         .insert("cv10".into(), FreezeStatus::Enable);
     let frozen = patch_font(&bytes, &cfg).unwrap().bytes;
+    let order = source.glyph_order().unwrap();
+    let mut baked = Font::read(&frozen[..], Default::default()).unwrap();
+    let map = baked
+        .require::<fontoxide_ttlib::tables::Hvar>()
+        .unwrap()
+        .adv_width_map
+        .as_ref()
+        .unwrap();
+    assert_eq!(
+        map.mapping[&order.id("Z").unwrap()],
+        u64::from(order.id("Z.cv10").unwrap())
+    );
+    assert_eq!(map.mapping.len(), baked.glyph_count().unwrap() as usize);
     let twice = patch_font(&frozen, &cfg).unwrap().bytes;
     assert_eq!(
         inspect_font(&frozen).unwrap().glyph_count,
@@ -645,6 +658,7 @@ fn remap_without_named_instances_uses_stat_or_reports_ambiguity() {
     assert!(err.to_string().contains("cannot remap bold"), "{err}");
 }
 
+#[cfg(feature = "woff")]
 #[test]
 fn standard_zero_isolates_composite_cycles_and_calt_skips_baked_lookups() {
     let mut font = Font::read(

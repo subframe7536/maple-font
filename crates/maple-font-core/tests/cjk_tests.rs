@@ -31,6 +31,21 @@ fn read_fixture(rel: &str) -> Vec<u8> {
 }
 
 #[test]
+fn source_transform_rejects_partial_instances() {
+    let bytes = read_fixture("sources/cjk/variable-source/MapleMono-CJK-Base-VF.ttf");
+    let spec = InstanceSpec {
+        make_static: false,
+        transform: Some(SourceMasterTransform {
+            x_scale: 2.,
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let err = instantiate_variable_font(&bytes, &spec).unwrap_err();
+    assert!(err.to_string().contains("fully instantiated"), "{err}");
+}
+
+#[test]
 fn instantiate_single_static_font_and_scale_upem() {
     let vf_bytes = read_fixture("sources/cjk/variable-source/MapleMono-CJK-Base-VF.ttf");
     let mut axes = BTreeMap::new();
@@ -565,4 +580,37 @@ fn reject_mismatched_component_offset_scaling() {
     assert!(
         matches!(result,Err(err) if err.to_string().contains("Min master has incompatible topology for uF1AF0"))
     );
+}
+#[test]
+fn source_transform_applies_translation_after_component_scale() {
+    let bytes = read_fixture("sources/cjk/variable-source/MapleMono-CJK-Base-VF.ttf");
+    let mut font = Font::read(bytes, Default::default()).unwrap();
+    font.require::<Gvar>().unwrap().set(2, Vec::new());
+    let glyph = font.require::<Glyf>().unwrap().glyphs.get_mut(&2).unwrap();
+    *glyph = Default::default();
+    glyph.number_of_contours = -1;
+    glyph.components.push(GlyphComponent {
+        glyph: 1,
+        flags: 0x1000,
+        placement: ComponentPlacement::Offset {
+            x: Number::Int(100),
+            y: Number::Int(0),
+        },
+        transform: Some([[0.5, 0.], [0., 1.]]),
+    });
+    let bytes = font.write(&Default::default()).unwrap();
+    let left = |x_shift| {
+        let spec = InstanceSpec {
+            axes: BTreeMap::from([("wght".into(), 400.)]),
+            transform: Some(SourceMasterTransform {
+                x_shift,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let instance = instantiate_variable_font(&bytes, &spec).unwrap();
+        let mut out = Font::read(instance, Default::default()).unwrap();
+        out.require::<Glyf>().unwrap().glyphs[&2].x_min
+    };
+    assert_eq!(left(100) - left(0), 100);
 }

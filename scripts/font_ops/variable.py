@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
+from fontTools.ttLib.tables.otTables import VarIdxMap
 from fontTools.ttLib.tables.TupleVariation import TupleVariation
 from fontTools.varLib.instancer import otRound
 from fontTools.varLib.iup import iup_delta
@@ -320,6 +321,8 @@ def merge_masters_into_vf(
         (min_master, "min master"),
         (max_master, "max master"),
     ):
+        if "fvar" in master or "gvar" in master:
+            raise ValueError(f"{label} must be static; instantiate it or use merge_vf")
         _check_metric_variations(master, label)
     reverse_rename = {target: source for source, target in rename_map.items()}
     source_glyphs = [reverse_rename.get(name, name) for name in glyphs_to_add]
@@ -373,11 +376,13 @@ def merge_masters_into_vf(
     min_overrides = decomposed_overrides.get(id(min_master), {})
     max_overrides = decomposed_overrides.get(id(max_master), {})
 
-    for dest_name, source_name in zip(glyphs_to_add, source_glyphs, strict=True):
-        reg_glyph = reg_overrides.get(source_name, reg_glyf.glyphs[source_name])
+    for source_name in source_glyphs:
+        reg_glyph = reg_overrides.get(source_name, reg_glyf[source_name])
         _validate_master_glyph(source_name, reg_glyph, min_glyf, min_overrides, "Min")
         _validate_master_glyph(source_name, reg_glyph, max_glyf, max_overrides, "Max")
-        copied = deepcopy(reg_glyph)
+
+    for dest_name, source_name in zip(glyphs_to_add, source_glyphs, strict=True):
+        copied = deepcopy(reg_overrides.get(source_name, reg_glyf[source_name]))
         if strip_foreign_hints:
             clear_glyph_program(copied)
         if copied.isComposite():
@@ -488,7 +493,7 @@ def _validate_master_glyph(
     if glyph_name in overrides:
         other = overrides[glyph_name]
     elif glyph_name in master_glyf.glyphs:
-        other = master_glyf.glyphs[glyph_name]
+        other = master_glyf[glyph_name]
     else:
         raise ValueError(f"{label} master missing glyph {glyph_name}")
 
@@ -898,7 +903,7 @@ def _bake_variable_glyf(
     target_font: TTFont,
     substitutions: list[tuple[str, str]],
 ) -> list[tuple[str, str]]:
-    glyf = target_font["glyf"].glyphs
+    glyf = target_font["glyf"]
     # Decode gvar against the original contour/component counts before editing glyf.
     gvar = target_font["gvar"].variations if "gvar" in target_font else None
 
@@ -908,12 +913,14 @@ def _bake_variable_glyf(
     if not copies:
         return []
 
+    order = list(target_font.getGlyphOrder())
     affected: set[str] = set()
     if any(glyf[src].isComposite() for _, src in copies):
         replaced = {dst for dst, _ in copies}
         affected.update(replaced)
         parents: dict[str, list[str]] = {}
-        for name, glyph in glyf.items():
+        for name in order:
+            glyph = glyf[name]
             if glyph.isComposite():
                 for comp in glyph.components:
                     parents.setdefault(comp.glyphName, []).append(name)
@@ -929,7 +936,6 @@ def _bake_variable_glyf(
         )
         copies.extend((name, name) for name in alternates)
 
-    order = list(target_font.getGlyphOrder())
     used = set(order)
     private: dict[str, str] = {}
     pending: list[tuple[str, Any]] = []
@@ -952,15 +958,17 @@ def _bake_variable_glyf(
                     comp.glyphName = private[comp.glyphName]
         pending.append((dst, glyph))
 
-    for dst, glyph in pending:
-        glyf[dst] = glyph
-
+    # Lazy tuple decoding needs the source contour counts, including in swaps.
     if gvar is not None:
         gvar_updates = [
             (dst, deepcopy(gvar.get(src, []))) for dst, src in copies if dst != src
         ]
         for dst, variations in gvar_updates:
             gvar[dst] = variations
+
+    _copy_metric_variations(target_font, order, copies)
+    for dst, glyph in pending:
+        glyf.glyphs[dst] = glyph
 
     if private:
         # Touch per-glyph tables before extending glyphOrder.
@@ -975,6 +983,28 @@ def _bake_variable_glyf(
             target_font["maxp"].numGlyphs = len(new_order)
 
     return copies
+
+
+def _copy_metric_variations(
+    font: TTFont, order: list[str], copies: list[tuple[str, str]]
+) -> None:
+    for tag, advance, optional in (
+        ("HVAR", "AdvWidthMap", ("LsbMap", "RsbMap")),
+        ("VVAR", "AdvHeightMap", ("TsbMap", "BsbMap", "VOrgMap")),
+    ):
+        if tag not in font:
+            continue
+        table = font[tag].table
+        # Only the advance has an implicit identity map when absent.
+        if getattr(table, advance) is None:
+            index_map = VarIdxMap()
+            index_map.mapping = {name: gid for gid, name in enumerate(order)}
+            setattr(table, advance, index_map)
+        for field in (advance, *optional):
+            index_map = getattr(table, field, None)
+            if index_map is not None:
+                mapping = index_map.mapping
+                mapping.update({dst: mapping[src] for dst, src in copies})
 
 
 def _copy_baked_metrics(

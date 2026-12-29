@@ -67,6 +67,17 @@ fn add_codepoint(font: &mut Font, cp: u32) {
 }
 
 #[test]
+fn static_merge_rejects_incomplete_vertical_metrics() {
+    let mut base = with_advance_delta(true, 0);
+    for tag in [b"fvar", b"gvar", b"HVAR", b"VVAR", b"avar", b"STAT"] {
+        base.remove(Tag::new(tag));
+    }
+    let bytes = base.write(&Default::default()).unwrap();
+    let err = maple_font_core::cjk::merge_ttfonts(&bytes, NF, false).unwrap_err();
+    assert!(err.to_string().contains("vmtx"), "{err}");
+}
+
+#[test]
 fn noop_preserves_advance_deltas_and_additions_fail_explicitly() {
     for (vertical, tag) in [(false, b"HVAR"), (true, b"VVAR")] {
         let mut font = with_advance_delta(vertical, 100);
@@ -88,6 +99,8 @@ fn noop_preserves_advance_deltas_and_additions_fail_explicitly() {
         let mut donor = read(VF);
         add_codepoint(&mut donor, 0x41);
         let donor = donor.write(&Default::default()).unwrap();
+        let err = merge_masters_into_vf(VF, &donor, &donor, &donor, "wght").unwrap_err();
+        assert!(err.to_string().contains("must be static"), "{err}");
         add_codepoint(&mut font, 0x41);
         let varying_donor = font.write(&Default::default()).unwrap();
         for (result, role) in [

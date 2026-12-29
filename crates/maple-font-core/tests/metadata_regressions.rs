@@ -64,14 +64,17 @@ fn variable_postscript_prefix_and_instance_names_are_portable() {
     .unwrap();
     let mut out = Font::read(out.bytes, Default::default()).unwrap();
     let name = out.require::<Name>().unwrap();
-    assert_eq!(name.get_debug_name(6).unwrap(), "Maple-Test-Italic");
-    assert_eq!(name.get_debug_name(300).unwrap(), "Maple-Test-ThinItalic");
+    assert_eq!(name.get_debug_name(6).unwrap(), "Maple-TestU67ABU-Italic");
+    assert_eq!(
+        name.get_debug_name(300).unwrap(),
+        "Maple-TestU67ABU-ThinItalic"
+    );
     let prefixes: Vec<_> = name.names.iter().filter(|r| r.name_id == 25).collect();
     assert!(prefixes.len() >= 2);
     assert!(
         prefixes
             .iter()
-            .all(|r| r.to_str_lossy() == "MapleTestItalic")
+            .all(|r| r.to_str_lossy() == "MapleTestU67ABUItalic")
     );
 }
 

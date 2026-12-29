@@ -92,12 +92,15 @@ def _has_unsafe_cjk_component(glyph: Glyph) -> bool:
     return False
 
 
-def decompose_glyf_composite(glyf: Any, glyph_name: str) -> Glyph:
+def decompose_glyf_composite(
+    glyf: Any, glyph_name: str, *, round_coordinates: bool = True
+) -> Glyph:
     coords, end_pts, flags = glyf[glyph_name].getCoordinates(glyf)
     decomposed = Glyph()
     decomposed.numberOfContours = len(end_pts)
     decomposed.coordinates = coords.copy()
-    decomposed.coordinates.toInt()
+    if round_coordinates:
+        decomposed.coordinates.toInt()
     decomposed.endPtsOfContours = list(end_pts)
     decomposed.flags = bytearray(flags)
     decomposed.program = ttProgram.Program()

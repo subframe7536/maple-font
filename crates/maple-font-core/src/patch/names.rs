@@ -284,7 +284,14 @@ fn set_shared_name(name: &mut Name, value: &str, id: u16) {
 }
 
 fn ascii_component(name: &str, allowed: impl Fn(char) -> bool) -> String {
-    let filtered: String = name.chars().filter(|&c| allowed(c)).collect();
+    let mut filtered = String::new();
+    for c in name.chars() {
+        if allowed(c) {
+            filtered.push(c);
+        } else if !c.is_ascii() && !c.is_whitespace() {
+            write!(filtered, "U{:X}U", c as u32).unwrap();
+        }
+    }
     if !filtered.is_empty() {
         return filtered;
     }

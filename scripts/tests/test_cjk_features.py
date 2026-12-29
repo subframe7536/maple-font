@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,7 @@ from scripts.cjk.postprocess import freeze_base_variable_feature
 from scripts.font_ops.fonttools import TTFont, load_font
 from scripts.font_ops.variable import freeze_variable_gsub_features
 from scripts.pipeline.format.cjk.variable import _merge_gsub_table
-from scripts.tests.helpers import scratch
+from scripts.tests.helpers import ROOT, scratch
 
 
 def _make_square(size: int) -> Any:
@@ -75,6 +76,20 @@ feature locl {
 
 
 class CJKVariableGsubTest(unittest.TestCase):
+    def test_freeze_lazy_font_preserves_implicit_advance_map(self) -> None:
+        path = ROOT / "woff2/variable/MapleMono[wght]-VF.woff2"
+        output = BytesIO()
+        with TTFont(path, lazy=True) as font:
+            source = font.getGlyphID("Z.cv10")
+            freeze_variable_gsub_features(font, font, {"cv10"})
+            font.flavor = None
+            font.save(output)
+        with TTFont(output) as frozen:
+            mapping = frozen["HVAR"].table.AdvWidthMap.mapping
+            self.assertEqual(mapping["Z"], source)
+            self.assertEqual(set(mapping), set(frozen.getGlyphOrder()))
+            self.assertEqual(len(frozen["hmtx"].metrics), len(mapping))
+
     def test_merge_gsub_and_freeze_copies_glyf_hmtx_and_gvar(self) -> None:
         with scratch() as tmp:
             font_path = Path(tmp) / "vf.ttf"

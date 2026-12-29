@@ -52,9 +52,24 @@ def alias_codepoints(
         return
 
     tables = font["cmap"].tables
-    if any(cp > 0xFFFF for cp in dst_glyphs) and not any(
-        t.isUnicode() and not t.isSymbol() and t.format in (10, 12, 13) for t in tables
-    ):
+    limits = {
+        0: 0xFF,
+        2: 0xFFFF,
+        4: 0xFFFF,
+        6: 0xFFFF,
+        10: 0x10FFFF,
+        12: 0x10FFFF,
+        13: 0x10FFFF,
+    }
+    capacity = max(
+        (
+            limits.get(t.format, -1)
+            for t in tables
+            if t.isUnicode() and not t.isSymbol()
+        ),
+        default=-1,
+    )
+    if max(dst_glyphs) > capacity:
         tables.append(buildCmapSubTable(dict(best_cmap), 12, 3, 10))
 
     for table in tables:

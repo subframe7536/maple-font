@@ -524,9 +524,17 @@ fn merge_master_inputs(
         return Ok((glyphs_to_add, 0));
     }
     check_base_merge_metrics(base)?;
-    check_metric_variations(regular_master, "regular master")?;
-    for endpoint in &mut endpoints {
-        check_metric_variations(&mut endpoint.font, endpoint.label)?;
+    for (label, master) in std::iter::once(("Regular", &mut *regular_master)).chain(
+        endpoints
+            .iter_mut()
+            .map(|endpoint| (endpoint.label, &mut endpoint.font)),
+    ) {
+        if master.has::<Fvar>() || master.has::<Gvar>() {
+            return Err(PatchError::InvalidConfig(format!(
+                "{label} master must be static; instantiate it or use merge_vf"
+            )));
+        }
+        check_metric_variations(master, label)?;
     }
     let reverse_rename: BTreeMap<String, String> = rename_map
         .iter()

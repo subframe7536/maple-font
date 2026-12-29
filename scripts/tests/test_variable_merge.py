@@ -10,6 +10,12 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphComponent
 from fontTools.varLib.builder import buildVarData, buildVarRegionList, buildVarStore
 
+from scripts.cjk.config.models import (
+    CJKBuildConfig,
+    CJKSourceConfig,
+    CJKTransformConfig,
+)
+from scripts.cjk.master_transform import apply_source_master_transform
 from scripts.font_ops.fonttools import TTFont, load_font
 from scripts.font_ops.variable import merge_masters_into_vf, merge_vf
 from scripts.tests.cjk_fixture import write_tiny_cjk_vf
@@ -65,6 +71,17 @@ def _make_master(flags_val: int, split_contour: bool = False) -> TTFont:
 
 
 class VariableMergeTest(unittest.TestCase):
+    def test_scaled_component_receives_the_full_translation(self) -> None:
+        config = CJKBuildConfig(
+            source=CJKSourceConfig(path=Path("unused"), masters={}),
+            transform=CJKTransformConfig(x_shift=100),
+        )
+        with _make_master(0x1000) as font:
+            apply_source_master_transform(font, config)
+            glyf = font["glyf"]
+            self.assertEqual(glyf["base"].xMin, 100)
+            self.assertEqual(glyf["comp"].getCoordinates(glyf)[0][0], (200, 0))
+
     def test_fallback_preserves_nonzero_hvar_on_noop_and_rejects_additions(
         self,
     ) -> None:
@@ -102,6 +119,11 @@ class VariableMergeTest(unittest.TestCase):
                     merge_masters_into_vf(base, donor, donor, donor)
                 self.assertEqual(base.getTableData("HVAR"), original)
                 self.assertNotIn(0x41, base.getBestCmap() or {})
+                with (
+                    load_font(path) as clean,
+                    self.assertRaisesRegex(ValueError, "must be static"),
+                ):
+                    merge_masters_into_vf(clean, donor, donor, donor)
 
     def test_zero_hvar_does_not_expose_a_masked_advance(self) -> None:
         with (
@@ -183,7 +205,19 @@ class VariableMergeTest(unittest.TestCase):
                 _make_master(0x1000) as mn_bad_flag,
                 _make_master(0x0800, split_contour=True) as mn_bad_topo,
             ):
-                with self.assertRaisesRegex(ValueError, "incompatible topology"):
+                with (
+                    _make_master(0x0800) as mn,
+                    _make_master(0x0800) as mx,
+                    load_font(base_path) as valid,
+                ):
+                    self.assertEqual(
+                        merge_masters_into_vf(valid, mn, reg, mx), (["base", "comp"], 2)
+                    )
+                with self.assertRaisesRegex(
+                    ValueError, "incompatible topology for comp"
+                ):
                     merge_masters_into_vf(base, mn_bad_flag, reg, reg)
-                with self.assertRaisesRegex(ValueError, "incompatible topology"):
+                with self.assertRaisesRegex(
+                    ValueError, "incompatible topology for base"
+                ):
                     merge_masters_into_vf(base, mn_bad_topo, reg, reg)

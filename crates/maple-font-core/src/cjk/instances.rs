@@ -7,7 +7,7 @@ use fontoxide_pens::{Transform, TransformPen};
 use fontoxide_ttlib::cff::charstring::T2CharString;
 use fontoxide_ttlib::pens::T2CharStringPen;
 use fontoxide_ttlib::scale_upem::scale_upem;
-use fontoxide_ttlib::tables::glyf::{ComponentPlacement, Number};
+use fontoxide_ttlib::tables::glyf::{ComponentPlacement, Glyph, Number};
 use fontoxide_ttlib::tables::{Cff, Cff2, Cmap, Glyf, Head, Hhea, Hmtx, Os2};
 use fontoxide_ttlib::{Font, GlyphOrder, GlyphSet, ReadOptions, Tag, WriteOptions};
 use fontoxide_varlib::instancer::{
@@ -281,6 +281,14 @@ fn instantiate_from_arc(data: Arc<[u8]>, spec: &InstanceSpec) -> Result<Vec<u8>,
     varlib_instantiate(&mut font, &limits, &options)
         .map_err(|e| PatchError::InvalidConfig(format!("instancer failed: {e}")))?;
 
+    if spec.transform.is_some()
+        && (font.contains(Tag::new(b"fvar")) || font.contains(Tag::new(b"gvar")))
+    {
+        return Err(PatchError::InvalidConfig(
+            "source master transforms require a fully instantiated static font".into(),
+        ));
+    }
+
     if let Some(target_upem) = spec.target_upem {
         let current_upem = font.get::<Head>()?.map(|h| h.units_per_em);
         if current_upem != Some(target_upem) {
@@ -396,6 +404,41 @@ fn apply_source_master_transform(
     let Some(glyf) = font.get::<Glyf>()? else {
         return Ok(());
     };
+    // Snapshot unsafe components before transforming their children. A matrix
+    // would otherwise scale the global shift, and a zero-width child would
+    // miss the parent scale. Keep simple translations as composites.
+    if transform.x_shift != 0
+        || transform.y_shift != 0
+        || transform.x_scale != 1.0
+        || transform.y_scale != 1.0
+    {
+        let mut flattened = Vec::new();
+        for (&gid, glyph) in &glyf.glyphs {
+            let selected = target_gids.contains(&gid);
+            if glyph.components.iter().any(|comp| {
+                selected != target_gids.contains(&comp.glyph)
+                    || (selected
+                        && (comp.transform.is_some()
+                            || !matches!(comp.placement, ComponentPlacement::Offset { .. })))
+            }) {
+                let (coordinates, end_pts_of_contours, flags) =
+                    glyf.coordinates(gid, order, false)?;
+                let mut outline = Glyph {
+                    number_of_contours: end_pts_of_contours.len() as i64,
+                    coordinates,
+                    end_pts_of_contours,
+                    flags,
+                    ..Glyph::default()
+                };
+                crate::cjk::clear_glyph_program(&mut outline);
+                flattened.push((gid, outline));
+            }
+        }
+        for (gid, outline) in flattened {
+            glyf.glyphs.insert(gid, outline);
+            glyf.recalc_glyph_bounds(gid, order)?;
+        }
+    }
     let mut composites = Vec::new();
     for &gid in &target_gids {
         let Some(glyph) = glyf.glyphs.get_mut(&gid) else {
@@ -404,17 +447,12 @@ fn apply_source_master_transform(
         if glyph.is_composite() {
             composites.push(gid);
             for comp in &mut glyph.components {
-                // Referenced outlines include the global translation unless they are zero-width.
                 if let ComponentPlacement::Offset { x, y } = &mut comp.placement {
-                    let (dx, dy) = if zero_width_gids.contains(&comp.glyph) {
-                        (transform.x_shift as f64, transform.y_shift as f64)
-                    } else {
-                        (0.0, 0.0)
-                    };
-                    *x = Number::Int((x.value() * transform.x_scale + dx).round_ties_even() as i64);
-                    *y = Number::Int((y.value() * transform.y_scale + dy).round_ties_even() as i64);
+                    *x = Number::Int((x.value() * transform.x_scale).round_ties_even() as i64);
+                    *y = Number::Int((y.value() * transform.y_scale).round_ties_even() as i64);
                 }
             }
+            crate::cjk::clear_glyph_program(glyph);
             glyph.data = None;
         } else if glyph.number_of_contours > 0 {
             for (x, y) in &mut glyph.coordinates {

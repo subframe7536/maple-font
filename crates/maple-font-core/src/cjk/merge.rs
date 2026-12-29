@@ -118,6 +118,11 @@ fn merge_ttfonts_in_memory(
     let extra_order = extra.glyph_order()?;
     let (glyphs_to_add, rename_map, cmaps) =
         resolve_glyph_additions(base, extra, &base_order, &extra_order)?;
+    if !glyphs_to_add.is_empty() && base.contains(Tag::new(b"vmtx")) {
+        return Err(PatchError::InvalidConfig(
+            "cannot add glyphs to a base font with vmtx: vertical metrics are not merged".into(),
+        ));
+    }
     let reverse_rename: BTreeMap<&str, &str> = rename_map
         .iter()
         .map(|(src, dst)| (dst.as_str(), src.as_str()))

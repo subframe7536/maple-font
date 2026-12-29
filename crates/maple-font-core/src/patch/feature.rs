@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use fontoxide_ttlib::ot::types::{ExtensionSubst, LookupList, LookupSubTable, SingleSubst};
-use fontoxide_ttlib::tables::{Cff, Cff2, Glyf, Gsub, Gvar, Hmtx, Maxp, Post, Vmtx};
+use fontoxide_ttlib::ot::varmap::VarIdxMap;
+use fontoxide_ttlib::tables::{Cff, Cff2, Glyf, Gsub, Gvar, Hmtx, Hvar, Maxp, Post, Vmtx, Vvar};
 use fontoxide_ttlib::{Font, Tag};
 
 use crate::PatchError;
@@ -255,9 +256,47 @@ fn bake_substitutions(
     Ok(())
 }
 
+// Absent advance maps use (outer=0, inner=gid). Absent side-bearing
+// maps instead mean no deltas. Snapshot before applying simultaneous swaps.
+fn copy_delta_map(
+    map: &mut Option<Box<VarIdxMap>>,
+    implicit_advance: bool,
+    count: u32,
+    copies: &[(u32, u32)],
+) -> Result<(), PatchError> {
+    if implicit_advance && map.is_none() {
+        *map = Some(Box::new(VarIdxMap {
+            mapping: (0..count).map(|gid| (gid, u64::from(gid))).collect(),
+        }));
+    }
+    if let Some(map) = map {
+        let mut updates = Vec::with_capacity(copies.len());
+        for &(dst, src) in copies {
+            let index = map.mapping.get(&src).ok_or_else(|| {
+                PatchError::InvalidConfig(format!("missing metric variation index for glyph {src}"))
+            })?;
+            updates.push((dst, *index));
+        }
+        map.mapping.extend(updates);
+    }
+    Ok(())
+}
+
 fn copy_metrics(font: &mut Font, applied_metrics: &[(u32, u32)]) -> Result<(), PatchError> {
     if applied_metrics.is_empty() {
         return Ok(());
+    }
+    let count = font.glyph_order()?.len() as u32;
+    if let Some(h) = font.get::<Hvar>()? {
+        copy_delta_map(&mut h.adv_width_map, true, count, applied_metrics)?;
+        copy_delta_map(&mut h.lsb_map, false, count, applied_metrics)?;
+        copy_delta_map(&mut h.rsb_map, false, count, applied_metrics)?;
+    }
+    if let Some(v) = font.get::<Vvar>()? {
+        copy_delta_map(&mut v.adv_height_map, true, count, applied_metrics)?;
+        copy_delta_map(&mut v.tsb_map, false, count, applied_metrics)?;
+        copy_delta_map(&mut v.bsb_map, false, count, applied_metrics)?;
+        copy_delta_map(&mut v.v_org_map, false, count, applied_metrics)?;
     }
     if let Some(hmtx) = font.get::<Hmtx>()? {
         let metrics: Vec<_> = applied_metrics
@@ -396,6 +435,8 @@ fn bake_glyf(font: &mut Font, substitutions: &[(u32, u32)]) -> Result<Vec<(u32, 
         font.get::<Hmtx>()?;
         font.get::<Vmtx>()?;
         font.get::<Post>()?;
+        font.get::<Hvar>()?;
+        font.get::<Vvar>()?;
         for gid in names.len()..names.len() + private.len() {
             let mut name = format!("maple.private.{gid}");
             while order.id(&name).is_some() {

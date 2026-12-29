@@ -10,7 +10,8 @@ CFF/CFF2 feature freezing from issue #896 using
   `inspect_font` and `patch_font` for already-compiled TTF/OTF/VF binaries:
   - Feature freezing (`calt` disable, `moving_rules` migration, `LookupType 1`
     and `LookupType 7` extension single substitutions, private copies of `glyf`
-    components to prevent cycles, `gvar` variation sync, and `CFF`/`CFF2`
+    components to prevent cycles, synchronized `gvar` deltas and
+    `HVAR`/`VVAR` index maps, and `CFF`/`CFF2`
     charstring + `PrivateRef`/`TopDict.fd_select`/`CharStrings.fd_select`
     copying for CID-keyed fonts). Baked single-substitution lookups are detached
     from the frozen feature. Reapplying a frozen feature does not grow the glyph set.
@@ -27,8 +28,10 @@ CFF/CFF2 feature freezing from issue #896 using
   - Feature `cjk` (enabled only in `maple-font-py`, excluded from WASM):
     - `merge_ttfonts` (with optional `remove_extra_overlaps` via pure-Rust
       `linesweeper` and composite GID remapping). Both inputs must be static.
+      Adding glyphs to a base with vertical metrics (`vmtx`) is unsupported.
     - `merge_vf` and `merge_masters_into_vf` (variable-font merging with
-      private composite cloning and `gvar` weight deltas). Merges that add no
+      private composite cloning and `gvar` weight deltas). Adding glyphs via
+      `merge_masters_into_vf` requires static masters. Merges that add no
       glyphs preserve the original metric-variation tables. New glyphs cannot
       be merged if doing so would lose metric variations or if the base has
       vertical metrics (`vmtx`), which these APIs do not extend.
@@ -43,7 +46,8 @@ CFF/CFF2 feature freezing from issue #896 using
     - `instantiate_variable_font` (with optional fused `SourceMasterTransform`
       covering outline transform, width normalization, CFF-to-`glyf` `cu2qu`,
       and metric recalculation) and parallel `instantiate_variable_font_batch`
-      (`fontoxide-varlib::instancer`, `scale_upem`, `rayon`).
+      (`fontoxide-varlib::instancer`, `scale_upem`, `rayon`). Source master
+      transforms require a fully instantiated font.
 - `maple-font-wasm`: Thin raw C ABI wrapper (no `wasm-bindgen`) targeting
   `wasm32-unknown-unknown` (no `cjk` bloat). Built by
   `website/scripts/build-wasm.ts` using `--profile wasm-release` (`opt-level = "z"`,

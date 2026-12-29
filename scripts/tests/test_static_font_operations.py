@@ -6,7 +6,7 @@ from io import BytesIO
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from fontTools.fontBuilder import FontBuilder
+from fontTools.fontBuilder import FontBuilder, buildCmapSubTable
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphComponent
 
@@ -179,6 +179,17 @@ class StaticFontOperationsTest(unittest.TestCase):
                     [c.glyphName for c in merged["glyf"]["parent"].components],
                     ["shared.extra"],
                 )
+
+    def test_alias_beyond_format_zero_survives_serialization(self) -> None:
+        with load_font(CFF_FIXTURE) as font:
+            zero = font["cmap"].getBestCmap()[0x30]
+            font["cmap"].tables = [buildCmapSubTable({0x30: zero}, 0, 0, 0)]
+            alias_codepoints(font, {0x4E00: 0x30})
+            output = BytesIO()
+            font.save(output)
+        with TTFont(output) as reloaded:
+            cmap = reloaded.getBestCmap() or {}
+            self.assertEqual(cmap[0x4E00], cmap[0x30])
 
     def test_alias_codepoints_refreshes_os2_ranges(self) -> None:
         with load_font(CFF_FIXTURE) as font:
