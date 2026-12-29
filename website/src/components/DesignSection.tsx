@@ -321,8 +321,8 @@ export function DesignSection(): JSX.Element {
                                   'glyph-cell flex cursor-pointer items-center justify-center rounded-sm border font-mono text-[20px] leading-none outline-none transition-colors sm:text-[22px]',
                                   italicOn() ? 'italic' : 'not-italic',
                                   isActive()
-                                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                                    : 'border-transparent bg-[var(--bg)]/55 text-[var(--ink)] hover:(border-[var(--border-strong)] bg-[var(--surface-elevated)])',
+                                    ? 'border-[var(--sage)] bg-[var(--sage-soft)] text-[var(--diff-normal-ink)]'
+                                    : 'border-transparent bg-[var(--bg)]/55 text-[var(--ink)] hover:(border-[var(--sage)]/55 bg-[var(--sage-soft)])',
                                 ]}
                                 style={{ 'font-feature-settings': featureSettings }}
                               >
