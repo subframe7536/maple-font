@@ -1,7 +1,6 @@
 import { definePage, defineRoute } from 'solid-file-router'
 
 import { ChooseView } from '../../components/choose/ChooseView'
-import { SiteFooter } from '../../components/SiteFooter'
 import { SiteHeader } from '../../components/SiteHeader'
 import { useSiteTheme } from '../../hooks/use-theme.tsx'
 
@@ -23,7 +22,6 @@ export default definePage(() => {
       <main>
         <ChooseView />
       </main>
-      <SiteFooter />
     </div>
   )
 })

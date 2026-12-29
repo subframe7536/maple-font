@@ -62,11 +62,11 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
 
   const [cjkPhase, setCjkPhase] = createSignal<CjkFontPhase>('idle')
   const [cjkProgress, setCjkProgress] = createSignal<CjkLoadProgress>(ZERO_CJK_PROGRESS)
-  const [cjkPromptOpen, setCjkPromptOpen] = createSignal(false)
   const [cjkRetry, setCjkRetry] = createSignal(0)
-  const [cjkConsented, setCjkConsented] = createSignal(false)
+  const [cjkConsent, setCjkConsent] = createSignal<'accepted' | 'declined' | null>(null)
+  const [loadedCjkUrls, setLoadedCjkUrls] = createSignal<ReadonlySet<string>>(new Set())
+  const cachedCjkUrls = new Set<string>()
 
-  const loadedCjkUrls = new Set<string>()
   let cjkAbort: AbortController | null = null
 
   const retry = () => {
@@ -77,14 +77,27 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
   const settled = createMemo(() => phase() === 'done')
   const localeUrl = createMemo(() => getCjkStylesheetHref(locale()))
   const isPlaygroundPage = createMemo(() => stripLocalePrefix(location.pathname) === '/playground')
+  const cjkConsented = createMemo(() => cjkConsent() === 'accepted')
   const shouldLoadCjk = createMemo(() => cjkConsented() || !isPlaygroundPage())
+  const isCjkUrlLoaded = createMemo(() => {
+    const url = localeUrl()
+    return Boolean(url && loadedCjkUrls().has(url))
+  })
+  // Derive dialog visibility directly so state never tears across an effect relay.
+  const cjkPromptOpen = createMemo(() => {
+    if (!settled() || !isPlaygroundPage()) return false
+    const url = localeUrl()
+    if (!url || cjkConsent() === 'declined' || isCjkUrlLoaded()) return false
+    if (cjkConsent() === 'accepted') {
+      return cjkPhase() === 'loading' || cjkPhase() === 'failed'
+    }
+    return true
+  })
   // Memoize boolean so the scroll-lock effect only runs when lock state actually flips.
   const scrollLocked = createMemo(() => phase() !== 'done')
 
   onSettled(() => {
-    if (readCjkConsent() === 'accepted') {
-      setCjkConsented(true)
-    }
+    setCjkConsent(readCjkConsent())
     return () => {
       cjkAbort?.abort()
     }
@@ -289,34 +302,6 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
     },
   )
 
-  // Only prompt before downloading CJK WOFF2 files on /playground; auto-load elsewhere.
-  createEffect(
-    () => ({
-      isSettled: settled(),
-      url: localeUrl(),
-      autoLoad: shouldLoadCjk(),
-    }),
-    ({ isSettled, url, autoLoad }) => {
-      if (typeof document === 'undefined' || !isSettled || !url || autoLoad) {
-        setCjkPromptOpen(false)
-        return
-      }
-      if (loadedCjkUrls.has(url)) {
-        setCjkPhase('loaded')
-        setCjkPromptOpen(false)
-        return
-      }
-      const consent = readCjkConsent()
-      if (consent === 'declined' || consent === 'accepted') {
-        if (consent === 'declined') setCjkPromptOpen(false)
-        return
-      }
-      setCjkPhase('idle')
-      setCjkProgress(ZERO_CJK_PROGRESS)
-      setCjkPromptOpen(true)
-    },
-  )
-
   // Stream CJK subsets with real byte-level progress (confirmed on /playground, auto-loaded elsewhere).
   createEffect(
     () => ({ isReady: ready(), url: localeUrl(), autoLoad: shouldLoadCjk(), retry: cjkRetry() }),
@@ -324,9 +309,8 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
       if (typeof document === 'undefined' || !isReady || !url || !autoLoad) {
         return
       }
-      if (loadedCjkUrls.has(url)) {
+      if (cachedCjkUrls.has(url)) {
         setCjkPhase('loaded')
-        setCjkPromptOpen(false)
         return
       }
       cjkAbort?.abort()
@@ -343,14 +327,19 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
         .then((faces) => {
           if (cancelled) return
           for (const face of faces) document.fonts.add(face)
-          loadedCjkUrls.add(url)
+          cachedCjkUrls.add(url)
+          setLoadedCjkUrls((prev) => {
+            if (prev.has(url)) return prev
+            const next = new Set(prev)
+            next.add(url)
+            return next
+          })
           setCjkProgress((prev) => ({
             loadedBytes: prev.totalBytes || prev.loadedBytes,
             totalBytes: prev.totalBytes || prev.loadedBytes,
             percent: 100,
           }))
           setCjkPhase('loaded')
-          setCjkPromptOpen(false)
         })
         .catch((error) => {
           if (cancelled || (error instanceof DOMException && error.name === 'AbortError')) {
@@ -386,7 +375,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
   const confirmCjkLoad = () => {
     writeCjkConsent('accepted')
     if (!cjkConsented()) {
-      setCjkConsented(true)
+      setCjkConsent('accepted')
     } else {
       setCjkRetry((n) => n + 1)
     }
@@ -396,10 +385,9 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
     cjkAbort?.abort()
     cjkAbort = null
     writeCjkConsent('declined')
-    setCjkConsented(false)
+    setCjkConsent('declined')
     setCjkPhase('idle')
     setCjkProgress(ZERO_CJK_PROGRESS)
-    setCjkPromptOpen(false)
   }
 
   const cancelCjkLoad = () => {

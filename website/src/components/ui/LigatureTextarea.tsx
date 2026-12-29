@@ -75,12 +75,7 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
 
   const [composition, setComposition] = createSignal<{ start: number; end: number } | null>(null)
 
-  const syncMirror = () => {
-    const textarea = textareaEl()
-    const mirror = mirrorEl()
-    if (!textarea || !mirror || mode() !== 'scroll') {
-      return
-    }
+  const syncMirror = (textarea: HTMLTextAreaElement, mirror: HTMLPreElement) => {
     const computed = window.getComputedStyle(textarea)
     const padTop = (Number.parseFloat(computed.paddingTop) || 0) + (Number.parseFloat(computed.borderTopWidth) || 0)
     const padRight =
@@ -101,26 +96,33 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
   }
 
   createEffect(
-    () => [mode(), props.value, props.style] as const,
-    ([currentMode]) => {
-      if (typeof window === 'undefined' || currentMode !== 'scroll') {
+    () =>
+      ({
+        currentMode: mode(),
+        textarea: textareaEl(),
+        mirror: mirrorEl(),
+        value: props.value,
+        style: props.style,
+      }) as const,
+    ({ currentMode, textarea, mirror }) => {
+      if (typeof window === 'undefined' || currentMode !== 'scroll' || !textarea || !mirror) {
         return
       }
-      const raf = window.requestAnimationFrame(syncMirror)
+      const raf = window.requestAnimationFrame(() => syncMirror(textarea, mirror))
       return () => window.cancelAnimationFrame(raf)
     },
   )
 
   createEffect(
-    () => ({ currentMode: mode(), textarea: textareaEl() }),
-    ({ currentMode, textarea }) => {
-      if (typeof window === 'undefined' || currentMode !== 'scroll' || !textarea) {
+    () => ({ currentMode: mode(), textarea: textareaEl(), mirror: mirrorEl() }),
+    ({ currentMode, textarea, mirror }) => {
+      if (typeof window === 'undefined' || currentMode !== 'scroll' || !textarea || !mirror) {
         return
       }
-      syncMirror()
-      const observer = new ResizeObserver(syncMirror)
+      syncMirror(textarea, mirror)
+      const observer = new ResizeObserver(() => syncMirror(textarea, mirror))
       observer.observe(textarea)
-      const onScroll = () => syncMirror()
+      const onScroll = () => syncMirror(textarea, mirror)
       textarea.addEventListener('scroll', onScroll, { passive: true })
       return () => {
         observer.disconnect()
@@ -244,13 +246,19 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
             if (e.isComposing) {
               updateComposition(e.currentTarget)
             }
-            syncMirror()
+            const mirror = mirrorEl()
+            if (mirror && mode() === 'scroll') {
+              syncMirror(e.currentTarget, mirror)
+            }
           }}
           onCompositionStart={(e) => updateComposition(e.currentTarget)}
           onCompositionUpdate={(e) => updateComposition(e.currentTarget)}
-          onCompositionEnd={() => {
+          onCompositionEnd={(e) => {
             setComposition(null)
-            syncMirror()
+            const mirror = mirrorEl()
+            if (mirror && mode() === 'scroll') {
+              syncMirror(e.currentTarget, mirror)
+            }
           }}
           spellcheck={props.spellcheck ?? false}
           aria-label={props.ariaLabel}

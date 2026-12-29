@@ -121,7 +121,7 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
     <TabsRoot
       value={props.mode}
       onValueChange={(val) => props.onSelectMode(val as PreviewMode)}
-      class="specimen-card flex h-full flex-col overflow-hidden"
+      class="specimen-card flex min-h-0 h-full flex-col overflow-hidden"
     >
       <div class="flex shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-[var(--border)] bg-[var(--surface-elevated)]/85 px-4 py-2.5">
         <PillTabsList>
@@ -133,7 +133,7 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
       </div>
 
       <div
-        class="min-h-[320px] flex-1 overflow-auto p-5 text-[13px] leading-[1.7] text-[var(--ink)] sm:p-6"
+        class="min-h-[320px] flex-1 overflow-auto p-5 text-[13px] leading-[1.7] text-[var(--ink)] sm:p-6 lg:min-h-0"
         style={{
           'font-family': props.previewFontFamily,
           'font-feature-settings': props.featureSettings,
@@ -567,7 +567,7 @@ export function ChooseView(): JSX.Element {
   }
 
   return (
-    <section class="py-10 sm:py-14 lg:py-16">
+    <section class="lg:playground-shell-h flex w-full flex-col px-5 py-4 sm:px-6 lg:overflow-hidden lg:px-7">
       <Stepper.Root
         value={step()}
         onValueChange={(value) => {
@@ -576,10 +576,10 @@ export function ChooseView(): JSX.Element {
             goToStep(next)
           }
         }}
-        class="section-shell space-y-8"
+        class="flex min-h-0 w-full flex-1 flex-col gap-4"
       >
         {/* Stepper bar */}
-        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
+        <div class="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] pb-3">
           <Stepper.List
             aria-label={t('choose.stepsAria')}
             class="flex items-center gap-1 overflow-x-auto pb-0.5"
@@ -663,10 +663,10 @@ export function ChooseView(): JSX.Element {
         </div>
 
         {/* Main 2-column desktop split */}
-        <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-stretch lg:gap-12">
+        <div class="grid min-h-0 flex-1 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-stretch lg:gap-8 lg:overflow-hidden">
           {/* Left: conversational step panel */}
-          <div class="min-w-0">
-            <div><div ref={stepBody} class="flow-root">
+          <div class="flex min-w-0 flex-col lg:min-h-0 lg:overflow-hidden">
+            <div class="min-h-0 flex-1 lg:overflow-y-auto lg:pr-2"><div ref={stepBody} class="flow-root">
             {/* Step 0: Welcome */}
             <Stepper.Content value="welcome" data-dir={direction()} class="choose-step-panel outline-none">
               <div class="space-y-6">
@@ -1497,7 +1497,7 @@ export function ChooseView(): JSX.Element {
 
             </div></div>
             <Show when={step() !== 'welcome'}>
-            <div class="mt-8 flex items-center justify-between gap-3 border-t border-[var(--border)] pt-5">
+            <div class="mt-6 flex shrink-0 items-center justify-between gap-3 border-t border-[var(--border)] pt-4 lg:mt-4">
               <Stepper.Previous class="pill-secondary h-9 cursor-pointer px-4 text-[12px] disabled:(cursor-not-allowed opacity-40)">
                 <span class="i-lucide-arrow-left text-[13px]" />
                 <span>{t('choose.prevBtn')}</span>
@@ -1528,7 +1528,7 @@ export function ChooseView(): JSX.Element {
           </div>
 
           {/* Right: full-height live preview on desktop */}
-          <div class="hidden lg:block lg:h-full">
+          <div class="hidden lg:flex lg:min-h-0 lg:flex-col">
             <ChooseLivePreview
               mode={previewMode()}
               onSelectMode={handleSelectPreviewMode}
