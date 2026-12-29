@@ -116,11 +116,20 @@ function parseFeatureCompareStyles(feat: OpenTypeFeatureDef): {
   }
 }
 
-function compareSideSizeClass(text: string): string {
+function compareSampleSizing(text: string): { textClass: string; gapClass: string } {
   const len = Array.from(text).length
-  if (len <= 1) return 'text-[22px]'
-  if (len === 2) return 'text-[18.5px]'
-  return 'text-[15.5px]'
+  const isWide = /[\u2014\u2026\u2160-\u2188\u2460-\u24ff\u3000-\u303f\uff00-\uffef]/.test(text)
+  if (isWide) {
+    return len <= 1
+      ? { textClass: 'text-[21px]', gapClass: 'gap-2' }
+      : { textClass: 'text-[17px]', gapClass: 'gap-2' }
+  }
+  if (len <= 1) return { textClass: 'text-[24px]', gapClass: 'gap-1.5' }
+  if (len === 2) return { textClass: 'text-[20px]', gapClass: 'gap-2' }
+  if (len === 3) return { textClass: 'text-[16.5px]', gapClass: 'gap-2' }
+  if (len === 4) return { textClass: 'text-[14.5px]', gapClass: 'gap-2.5' }
+  if (len === 5) return { textClass: 'text-[13px]', gapClass: 'gap-2.5' }
+  return { textClass: 'text-[12px]', gapClass: 'gap-2' }
 }
 
 interface FeaturesPanelProps {
@@ -297,7 +306,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                       const active = () => props.enabledFeatures.has(feat.id)
                       const styles = parseFeatureCompareStyles(feat)
                       const sampleText = feat.compareSample ?? feat.sample
-                      const isStack = feat.compareLayout === 'stack'
+                      const sizing = compareSampleSizing(sampleText)
                       return (
                         <button
                           type="button"
@@ -332,25 +341,17 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                           <div
                             aria-hidden="true"
                             class={[
-                              'w-full overflow-hidden rounded-sm border border-dashed transition-colors',
+                              'flex h-12 w-full items-center justify-center overflow-hidden rounded-sm border border-dashed px-1.5 transition-colors',
+                              sizing.gapClass,
                               active()
                                 ? 'border-[var(--accent)]/45 bg-[var(--bg)]/75'
                                 : 'border-[var(--border-strong)] bg-[var(--surface)]/75',
-                              isStack
-                                ? 'flex h-13 flex-col items-center justify-center gap-0.5 px-1.5 py-1'
-                                : 'grid h-13 grid-cols-2 items-center divide-x divide-dashed',
-                              !isStack &&
-                                (active()
-                                  ? 'divide-[var(--accent)]/30'
-                                  : 'divide-[var(--border-strong)]/60'),
                             ]}
                           >
                             <span
                               class={[
-                                'flex min-w-0 items-center justify-center whitespace-pre font-mono font-medium text-[var(--ink)]',
-                                isStack
-                                  ? 'text-[12px] leading-[1.25]'
-                                  : `${compareSideSizeClass(sampleText)} leading-none`,
+                                'shrink-0 whitespace-pre font-mono font-medium leading-none text-[var(--ink)]',
+                                sizing.textClass,
                                 { italic: Boolean(feat.italicOnly) },
                               ]}
                               style={styles.off}
@@ -359,10 +360,8 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                             </span>
                             <span
                               class={[
-                                'flex min-w-0 items-center justify-center whitespace-pre font-mono font-medium text-[var(--sage)]',
-                                isStack
-                                  ? 'text-[12px] leading-[1.25]'
-                                  : `${compareSideSizeClass(sampleText)} leading-none`,
+                                'shrink-0 whitespace-pre font-mono font-medium leading-none text-[var(--sage)]',
+                                sizing.textClass,
                                 { italic: Boolean(feat.italicOnly) },
                               ]}
                               style={styles.on}

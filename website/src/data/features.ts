@@ -8,10 +8,8 @@ export interface OpenTypeFeatureDef {
   since: string
   label: string
   sample: string
-  /** Compact sample shown in Playground OFF vs ON comparison cells. Defaults to `sample`. */
+  /** Compact sample shown in Playground horizontal OFF vs ON comparison cells. Defaults to `sample`. */
   compareSample?: string
-  /** Layout for the OFF vs ON comparison cell (`side` for short glyphs, `stack` for wider runs). */
-  compareLayout?: 'side' | 'stack'
   featured?: boolean
   italicOnly?: boolean
   cnOnly?: boolean
@@ -58,8 +56,7 @@ export const OPENTYPE_FEATURES: readonly OpenTypeFeatureDef[] = [
     since: 'v7.0',
     label: 'Smart coding & arrow ligatures',
     sample: '=> !== === -> <==>',
-    compareSample: '=> !== ->',
-    compareLayout: 'stack',
+    compareSample: '!==',
     featured: true,
   },
   {
@@ -73,7 +70,7 @@ export const OPENTYPE_FEATURES: readonly OpenTypeFeatureDef[] = [
   },
 
   // Character Variants (cvXX)
-  { id: 'cv01', category: 'cv', since: 'v7.0', label: 'Normalize @ $ & % Q => ->', sample: '@ $ & % Q ->', compareSample: '@$%&Q => ->', compareLayout: 'stack', featured: true },
+  { id: 'cv01', category: 'cv', since: 'v7.0', label: 'Normalize @ $ & % Q => ->', sample: '@ $ & % Q ->', compareSample: '@$&Q', featured: true },
   { id: 'cv02', category: 'cv', since: 'v7.0', label: 'Alternative a with top arm', sample: 'alpha data', compareSample: 'a', featured: true },
   { id: 'cv03', category: 'cv', since: 'v7.0', label: 'Alternative i without left bottom bar', sample: 'init item', compareSample: 'i' },
   { id: 'cv04', category: 'cv', since: 'v7.0', label: 'Alternative l with left bottom bar', sample: 'list loop', compareSample: 'l' },
@@ -89,7 +86,7 @@ export const OPENTYPE_FEATURES: readonly OpenTypeFeatureDef[] = [
   { id: 'cv61', category: 'cv', since: 'v7.1', label: 'Straight tail , and ;', sample: 'a, b; c,', compareSample: ',;' },
   { id: 'cv62', category: 'cv', since: 'v7.1', label: 'Larger opening ?', sample: 'a ?? b : c', compareSample: '?' },
   { id: 'cv63', category: 'cv', since: 'v7.1', label: 'Arrow style <=', sample: 'a <= b', compareSample: '<=' },
-  { id: 'cv64', category: 'cv', since: 'v7.3', label: 'Horizontal bar <= and >=', sample: 'x <= y >= z', compareSample: '<= >=', compareLayout: 'stack' },
+  { id: 'cv64', category: 'cv', since: 'v7.3', label: 'Horizontal bar <= and >=', sample: 'x <= y >= z', compareSample: '<= >=' },
   { id: 'cv65', category: 'cv', since: 'v7.3', label: 'Handwriting style &', sample: 'A & B && C', compareSample: '&' },
   { id: 'cv66', category: 'cv', since: 'v7.8', label: 'Alternative pipe arrows', sample: '|> <| <|>', compareSample: '|>' },
   { id: 'cv67', category: 'cv', since: 'v8.0', label: 'Longer vertical bar |', sample: 'a | b || c', compareSample: '|' },
@@ -116,26 +113,26 @@ export const OPENTYPE_FEATURES: readonly OpenTypeFeatureDef[] = [
   { id: 'cv47', category: 'cv-italic', since: 'v8.0', label: 'Curly italic f', sample: 'flow final', compareSample: 'f', italicOnly: true },
 
   // CN Only
-  { id: 'cv95', category: 'cv-cn', since: 'v8.0', label: 'Full-width Roman & enclosed', sample: 'Ⅻ ① ⓐ', compareSample: 'Ⅻ①ⓐ', compareLayout: 'stack', cnOnly: true },
+  { id: 'cv95', category: 'cv-cn', since: 'v8.0', label: 'Full-width Roman & enclosed', sample: 'Ⅻ ① ⓐ', compareSample: 'Ⅻ①', cnOnly: true },
   { id: 'cv96', category: 'cv-cn', since: 'v7.0', label: 'Full-width quotes', sample: '“a” ‘b’', compareSample: '“”', cnOnly: true },
   { id: 'cv97', category: 'cv-cn', since: 'v7.0', label: 'Full-width ellipsis', sample: 'a…b …', compareSample: '…', cnOnly: true },
   { id: 'cv98', category: 'cv-cn', since: 'v7.0', label: 'Full-width emdash', sample: 'a—b —', compareSample: '—', cnOnly: true },
-  { id: 'cv99', category: 'cv-cn', since: 'v7.0', label: 'Traditional centered punctuation', sample: '，。、；：！？', compareSample: '，。、；：！？', compareLayout: 'stack', cnOnly: true },
+  { id: 'cv99', category: 'cv-cn', since: 'v7.0', label: 'Traditional centered punctuation', sample: '，。、；：！？', compareSample: '，。', cnOnly: true },
 
   // Stylistic Sets (ssXX)
-  { id: 'ss01', category: 'ss', since: 'v7.0', label: 'Broken multiple equals', sample: '== === != !==', compareSample: '== === != !==', compareLayout: 'stack', featured: true },
-  { id: 'ss02', category: 'ss', since: 'v7.0', label: 'Broken compare and equal', sample: '<= >= <= >=', compareSample: '<= >=', compareLayout: 'stack' },
-  { id: 'ss03', category: 'ss', since: 'v7.0', label: 'Case-insensitive status tags', sample: '[todo] [Info]', compareSample: '[todo] [Info]', compareLayout: 'stack' },
+  { id: 'ss01', category: 'ss', since: 'v7.0', label: 'Broken multiple equals', sample: '== === != !==', compareSample: '== !=', featured: true },
+  { id: 'ss02', category: 'ss', since: 'v7.0', label: 'Broken compare and equal', sample: '<= >= <= >=', compareSample: '<= >=' },
+  { id: 'ss03', category: 'ss', since: 'v7.0', label: 'Case-insensitive status tags', sample: '[todo] [Info]', compareSample: '[todo]' },
   { id: 'ss04', category: 'ss', since: 'v7.0', label: 'Broken multiple underscores', sample: '__ #__ init', compareSample: '__' },
-  { id: 'ss05', category: 'ss', since: 'v7.0', label: 'Revert thin backslash escapes', sample: "\\\\ \\' \\.", compareSample: "\\\\ \\' \\.", compareLayout: 'stack' },
+  { id: 'ss05', category: 'ss', since: 'v7.0', label: 'Revert thin backslash escapes', sample: "\\\\ \\' \\.", compareSample: "\\\\ \\'" },
   { id: 'ss06', category: 'ss', since: 'v7.0', label: 'Break italic connected strokes', sample: 'all ill ull', compareSample: 'all', italicOnly: true },
-  { id: 'ss07', category: 'ss', since: 'v7.0', label: 'Relax >> and >>> conditions', sample: 'a >> b >>> c', compareSample: '>> >>>', compareLayout: 'stack' },
-  { id: 'ss08', category: 'ss', since: 'v7.0', label: 'Double-headed & reverse arrows', sample: '>>= -<< ->> >>-', compareSample: '>>= ->>', compareLayout: 'stack', featured: true },
+  { id: 'ss07', category: 'ss', since: 'v7.0', label: 'Relax >> and >>> conditions', sample: 'a >> b >>> c', compareSample: '>>' },
+  { id: 'ss08', category: 'ss', since: 'v7.0', label: 'Double-headed & reverse arrows', sample: '>>= -<< ->> >>-', compareSample: '>>=', featured: true },
   { id: 'ss09', category: 'ss', since: 'v7.1', label: 'Tilde equal as not equal', sample: 'a ~= b', compareSample: '~=' },
-  { id: 'ss10', category: 'ss', since: 'v7.1', label: 'Approx equal / not equal', sample: 'a =~ b !~ c', compareSample: '=~ !~', compareLayout: 'stack' },
-  { id: 'ss11', category: 'ss', since: 'v7.1', label: 'Extra punctuation equals', sample: '|= /= ?= &=', compareSample: '|= /= ?=', compareLayout: 'stack' },
-  { id: 'ss12', category: 'ss', since: 'v8.0', label: 'Bulgarian Cyrillic forms', sample: 'д г л п т', compareSample: 'дглпт', compareLayout: 'stack' },
-  { id: 'ss13', category: 'ss', since: 'v8.0', label: 'Serbian Cyrillic forms', sample: 'б г д п т', compareSample: 'бгдпт', compareLayout: 'stack' },
+  { id: 'ss10', category: 'ss', since: 'v7.1', label: 'Approx equal / not equal', sample: 'a =~ b !~ c', compareSample: '=~ !~' },
+  { id: 'ss11', category: 'ss', since: 'v7.1', label: 'Extra punctuation equals', sample: '|= /= ?= &=', compareSample: '|= /=' },
+  { id: 'ss12', category: 'ss', since: 'v8.0', label: 'Bulgarian Cyrillic forms', sample: 'д г л п т', compareSample: 'дт' },
+  { id: 'ss13', category: 'ss', since: 'v8.0', label: 'Serbian Cyrillic forms', sample: 'б г д п т', compareSample: 'бд' },
 ]
 
 export function toFontFeatureSettings(enabled: ReadonlySet<string>): string {
