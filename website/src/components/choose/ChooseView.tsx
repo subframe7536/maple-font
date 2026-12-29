@@ -120,35 +120,18 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
   const hasNerdFont = () => props.config.selection.nerdFont !== 'none'
 
   return (
-    <div class="specimen-card flex flex-col overflow-hidden">
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-elevated)]/85 px-4 py-2.5">
-        <div class="flex items-center gap-1 overflow-x-auto">
-          <For
-            each={
-              [
-                { id: 'code', label: t('choose.previewCode') },
-                { id: 'agent', label: t('choose.previewAgent') },
-                { id: 'terminal', label: t('choose.previewTerminal') },
-                { id: 'cjk', label: t('choose.previewCjk') },
-              ] as const
-            }
-          >
-            {(item) => (
-              <button
-                type="button"
-                onClick={() => props.onSelectMode(item.id)}
-                class={[
-                  'shrink-0 cursor-pointer rounded-full px-2.5 py-1 font-mono text-[11px] transition-colors',
-                  props.mode === item.id
-                    ? 'bg-[var(--pill-active-bg)] font-semibold text-[var(--ink)] shadow-[0_1px_2px_rgb(0_0_0/0.08)]'
-                    : 'text-[var(--muted)] hover:text-[var(--ink)]',
-                ]}
-              >
-                {item.label}
-              </button>
-            )}
-          </For>
-        </div>
+    <TabsRoot
+      value={props.mode}
+      onValueChange={(val) => props.onSelectMode(val as PreviewMode)}
+      class="specimen-card flex flex-col overflow-hidden"
+    >
+      <div class="flex items-center justify-between gap-2 overflow-x-auto border-b border-[var(--border)] bg-[var(--surface-elevated)]/85 px-4 py-2.5">
+        <PillTabsList>
+          <PillTab value="code">{t('choose.previewCode')}</PillTab>
+          <PillTab value="agent">{t('choose.previewAgent')}</PillTab>
+          <PillTab value="terminal">{t('choose.previewTerminal')}</PillTab>
+          <PillTab value="cjk">{t('choose.previewCjk')}</PillTab>
+        </PillTabsList>
       </div>
 
       <div
@@ -158,7 +141,7 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
           'font-feature-settings': props.featureSettings,
         }}
       >
-        <Show when={props.mode === 'code'}>
+        <TabsPanel value="code" class="[[hidden]]:hidden">
           <CodeHighlight
             code={PREVIEW_CODE_SAMPLE}
             style={{
@@ -166,8 +149,8 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
               'font-feature-settings': props.featureSettings,
             }}
           />
-        </Show>
-        <Show when={props.mode === 'agent'}>
+        </TabsPanel>
+        <TabsPanel value="agent" class="[[hidden]]:hidden">
           <CodeHighlight
             code={IN_ACTION_AGENT_CODE}
             lang="markdown"
@@ -176,8 +159,8 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
               'font-feature-settings': props.featureSettings,
             }}
           />
-        </Show>
-        <Show when={props.mode === 'terminal'}>
+        </TabsPanel>
+        <TabsPanel value="terminal" class="[[hidden]]:hidden">
           <pre
             class="m-0 whitespace-pre font-mono text-[13px] leading-[1.75]"
             style={{
@@ -214,8 +197,8 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
               {hasNerdFont() ? '\uf00c 128 passed' : 'ok 128 passed'}
             </span>
           </pre>
-        </Show>
-        <Show when={props.mode === 'cjk'}>
+        </TabsPanel>
+        <TabsPanel value="cjk" class="[[hidden]]:hidden">
           <pre
             class="m-0 whitespace-pre font-mono text-[13px] leading-[1.75]"
             style={{
@@ -230,7 +213,7 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
               {t('choose.cjkOffPreviewNote')}
             </p>
           </Show>
-        </Show>
+        </TabsPanel>
       </div>
 
       {/* Dynamic matched archive bar */}
@@ -272,7 +255,7 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
           </Show>
         </div>
       </Show>
-    </div>
+    </TabsRoot>
   )
 }
 
