@@ -18,6 +18,7 @@ from scripts.font_ops.fonttools import TTFont, load_font
 from scripts.font_ops.variable import freeze_variable_gsub_features
 from scripts.pipeline.format.cjk.variable import _merge_gsub_table
 from scripts.tests.helpers import ROOT, scratch
+from scripts.tests.test_merge import make_font
 
 
 def _make_square(size: int) -> Any:
@@ -82,14 +83,44 @@ class CJKVariableGsubTest(unittest.TestCase):
         output = BytesIO()
         with TTFont(path, lazy=True) as font:
             source = font.getGlyphID("Z.cv10")
+            original = font["glyf"]["Zeta"].getCoordinates(font["glyf"])[0].copy()
             freeze_variable_gsub_features(font, font, {"cv10"})
             font.flavor = None
             font.save(output)
         with TTFont(output) as frozen:
+            self.assertEqual(
+                frozen["glyf"]["Zeta"].getCoordinates(frozen["glyf"])[0], original
+            )
             mapping = frozen["HVAR"].table.AdvWidthMap.mapping
             self.assertEqual(mapping["Z"], source)
             self.assertEqual(set(mapping), set(frozen.getGlyphOrder()))
             self.assertEqual(len(frozen["hmtx"].metrics), len(mapping))
+
+    def test_preserve_features_with_live_glyph_dependencies(self) -> None:
+        cases = [
+            (
+                "shared GSUB",
+                "lookup shared { sub A by B; sub B by C; } shared; feature cv01 { lookup shared; } cv01; feature cv02 { lookup shared; } cv02;",
+            ),
+            (
+                "GPOS",
+                "feature cv01 { sub A by B; } cv01; feature kern { pos B C -100; } kern;",
+            ),
+            ("contextual", "feature cv01 { sub A by B; sub B' C by A; } cv01;"),
+        ]
+        with scratch() as tmp:
+            path = Path(tmp) / "layout.ttf"
+            make_font(path, {"A": 65, "B": 66, "C": 67})
+            for reason, rules in cases:
+                with self.subTest(reason=reason), load_font(path) as font:
+                    addOpenTypeFeaturesFromString(font, rules)
+                    font["hmtx"].metrics["B"] = (700, 0)
+                    before = font.getTableData("GSUB")
+                    with self.assertLogs("scripts", level="WARNING") as logs:
+                        freeze_variable_gsub_features(font, font, {"cv01"})
+                    self.assertIn(reason, logs.output[0])
+                    self.assertEqual(before, font.getTableData("GSUB"))
+                    self.assertEqual(font["hmtx"].metrics["A"], (600, 0))
 
     def test_freeze_expands_short_explicit_hvar_map(self) -> None:
         path = ROOT / "woff2/variable/MapleMono[wght]-VF.woff2"

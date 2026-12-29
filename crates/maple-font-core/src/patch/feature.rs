@@ -1,8 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use fontoxide_ttlib::ot::types::{ExtensionSubst, LookupList, LookupSubTable, SingleSubst};
+use fontoxide_ttlib::ot::types::{
+    ExtensionSubst, LookupList, LookupSubTable, PairPos, SingleSubst,
+};
 use fontoxide_ttlib::ot::varmap::VarIdxMap;
-use fontoxide_ttlib::tables::{Cff, Cff2, Glyf, Gsub, Gvar, Hmtx, Hvar, Maxp, Post, Vmtx, Vvar};
+use fontoxide_ttlib::tables::{
+    Cff, Cff2, Glyf, Gpos, Gsub, Gvar, Hmtx, Hvar, Maxp, Post, Vmtx, Vvar,
+};
 use fontoxide_ttlib::{Font, Tag};
 
 use crate::PatchError;
@@ -37,6 +41,31 @@ pub fn swap_standard_zero(font: &mut Font, warnings: &mut Vec<String>) -> Result
     Ok(())
 }
 
+// Explicit pairs can be checked by glyph ID. For other positioning formats
+// we cannot prove that changing a glyph's identity is safe.
+fn positioned_glyphs(font: &mut Font) -> Result<Option<BTreeSet<u32>>, PatchError> {
+    let mut glyphs = BTreeSet::new();
+    if let Some(gpos) = font.get::<Gpos>()? {
+        let Some(list) = &gpos.table.lookup_list else {
+            return Ok(None);
+        };
+        for lookup in list.lookup.iter().flatten() {
+            for sub in lookup.sub_table.iter().flatten() {
+                let LookupSubTable::PairPos(PairPos::Format1(pair)) = sub.as_ref() else {
+                    return Ok(None);
+                };
+                if let Some(coverage) = &pair.coverage {
+                    glyphs.extend(&coverage.glyphs);
+                }
+                for set in pair.pair_set.iter().flatten() {
+                    glyphs.extend(set.pair_value_record.iter().map(|r| r.second_glyph));
+                }
+            }
+        }
+    }
+    Ok(Some(glyphs))
+}
+
 /// Apply `feature_freeze` rules across TTF (`glyf` + `gvar`), OTF (`CFF ` / `CFF2`),
 /// and OpenType `GSUB` tables (including `LookupType 7` extension single substitutions).
 pub fn freeze_features(
@@ -56,6 +85,7 @@ pub fn freeze_features(
         .unwrap_or(FreezeStatus::Ignore);
     let enable_calt = calt_status != FreezeStatus::Disable;
 
+    let positioned = positioned_glyphs(font)?;
     let can_bake = detect_outline_format(font) != OutlineFormat::Unknown;
     let mut enabled = BTreeSet::new();
     let mut baking_tags = BTreeSet::new();
@@ -111,32 +141,112 @@ pub fn freeze_features(
             } else {
                 if enable_calt && moving_rules.contains(tag.as_str()) {
                     warnings.push(format!(
-                        "No calt destination for {tag}, baking supported single substitutions"
+                        "No calt destination for {tag}, checking whether the feature can be baked"
                     ));
                 }
-                baking_tags.insert(tag.as_str());
-                enabled.extend(matching_indices);
+                // Baking keeps the input GID. It cannot provide intermediate
+                // GIDs to contextual lookups or preserve GPOS matching.
+                let supported = can_bake
+                    && lookup_list.is_some_and(|lookups| {
+                        matching_indices.iter().all(|&index| {
+                            lookups
+                                .lookup
+                                .get(index as usize)
+                                .and_then(Option::as_ref)
+                                .is_some_and(|lookup| {
+                                    !lookup.sub_table.is_empty()
+                                        && lookup.sub_table.iter().all(|sub| {
+                                            sub.as_deref().and_then(single_subst).is_some()
+                                        })
+                                })
+                        })
+                    });
+                let reason = if !supported {
+                    Some("unsupported or contextual lookups")
+                } else if positioned.as_ref().is_none_or(|gids| {
+                    !gids.is_empty()
+                        && lookup_list.is_some_and(|list| {
+                            collect_single_substitutions(
+                                list,
+                                &matching_indices.iter().copied().collect(),
+                            )
+                            .iter()
+                            .any(|(a, b)| gids.contains(a) || gids.contains(b))
+                        })
+                }) {
+                    Some("GPOS may depend on substituted glyph IDs")
+                } else {
+                    None
+                };
+                if let Some(reason) = reason {
+                    warnings.push(format!("Skipped freezing {tag}: {reason}"));
+                } else {
+                    baking_tags.insert(tag.as_str());
+                }
             }
         }
 
+        // Shared substitutions are safe only if applying the lookup again
+        // cannot reach a glyph whose outline is also being replaced.
+        let candidates: BTreeSet<_> = feature_list
+            .feature_record
+            .iter()
+            .filter(|r| baking_tags.contains(r.feature_tag.to_string().as_str()))
+            .filter_map(|r| r.feature.as_ref())
+            .flat_map(|f| f.lookup_list_index.iter().copied())
+            .collect();
+        let mut unsafe_shared = BTreeSet::new();
+        if let Some(list) = lookup_list {
+            let mappings: Vec<_> = candidates
+                .iter()
+                .map(|&i| (i, collect_single_substitutions(list, &BTreeSet::from([i]))))
+                .collect();
+            let replaced: BTreeSet<_> = mappings
+                .iter()
+                .flat_map(|(_, pairs)| pairs.iter().map(|&(a, _)| a))
+                .collect();
+            for (i, pairs) in mappings {
+                if pairs.iter().any(|(_, b)| replaced.contains(b)) {
+                    unsafe_shared.insert(i);
+                }
+            }
+        }
+        while !unsafe_shared.is_empty() && !baking_tags.is_empty() {
+            let live: BTreeSet<_> = feature_list
+                .feature_record
+                .iter()
+                .filter(|r| {
+                    let tag = r.feature_tag.to_string();
+                    !baking_tags.contains(tag.as_str()) && !disable_tags.contains(&tag)
+                })
+                .filter_map(|r| r.feature.as_ref())
+                .flat_map(|f| f.lookup_list_index.iter().copied())
+                .collect();
+            let before = baking_tags.len();
+            for rec in &feature_list.feature_record {
+                let tag = rec.feature_tag.to_string();
+                if rec.feature.as_ref().is_some_and(|f| {
+                    f.lookup_list_index
+                        .iter()
+                        .any(|i| live.contains(i) && unsafe_shared.contains(i))
+                }) && baking_tags.remove(tag.as_str())
+                {
+                    warnings.push(format!("Skipped freezing {tag}: shared GSUB lookup"));
+                }
+            }
+            if baking_tags.len() == before {
+                break;
+            }
+        }
+        for rec in &feature_list.feature_record {
+            if baking_tags.contains(rec.feature_tag.to_string().as_str())
+                && let Some(feature) = &rec.feature
+            {
+                enabled.extend(feature.lookup_list_index.iter().copied());
+            }
+        }
         if let Some(lookups) = lookup_list {
-            enabled.retain(|&index| {
-                can_bake
-                    && lookups
-                        .lookup
-                        .get(index as usize)
-                        .and_then(Option::as_ref)
-                        .is_some_and(|lookup| {
-                            !lookup.sub_table.is_empty()
-                                && lookup
-                                    .sub_table
-                                    .iter()
-                                    .all(|sub| sub.as_deref().and_then(single_subst).is_some())
-                        })
-            });
             substitutions = collect_single_substitutions(lookups, &enabled);
-        } else {
-            enabled.clear();
         }
         moved_lookup_indices.retain(|index| !enabled.contains(index));
         if !moved_lookup_indices.is_empty() {
@@ -159,14 +269,8 @@ pub fn freeze_features(
             let Some(feature) = rec.feature.as_mut() else {
                 continue;
             };
-            if disable_tags.contains(&tag) {
+            if disable_tags.contains(&tag) || baking_tags.contains(tag.as_str()) {
                 feature.lookup_list_index.clear();
-            } else if baking_tags.contains(tag.as_str()) {
-                // Only detach the baked entries of this feature. Other features
-                // can share these lookups, or use substitutions we cannot bake.
-                feature
-                    .lookup_list_index
-                    .retain(|index| !enabled.contains(index));
             } else {
                 continue;
             }
@@ -338,37 +442,14 @@ fn bake_glyf(font: &mut Font, substitutions: &[(u32, u32)]) -> Result<Vec<(u32, 
         .filter(|(dst, src)| glyf.glyphs.contains_key(dst) && glyf.glyphs.contains_key(src))
         .collect();
 
-    // Preserve original components that would otherwise refer back to a
-    // replaced glyph. Keep the topology so component and point deltas survive.
-    let mut affected = BTreeSet::new();
-    if copies
-        .iter()
-        .any(|(_, src)| !glyf.glyphs[src].components.is_empty())
-    {
-        let replaced: BTreeSet<_> = copies.iter().map(|&(dst, _)| dst).collect();
-        affected.clone_from(&replaced);
-        let mut parents: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
-        for (&gid, glyph) in &glyf.glyphs {
-            for comp in &glyph.components {
-                parents.entry(comp.glyph).or_default().push(gid);
-            }
+    // Redirect every direct parent to a private original, even when the
+    // selected alternate is simple. Higher ancestors keep the same parent.
+    let replaced: BTreeSet<_> = copies.iter().map(|&(dst, _)| dst).collect();
+    for (&gid, glyph) in &glyf.glyphs {
+        if !replaced.contains(&gid) && glyph.components.iter().any(|c| replaced.contains(&c.glyph))
+        {
+            copies.push((gid, gid));
         }
-        let mut stack: Vec<_> = replaced.iter().copied().collect();
-        while let Some(child) = stack.pop() {
-            for &parent in parents.get(&child).into_iter().flatten() {
-                if affected.insert(parent) {
-                    stack.push(parent);
-                }
-            }
-        }
-        // The original alternates are still addressable by other features.
-        // Keep their appearance too, without overwriting simultaneous swaps.
-        let alternates: BTreeSet<_> = copies
-            .iter()
-            .map(|&(_, src)| src)
-            .filter(|src| affected.contains(src) && !replaced.contains(src))
-            .collect();
-        copies.extend(alternates.into_iter().map(|gid| (gid, gid)));
     }
 
     let mut private = BTreeMap::new();
@@ -384,7 +465,7 @@ fn bake_glyf(font: &mut Font, substitutions: &[(u32, u32)]) -> Result<Vec<(u32, 
             .clone();
         glyph.data = None;
         for comp in &mut glyph.components {
-            if affected.contains(&comp.glyph) {
+            if replaced.contains(&comp.glyph) {
                 let next = (order.names().len() + private.len()) as u32;
                 comp.glyph = *private.entry(comp.glyph).or_insert_with(|| {
                     copies.push((next, comp.glyph));

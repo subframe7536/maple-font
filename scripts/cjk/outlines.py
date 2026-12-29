@@ -306,16 +306,8 @@ def install_glyf_tables(
 ) -> None:
     """Install converted quadratic glyphs into fonts."""
     glyf_tables = [build_glyf_table(glyph_order) for _ in fonts]
-    for glyph_name in glyph_order:
-        glyphs = converted_glyphs[glyph_name]
-        for glyph, table in zip(glyphs, glyf_tables, strict=False):
-            glyf = cast("GlyfTable", table)
-            glyf.glyphs[glyph_name] = glyph
-            if getattr(glyph, "numberOfContours", 0) != 0:
-                glyph.recalcBounds(glyf)
-            else:
-                glyph.xMin = glyph.yMin = glyph.xMax = glyph.yMax = 0
-
+    add_converted_glyphs_to_glyf_tables(glyf_tables, converted_glyphs)
+    _recalc_converted_bounds(glyf_tables)
     install_existing_glyf_tables(fonts, glyf_tables)
 
 
@@ -407,6 +399,12 @@ def add_converted_glyphs_to_glyf_tables(
     for glyph_name, glyphs in converted_glyphs.items():
         for glyph, glyf in zip(glyphs, glyf_tables, strict=False):
             glyf.glyphs[glyph_name] = glyph
+
+
+def _recalc_converted_bounds(glyf_tables: Sequence[Any]) -> None:
+    # A seac composite can precede its components, even across worker chunks.
+    for glyf in glyf_tables:
+        for glyph in glyf.glyphs.values():
             if getattr(glyph, "numberOfContours", 0) != 0:
                 glyph.recalcBounds(glyf)
             else:
@@ -437,6 +435,7 @@ def convert_cff_master_files_to_glyf_tables_parallel(
     for future in futures:
         add_converted_glyphs_to_glyf_tables(glyf_tables, future.result())
 
+    _recalc_converted_bounds(glyf_tables)
     return cast("tuple[Any, Any, Any]", tuple(glyf_tables))
 
 

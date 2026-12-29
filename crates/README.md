@@ -10,11 +10,16 @@ CFF/CFF2 feature freezing from issue #896 using
   `inspect_font` and `patch_font` for already-compiled TTF/OTF/VF binaries:
   - Feature freezing (`calt` disable, `moving_rules` migration, `LookupType 1`
     and `LookupType 7` extension single substitutions, private copies of `glyf`
-    components to prevent cycles, synchronized `gvar` deltas and
+    components to preserve unselected composites and prevent cycles, synchronized `gvar` deltas and
     `HVAR`/`VVAR` index maps, and `CFF`/`CFF2`
     charstring + `PrivateRef`/`TopDict.fd_select`/`CharStrings.fd_select`
     copying for CID-keyed fonts). Baked single-substitution lookups are detached
     from the frozen feature. Reapplying a frozen feature does not grow the glyph set.
+    Rust and Python preserve the entire feature and warn if it mixes contextual
+    and single substitutions, shares a lookup that could chain substitutions,
+    or depends on glyph IDs used for positioning. Only explicit GPOS pairs
+    (PairPos format 1) are checked for disjoint glyphs. Other GPOS formats
+    conservatively prevent baking.
   - `standard_zero` (`zero` ↔ `zero.zero` swap).
   - Line height metrics (`hhea` + `OS/2`).
   - Font renaming (`name` table, RIBBI, `fvar` instance PostScript prefixes,
@@ -28,6 +33,8 @@ CFF/CFF2 feature freezing from issue #896 using
   - Feature `cjk` (enabled only in `maple-font-py`, excluded from WASM):
     - `merge_ttfonts` (with optional `remove_extra_overlaps` via pure-Rust
       `linesweeper` and composite GID remapping). Both inputs must be static.
+      A format 0 cmap needs a format 12 fallback when either the new codepoint
+      or the assigned glyph ID exceeds 255.
       Adding glyphs to a base with vertical metrics (`vmtx`) is unsupported.
     - `merge_vf` and `merge_masters_into_vf` (variable-font merging with
       private composite cloning and `gvar` weight deltas). Adding glyphs via

@@ -22,6 +22,7 @@ from scripts.font_ops.merge import (
 )
 from scripts.font_ops.transform.cjk import decompose_glyf_composite
 from scripts.font_ops.transform.glyph import clear_glyph_program
+from scripts.utils.logging import logger
 from scripts.utils.native import load_native_module
 
 if TYPE_CHECKING:
@@ -914,27 +915,16 @@ def _bake_variable_glyf(
         return []
 
     order = list(target_font.getGlyphOrder())
-    affected: set[str] = set()
-    if any(glyf[src].isComposite() for _, src in copies):
-        replaced = {dst for dst, _ in copies}
-        affected.update(replaced)
-        parents: dict[str, list[str]] = {}
-        for name in order:
-            glyph = glyf[name]
-            if glyph.isComposite():
-                for comp in glyph.components:
-                    parents.setdefault(comp.glyphName, []).append(name)
-        stack = list(replaced)
-        while stack:
-            child = stack.pop()
-            for parent in parents.get(child, ()):
-                if parent not in affected:
-                    affected.add(parent)
-                    stack.append(parent)
-        alternates = sorted(
-            {src for _, src in copies if src in affected and src not in replaced}
-        )
-        copies.extend((name, name) for name in alternates)
+    # Preserve direct parents in place so higher ancestors keep their outlines.
+    replaced = {dst for dst, _ in copies}
+    for name in order:
+        if name in replaced:
+            continue
+        glyph = glyf[name]
+        if glyph.isComposite() and any(
+            c.glyphName in replaced for c in glyph.components
+        ):
+            copies.append((name, name))
 
     used = set(order)
     private: dict[str, str] = {}
@@ -946,7 +936,7 @@ def _bake_variable_glyf(
         glyph = deepcopy(glyf[src])
         if glyph.isComposite():
             for comp in glyph.components:
-                if comp.glyphName in affected:
+                if comp.glyphName in replaced:
                     if comp.glyphName not in private:
                         gid = len(order) + len(private)
                         candidate = f"maple.private.{gid}"
@@ -1042,6 +1032,26 @@ def _copy_baked_metrics(
             metrics[dst] = value
 
 
+def _positioned_glyphs(font: TTFont) -> set[str] | None:
+    """Return explicit pair participants, or None for unverified positioning."""
+    result: set[str] = set()
+    if "GPOS" in font:
+        lookups = font["GPOS"].table.LookupList
+        if lookups is None:
+            return None
+        for lookup in lookups.Lookup:
+            for sub in lookup.SubTable:
+                if lookup.LookupType != 2 or sub.Format != 1:
+                    return None
+                result.update(sub.Coverage.glyphs)
+                result.update(
+                    pair.SecondGlyph
+                    for group in sub.PairSet
+                    for pair in group.PairValueRecord
+                )
+    return result
+
+
 def freeze_variable_gsub_features(
     target_font: TTFont,
     gsub_source_font: TTFont,
@@ -1054,41 +1064,77 @@ def freeze_variable_gsub_features(
     if gsub.FeatureList is None or gsub.LookupList is None:
         return
 
-    enabled: set[int] = set()
-    baking_records: list[Any] = []
+    indices: dict[str, set[int]] = {}
     for record in gsub.FeatureList.FeatureRecord:
-        if record.FeatureTag not in tags or record.Feature is None:
-            continue
-        baking_records.append(record)
-        enabled.update(record.Feature.LookupListIndex)
-
-    if not enabled:
-        return
+        if record.Feature is not None:
+            indices.setdefault(record.FeatureTag, set()).update(
+                record.Feature.LookupListIndex
+            )
 
     lookups = gsub.LookupList.Lookup
-    enabled = {
-        idx
-        for idx in enabled
-        if 0 <= idx < len(lookups)
-        and lookups[idx] is not None
-        and lookups[idx].SubTable
-        and all(
-            _extract_single_subst(sub, lookups[idx].LookupType) is not None
-            for sub in lookups[idx].SubTable
-        )
-    }
-    if not enabled:
-        return
+    baking = tags.intersection(indices)
+    positioned = _positioned_glyphs(target_font)
+    for tag in sorted(baking):
+        if not indices[tag]:
+            baking.remove(tag)
+            continue
+        if not all(
+            0 <= idx < len(lookups)
+            and lookups[idx] is not None
+            and lookups[idx].SubTable
+            and all(
+                _extract_single_subst(sub, lookups[idx].LookupType) is not None
+                for sub in lookups[idx].SubTable
+            )
+            for idx in indices[tag]
+        ):
+            logger.warning(
+                "Skipped freezing %s: unsupported or contextual lookups", tag
+            )
+            baking.remove(tag)
+        elif positioned is None or (
+            positioned
+            and any(
+                a in positioned or b in positioned
+                for a, b in _collect_single_substitutions(gsub.LookupList, indices[tag])
+            )
+        ):
+            logger.warning(
+                "Skipped freezing %s: GPOS may depend on substituted glyph IDs", tag
+            )
+            baking.remove(tag)
 
+    # Allow idempotent shared substitutions such as cv99/locl, but not
+    # chains whose intermediate glyphs would also be replaced.
+    mappings = {
+        idx: _collect_single_substitutions(gsub.LookupList, {idx})
+        for tag in baking
+        for idx in indices[tag]
+    }
+    replaced = {a for pairs in mappings.values() for a, _ in pairs}
+    unsafe_shared = {
+        idx for idx, pairs in mappings.items() if any(b in replaced for _, b in pairs)
+    }
+    # A skipped feature can itself share a lookup with another candidate.
+    while baking and unsafe_shared:
+        live = {idx for tag in indices.keys() - baking for idx in indices[tag]}
+        live &= unsafe_shared
+        shared = {tag for tag in baking if not indices[tag].isdisjoint(live)}
+        if not shared:
+            break
+        logger.warning(
+            "Skipped freezing %s: shared GSUB lookup", ", ".join(sorted(shared))
+        )
+        baking -= shared
+    if not baking:
+        return
+    enabled = {idx for tag in baking for idx in indices[tag]}
     substitutions = _collect_single_substitutions(gsub.LookupList, enabled)
     if substitutions:
         applied = _bake_variable_glyf(target_font, substitutions)
         _copy_baked_metrics(target_font, applied)
 
-    # Detach only baked single-substitution lookups from the frozen features.
-    for record in baking_records:
-        feature = record.Feature
-        feature.LookupListIndex = [
-            idx for idx in feature.LookupListIndex if idx not in enabled
-        ]
-        feature.LookupCount = len(feature.LookupListIndex)
+    for record in gsub.FeatureList.FeatureRecord:
+        if record.FeatureTag in baking and record.Feature is not None:
+            record.Feature.LookupListIndex = []
+            record.Feature.LookupCount = 0

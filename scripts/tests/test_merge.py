@@ -68,6 +68,25 @@ class MergeTtfontsTest(unittest.TestCase):
                 self.assertEqual(cmap[0x4E00], "uni4E00")
                 self.assertIn(12, [t.format for t in merged["cmap"].tables])
 
+    def test_format_zero_cannot_encode_gid_256(self) -> None:
+        with (
+            scratch() as tmp,
+            patch("scripts.font_ops.merge.load_native_module", return_value=None),
+        ):
+            base, extra, output = (
+                Path(tmp) / name for name in ("base.ttf", "extra.ttf", "out.ttf")
+            )
+            make_font(base, {"A": 65, **{f"pad{i}": 256 + i for i in range(254)}})
+            make_font(extra, {"B": 66})
+            with load_font(base) as font:
+                font["cmap"].tables = [buildCmapSubTable({65: "A"}, 0, 0, 0)]
+                font.save(base)
+            with merge_ttfonts(str(base), str(extra)) as merged:
+                merged.save(output)
+            with load_font(output) as font:
+                self.assertEqual(font.getGlyphID((font.getBestCmap() or {})[66]), 256)
+                self.assertEqual((font.getBestCmap() or {})[65], "A")
+
     def test_adds_only_glyphs_the_base_lacks(self) -> None:
         with scratch() as tmp:
             base, extra = Path(tmp) / "base.ttf", Path(tmp) / "extra.ttf"

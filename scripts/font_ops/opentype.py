@@ -46,16 +46,20 @@ _CMAP_FORMAT_LIMITS = {
 }
 
 
-def cmap_format_capacity(tables: list[object]) -> int:
-    """Return the highest codepoint supported by existing Unicode non-symbol subtables."""
-    return max(
+def needs_full_cmap(font: TTFont, entries: dict[int, str]) -> bool:
+    """Format 0 limits both codepoints and glyph IDs to one byte."""
+    capacity = max(
         (
             _CMAP_FORMAT_LIMITS.get(getattr(t, "format", -1), -1)
-            for t in tables
+            for t in font["cmap"].tables
             if getattr(t, "isUnicode", lambda: False)()
             and not getattr(t, "isSymbol", lambda: True)()
         ),
         default=-1,
+    )
+    return any(
+        cp > capacity or (capacity == 0xFF and font.getGlyphID(name) > 0xFF)
+        for cp, name in entries.items()
     )
 
 
@@ -76,7 +80,7 @@ def alias_codepoints(
         return
 
     tables = font["cmap"].tables
-    if max(dst_glyphs) > cmap_format_capacity(tables):
+    if needs_full_cmap(font, dst_glyphs):
         tables.append(buildCmapSubTable(dict(best_cmap), 12, 3, 10))
 
     for table in tables:

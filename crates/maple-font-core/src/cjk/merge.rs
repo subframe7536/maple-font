@@ -455,10 +455,11 @@ pub(crate) fn merge_cmap_entries(
             _ => None,
         })
         .max();
-    let needs_full = entries
-        .keys()
-        .next_back()
-        .is_some_and(|&cp| capacity.is_none_or(|max| cp > max));
+    let needs_full = capacity.is_none_or(|max| {
+        entries
+            .iter()
+            .any(|(&cp, &gid)| cp > max || (max == 0xFF && gid > 0xFF))
+    });
 
     if needs_full {
         let mut full_map = cmaps.base;

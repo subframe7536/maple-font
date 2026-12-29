@@ -7,10 +7,14 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from fontTools.fontBuilder import FontBuilder, buildCmapSubTable
+from fontTools.misc.psCharStrings import T2CharString
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib.tables._g_l_y_f import Glyph, GlyphComponent
 
-from scripts.cjk.outlines import convert_cff_static_to_glyf
+from scripts.cjk.outlines import (
+    convert_cff_master_files_to_glyf_tables_parallel,
+    convert_cff_static_to_glyf,
+)
 from scripts.cjk.source import convert_cff_master_files_to_glyf
 from scripts.font_ops.fonttools import TTFont, load_font
 from scripts.font_ops.merge import merge_ttfonts
@@ -45,6 +49,44 @@ class StaticFontOperationsTest(unittest.TestCase):
             self.assertNotIn("CFF ", font)
             self.assertNotIn("CFF2", font)
             self.assertEqual(font["maxp"].tableVersion, 0x00010000)
+
+    def test_cff_seac_forward_reference_across_chunks(self) -> None:
+        order = [".notdef", "Aacute", "A", "acute"]
+        builder = FontBuilder(1000, isTTF=False)
+        builder.setupGlyphOrder(order)
+        builder.setupCharacterMap({65: "A", 193: "Aacute", 180: "acute"})
+        builder.setupHorizontalMetrics(dict.fromkeys(order, (600, 0)))
+        builder.setupHorizontalHeader(ascent=800, descent=-200)
+        builder.setupNameTable({"familyName": "T", "styleName": "Regular"})
+        builder.setupOS2()
+        builder.setupPost()
+        square = [0, 0, "rmoveto", 100, 0, 0, 100, -100, 0, "rlineto", "endchar"]
+        builder.setupCFF(
+            "T-Regular",
+            {},
+            {
+                ".notdef": T2CharString(program=["endchar"]),
+                "Aacute": T2CharString(program=[0, 200, 65, 194, "endchar"]),
+                "A": T2CharString(program=square),
+                "acute": T2CharString(program=square),
+            },
+            {},
+        )
+        with scratch() as tmp, ThreadPoolExecutor(max_workers=1) as executor:
+            path = str(Path(tmp) / "forward.otf")
+            builder.save(path)
+            with (
+                load_font(path) as font,
+                patch("scripts.cjk.outlines.load_native_module", return_value=None),
+            ):
+                convert_cff_static_to_glyf(font)
+                self.assertEqual(font["glyf"]["Aacute"].yMax, 300)
+            tables = convert_cff_master_files_to_glyf_tables_parallel(
+                (path, path, path), order, executor, chunk_size=2
+            )
+            for glyf in tables:
+                self.assertTrue(glyf["Aacute"].isComposite())
+                self.assertEqual(glyf["Aacute"].yMax, 300)
 
     def test_cff_to_glyf_signature_survives_final_save(self) -> None:
         with (

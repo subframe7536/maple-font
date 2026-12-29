@@ -617,6 +617,12 @@ fn source_transform_applies_translation_after_component_scale() {
 
 #[test]
 fn merge_beyond_format_zero_creates_format_12() {
+    for cp in [0x42, 0x4E00] {
+        check_format_zero_fallback(cp);
+    }
+}
+
+fn check_format_zero_fallback(cp: u32) {
     let mut base = Font::read(
         read_fixture("sources/MapleMono-NF-Base.ttf"),
         Default::default(),
@@ -641,7 +647,7 @@ fn merge_beyond_format_zero_creates_format_12() {
     extra_cmap.platform_id = 3;
     extra_cmap.plat_enc_id = 1;
     extra_cmap.language = Some(0);
-    extra_cmap.cmap_mut().insert(0x4E00, 1);
+    extra_cmap.cmap_mut().insert(cp, 1);
     extra.insert(Box::new(fontoxide_ttlib::tables::Cmap {
         table_version: 0,
         tables: vec![extra_cmap],
@@ -662,6 +668,6 @@ fn merge_beyond_format_zero_creates_format_12() {
     assert!(
         cmap.tables
             .iter()
-            .any(|t| t.format == 12 && t.cmap.contains_key(&0x4E00))
+            .any(|t| t.format == 12 && t.cmap.get(&cp).is_some_and(|&gid| gid > 255))
     );
 }

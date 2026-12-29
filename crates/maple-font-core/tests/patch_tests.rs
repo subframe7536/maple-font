@@ -429,6 +429,42 @@ fn simultaneous_cff_substitutions_swap_outlines_and_advances() {
 }
 
 #[test]
+fn shared_chained_substitutions_are_not_baked() {
+    let mut font = Font::read(fixture_bytes("cff_simple.otf"), Default::default()).unwrap();
+    let before = record_glyph_ops(&mut font, "zero");
+    let gsub = &mut font.require::<Gsub>().unwrap().table;
+    let records = &mut gsub.feature_list.as_mut().unwrap().feature_record;
+    let mut shared = records
+        .iter()
+        .find(|r| r.feature_tag == Tag::new(b"zero"))
+        .unwrap()
+        .clone();
+    shared.feature_tag = Tag::new(b"ss01");
+    records.push(shared);
+    for lookup in gsub
+        .lookup_list
+        .as_mut()
+        .unwrap()
+        .lookup
+        .iter_mut()
+        .flatten()
+    {
+        for sub in lookup.sub_table.iter_mut().flatten() {
+            if let LookupSubTable::SingleSubst(single) = sub.as_mut() {
+                single.mapping.insert(2, 0);
+            }
+        }
+    }
+    let mut cfg = PatchConfig::default();
+    cfg.feature_freeze
+        .insert("zero".into(), FreezeStatus::Enable);
+    let mut warnings = Vec::new();
+    maple_font_core::patch::feature::freeze_features(&mut font, &cfg, &mut warnings).unwrap();
+    assert!(warnings.iter().any(|w| w.contains("shared GSUB")));
+    assert_eq!(record_glyph_ops(&mut font, "zero"), before);
+}
+
+#[test]
 fn freezing_preserves_shared_lookups_and_does_not_duplicate_moved_rules() {
     let mut font = Font::read(fixture_bytes("cff_simple.otf"), Default::default()).unwrap();
     let records = &mut font
@@ -497,6 +533,28 @@ fn weight_mapping_retains_breakpoints_and_is_repeatable() {
     assert_eq!(maps[0], maps[1]);
 }
 
+#[cfg(feature = "woff")]
+#[test]
+fn mixed_fraction_lookups_remain_intact() {
+    let bytes = include_bytes!("../../../woff2/variable/MapleMono[wght]-VF.woff2");
+    let mut font = Font::read(bytes.as_slice(), Default::default()).unwrap();
+    let cfg = PatchConfig {
+        feature_freeze: BTreeMap::from([("frac".into(), FreezeStatus::Enable)]),
+        moving_rules: vec![],
+        ..Default::default()
+    };
+    let mut warnings = Vec::new();
+    font.require::<Gsub>().unwrap();
+    let before = font.table_data(Tag::new(b"GSUB")).unwrap();
+    maple_font_core::patch::feature::freeze_features(&mut font, &cfg, &mut warnings).unwrap();
+    assert!(
+        warnings
+            .iter()
+            .any(|w| w.contains("frac") && w.contains("contextual"))
+    );
+    assert_eq!(before, font.table_data(Tag::new(b"GSUB")).unwrap());
+}
+
 #[cfg(all(feature = "woff", feature = "cjk"))]
 #[test]
 fn cv10_freeze_commutes_with_instantiation() {
@@ -563,9 +621,13 @@ fn cv10_freeze_commutes_with_instantiation() {
             Default::default(),
         )
         .unwrap();
-        for name in ["Z", "z"] {
+        for name in ["Z", "z", "Zeta"] {
             let gid = actual.glyph_id(name).unwrap();
-            let alt = reference.glyph_id(&format!("{name}.cv10")).unwrap();
+            let alt = if name == "Zeta" {
+                gid
+            } else {
+                reference.glyph_id(&format!("{name}.cv10")).unwrap()
+            };
             let order = actual.glyph_order().unwrap();
             let orig = reference.glyph_order().unwrap();
             let expected = reference
@@ -820,4 +882,48 @@ fn standard_zero_isolates_composite_cycles_and_calt_skips_baked_lookups() {
         .unwrap()
         .lookup_list_index;
     assert!(!calt_lookups.contains(&z_lookup));
+}
+#[test]
+fn freeze_preserves_glyph_ids_needed_by_pair_positioning() {
+    use fontoxide_ttlib::ot::types::{
+        Coverage, Lookup, LookupList, PairPos, PairPosFormat1, PairSet, PairValueRecord,
+    };
+    use fontoxide_ttlib::tables::Gpos;
+
+    for (first, second, blocked) in [(2, 0, true), (0, 2, true), (0, 0, false)] {
+        let mut font = Font::read(fixture_bytes("cff_simple.otf"), Default::default()).unwrap();
+        let pair = PairPos::Format1(PairPosFormat1 {
+            coverage: Some(Box::new(Coverage {
+                glyphs: vec![first],
+            })),
+            pair_set: vec![Some(Box::new(PairSet {
+                pair_value_record: vec![PairValueRecord {
+                    second_glyph: second,
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }))],
+            ..Default::default()
+        });
+        let mut gpos = Gpos::default();
+        gpos.table.lookup_list = Some(Box::new(LookupList {
+            lookup: vec![Some(Box::new(Lookup {
+                lookup_type: 2,
+                sub_table: vec![Some(Box::new(LookupSubTable::PairPos(pair)))],
+                ..Default::default()
+            }))],
+            ..Default::default()
+        }));
+        font.insert(Box::new(gpos));
+        let mut cfg = PatchConfig::default();
+        cfg.feature_freeze
+            .insert("zero".into(), FreezeStatus::Enable);
+        let mut warnings = Vec::new();
+        maple_font_core::patch::feature::freeze_features(&mut font, &cfg, &mut warnings).unwrap();
+        assert_eq!(warnings.iter().any(|w| w.contains("GPOS")), blocked);
+        assert_eq!(
+            font.require::<Hmtx>().unwrap().get(1).unwrap().0,
+            if blocked { 600 } else { 700 }
+        );
+    }
 }
