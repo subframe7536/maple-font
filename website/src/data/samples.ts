@@ -787,6 +787,8 @@ const status = ready('maple') ? 'smooth' : 'retry';
 
 export interface ChoosePreviewLocaleSample {
   agent: string
+  agentPromptPlaceholder: string
+  agentStatusHint: string
   markdown: string
   code: string
   terminal: string
@@ -794,34 +796,35 @@ export interface ChoosePreviewLocaleSample {
 
 export const CHOOSE_PREVIEW_SAMPLES: Record<'none' | CjkRegion, ChoosePreviewLocaleSample> = {
   none: {
-    agent: `╭─ maple-agent · ~/Developer/maple-font · variable
-│  session: fix-dialog-focus · model: claude-sonnet-4
-╰──────────────────────────────────────────────────
-❯ Closing Dialog with Escape drops focus to <body>.
-  Also eliminate the dark-mode flash on first paint.
+    agent: `╭──────────────────────────────────────────────────╮
+│ >_ OpenAI Codex (v0.42.0)                        │
+│                                                  │
+│ model:     gpt-6.3-astra max   /model to change  │
+│ directory: ~/Developer/maple-font                │
+╰──────────────────────────────────────────────────╯
 
-● Search(pattern="onKeyDown.*Escape", path="src/")
-  └ 3 matches across Dialog.tsx, Select.tsx, Combobox.tsx
+› Closing Dialog with Escape drops focus to <body>.
+  Also fix the dark-mode flash on first paint.
 
-● Read(src/components/ui/Dialog.tsx · lines 38-64)
-  └ captured opener ref missing on Escape dismiss path
+• Explored
+  └ Search onKeyDown.*Escape in src/ (3 matches)
+  └ Read src/components/ui/Dialog.tsx (lines 38-64)
 
-● Edit(src/components/ui/Dialog.tsx · +6 -2)
-  - if (ev.key === "Escape" && open()) setOpen(false);
-  + if (ev.key === "Escape" && open()) {
-  +   ev.stopPropagation();
-  +   setOpen(false);
-  +   queueMicrotask(() => opener?.focus());
-  + }
+• Edited src/components/ui/Dialog.tsx (+6 -2)
+  42 - if (ev.key === "Escape" && open()) setOpen(false);
+  42 + if (ev.key === "Escape" && open()) {
+  43 +   ev.stopPropagation();
+  44 +   setOpen(false);
+  45 +   queueMicrotask(() => opener?.focus());
+  46 + }
 
-● Bash(pnpm run typecheck && pnpm test dialog.focus.test.ts)
+• Ran pnpm run typecheck && pnpm test dialog.focus.test.ts
   └ ✓ typecheck passed (0 errors · 0.62s)
-  └ ✓ restores trigger focus on Escape (18ms)
-  └ ✓ restores trigger focus on backdrop click (14ms)
   └ ✓ 14 passed · 0 failed (0.38s)
-
-▸ Summary: focus restore fixed & initial theme script inlined.
-╰─ Done in 5.8s · 4 tools · 1 file edited · +6 -2`,
+• Fixed focus restore & inlined initial theme script.
+─ Worked for 6s ────────────────────────────────────`,
+    agentPromptPlaceholder: 'Summarize recent commits or ask a follow-up',
+    agentStatusHint: 'gpt-6.3-astra max · 84% context left · ? shortcuts',
     markdown: `# Maple Mono v8 Preview
 
 A **rounded** monospace font for \`code\`, terminals, and [notes](https://font.subf.dev).
@@ -906,34 +909,35 @@ dist/client/assets/index-C7qR1v.css      42.08 kB │ gzip:  8.52 kB
 exit 0 · total 2.34s · 0 warnings`,
   },
   cn: {
-    agent: `╭─ maple-agent · ~/Developer/maple-font · variable
-│  会话：修复弹窗焦点与首屏闪烁 · model: claude-sonnet-4
-╰──────────────────────────────────────────────────
-❯ 按 Escape 关闭 Dialog 后焦点落回了 <body>，
-  同时请排查深色模式下首屏加载的短暂闪白。
+    agent: `╭──────────────────────────────────────────────────╮
+│ >_ OpenAI Codex (v0.42.0)                        │
+│                                                  │
+│ model:     gpt-6.3-astra max   /model to change  │
+│ directory: ~/Developer/maple-font                │
+╰──────────────────────────────────────────────────╯
 
-● Search(pattern="onKeyDown.*Escape", path="src/")
-  └ 命中 3 处：Dialog.tsx, Select.tsx, Combobox.tsx
+› 按 Escape 关闭 Dialog 后焦点落回了 <body>，
+  同时排查深色模式下首屏加载的短暂闪白。
 
-● Read(src/components/ui/Dialog.tsx · 第 38-64 行)
-  └ 确认 Escape 关闭分支未恢复触发元素焦点
+• Explored
+  └ Search onKeyDown.*Escape (命中 3 处)
+  └ Read src/components/ui/Dialog.tsx (第 38-64 行)
 
-● Edit(src/components/ui/Dialog.tsx · +6 -2)
-  - if (ev.key === "Escape" && open()) setOpen(false);
-  + if (ev.key === "Escape" && open()) {
-  +   ev.stopPropagation();
-  +   setOpen(false);
-  +   queueMicrotask(() => opener?.focus());
-  + }
+• Edited src/components/ui/Dialog.tsx (+6 -2)
+  42 - if (ev.key === "Escape" && open()) setOpen(false);
+  42 + if (ev.key === "Escape" && open()) {
+  43 +   ev.stopPropagation();
+  44 +   setOpen(false);
+  45 +   queueMicrotask(() => opener?.focus());
+  46 + }
 
-● Bash(pnpm run typecheck && pnpm test dialog.focus.test.ts)
+• Ran pnpm run typecheck && pnpm test dialog.focus.test.ts
   └ ✓ 类型检查通过 (0 错误 · 0.62s)
-  └ ✓ 按 Escape 后正确恢复触发元素焦点 (18ms)
-  └ ✓ 点击遮罩层关闭后恢复焦点 (14ms)
   └ ✓ 14 项通过 · 0 项失败 (0.38s)
-
-▸ 总结：已修复焦点回退并内联首屏主题脚本，19 条路由无闪烁。
-╰─ 完成于 5.8s · 4 次工具调用 · 修改 1 个文件 · +6 -2`,
+• 已修复焦点回退并内联首屏主题脚本，19 条路由无闪烁。
+─ 已工作 6s ────────────────────────────────────────`,
+    agentPromptPlaceholder: '输入指令，或继续追问当前改动…',
+    agentStatusHint: 'gpt-6.3-astra max · 剩余上下文 84% · ? 快捷键',
     markdown: `# Maple Mono v8 排版预览
 
 一款面向\`代码\`、终端与 [文档笔记](https://font.subf.dev) 的**圆角等宽字体**。
@@ -1018,34 +1022,35 @@ dist/client/assets/index-C7qR1v.css      42.08 kB │ gzip:  8.52 kB
 exit 0 · 总耗时 2.34s · 0 警告`,
   },
   tc: {
-    agent: `╭─ maple-agent · ~/Developer/maple-font · variable
-│  工作階段：修復彈窗焦點與首屏閃爍 · model: claude-sonnet-4
-╰──────────────────────────────────────────────────
-❯ 按 Escape 關閉 Dialog 後焦點落回了 <body>，
-  同時請排查深色模式下首屏載入的短暫閃白。
+    agent: `╭──────────────────────────────────────────────────╮
+│ >_ OpenAI Codex (v0.42.0)                        │
+│                                                  │
+│ model:     gpt-6.3-astra max   /model to change  │
+│ directory: ~/Developer/maple-font                │
+╰──────────────────────────────────────────────────╯
 
-● Search(pattern="onKeyDown.*Escape", path="src/")
-  └ 命中 3 處：Dialog.tsx, Select.tsx, Combobox.tsx
+› 按 Escape 關閉 Dialog 後焦點落回了 <body>，
+  同時排查深色模式下首屏載入的短暫閃白。
 
-● Read(src/components/ui/Dialog.tsx · 第 38-64 行)
-  └ 確認 Escape 關閉分支未恢復觸發元素焦點
+• Explored
+  └ Search onKeyDown.*Escape (命中 3 處)
+  └ Read src/components/ui/Dialog.tsx (第 38-64 行)
 
-● Edit(src/components/ui/Dialog.tsx · +6 -2)
-  - if (ev.key === "Escape" && open()) setOpen(false);
-  + if (ev.key === "Escape" && open()) {
-  +   ev.stopPropagation();
-  +   setOpen(false);
-  +   queueMicrotask(() => opener?.focus());
-  + }
+• Edited src/components/ui/Dialog.tsx (+6 -2)
+  42 - if (ev.key === "Escape" && open()) setOpen(false);
+  42 + if (ev.key === "Escape" && open()) {
+  43 +   ev.stopPropagation();
+  44 +   setOpen(false);
+  45 +   queueMicrotask(() => opener?.focus());
+  46 + }
 
-● Bash(pnpm run typecheck && pnpm test dialog.focus.test.ts)
+• Ran pnpm run typecheck && pnpm test dialog.focus.test.ts
   └ ✓ 型別檢查通過 (0 錯誤 · 0.62s)
-  └ ✓ 按 Escape 後正確恢復觸發元素焦點 (18ms)
-  └ ✓ 點擊遮罩層關閉後恢復焦點 (14ms)
   └ ✓ 14 項通過 · 0 項失敗 (0.38s)
-
-▸ 總結：已修復焦點回退並內聯首屏主題腳本，19 條路由無閃爍。
-╰─ 完成於 5.8s · 4 次工具呼叫 · 修改 1 個檔案 · +6 -2`,
+• 已修復焦點回退並內聯首屏主題腳本，19 條路由無閃爍。
+─ 已工作 6s ────────────────────────────────────────`,
+    agentPromptPlaceholder: '輸入指令，或繼續追問目前改動…',
+    agentStatusHint: 'gpt-6.3-astra max · 剩餘上下文 84% · ? 快捷鍵',
     markdown: `# Maple Mono v8 排版預覽
 
 一款面向\`程式碼\`、終端機與 [文件筆記](https://font.subf.dev) 的**圓角等寬字型**。
@@ -1130,34 +1135,35 @@ dist/client/assets/index-C7qR1v.css      42.08 kB │ gzip:  8.52 kB
 exit 0 · 總耗時 2.34s · 0 警告`,
   },
   jp: {
-    agent: `╭─ maple-agent · ~/Developer/maple-font · variable
-│  セッション：フォーカス復帰とちらつき修正 · claude-sonnet-4
-╰──────────────────────────────────────────────────
-❯ Escape で Dialog を閉じるとフォーカスが <body> に移ります。
+    agent: `╭──────────────────────────────────────────────────╮
+│ >_ OpenAI Codex (v0.42.0)                        │
+│                                                  │
+│ model:     gpt-6.3-astra max   /model to change  │
+│ directory: ~/Developer/maple-font                │
+╰──────────────────────────────────────────────────╯
+
+› Escape で Dialog を閉じるとフォーカスが <body> に移ります。
   初回描画時のダークモードのちらつきも直してください。
 
-● Search(pattern="onKeyDown.*Escape", path="src/")
-  └ 3 件ヒット：Dialog.tsx, Select.tsx, Combobox.tsx
+• Explored
+  └ Search onKeyDown.*Escape (3 件ヒット)
+  └ Read src/components/ui/Dialog.tsx (38-64 行目)
 
-● Read(src/components/ui/Dialog.tsx · 38-64 行目)
-  └ Escape 分岐でトリガーへのフォーカス復帰が未実装
+• Edited src/components/ui/Dialog.tsx (+6 -2)
+  42 - if (ev.key === "Escape" && open()) setOpen(false);
+  42 + if (ev.key === "Escape" && open()) {
+  43 +   ev.stopPropagation();
+  44 +   setOpen(false);
+  45 +   queueMicrotask(() => opener?.focus());
+  46 + }
 
-● Edit(src/components/ui/Dialog.tsx · +6 -2)
-  - if (ev.key === "Escape" && open()) setOpen(false);
-  + if (ev.key === "Escape" && open()) {
-  +   ev.stopPropagation();
-  +   setOpen(false);
-  +   queueMicrotask(() => opener?.focus());
-  + }
-
-● Bash(pnpm run typecheck && pnpm test dialog.focus.test.ts)
+• Ran pnpm run typecheck && pnpm test dialog.focus.test.ts
   └ ✓ 型チェック成功 (0 エラー · 0.62s)
-  └ ✓ Escape 押下後にトリガーへフォーカス復帰 (18ms)
-  └ ✓ 背景クリックで閉じた場合も復帰を確認 (14ms)
   └ ✓ 14 件成功 · 0 件失敗 (0.38s)
-
-▸ 要約：フォーカス復帰を修正し、初期化スクリプトを埋め込みました。
-╰─ 完了 5.8s · ツール 4 回 · 1 ファイル編集 · +6 -2`,
+• フォーカス復帰を修正し、初期化スクリプトを埋め込みました。
+─ 実行時間 6s ──────────────────────────────────────`,
+    agentPromptPlaceholder: '指示を入力するか、続けて質問…',
+    agentStatusHint: 'gpt-6.3-astra max · 残りコンテキスト 84% · ? 操作',
     markdown: `# Maple Mono v8 プレビュー
 
 \`コード\`・ターミナル・[ノート](https://font.subf.dev)向けの**丸みのある等幅フォント**。
@@ -1242,34 +1248,35 @@ dist/client/assets/index-C7qR1v.css      42.08 kB │ gzip:  8.52 kB
 exit 0 · 合計 2.34s · 0 警告`,
   },
   kr: {
-    agent: `╭─ maple-agent · ~/Developer/maple-font · variable
-│  세션: 포커스 복구 및 깜빡임 수정 · claude-sonnet-4
-╰──────────────────────────────────────────────────
-❯ Escape 로 Dialog 를 닫으면 포커스가 <body> 로 이동합니다.
+    agent: `╭──────────────────────────────────────────────────╮
+│ >_ OpenAI Codex (v0.42.0)                        │
+│                                                  │
+│ model:     gpt-6.3-astra max   /model to change  │
+│ directory: ~/Developer/maple-font                │
+╰──────────────────────────────────────────────────╯
+
+› Escape 로 Dialog 를 닫으면 포커스가 <body> 로 이동합니다.
   초기 로드 시 다크 모드 화면 깜빡임도 함께 수정해 주세요.
 
-● Search(pattern="onKeyDown.*Escape", path="src/")
-  └ 3건 일치: Dialog.tsx, Select.tsx, Combobox.tsx
+• Explored
+  └ Search onKeyDown.*Escape (3건 일치)
+  └ Read src/components/ui/Dialog.tsx (38-64행)
 
-● Read(src/components/ui/Dialog.tsx · 38-64행)
-  └ Escape 분기에서 트리거 포커스 복구 로직 누락 확인
+• Edited src/components/ui/Dialog.tsx (+6 -2)
+  42 - if (ev.key === "Escape" && open()) setOpen(false);
+  42 + if (ev.key === "Escape" && open()) {
+  43 +   ev.stopPropagation();
+  44 +   setOpen(false);
+  45 +   queueMicrotask(() => opener?.focus());
+  46 + }
 
-● Edit(src/components/ui/Dialog.tsx · +6 -2)
-  - if (ev.key === "Escape" && open()) setOpen(false);
-  + if (ev.key === "Escape" && open()) {
-  +   ev.stopPropagation();
-  +   setOpen(false);
-  +   queueMicrotask(() => opener?.focus());
-  + }
-
-● Bash(pnpm run typecheck && pnpm test dialog.focus.test.ts)
+• Ran pnpm run typecheck && pnpm test dialog.focus.test.ts
   └ ✓ 타입 검사 통과 (0 오류 · 0.62s)
-  └ ✓ Escape 입력 시 트리거 포커스 복구 확인 (18ms)
-  └ ✓ 배경 클릭 닫기 후 포커스 복구 확인 (14ms)
   └ ✓ 14개 통과 · 0개 실패 (0.38s)
-
-▸ 요약: 포커스 복구 수정 및 초기 테마 스크립트 인라인 완료.
-╰─ 완료 5.8s · 도구 4회 · 파일 1개 수정 · +6 -2`,
+• 포커스 복구 수정 및 초기 테마 스크립트 인라인 완료.
+─ 작업 시간 6s ─────────────────────────────────────`,
+    agentPromptPlaceholder: '명령을 입력하거나 후속 질문…',
+    agentStatusHint: 'gpt-6.3-astra max · 컨텍스트 84% 남음 · ? 단축키',
     markdown: `# Maple Mono v8 미리보기
 
 \`코드\`·터미널·[노트](https://font.subf.dev)용 **둥근 고정폭 글꼴**.

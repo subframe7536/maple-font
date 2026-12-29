@@ -113,32 +113,97 @@ function nfFileIcon(line: string): string {
   return '\uf013 '
 }
 
+const DIFF_LINE_RE = /^(\s*\d+\s+)([+-])(\s.*)$/
+
 function renderAgentLine(line: string): JSX.Element {
-  if (!line) return <span>{' '}</span>
-  if (line.startsWith('╭') || line.startsWith('│') || line.startsWith('╰')) {
-    return <span class="block text-[var(--subtle)]">{line}</span>
+  if (!line) return <span class="block h-[0.9em]">{' '}</span>
+  if (line.startsWith('╭') || line.startsWith('╰')) {
+    return <span class="block text-[var(--border-strong)]">{line}</span>
   }
-  if (line.startsWith('❯ ')) {
-    return (
-      <span class="block">
-        <span class="font-bold text-[var(--accent)]">{'❯ '}</span>
-        <span class="font-medium text-[var(--ink)]">{line.slice(2)}</span>
-      </span>
-    )
-  }
-  if (line.startsWith('● ')) {
-    const rest = line.slice(2)
-    const openIdx = rest.indexOf('(')
-    if (openIdx > 0) {
+  if (line.startsWith('│')) {
+    const inner = line.slice(1, -1)
+    if (inner.includes('OpenAI Codex')) {
       return (
         <span class="block">
-          <span class="text-[var(--syn-func)]">{'● '}</span>
-          <span class="font-semibold text-[var(--syn-func)]">{rest.slice(0, openIdx)}</span>
-          <span class="text-[var(--ink)]">{rest.slice(openIdx)}</span>
+          <span class="text-[var(--border-strong)]">│</span>
+          <span class="font-bold text-[var(--accent)]">{inner.slice(0, 4)}</span>
+          <span class="font-semibold text-[var(--ink)]">{inner.slice(4)}</span>
+          <span class="text-[var(--border-strong)]">│</span>
         </span>
       )
     }
-    return <span class="block text-[var(--syn-func)]">{line}</span>
+    const colonIdx = inner.indexOf(':')
+    if (colonIdx > 0 && (inner.startsWith(' model:') || inner.startsWith(' directory:'))) {
+      const value = inner.slice(colonIdx + 1)
+      const hintIdx = value.indexOf('/model')
+      return (
+        <span class="block">
+          <span class="text-[var(--border-strong)]">│</span>
+          <span class="text-[var(--subtle)]">{inner.slice(0, colonIdx + 1)}</span>
+          <Show when={hintIdx >= 0} fallback={<span class="text-[var(--ink)]">{value}</span>}>
+            <span class="text-[var(--ink)]">{value.slice(0, hintIdx)}</span>
+            <span class="text-[var(--subtle)]">{value.slice(hintIdx)}</span>
+          </Show>
+          <span class="text-[var(--border-strong)]">│</span>
+        </span>
+      )
+    }
+    return (
+      <span class="block">
+        <span class="text-[var(--border-strong)]">│</span>
+        <span class="text-[var(--muted)]">{inner}</span>
+        <span class="text-[var(--border-strong)]">│</span>
+      </span>
+    )
+  }
+  if (line.startsWith('› ')) {
+    return (
+      <span class="block rounded-[3px] bg-[var(--bg)]/85 px-1.5 text-[var(--ink)]">
+        <span class="font-bold text-[var(--accent)]">{'› '}</span>
+        <span class="font-medium">{line.slice(2)}</span>
+      </span>
+    )
+  }
+  if (line.startsWith('  ') && !line.startsWith('  └ ') && !DIFF_LINE_RE.test(line)) {
+    return <span class="block rounded-[3px] bg-[var(--bg)]/85 px-1.5 text-[var(--ink)]">{line}</span>
+  }
+  const diffMatch = DIFF_LINE_RE.exec(line)
+  if (diffMatch) {
+    const isAdd = diffMatch[2] === '+'
+    return (
+      <span
+        class={[
+          'block rounded-[2px] px-1',
+          isAdd
+            ? 'bg-[var(--sage-soft)]/65 text-[var(--syn-string)]'
+            : 'bg-[var(--accent-soft)]/55 text-[var(--accent)]',
+        ]}
+      >
+        <span class="text-[var(--subtle)]">{diffMatch[1]}</span>
+        <span>{diffMatch[2]}</span>
+        <span>{diffMatch[3]}</span>
+      </span>
+    )
+  }
+  if (line.startsWith('• ')) {
+    const rest = line.slice(2)
+    const firstWord = rest.split(' ')[0] ?? ''
+    if (['Explored', 'Edited', 'Ran'].includes(firstWord)) {
+      const tail = rest.slice(firstWord.length)
+      return (
+        <span class="block">
+          <span class="text-[var(--syn-string)]">{'• '}</span>
+          <span class="font-semibold text-[var(--ink)]">{firstWord}</span>
+          <span class="text-[var(--muted)]">{tail}</span>
+        </span>
+      )
+    }
+    return (
+      <span class="block">
+        <span class="text-[var(--syn-func)]">{'• '}</span>
+        <span class="text-[var(--ink)]">{rest}</span>
+      </span>
+    )
   }
   if (line.startsWith('  └ ')) {
     const body = line.slice(4)
@@ -158,27 +223,8 @@ function renderAgentLine(line: string): JSX.Element {
       </span>
     )
   }
-  if (line.startsWith('  - ')) {
-    return (
-      <span class="block rounded-[2px] bg-[var(--accent-soft)]/55 px-1 text-[var(--accent)]">
-        {line}
-      </span>
-    )
-  }
-  if (line.startsWith('  + ')) {
-    return (
-      <span class="block rounded-[2px] bg-[var(--sage-soft)]/65 px-1 text-[var(--syn-string)]">
-        {line}
-      </span>
-    )
-  }
-  if (line.startsWith('▸ ')) {
-    return (
-      <span class="block">
-        <span class="font-semibold text-[var(--syn-string)]">{'▸ '}</span>
-        <span class="font-medium text-[var(--ink)]">{line.slice(2)}</span>
-      </span>
-    )
+  if (line.startsWith('─ ')) {
+    return <span class="block text-[var(--subtle)]">{line}</span>
   }
   return <span class="block text-[var(--ink)]">{line}</span>
 }
@@ -315,26 +361,42 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
       </div>
 
       <div
-        class="min-h-[320px] flex-1 overflow-auto p-5 text-[12.5px] leading-[1.6] text-[var(--ink)] sm:p-6 lg:min-h-0"
+        class="flex min-h-[320px] flex-1 flex-col overflow-hidden text-[12.5px] leading-[1.6] text-[var(--ink)] lg:min-h-0"
         style={{
           'font-family': props.previewFontFamily,
           'font-feature-settings': props.featureSettings,
         }}
       >
-        <TabsPanel value="agent" class="[[hidden]]:hidden">
-          <pre
-            class="m-0 overflow-x-auto whitespace-pre font-mono text-[12.5px] leading-[1.6]"
-            style={{
-              'font-family': props.previewFontFamily,
-              'font-feature-settings': props.featureSettings,
-            }}
-          >
-            <For each={agentLines()} keyed={false}>
-              {(line) => <AgentLine line={line()} />}
-            </For>
-          </pre>
+        <TabsPanel value="agent" class="flex min-h-0 flex-1 flex-col [[hidden]]:hidden">
+          <div class="min-h-0 flex-1 overflow-auto px-5 pt-4 pb-3 sm:px-6 sm:pt-5">
+            <pre
+              class="m-0 overflow-x-auto whitespace-pre font-mono text-[12.5px] leading-[1.58]"
+              style={{
+                'font-family': props.previewFontFamily,
+                'font-feature-settings': props.featureSettings,
+              }}
+            >
+              <For each={agentLines()} keyed={false}>
+                {(line) => <AgentLine line={line()} />}
+              </For>
+            </pre>
+          </div>
+          <div class="shrink-0 border-t border-[var(--border)] bg-[var(--surface-elevated)]/65 px-4 pt-3 pb-2.5 sm:px-5">
+            <div class="flex items-center justify-between gap-2 rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-[12.5px]">
+              <div class="flex min-w-0 items-center gap-2">
+                <span class="shrink-0 font-bold text-[var(--accent)]">›</span>
+                <span class="truncate text-[var(--subtle)]">{sample().agentPromptPlaceholder}</span>
+              </div>
+              <span class="shrink-0 rounded-[4px] border border-[var(--border)] px-1.5 py-0.5 text-[10px] text-[var(--subtle)]">
+                ↵
+              </span>
+            </div>
+            <p class="m-0 mt-1.5 truncate px-1 text-[11px] text-[var(--subtle)]">
+              {sample().agentStatusHint}
+            </p>
+          </div>
         </TabsPanel>
-        <TabsPanel value="markdown" class="[[hidden]]:hidden">
+        <TabsPanel value="markdown" class="min-h-0 flex-1 overflow-auto p-5 sm:p-6 [[hidden]]:hidden">
           <CodeHighlight
             code={sample().markdown}
             lang="markdown"
@@ -350,7 +412,7 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
             </p>
           </Show>
         </TabsPanel>
-        <TabsPanel value="code" class="[[hidden]]:hidden">
+        <TabsPanel value="code" class="min-h-0 flex-1 overflow-auto p-5 sm:p-6 [[hidden]]:hidden">
           <CodeHighlight
             code={sample().code}
             showLineNumbers
@@ -361,7 +423,7 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
             }}
           />
         </TabsPanel>
-        <TabsPanel value="terminal" class="[[hidden]]:hidden">
+        <TabsPanel value="terminal" class="min-h-0 flex-1 overflow-auto p-5 sm:p-6 [[hidden]]:hidden">
           <pre
             class="m-0 overflow-x-auto whitespace-pre font-mono text-[12.5px] leading-[1.6]"
             style={{
