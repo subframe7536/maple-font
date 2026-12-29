@@ -106,6 +106,14 @@ class CJKVariableGsubTest(unittest.TestCase):
                 "GPOS",
                 "feature cv01 { sub A by B; } cv01; feature kern { pos B C -100; } kern;",
             ),
+            (
+                "live GSUB",
+                "feature cv01 { sub A by B; } cv01; feature liga { sub B C by A; } liga;",
+            ),
+            (
+                "live GSUB",
+                "feature cv01 { sub A by B; } cv01; feature calt { sub B' C by A; } calt;",
+            ),
             ("contextual", "feature cv01 { sub A by B; sub B' C by A; } cv01;"),
         ]
         with scratch() as tmp:

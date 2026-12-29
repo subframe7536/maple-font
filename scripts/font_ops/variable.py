@@ -1032,6 +1032,130 @@ def _copy_baked_metrics(
             metrics[dst] = value
 
 
+_DEFAULT_LIVE_GSUB_FEATURES = frozenset(
+    {"calt", "ccmp", "clig", "liga", "locl", "rclt", "rlig"}
+)
+
+
+def _cov_contains_any(cov: Any, a: str, b: str) -> bool:
+    if cov is None:
+        return False
+    glyphs = getattr(cov, "glyphs", ())
+    return a in glyphs or b in glyphs
+
+
+def _cov_distinguishes(cov: Any, a: str, b: str) -> bool:
+    if cov is None:
+        return False
+    glyphs = getattr(cov, "glyphs", ())
+    return (a in glyphs) != (b in glyphs)
+
+
+def _class_distinguishes(class_def: Any, a: str, b: str) -> bool:
+    if class_def is None:
+        return False
+    defs = getattr(class_def, "classDefs", None) or {}
+    return defs.get(a, 0) != defs.get(b, 0)
+
+
+def _subtable_distinguishes_pair(sub: Any, lookup_type: int, a: str, b: str) -> bool:
+    if sub is None:
+        return False
+    if lookup_type == 7:
+        ext_type = getattr(sub, "ExtensionLookupType", None)
+        ext_sub = getattr(sub, "ExtSubTable", None)
+        if ext_type is None or ext_sub is None:
+            return False
+        return _subtable_distinguishes_pair(ext_sub, ext_type, a, b)
+    if lookup_type in (1, 2):
+        mapping = getattr(sub, "mapping", {})
+        return mapping.get(a) != mapping.get(b)
+    if lookup_type == 3:
+        alternates = getattr(sub, "alternates", {})
+        return alternates.get(a) != alternates.get(b)
+    if lookup_type == 4:
+        ligatures = getattr(sub, "ligatures", {})
+        return (
+            a in ligatures
+            or b in ligatures
+            or any(
+                a in lig.Component or b in lig.Component
+                for group in ligatures.values()
+                for lig in group
+            )
+        )
+    fmt = getattr(sub, "Format", None)
+    if lookup_type == 5:
+        if fmt == 1:
+            return _cov_contains_any(getattr(sub, "Coverage", None), a, b) or any(
+                a in rule.Input or b in rule.Input
+                for rule_set in (getattr(sub, "SubRuleSet", None) or ())
+                if rule_set is not None
+                for rule in (getattr(rule_set, "SubRule", None) or ())
+                if rule is not None
+            )
+        if fmt == 2:
+            return _cov_distinguishes(
+                getattr(sub, "Coverage", None), a, b
+            ) or _class_distinguishes(getattr(sub, "ClassDef", None), a, b)
+        if fmt == 3:
+            return any(
+                _cov_distinguishes(cov, a, b)
+                for cov in (getattr(sub, "Coverage", None) or ())
+            )
+        return True
+    if lookup_type == 6:
+        if fmt == 1:
+            return _cov_contains_any(getattr(sub, "Coverage", None), a, b) or any(
+                a in rule.Backtrack
+                or b in rule.Backtrack
+                or a in rule.Input
+                or b in rule.Input
+                or a in rule.LookAhead
+                or b in rule.LookAhead
+                for rule_set in (getattr(sub, "ChainSubRuleSet", None) or ())
+                if rule_set is not None
+                for rule in (getattr(rule_set, "ChainSubRule", None) or ())
+                if rule is not None
+            )
+        if fmt == 2:
+            return (
+                _cov_distinguishes(getattr(sub, "Coverage", None), a, b)
+                or _class_distinguishes(getattr(sub, "BacktrackClassDef", None), a, b)
+                or _class_distinguishes(getattr(sub, "InputClassDef", None), a, b)
+                or _class_distinguishes(getattr(sub, "LookAheadClassDef", None), a, b)
+            )
+        if fmt == 3:
+            return any(
+                _cov_distinguishes(cov, a, b)
+                for cov in (
+                    *(getattr(sub, "BacktrackCoverage", None) or ()),
+                    *(getattr(sub, "InputCoverage", None) or ()),
+                    *(getattr(sub, "LookAheadCoverage", None) or ()),
+                )
+            )
+        return True
+    if lookup_type == 8 and fmt == 1:
+        return _cov_contains_any(getattr(sub, "Coverage", None), a, b) or any(
+            _cov_distinguishes(cov, a, b)
+            for cov in (
+                *(getattr(sub, "BacktrackCoverage", None) or ()),
+                *(getattr(sub, "LookAheadCoverage", None) or ()),
+            )
+        )
+    return True
+
+
+def _lookup_distinguishes_any(lookup: Any, pairs: list[tuple[str, str]]) -> bool:
+    if lookup is None:
+        return False
+    return any(
+        _subtable_distinguishes_pair(sub, lookup.LookupType, a, b)
+        for sub in (lookup.SubTable or ())
+        for a, b in pairs
+    )
+
+
 def _positioned_glyphs(font: TTFont) -> set[str] | None:
     """Return explicit pair participants, or None for unverified positioning."""
     result: set[str] = set()
@@ -1040,13 +1164,23 @@ def _positioned_glyphs(font: TTFont) -> set[str] | None:
         if lookups is None:
             return None
         for lookup in lookups.Lookup:
+            if lookup is None:
+                continue
             for sub in lookup.SubTable:
-                if lookup.LookupType != 2 or sub.Format != 1:
+                if sub is None:
+                    continue
+                if (
+                    lookup.LookupType != 2
+                    or sub.Format != 1
+                    or sub.Coverage is None
+                    or sub.PairSet is None
+                ):
                     return None
                 result.update(sub.Coverage.glyphs)
                 result.update(
                     pair.SecondGlyph
                     for group in sub.PairSet
+                    if group is not None
                     for pair in group.PairValueRecord
                 )
     return result
@@ -1116,16 +1250,37 @@ def freeze_variable_gsub_features(
         idx for idx, pairs in mappings.items() if any(b in replaced for _, b in pairs)
     }
     # A skipped feature can itself share a lookup with another candidate.
-    while baking and unsafe_shared:
+    while baking:
         live = {idx for tag in indices.keys() - baking for idx in indices[tag]}
-        live &= unsafe_shared
-        shared = {tag for tag in baking if not indices[tag].isdisjoint(live)}
-        if not shared:
+        live_default = {
+            idx
+            for tag in (indices.keys() - baking) & _DEFAULT_LIVE_GSUB_FEATURES
+            for idx in indices[tag]
+        }
+        removed: set[str] = set()
+        for tag in sorted(baking):
+            tag_indices = indices[tag]
+            if not tag_indices.isdisjoint(live & unsafe_shared):
+                logger.warning("Skipped freezing %s: shared GSUB lookup", tag)
+                removed.add(tag)
+                continue
+            min_idx = min(tag_indices)
+            tag_pairs = _collect_single_substitutions(gsub.LookupList, tag_indices)
+            if any(
+                idx > min_idx
+                and idx not in tag_indices
+                and 0 <= idx < len(lookups)
+                and _lookup_distinguishes_any(lookups[idx], tag_pairs)
+                for idx in live_default
+            ):
+                logger.warning(
+                    "Skipped freezing %s: live GSUB lookup depends on substituted glyph IDs",
+                    tag,
+                )
+                removed.add(tag)
+        if not removed:
             break
-        logger.warning(
-            "Skipped freezing %s: shared GSUB lookup", ", ".join(sorted(shared))
-        )
-        baking -= shared
+        baking -= removed
     if not baking:
         return
     enabled = {idx for tag in baking for idx in indices[tag]}

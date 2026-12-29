@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use fontoxide_ttlib::ot::types::{
-    ExtensionSubst, LookupList, LookupSubTable, PairPos, SingleSubst,
+    ChainContextSubst, ClassDef, ContextSubst, Coverage, ExtensionSubst, Lookup, LookupList,
+    LookupSubTable, PairPos, ReverseChainSingleSubst, SingleSubst,
 };
 use fontoxide_ttlib::ot::varmap::VarIdxMap;
 use fontoxide_ttlib::tables::{
@@ -12,6 +13,8 @@ use fontoxide_ttlib::{Font, Tag};
 use crate::PatchError;
 use crate::config::{FreezeStatus, OutlineFormat, PatchConfig};
 use crate::patch::detect_outline_format;
+
+const DEFAULT_LIVE_GSUB_FEATURES: &[&str] = &["calt", "ccmp", "clig", "liga", "locl", "rclt", "rlig"];
 
 /// Swap `zero` and `zero.zero` outlines, metrics, and `gvar` deltas (if present).
 pub fn swap_standard_zero(font: &mut Font, warnings: &mut Vec<String>) -> Result<(), PatchError> {
@@ -64,6 +67,102 @@ fn positioned_glyphs(font: &mut Font) -> Result<Option<BTreeSet<u32>>, PatchErro
         }
     }
     Ok(Some(glyphs))
+}
+
+fn cov_contains_any(cov: &Option<Box<Coverage>>, a: u32, b: u32) -> bool {
+    cov.as_ref()
+        .is_some_and(|c| c.glyphs.contains(&a) || c.glyphs.contains(&b))
+}
+
+fn cov_distinguishes(cov: &Option<Box<Coverage>>, a: u32, b: u32) -> bool {
+    cov.as_ref()
+        .is_some_and(|c| c.glyphs.contains(&a) != c.glyphs.contains(&b))
+}
+
+fn class_distinguishes(cd: &Option<Box<ClassDef>>, a: u32, b: u32) -> bool {
+    cd.as_ref().is_some_and(|d| {
+        d.class_defs.get(&a).copied().unwrap_or(0) != d.class_defs.get(&b).copied().unwrap_or(0)
+    })
+}
+
+// Return true if a later live GSUB subtable can behave differently when glyph
+// `a` keeps its original GID instead of becoming `b`.
+fn subtable_distinguishes_pair(sub: &LookupSubTable, a: u32, b: u32) -> bool {
+    match sub {
+        LookupSubTable::ExtensionSubst(ExtensionSubst::Format1(ext)) => ext
+            .ext_sub_table
+            .as_deref()
+            .is_some_and(|inner| subtable_distinguishes_pair(inner, a, b)),
+        LookupSubTable::SingleSubst(s) => s.mapping.get(&a) != s.mapping.get(&b),
+        LookupSubTable::MultipleSubst(m) => m.mapping.get(&a) != m.mapping.get(&b),
+        LookupSubTable::AlternateSubst(alt) => alt.alternates.get(&a) != alt.alternates.get(&b),
+        LookupSubTable::LigatureSubst(lig) => {
+            lig.ligatures.contains_key(&a)
+                || lig.ligatures.contains_key(&b)
+                || lig
+                    .ligatures
+                    .values()
+                    .flatten()
+                    .any(|l| l.component.contains(&a) || l.component.contains(&b))
+        }
+        LookupSubTable::ContextSubst(ContextSubst::Format1(c)) => {
+            cov_contains_any(&c.coverage, a, b)
+                || c.sub_rule_set
+                    .iter()
+                    .flatten()
+                    .flat_map(|s| s.sub_rule.iter().flatten())
+                    .any(|r| r.input.contains(&a) || r.input.contains(&b))
+        }
+        LookupSubTable::ContextSubst(ContextSubst::Format2(c)) => {
+            cov_distinguishes(&c.coverage, a, b) || class_distinguishes(&c.class_def, a, b)
+        }
+        LookupSubTable::ContextSubst(ContextSubst::Format3(c)) => {
+            c.coverage.iter().any(|cov| cov_distinguishes(cov, a, b))
+        }
+        LookupSubTable::ChainContextSubst(ChainContextSubst::Format1(c)) => {
+            cov_contains_any(&c.coverage, a, b)
+                || c.chain_sub_rule_set
+                    .iter()
+                    .flatten()
+                    .flat_map(|s| s.chain_sub_rule.iter().flatten())
+                    .any(|r| {
+                        r.backtrack.contains(&a)
+                            || r.backtrack.contains(&b)
+                            || r.input.contains(&a)
+                            || r.input.contains(&b)
+                            || r.look_ahead.contains(&a)
+                            || r.look_ahead.contains(&b)
+                    })
+        }
+        LookupSubTable::ChainContextSubst(ChainContextSubst::Format2(c)) => {
+            cov_distinguishes(&c.coverage, a, b)
+                || class_distinguishes(&c.backtrack_class_def, a, b)
+                || class_distinguishes(&c.input_class_def, a, b)
+                || class_distinguishes(&c.look_ahead_class_def, a, b)
+        }
+        LookupSubTable::ChainContextSubst(ChainContextSubst::Format3(c)) => c
+            .backtrack_coverage
+            .iter()
+            .chain(&c.input_coverage)
+            .chain(&c.look_ahead_coverage)
+            .any(|cov| cov_distinguishes(cov, a, b)),
+        LookupSubTable::ReverseChainSingleSubst(ReverseChainSingleSubst::Format1(c)) => {
+            cov_contains_any(&c.coverage, a, b)
+                || c.backtrack_coverage
+                    .iter()
+                    .chain(&c.look_ahead_coverage)
+                    .any(|cov| cov_distinguishes(cov, a, b))
+        }
+        _ => true,
+    }
+}
+
+fn lookup_distinguishes_any(lookup: &Lookup, pairs: &[(u32, u32)]) -> bool {
+    lookup.sub_table.iter().flatten().any(|sub| {
+        pairs
+            .iter()
+            .any(|&(a, b)| subtable_distinguishes_pair(sub, a, b))
+    })
 }
 
 /// Apply `feature_freeze` rules across TTF (`glyf` + `gvar`), OTF (`CFF ` / `CFF2`),
@@ -211,7 +310,7 @@ pub fn freeze_features(
                 }
             }
         }
-        while !unsafe_shared.is_empty() && !baking_tags.is_empty() {
+        while !baking_tags.is_empty() {
             let live: BTreeSet<_> = feature_list
                 .feature_record
                 .iter()
@@ -222,16 +321,58 @@ pub fn freeze_features(
                 .filter_map(|r| r.feature.as_ref())
                 .flat_map(|f| f.lookup_list_index.iter().copied())
                 .collect();
+            let mut live_default: BTreeSet<_> = feature_list
+                .feature_record
+                .iter()
+                .filter(|r| {
+                    let tag = r.feature_tag.to_string();
+                    DEFAULT_LIVE_GSUB_FEATURES.contains(&tag.as_str())
+                        && !baking_tags.contains(tag.as_str())
+                        && !disable_tags.contains(&tag)
+                })
+                .filter_map(|r| r.feature.as_ref())
+                .flat_map(|f| f.lookup_list_index.iter().copied())
+                .collect();
+            if enable_calt && has_calt {
+                live_default.extend(moved_lookup_indices.iter().copied());
+            }
             let before = baking_tags.len();
-            for rec in &feature_list.feature_record {
-                let tag = rec.feature_tag.to_string();
-                if rec.feature.as_ref().is_some_and(|f| {
-                    f.lookup_list_index
-                        .iter()
-                        .any(|i| live.contains(i) && unsafe_shared.contains(i))
-                }) && baking_tags.remove(tag.as_str())
+            let active_baking: Vec<&str> = baking_tags.iter().copied().collect();
+            for tag in active_baking {
+                let tag_indices: BTreeSet<u16> = feature_list
+                    .feature_record
+                    .iter()
+                    .filter(|r| r.feature_tag.to_string() == tag)
+                    .filter_map(|r| r.feature.as_ref())
+                    .flat_map(|f| f.lookup_list_index.iter().copied())
+                    .collect();
+                if tag_indices
+                    .iter()
+                    .any(|i| live.contains(i) && unsafe_shared.contains(i))
                 {
+                    baking_tags.remove(tag);
                     warnings.push(format!("Skipped freezing {tag}: shared GSUB lookup"));
+                    continue;
+                }
+                if let Some(list) = lookup_list
+                    && let Some(&min_idx) = tag_indices.first()
+                {
+                    let tag_pairs = collect_single_substitutions(list, &tag_indices);
+                    let blocked = live_default.iter().any(|&idx| {
+                        idx > min_idx
+                            && !tag_indices.contains(&idx)
+                            && list
+                                .lookup
+                                .get(idx as usize)
+                                .and_then(Option::as_ref)
+                                .is_some_and(|l| lookup_distinguishes_any(l, &tag_pairs))
+                    });
+                    if blocked {
+                        baking_tags.remove(tag);
+                        warnings.push(format!(
+                            "Skipped freezing {tag}: live GSUB lookup depends on substituted glyph IDs"
+                        ));
+                    }
                 }
             }
             if baking_tags.len() == before {

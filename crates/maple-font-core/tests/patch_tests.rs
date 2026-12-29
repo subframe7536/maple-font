@@ -927,3 +927,53 @@ fn freeze_preserves_glyph_ids_needed_by_pair_positioning() {
         );
     }
 }
+
+#[test]
+fn freeze_preserves_glyph_ids_needed_by_later_live_gsub() {
+    use fontoxide_ttlib::ot::types::{Feature, FeatureRecord, Ligature, LigatureSubst, Lookup};
+
+    for (first_gid, blocked) in [(2u32, true), (0u32, false)] {
+        let mut font = Font::read(fixture_bytes("cff_simple.otf"), Default::default()).unwrap();
+        let gsub = &mut font.require::<Gsub>().unwrap().table;
+        let lig_idx = gsub.lookup_list.as_ref().unwrap().lookup.len() as u16;
+        let mut lig = LigatureSubst::default();
+        lig.ligatures.insert(
+            first_gid,
+            vec![Ligature {
+                lig_glyph: 0,
+                component: vec![0],
+                ..Default::default()
+            }],
+        );
+        gsub.lookup_list
+            .as_mut()
+            .unwrap()
+            .lookup
+            .push(Some(Box::new(Lookup {
+                lookup_type: 4,
+                sub_table: vec![Some(Box::new(LookupSubTable::LigatureSubst(lig)))],
+                ..Default::default()
+            })));
+        gsub.feature_list
+            .as_mut()
+            .unwrap()
+            .feature_record
+            .push(FeatureRecord {
+                feature_tag: Tag::new(b"liga"),
+                feature: Some(Box::new(Feature {
+                    lookup_list_index: vec![lig_idx],
+                    lookup_count: Some(1),
+                    ..Default::default()
+                })),
+            });
+        let mut cfg = PatchConfig::default();
+        cfg.feature_freeze
+            .insert("zero".into(), FreezeStatus::Enable);
+        let mut warnings = Vec::new();
+        maple_font_core::patch::feature::freeze_features(&mut font, &cfg, &mut warnings).unwrap();
+        assert_eq!(warnings.iter().any(|w| w.contains("live GSUB")), blocked);
+        assert_eq!(
+            font.require::<Hmtx>().unwrap().get(1).unwrap().0,
+            if blocked { 600 } else { 700 }
+        );
+    }

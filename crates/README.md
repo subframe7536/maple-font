@@ -17,9 +17,11 @@ CFF/CFF2 feature freezing from issue #896 using
     from the frozen feature. Reapplying a frozen feature does not grow the glyph set.
     Rust and Python preserve the entire feature and warn if it mixes contextual
     and single substitutions, shares a lookup that could chain substitutions,
-    or depends on glyph IDs used for positioning. Only explicit GPOS pairs
-    (PairPos format 1) are checked for disjoint glyphs. Other GPOS formats
-    conservatively prevent baking.
+    depends on glyph IDs distinguished by a later live default-active GSUB lookup
+    (`calt`, `ccmp`, `clig`, `liga`, `locl`, `rclt`, `rlig`), or depends on glyph
+    IDs used for positioning. Maple Mono is monospace and does not perform GPOS
+    spacing adjustments, so GPOS is not rewritten; only explicit `PairPos` format 1
+    is checked for disjoint glyphs and other GPOS formats conservatively prevent baking.
   - `standard_zero` (`zero` ↔ `zero.zero` swap).
   - Line height metrics (`hhea` + `OS/2`).
   - Font renaming (`name` table, RIBBI, `fvar` instance PostScript prefixes,
