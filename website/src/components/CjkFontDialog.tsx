@@ -6,12 +6,8 @@ import { useI18n } from '../i18n'
 import { formatFileSize } from '../lib/release-matrix'
 import { DialogContent, DialogRoot } from './ui'
 
-const DIALOG_BTN_BASE =
-  'inline-flex h-8.5 cursor-pointer items-center justify-center rounded-full border px-4 font-mono text-[12px] font-medium transition-colors focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2)'
-const DIALOG_BTN_SECONDARY =
-  `${DIALOG_BTN_BASE} border-[var(--pill-active-border)] bg-[var(--pill-active-bg)]/55 text-[var(--ink)] hover:(border-[var(--ink)]/35 bg-[var(--pill-active-bg)])`
-const DIALOG_BTN_PRIMARY =
-  `${DIALOG_BTN_BASE} border-[var(--accent)]/55 bg-[var(--accent-soft)] text-[var(--accent)] hover:(border-[var(--accent)] bg-[var(--accent)]/26)`
+const DIALOG_BTN_SECONDARY = 'pill-secondary h-8.5 px-4 text-[12px]'
+const DIALOG_BTN_PRIMARY = 'pill-sage h-8.5 px-4 text-[12px]'
 
 const CJK_DIALOG_CHAIN: Record<string, string> = {
   'zh-CN': '"Maple Mono CJK CN", "Maple Mono CJK Subset"',

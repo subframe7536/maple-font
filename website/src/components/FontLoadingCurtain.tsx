@@ -106,7 +106,7 @@ export function FontLoadingCurtain(): JSX.Element {
             </div>
             <button
               type="button"
-              class="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[var(--ink)] px-6 py-3 text-sm font-medium text-[var(--bg)] hover:opacity-85 focus-visible:(outline-2 outline-offset-4 outline-[var(--accent)])"
+              class="pill-primary px-6 py-3 text-sm"
               onClick={retry}
             >
               <span aria-hidden="true" class="i-lucide-refresh-cw" />
@@ -136,11 +136,11 @@ export function FontLoadingCurtain(): JSX.Element {
                     <path
                       d={MAPLE_WORDMARK_PATH}
                       fill="none"
-                      stroke="#fff"
+                      stroke="rgb(255 255 255)"
                       stroke-width="48"
                       stroke-linejoin="round"
                     />
-                    <path d={MAPLE_WORDMARK_PATH} fill="#000" fill-rule="nonzero" />
+                    <path d={MAPLE_WORDMARK_PATH} fill="rgb(0 0 0)" fill-rule="nonzero" />
                   </mask>
                 </defs>
                 <rect

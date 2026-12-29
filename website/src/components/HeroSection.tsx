@@ -178,7 +178,7 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
             <span class="i-lucide-download text-[14px]" />
             <span>{t('nav.getFont')}</span>
           </a>
-          <a href={buildPlaygroundPath(locale())} class="pill-secondary">
+          <a href={buildPlaygroundPath(locale())} class="pill-sage">
             <span>{t('hero.playground')}</span>
             <span class="i-lucide-arrow-right text-[14px]" />
           </a>

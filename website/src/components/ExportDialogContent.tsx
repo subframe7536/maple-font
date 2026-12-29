@@ -216,7 +216,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                 <button
                   type="button"
                   onClick={() => setActiveTab('apps')}
-                  class="pill-secondary h-8 cursor-pointer px-3 text-[11px]"
+                  class="pill-sage h-8 cursor-pointer px-3 text-[11px]"
                 >
                   <span>{t('playground.openAppConfig')}</span>
                 </button>
@@ -637,7 +637,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
               disabled={props.building || !wasmSupported()}
               onClick={props.onBuild}
               class={[
-                props.acquisitionPlan.mode === 'browser-build' ? 'pill-primary' : 'pill-secondary',
+                props.acquisitionPlan.mode === 'browser-build' ? 'pill-primary' : 'pill-sage',
                 'h-9 cursor-pointer px-4 text-[12px] disabled:(cursor-not-allowed opacity-60)',
               ]}
             >

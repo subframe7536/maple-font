@@ -140,7 +140,7 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
                 class={[
                   'shrink-0 cursor-pointer rounded-full px-2.5 py-1 font-mono text-[11px] transition-colors',
                   props.mode === item.id
-                    ? 'bg-[var(--pill-active-bg)] font-semibold text-[var(--ink)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
+                    ? 'bg-[var(--pill-active-bg)] font-semibold text-[var(--ink)] shadow-[0_1px_2px_rgb(0_0_0/0.08)]'
                     : 'text-[var(--muted)] hover:text-[var(--ink)]',
                 ]}
               >
@@ -730,7 +730,7 @@ export function ChooseView(): JSX.Element {
                             target="_blank"
                             rel="noreferrer"
                             class={[
-                              card.primary ? 'pill-primary' : 'pill-secondary',
+                              card.primary ? 'pill-primary' : 'pill-sage',
                               'h-9 w-full justify-center px-4 text-[12px]',
                             ]}
                           >
@@ -1359,7 +1359,7 @@ export function ChooseView(): JSX.Element {
 
                   <TabsPanel value="download" class="space-y-4 [[hidden]]:hidden">
                     <div class="flex flex-wrap items-center gap-3">
-                      <a href={playgroundHref()} class="pill-secondary">
+                      <a href={playgroundHref()} class="pill-sage">
                         <span class="i-lucide-sliders-horizontal text-[14px]" />
                         <span>{t('choose.openInPlayground')}</span>
                       </a>

@@ -67,7 +67,7 @@ export function SpecimenSection(): JSX.Element {
           />
 
           <div class="inview-1 flex flex-wrap items-center gap-3">
-            <a href={playgroundHref()} class="pill-secondary h-9 px-4 text-[12px]">
+            <a href={playgroundHref()} class="pill-sage h-9 px-4 text-[12px]">
               <span>{t('inAction.openPlayground')}</span>
               <span class="i-lucide-arrow-right text-[13px]" />
             </a>

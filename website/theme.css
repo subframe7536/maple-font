@@ -1,63 +1,66 @@
 :root,
 [data-surface='light'] {
-  --bg: #f7f5f0;
-  --bg-rgb: 247, 245, 240;
-  --surface: #f1eee7;
-  --surface-rgb: 241, 238, 231;
-  --surface-elevated: #faf8f4;
-  --surface-elevated-rgb: 250, 248, 244;
-  --border: #e3ddd2;
-  --border-rgb: 227, 221, 210;
+  --bg-rgb: 247 245 240;
+  --bg: rgb(var(--bg-rgb));
+  --surface-rgb: 241 238 231;
+  --surface: rgb(var(--surface-rgb));
+  --surface-elevated-rgb: 250 248 244;
+  --surface-elevated: rgb(var(--surface-elevated-rgb));
+  --border-rgb: 227 221 210;
+  --border: rgb(var(--border-rgb));
   --un-default-border-color: var(--border);
-  --border-strong: #d4cdc0;
-  --border-strong-rgb: 212, 205, 192;
-  --ink: #181715;
-  --ink-rgb: 24, 23, 21;
-  --muted: #666159;
-  --subtle: #6f695e;
-  --subtle-rgb: 111, 105, 94;
-  --accent: #d95d39;
-  --accent-rgb: 217, 93, 57;
-  --accent-soft: rgba(217, 93, 57, 0.12);
-  --accent-line: rgba(217, 93, 57, 0.42);
-  --accent-line-55: rgba(217, 93, 57, 0.231);
-  --accent-line-75: rgba(217, 93, 57, 0.315);
-  --accent-line-80: rgba(217, 93, 57, 0.336);
-  --sage: #4f6f52;
-  --sage-rgb: 79, 111, 82;
-  --sage-soft: rgba(79, 111, 82, 0.11);
-  --sage-soft-35: rgba(79, 111, 82, 0.0385);
-  --glyph-dim: rgba(24, 23, 21, 0.11);
-  --glyph-lit: rgba(24, 23, 21, 0.62);
+  --border-strong-rgb: 212 205 192;
+  --border-strong: rgb(var(--border-strong-rgb));
+  --ink-rgb: 24 23 21;
+  --ink: rgb(var(--ink-rgb));
+  --muted: rgb(102 97 89);
+  --subtle-rgb: 111 105 94;
+  --subtle: rgb(var(--subtle-rgb));
+  --accent-rgb: 217 93 57;
+  --accent: rgb(var(--accent-rgb));
+  --accent-soft: rgb(var(--accent-rgb) / 0.12);
+  --accent-line: rgb(var(--accent-rgb) / 0.42);
+  --accent-line-55: rgb(var(--accent-rgb) / 0.231);
+  --accent-line-75: rgb(var(--accent-rgb) / 0.315);
+  --accent-line-80: rgb(var(--accent-rgb) / 0.336);
+  --sage-rgb: 79 111 82;
+  --sage: rgb(var(--sage-rgb));
+  --sage-soft: rgb(var(--sage-rgb) / 0.11);
+  --sage-soft-35: rgb(var(--sage-rgb) / 0.0385);
+  --glyph-dim: rgb(var(--ink-rgb) / 0.11);
+  --glyph-lit: rgb(var(--ink-rgb) / 0.62);
 
   /* Syntax highlighting (archival warm light) */
-  --syn-keyword: #b5452a;
-  --syn-func: #2c5f8a;
-  --syn-func-rgb: 44, 95, 138;
-  --syn-type: #8a5a19;
-  --syn-type-rgb: 138, 90, 25;
-  --syn-string: #3d6b47;
-  --syn-number: #7c4d8c;
-  --syn-comment: #8c8579;
-  --syn-punct: #6d665c;
-  --syn-accent: #c95231;
+  --syn-keyword: rgb(181 69 42);
+  --syn-func-rgb: 44 95 138;
+  --syn-func: rgb(var(--syn-func-rgb));
+  --syn-type-rgb: 138 90 25;
+  --syn-type: rgb(var(--syn-type-rgb));
+  --syn-string: rgb(61 107 71);
+  --syn-number: rgb(124 77 140);
+  --syn-comment: rgb(140 133 121);
+  --syn-punct: rgb(109 102 92);
+  --syn-accent: rgb(201 82 49);
 
   /* Preset diff highlight */
-  --diff-default-bg: rgba(217, 93, 57, 0.16);
-  --diff-default-ink: #b94422;
-  --diff-normal-bg: rgba(79, 111, 82, 0.16);
-  --diff-normal-ink: #355939;
+  --diff-default-bg: rgb(var(--accent-rgb) / 0.16);
+  --diff-default-ink: rgb(185 68 34);
+  --diff-normal-bg: rgb(var(--sage-rgb) / 0.16);
+  --diff-normal-ink: rgb(53 89 57);
 
   /* Unified segmented / tab indicator */
-  --pill-track-bg: #ebe6dc;
-  --pill-track-border: #d7d0c3;
-  --pill-active-bg: #fdfbf7;
-  --pill-active-border: #c5bdb0;
+  --pill-track-bg: rgb(235 230 220);
+  --pill-track-border: rgb(215 208 195);
+  --pill-active-bg: rgb(253 251 247);
+  --pill-active-border: rgb(197 189 176);
 
-  /* Unified primary accent action button */
-  --cta-bg: #ab4226;
-  --cta-ink: #faf8f4;
+  /* Unified primary accent & secondary sage action buttons */
+  --cta-bg: rgb(171 66 38);
+  --cta-ink: rgb(250 248 244);
   --cta-border: var(--cta-bg);
+  --cta-sage-bg: rgb(62 92 65);
+  --cta-sage-ink: rgb(250 248 244);
+  --cta-sage-border: var(--cta-sage-bg);
 
   /* Unified border-radius scale (concentric: lg 16 -> md 12 -> sm 8 -> xs 4) */
   --radius-xs: 4px;
@@ -71,64 +74,67 @@
 
 .dark,
 [data-surface='dark'] {
-  --bg: #161513;
-  --bg-rgb: 22, 21, 19;
-  --surface: #1d1b18;
-  --surface-rgb: 29, 27, 24;
-  --surface-elevated: #23201c;
-  --surface-elevated-rgb: 35, 32, 28;
-  --border: #2b2824;
-  --border-rgb: 43, 40, 36;
+  --bg-rgb: 22 21 19;
+  --bg: rgb(var(--bg-rgb));
+  --surface-rgb: 29 27 24;
+  --surface: rgb(var(--surface-rgb));
+  --surface-elevated-rgb: 35 32 28;
+  --surface-elevated: rgb(var(--surface-elevated-rgb));
+  --border-rgb: 43 40 36;
+  --border: rgb(var(--border-rgb));
   --un-default-border-color: var(--border);
-  --border-strong: #3b3630;
-  --border-strong-rgb: 59, 54, 48;
-  --ink: #ece8df;
-  --ink-rgb: 236, 232, 223;
-  --muted: #a19a8e;
-  --subtle: #91897d;
-  --subtle-rgb: 145, 137, 125;
-  --accent: #e06e4d;
-  --accent-rgb: 224, 110, 77;
-  --accent-soft: rgba(224, 110, 77, 0.18);
-  --accent-line: rgba(224, 110, 77, 0.48);
-  --accent-line-55: rgba(224, 110, 77, 0.264);
-  --accent-line-75: rgba(224, 110, 77, 0.36);
-  --accent-line-80: rgba(224, 110, 77, 0.384);
-  --sage: #8fa68e;
-  --sage-rgb: 143, 166, 142;
-  --sage-soft: rgba(143, 166, 142, 0.16);
-  --sage-soft-35: rgba(143, 166, 142, 0.056);
-  --glyph-dim: rgba(236, 232, 223, 0.1);
-  --glyph-lit: rgba(236, 232, 223, 0.7);
+  --border-strong-rgb: 59 54 48;
+  --border-strong: rgb(var(--border-strong-rgb));
+  --ink-rgb: 236 232 223;
+  --ink: rgb(var(--ink-rgb));
+  --muted: rgb(161 154 142);
+  --subtle-rgb: 145 137 125;
+  --subtle: rgb(var(--subtle-rgb));
+  --accent-rgb: 224 110 77;
+  --accent: rgb(var(--accent-rgb));
+  --accent-soft: rgb(var(--accent-rgb) / 0.18);
+  --accent-line: rgb(var(--accent-rgb) / 0.48);
+  --accent-line-55: rgb(var(--accent-rgb) / 0.264);
+  --accent-line-75: rgb(var(--accent-rgb) / 0.36);
+  --accent-line-80: rgb(var(--accent-rgb) / 0.384);
+  --sage-rgb: 143 166 142;
+  --sage: rgb(var(--sage-rgb));
+  --sage-soft: rgb(var(--sage-rgb) / 0.16);
+  --sage-soft-35: rgb(var(--sage-rgb) / 0.056);
+  --glyph-dim: rgb(var(--ink-rgb) / 0.1);
+  --glyph-lit: rgb(var(--ink-rgb) / 0.7);
 
   /* Syntax highlighting (warm dark charcoal) */
-  --syn-keyword: #e8836b;
-  --syn-func: #82b2d9;
-  --syn-func-rgb: 130, 178, 217;
-  --syn-type: #e5c07b;
-  --syn-type-rgb: 229, 192, 123;
-  --syn-string: #9dc28c;
-  --syn-number: #c69ad6;
-  --syn-comment: #767067;
-  --syn-punct: #a69f92;
-  --syn-accent: #eb8a6e;
+  --syn-keyword: rgb(232 131 107);
+  --syn-func-rgb: 130 178 217;
+  --syn-func: rgb(var(--syn-func-rgb));
+  --syn-type-rgb: 229 192 123;
+  --syn-type: rgb(var(--syn-type-rgb));
+  --syn-string: rgb(157 194 140);
+  --syn-number: rgb(198 154 214);
+  --syn-comment: rgb(118 112 103);
+  --syn-punct: rgb(166 159 146);
+  --syn-accent: rgb(235 138 110);
 
   /* Preset diff highlight */
-  --diff-default-bg: rgba(224, 110, 77, 0.24);
-  --diff-default-ink: #f3a188;
-  --diff-normal-bg: rgba(143, 166, 142, 0.22);
-  --diff-normal-ink: #b6d1b5;
+  --diff-default-bg: rgb(var(--accent-rgb) / 0.24);
+  --diff-default-ink: rgb(243 161 136);
+  --diff-normal-bg: rgb(var(--sage-rgb) / 0.22);
+  --diff-normal-ink: rgb(182 209 181);
 
   /* Unified segmented / tab indicator */
-  --pill-track-bg: #1e1c19;
-  --pill-track-border: #332f29;
-  --pill-active-bg: #36312b;
-  --pill-active-border: #524b42;
+  --pill-track-bg: rgb(30 28 25);
+  --pill-track-border: rgb(51 47 41);
+  --pill-active-bg: rgb(54 49 43);
+  --pill-active-border: rgb(82 75 66);
 
-  /* Unified primary accent action button */
+  /* Unified primary accent & secondary sage action buttons */
   --cta-bg: var(--accent);
-  --cta-ink: #181715;
+  --cta-ink: rgb(24 23 21);
   --cta-border: var(--cta-bg);
+  --cta-sage-bg: var(--sage);
+  --cta-sage-ink: rgb(24 23 21);
+  --cta-sage-border: var(--cta-sage-bg);
 
   color-scheme: dark;
 }
@@ -262,9 +268,9 @@ pre {
     ellipse 50% 50% at 48% 46%,
     var(--bg) 0%,
     var(--bg) 34%,
-    rgba(var(--bg-rgb), 0.96) 48%,
-    rgba(var(--bg-rgb), 0.72) 66%,
-    rgba(var(--bg-rgb), 0.24) 84%,
+    rgb(var(--bg-rgb) / 0.96) 48%,
+    rgb(var(--bg-rgb) / 0.72) 66%,
+    rgb(var(--bg-rgb) / 0.24) 84%,
     transparent 100%
   );
 }
@@ -292,8 +298,8 @@ pre {
   border-right: 1px solid var(--accent-line-80);
   mask-image: repeating-linear-gradient(
     to bottom,
-    #000 0px,
-    #000 3px,
+    rgb(0 0 0) 0px,
+    rgb(0 0 0) 3px,
     transparent 3px,
     transparent 6px
   );

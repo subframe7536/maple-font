@@ -928,7 +928,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
           <button
             type="button"
             onClick={handleShare}
-            class="pill-secondary h-9 cursor-pointer px-2.5 text-[11px] sm:h-8.5 sm:px-3.5 sm:text-[12px]"
+            class="pill-sage h-9 cursor-pointer px-2.5 text-[11px] sm:h-8.5 sm:px-3.5 sm:text-[12px]"
           >
             <span
               class={

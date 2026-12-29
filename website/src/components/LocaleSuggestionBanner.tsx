@@ -79,7 +79,7 @@ export function LocaleSuggestionBanner(): JSX.Element {
         return (
           <aside
             aria-label={copy().message}
-            class="fixed right-4 bottom-4 z-40 flex max-w-[min(360px,calc(100vw-2rem))] flex-col gap-3 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)]/96 p-4 text-[var(--ink)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] backdrop-blur-[6px]"
+            class="fixed right-4 bottom-4 z-40 flex max-w-[min(360px,calc(100vw-2rem))] flex-col gap-3 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)]/96 p-4 text-[var(--ink)] shadow-[0_12px_32px_rgb(0_0_0/0.18)] backdrop-blur-[6px]"
             style={{ 'font-family': LOCALE_FONT_FAMILY[target()] }}
           >
             <div class="flex items-start justify-between gap-3">
@@ -100,14 +100,14 @@ export function LocaleSuggestionBanner(): JSX.Element {
                 href={buildLocalePath(target(), location.pathname)}
                 lang={target()}
                 onClick={() => saveLocalePreference(target())}
-                class="inline-flex h-8 flex-1 items-center justify-center rounded-full border border-[var(--cta-border)] bg-[var(--cta-bg)] px-3.5 font-mono text-[12px] font-semibold text-[var(--cta-ink)] transition-opacity hover:opacity-90 whitespace-nowrap"
+                class="pill-primary h-8 flex-1 px-3.5 text-[12px] whitespace-nowrap"
               >
                 {copy().switchLabel}
               </a>
               <button
                 type="button"
                 onClick={handleDismiss}
-                class="inline-flex h-8 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg)]/80 px-3 font-mono text-[12px] text-[var(--muted)] transition-colors hover:(bg-[var(--surface)] text-[var(--ink)]) whitespace-nowrap"
+                class="pill-secondary h-8 cursor-pointer px-3 text-[12px] whitespace-nowrap"
               >
                 {copy().stayLabel}
               </button>

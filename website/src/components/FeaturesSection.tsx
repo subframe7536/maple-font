@@ -304,7 +304,7 @@ function SplitCompareStage(props: SplitCompareStageProps): JSX.Element {
           class="absolute inset-y-0 z-20 flex w-0.5 -translate-x-1/2 items-center justify-center bg-[var(--accent)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
           style={{ left: `${props.split}%` }}
         >
-          <div class="flex size-9 items-center justify-center rounded-full border border-[var(--accent)] bg-[var(--surface-elevated)] text-[var(--accent)] shadow-[0_4px_14px_rgba(0,0,0,0.18)]">
+          <div class="flex size-9 items-center justify-center rounded-full border border-[var(--accent)] bg-[var(--surface-elevated)] text-[var(--accent)] shadow-[0_4px_14px_rgb(0_0_0/0.18)]">
             <span class="i-lucide-move-horizontal block size-4" />
           </div>
         </div>
@@ -530,7 +530,7 @@ export function FeaturesSection(): JSX.Element {
             copyClass="max-w-[56ch]"
           />
 
-          <a href={buildPlaygroundPath(locale())} class="inview-1 pill-secondary h-9 px-4 text-[12px]">
+          <a href={buildPlaygroundPath(locale())} class="inview-1 pill-sage h-9 px-4 text-[12px]">
             <span>{t('features.openPlayground')}</span>
             <span class="i-lucide-arrow-right text-[13px]" />
           </a>

@@ -173,8 +173,8 @@ export function InteractiveGlyphBg(props: InteractiveGlyphBgProps): JSX.Element 
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
 
-        const baseRgb = isDark ? '236, 232, 223' : '24, 23, 21'
-        const accentRgb = isDark ? '224, 110, 77' : '217, 93, 57'
+        const baseRgb = isDark ? '236 232 223' : '24 23 21'
+        const accentRgb = isDark ? '224 110 77' : '217 93 57'
         const restAlpha = isDark ? 0.065 : 0.072
 
         for (let i = 0; i < cells.length; i += 1) {
@@ -195,9 +195,9 @@ export function InteractiveGlyphBg(props: InteractiveGlyphBgProps): JSX.Element 
           const weight = WEIGHT_BUCKETS[bucketIdx] ?? 200
           ctx.font = `${weight} ${fontSize}px ${cell.family}`
           if (influence > 0.5 && ACCENT_GLYPHS.has(cell.glyph)) {
-            ctx.fillStyle = `rgba(${accentRgb}, ${alpha.toFixed(3)})`
+            ctx.fillStyle = `rgb(${accentRgb} / ${alpha.toFixed(3)})`
           } else {
-            ctx.fillStyle = `rgba(${baseRgb}, ${alpha.toFixed(3)})`
+            ctx.fillStyle = `rgb(${baseRgb} / ${alpha.toFixed(3)})`
           }
           ctx.fillText(cell.glyph, cell.x, cell.y)
         }

@@ -122,7 +122,7 @@ export function NormalPresetSection(): JSX.Element {
               </a>
               <a
                 href={`${buildPlaygroundPath(locale())}?st=normal`}
-                class="pill-secondary h-9 px-4 text-[12px]"
+                class="pill-sage h-9 px-4 text-[12px]"
               >
                 <span>{t('preset.openPlayground')}</span>
                 <span class="i-lucide-arrow-right text-[13px]" />
