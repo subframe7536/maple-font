@@ -526,7 +526,6 @@ export function FeaturesSection(): JSX.Element {
             eyebrow={t('features.eyebrow')}
             title={t('features.title')}
             copy={t('features.copy')}
-            class="max-w-[58ch]"
             copyClass="max-w-[56ch]"
           />
 

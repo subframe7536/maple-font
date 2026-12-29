@@ -38,7 +38,6 @@ export function ArrowsSection(): JSX.Element {
           title={t('arrows.title')}
           copy={t('arrows.copy')}
           dotTone="sage"
-          class="max-w-[58ch]"
           copyClass="max-w-[56ch]"
         />
 

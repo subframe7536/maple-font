@@ -91,7 +91,6 @@ export function FaqSection(): JSX.Element {
           eyebrow={t('faq.eyebrow')}
           title={t('faq.title')}
           copy={t('faq.copy')}
-          class="max-w-[58ch]"
           copyClass="max-w-[56ch]"
         />
 

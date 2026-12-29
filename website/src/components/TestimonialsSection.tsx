@@ -79,7 +79,7 @@ export function TestimonialsSection(): JSX.Element {
           title={t('testimonials.title')}
           copy={t('testimonials.copy')}
           dotTone="sage"
-          class="max-w-[56ch]"
+          copyClass="max-w-[56ch]"
         />
 
         <Carousel.Root

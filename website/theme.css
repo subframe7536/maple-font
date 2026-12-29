@@ -442,6 +442,11 @@ html.theme-transitioning .specimen-card {
   z-index: 9999;
 }
 
+/* Prevent Japanese headings from breaking mid-word (e.g. 体/験, イン/ストール) */
+html[lang='ja'] .section-title {
+  word-break: auto-phrase;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .choose-step-panel[data-active] {
     animation: none !important;

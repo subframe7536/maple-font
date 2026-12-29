@@ -102,7 +102,6 @@ export function InActionSection(): JSX.Element {
             eyebrow={t('inAction.eyebrow')}
             title={t('inAction.title')}
             copy={t('inAction.copy')}
-            class="max-w-[58ch]"
             copyClass="max-w-[54ch]"
           />
 

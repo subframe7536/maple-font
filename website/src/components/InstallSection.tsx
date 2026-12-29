@@ -85,7 +85,7 @@ export function InstallSection(): JSX.Element {
 
   return (
     <section id="install" class="editorial-section">
-      <div class="section-shell grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,0.68fr)_minmax(0,1.32fr)] lg:gap-12">
+      <div class="section-shell grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:gap-12">
         <div class="space-y-5">
           <SectionHeader
             eyebrow={t('install.eyebrow')}

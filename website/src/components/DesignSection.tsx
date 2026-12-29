@@ -94,7 +94,6 @@ export function DesignSection(): JSX.Element {
           title={t('design.title')}
           copy={t('design.copy')}
           dotTone="sage"
-          class="max-w-[54ch]"
           copyClass="max-w-[52ch]"
         />
 

@@ -163,7 +163,6 @@ export function IconsSection(): JSX.Element {
           eyebrow={t('icons.eyebrow')}
           title={t('icons.title')}
           copy={t('icons.copy')}
-          class="max-w-[58ch]"
           copyClass="max-w-[56ch]"
         />
 

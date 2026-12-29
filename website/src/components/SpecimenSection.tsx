@@ -62,7 +62,6 @@ export function SpecimenSection(): JSX.Element {
             eyebrow={t('specimen.eyebrow')}
             title={t('specimen.title')}
             copy={t('specimen.copy')}
-            class="max-w-[58ch]"
             copyClass="max-w-[56ch]"
           />
 

@@ -150,7 +150,7 @@ export default defineConfig({
       'section-eyebrow':
         'font-mono text-[11px] font-medium tracking-[0.14em] uppercase text-[var(--muted)] flex items-center gap-2',
       'section-title':
-        'mt-3 font-mono text-[clamp(1.65rem,2.8vw,2.2rem)] font-bold leading-[1.18] tracking-[-0.025em] text-[var(--ink)]',
+        'mt-3 font-mono text-[clamp(1.65rem,2.8vw,2.2rem)] font-bold leading-[1.18] tracking-[-0.025em] text-[var(--ink)] [text-wrap:balance]',
       'section-copy': 'mt-4 max-w-[44ch] text-[15px] leading-[1.72] text-[var(--muted)]',
       'editorial-rule': 'border-t border-[var(--border)]',
       'editorial-section': 'editorial-rule py-16 sm:py-24 lg:py-28',

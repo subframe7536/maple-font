@@ -79,7 +79,6 @@ export function CjkSection(): JSX.Element {
           title={t('cjk.title')}
           copy={t('cjk.copy')}
           dotTone="sage"
-          class="max-w-[58ch]"
           copyClass="max-w-[56ch]"
         />
 
