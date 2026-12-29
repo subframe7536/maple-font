@@ -5,7 +5,9 @@ use fontoxide_pens::recording_pen::RecordingPen;
 use fontoxide_ttlib::ot::types::{
     AxisRecord, AxisRecordArray, AxisValue, AxisValueArray, AxisValueFormat2, LookupSubTable,
 };
-use fontoxide_ttlib::tables::{Avar, Cff, Cff2, Cmap, Gsub, Head, Hhea, Hmtx, Name, Os2, Stat};
+use fontoxide_ttlib::tables::{
+    Avar, Cff, Cff2, Cmap, Fvar, Gsub, Head, Hhea, Hmtx, Name, Os2, Stat,
+};
 use fontoxide_ttlib::{Font, GlyphSet, ReadOptions, Tag};
 #[cfg(all(feature = "woff", feature = "cjk"))]
 use maple_font_core::cjk::{InstanceSpec, instantiate_variable_font};
@@ -530,4 +532,28 @@ fn stat_range_tracks_remapped_regular_weight() {
     assert_eq!(v.nominal_value, 320.);
     assert_eq!(v.range_min_value, 310.);
     assert!((v.range_max_value - 408.2).abs() < 1e-6);
+}
+
+#[test]
+fn remap_without_named_instances_uses_stat_or_reports_ambiguity() {
+    let bytes = include_bytes!("../../../sources/cjk/variable-source/MapleMono-CJK-Base-VF.ttf");
+    let mut font = Font::read(bytes.as_slice(), ReadOptions::default()).unwrap();
+    font.require::<Fvar>().unwrap().instances.clear();
+    let mut cfg = PatchConfig::default();
+    cfg.weight_mapping.insert("bold".into(), 650);
+    let mut patched = font.write(&Default::default()).unwrap();
+    let mut maps = Vec::new();
+    for _ in 0..2 {
+        patched = patch_font(&patched, &cfg).unwrap().bytes;
+        let mut out = Font::read(patched.as_slice(), ReadOptions::default()).unwrap();
+        maps.push(out.require::<Avar>().unwrap().segments.clone());
+    }
+    assert_eq!(maps[0], maps[1]);
+    let wght = Tag::new(b"wght");
+    assert!(maps[0][&wght].iter().any(|&(from, _)| from == 0.625));
+    font.remove(Tag::new(b"STAT"));
+    font.remove(Tag::new(b"avar"));
+    let ambiguous = font.write(&Default::default()).unwrap();
+    let err = patch_font(&ambiguous, &cfg).unwrap_err();
+    assert!(err.to_string().contains("cannot remap bold"), "{err}");
 }

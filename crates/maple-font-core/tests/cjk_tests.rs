@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use fontoxide_ttlib::ot::types::{VarRegionList, VarStore};
+use fontoxide_ttlib::tables::glyf::{ComponentPlacement, GlyphComponent, Number};
 use fontoxide_ttlib::tables::{Cff2, Cmap, Fvar, Glyf, Gvar, Head, Hhea, Hmtx, Maxp, Os2};
 use fontoxide_ttlib::{Font, ReadOptions, Tag};
 use maple_font_core::cjk::{
@@ -449,22 +450,35 @@ fn small_cff2_masters_produce_truetype_files() {
 fn reject_duplicate_destinations_before_io() {
     let dir = scratch("duplicate");
     let output = dir.join("duplicate.ttf");
-    let paths = [output.clone(), output.clone()];
-    let missing = dir.join("missing.ttf");
-    let specs = [InstanceSpec::default(), InstanceSpec::default()];
-    let axes = [BTreeMap::new(), BTreeMap::new()];
-    for result in [
-        instantiate_variable_font_batch_to_files(&missing, &specs, &paths),
-        instantiate_cff2_masters_to_glyf_files(&missing, &axes, &paths, None, None),
+    let sub = dir.join("sub");
+    std::fs::create_dir_all(&sub).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("..", sub.join("link")).unwrap();
+    for alias in [
+        #[cfg(unix)]
+        sub.join("link/duplicate.ttf"),
+        output.clone(),
+        sub.join("../duplicate.ttf"),
+        dir.join("missing/../duplicate.ttf"),
     ] {
-        assert!(
-            result
-                .unwrap_err()
-                .to_string()
-                .contains("duplicate output path")
-        );
+        let paths = [output.clone(), alias];
+        let missing = dir.join("missing.ttf");
+        let specs = [InstanceSpec::default(), InstanceSpec::default()];
+        let axes = [BTreeMap::new(), BTreeMap::new()];
+        for result in [
+            instantiate_variable_font_batch_to_files(&missing, &specs, &paths),
+            instantiate_cff2_masters_to_glyf_files(&missing, &axes, &paths, None, None),
+        ] {
+            assert!(
+                result
+                    .unwrap_err()
+                    .to_string()
+                    .contains("duplicate output path")
+            );
+        }
+        assert!(!output.exists());
     }
-    assert!(!output.exists());
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -517,5 +531,38 @@ fn merge_reuses_equal_endpoints_and_rejects_incompatible_contours() {
         err.to_string()
             .contains("Max master has incompatible topology for uF1AF0"),
         "{err}"
+    );
+}
+
+#[test]
+fn reject_mismatched_component_offset_scaling() {
+    let vf = read_fixture("sources/cjk/variable-source/MapleMono-CJK-Base-VF.ttf");
+    let nf = read_fixture("sources/MapleMono-NF-Base.ttf");
+    let mut master = Font::read(nf, ReadOptions::default()).unwrap();
+    let gid = master.glyph_id("uF1AF0").unwrap();
+    let mut variants = Vec::new();
+    for flags in [0x0800, 0x1000] {
+        let glyph = master
+            .require::<Glyf>()
+            .unwrap()
+            .glyphs
+            .get_mut(&gid)
+            .unwrap();
+        *glyph = Default::default();
+        glyph.number_of_contours = -1;
+        glyph.components.push(GlyphComponent {
+            glyph: 1,
+            flags,
+            placement: ComponentPlacement::Offset {
+                x: Number::Int(100),
+                y: Number::Int(0),
+            },
+            transform: Some([[0.5, 0.], [0., 0.5]]),
+        });
+        variants.push(master.write(&Default::default()).unwrap());
+    }
+    let result = merge_masters_into_vf(&vf, &variants[0], &variants[1], &variants[1], "wght");
+    assert!(
+        matches!(result,Err(err) if err.to_string().contains("Min master has incompatible topology for uF1AF0"))
     );
 }

@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use fontoxide_pens::{Transform, TransformPen};
@@ -116,10 +116,47 @@ pub fn instantiate_variable_font_batch(
         .collect()
 }
 
+// Atomic writes replace the final directory entry. Resolve links in the parent
+// path, including before '..', but leave the output filename itself intact.
+fn output_destination(path: &Path) -> std::io::Result<PathBuf> {
+    let absolute = std::path::absolute(path)?;
+    let name = absolute.file_name().ok_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "expected an output filename",
+        )
+    })?;
+    let mut parent = PathBuf::new();
+    for component in absolute.parent().unwrap().components() {
+        match component {
+            Component::ParentDir => {
+                parent.pop();
+            }
+            Component::Normal(part) => {
+                parent.push(part);
+                match fs::canonicalize(&parent) {
+                    Ok(real) => parent = real,
+                    // The writer creates missing directories after validation.
+                    Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(err) => return Err(err),
+                }
+            }
+            other => parent.push(other),
+        }
+    }
+    Ok(parent.join(name))
+}
+
 fn validate_output_paths(paths: &[PathBuf]) -> Result<(), PatchError> {
     let mut seen = BTreeSet::new();
     for path in paths {
-        if !seen.insert(path) {
+        let destination = output_destination(path).map_err(|err| {
+            PatchError::InvalidConfig(format!(
+                "cannot resolve output path {}: {err}",
+                path.display()
+            ))
+        })?;
+        if !seen.insert(destination) {
             return Err(PatchError::InvalidConfig(format!(
                 "duplicate output path: {}",
                 path.display()

@@ -223,10 +223,6 @@ fn apply_variable_weight_mapping(
     mapping: &BTreeMap<String, u16>,
 ) -> Result<(), PatchError> {
     let wght_tag = Tag::new(b"wght");
-    let mut old: BTreeMap<_, _> = default_weight_mapping()
-        .into_iter()
-        .map(|(k, v)| (k, f64::from(v)))
-        .collect();
     let new_default = mapping["regular"] as f64;
 
     // Collect `fvar` axis metadata and remap named instance coordinates.
@@ -261,23 +257,48 @@ fn apply_variable_weight_mapping(
             .collect()
     };
 
-    // Update `fvar` axis default and named instance `wght` coordinates.
-
-    if let Some(fvar) = font.get::<Fvar>()? {
-        if let Some(wght_axis) = fvar.axes.iter_mut().find(|a| a.tag() == wght_tag) {
-            wght_axis.default_value = new_default;
+    // STAT can retain the current user coordinates after named instances
+    // have been stripped. Prefer fvar when the two tables disagree.
+    let stat = stat_weights(font, wght_tag)?;
+    let mut old = BTreeMap::new();
+    let fvar = font.require::<Fvar>()?;
+    for (instance, key) in fvar.instances.iter().zip(&instance_weight_keys) {
+        if let (Some(key), Some(&coord)) = (key, instance.coordinates.get(&wght_tag)) {
+            old.insert(key.clone(), coord);
         }
-        for (instance, maybe_key) in fvar.instances.iter_mut().zip(instance_weight_keys.iter()) {
-            let Some(key) = maybe_key.as_deref() else {
-                continue;
-            };
-            let Some(&new_weight) = mapping.get(key) else {
-                continue;
-            };
-            if let Some(coord) = instance.coordinates.get_mut(&wght_tag) {
-                old.insert(key.to_string(), *coord);
-                *coord = new_weight as f64;
+    }
+    old.insert("thin".into(), old_min);
+    old.insert("regular".into(), old_default);
+    old.insert("extrabold".into(), old_max);
+    if let Some(stat) = &stat {
+        for (key, coord) in stat.records.values() {
+            old.entry(key.clone()).or_insert(*coord);
+        }
+    }
+    for (key, canonical) in default_weight_mapping() {
+        if !old.contains_key(&key) {
+            if mapping[&key] != canonical {
+                return Err(PatchError::InvalidConfig(format!(
+                    "cannot remap {key} without a source coordinate in fvar or STAT"
+                )));
             }
+            old.insert(key, f64::from(canonical));
+        }
+    }
+    let pairs = weight_pairs(&old, mapping);
+    if old_min != 100.0 || old_max != 800.0 || pairs.windows(2).any(|p| p[0].0 >= p[1].0) {
+        return Err(PatchError::InvalidConfig(
+            "expected increasing Maple weights from 100 to 800".into(),
+        ));
+    }
+    if let Some(axis) = fvar.axes.iter_mut().find(|a| a.tag() == wght_tag) {
+        axis.default_value = new_default;
+    }
+    for (instance, key) in fvar.instances.iter_mut().zip(instance_weight_keys) {
+        if let Some(&weight) = key.as_ref().and_then(|key| mapping.get(key))
+            && let Some(coord) = instance.coordinates.get_mut(&wght_tag)
+        {
+            *coord = f64::from(weight);
         }
     }
 
@@ -286,15 +307,6 @@ fn apply_variable_weight_mapping(
         Some(avar) => avar.segments.get(&wght_tag).cloned().unwrap_or_default(),
         None => Vec::new(),
     };
-    old.insert("thin".into(), old_min);
-    old.insert("regular".into(), old_default);
-    old.insert("extrabold".into(), old_max);
-    let pairs = weight_pairs(&old, mapping);
-    if old_min != 100.0 || old_max != 800.0 || pairs.windows(2).any(|p| p[0].0 >= p[1].0) {
-        return Err(PatchError::InvalidConfig(
-            "expected increasing Maple weights from 100 to 800".into(),
-        ));
-    }
     let composed = compose_segments(&pairs, &existing_segments);
     if let Some(avar) = font.get::<Avar>()? {
         avar.segments.insert(wght_tag, composed);
@@ -317,7 +329,9 @@ fn apply_variable_weight_mapping(
     }
 
     // Update `STAT` `wght` axis values (matching by `ValueNameID` first, then old coordinate).
-    update_stat_weight_values(font, wght_tag, mapping, &pairs)?;
+    if let Some(stat) = stat {
+        update_stat_weight_values(font, stat, mapping, &pairs)?;
+    }
 
     if let Some(os2) = font.get::<Os2>()? {
         os2.us_weight_class = mapping["regular"];
@@ -325,9 +339,55 @@ fn apply_variable_weight_mapping(
     Ok(())
 }
 
+struct StatWeights {
+    axis_index: u16,
+    records: BTreeMap<u16, (String, f64)>,
+}
+
+fn stat_weights(font: &mut Font, tag: Tag) -> Result<Option<StatWeights>, PatchError> {
+    let Some(stat) = font.get::<Stat>()? else {
+        return Ok(None);
+    };
+    let Some(index) = stat
+        .design_axis_record
+        .as_ref()
+        .and_then(|records| records.axis.iter().position(|axis| axis.axis_tag == tag))
+    else {
+        return Ok(None);
+    };
+    let axis_index = index as u16;
+    let coordinates: Vec<_> = stat
+        .axis_value_array
+        .iter()
+        .flat_map(|arr| arr.axis_value.iter().flatten())
+        .filter_map(|av| match av.as_ref() {
+            AxisValue::Format1(v) if v.axis_index == axis_index => Some((v.value_name_id, v.value)),
+            AxisValue::Format2(v) if v.axis_index == axis_index => {
+                Some((v.value_name_id, v.nominal_value))
+            }
+            AxisValue::Format3(v) if v.axis_index == axis_index => Some((v.value_name_id, v.value)),
+            _ => None,
+        })
+        .collect();
+    let mut records = BTreeMap::new();
+    if let Some(name) = font.get::<Name>()? {
+        for (id, value) in coordinates {
+            if id != 0
+                && let Some(label) = name.get_debug_name(id)
+            {
+                records.insert(id, (style_to_weight_key(&label), value));
+            }
+        }
+    }
+    Ok(Some(StatWeights {
+        axis_index,
+        records,
+    }))
+}
+
 fn update_stat_weight_values(
     font: &mut Font,
-    wght_tag: Tag,
+    stat_weights: StatWeights,
     mapping: &BTreeMap<String, u16>,
     pairs: &[(f64, f64)],
 ) -> Result<(), PatchError> {
@@ -338,65 +398,13 @@ fn update_stat_weight_values(
             eval_segment_map(pairs, value)
         }
     };
-    if !font.has::<Stat>() {
-        return Ok(());
-    }
-    let wght_axis_index: Option<u16> = {
-        let Some(stat) = font.get::<Stat>()? else {
-            return Ok(());
-        };
-        stat.table.design_axis_record.as_ref().and_then(|records| {
-            records
-                .axis
-                .iter()
-                .position(|axis| axis.axis_tag == wght_tag)
-                .map(|idx| idx as u16)
-        })
-    };
-    let Some(wght_axis_index) = wght_axis_index else {
-        return Ok(());
-    };
-
-    // Build ValueNameID -> new weight map from the `name` table.
-    let value_name_ids: Vec<u16> = {
-        let Some(stat) = font.get::<Stat>()? else {
-            return Ok(());
-        };
-        stat.table
-            .axis_value_array
-            .as_ref()
-            .map(|arr| {
-                arr.axis_value
-                    .iter()
-                    .flatten()
-                    .map(|av| match av.as_ref() {
-                        AxisValue::Format1(v) => v.value_name_id,
-                        AxisValue::Format2(v) => v.value_name_id,
-                        AxisValue::Format3(v) => v.value_name_id,
-                        AxisValue::Format4(v) => v.value_name_id,
-                        AxisValue::Unknown(_) => 0,
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
-    };
-    let weight_by_name_id: BTreeMap<u16, f64> = {
-        let name_table = font.get::<Name>()?;
-        let mut map = BTreeMap::new();
-        if let Some(name) = name_table.as_deref() {
-            for id in value_name_ids {
-                if id == 0 {
-                    continue;
-                }
-                if let Some(label) = name.get_debug_name(id) {
-                    let key = style_to_weight_key(&label);
-                    if let Some(&w) = mapping.get(&key) {
-                        map.insert(id, w as f64);
-                    }
-                }
-            }
-        }
-        map
+    let wght_axis_index = stat_weights.axis_index;
+    let by_name = |id: &u16| {
+        stat_weights
+            .records
+            .get(id)
+            .and_then(|(key, _)| mapping.get(key))
+            .map(|&w| f64::from(w))
     };
 
     if let Some(stat) = font.get::<Stat>()?
@@ -405,24 +413,16 @@ fn update_stat_weight_values(
         for av in arr.axis_value.iter_mut().flatten() {
             match av.as_mut() {
                 AxisValue::Format1(v) if v.axis_index == wght_axis_index => {
-                    v.value = weight_by_name_id
-                        .get(&v.value_name_id)
-                        .copied()
-                        .unwrap_or_else(|| remap(v.value));
+                    v.value = by_name(&v.value_name_id).unwrap_or_else(|| remap(v.value));
                 }
                 AxisValue::Format2(v) if v.axis_index == wght_axis_index => {
-                    v.nominal_value = weight_by_name_id
-                        .get(&v.value_name_id)
-                        .copied()
-                        .unwrap_or_else(|| remap(v.nominal_value));
+                    v.nominal_value =
+                        by_name(&v.value_name_id).unwrap_or_else(|| remap(v.nominal_value));
                     v.range_min_value = remap(v.range_min_value);
                     v.range_max_value = remap(v.range_max_value);
                 }
                 AxisValue::Format3(v) if v.axis_index == wght_axis_index => {
-                    v.value = weight_by_name_id
-                        .get(&v.value_name_id)
-                        .copied()
-                        .unwrap_or_else(|| remap(v.value));
+                    v.value = by_name(&v.value_name_id).unwrap_or_else(|| remap(v.value));
                     v.linked_value = remap(v.linked_value);
                 }
                 AxisValue::Format4(v) => {

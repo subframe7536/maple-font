@@ -20,6 +20,8 @@ CFF/CFF2 feature freezing from issue #896 using
   - `codepoint_alias` (with automatic format 12 cmap fallback above `U+FFFF`).
   - `weight_mapping` (`OS/2.usWeightClass` on static fonts; `OS/2`, `fvar`,
     `avar`, and `STAT` on Maple variable fonts with `wght` endpoints 100 and 800).
+    Changing an intermediate weight other than Regular requires its source
+    coordinate in a named `fvar` instance or a labeled `STAT` axis value.
   - `legacy_thin_weight_class` (`100 -> 250`, `200 -> 275`).
   - Feature `cjk` (enabled only in `maple-font-py`, excluded from WASM):
     - `merge_ttfonts` (with optional `remove_extra_overlaps` via pure-Rust

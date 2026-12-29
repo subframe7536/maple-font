@@ -324,6 +324,10 @@ pub fn merge_masters_into_vf_files(
     })
 }
 
+// SCALED_COMPONENT_OFFSET and UNSCALED_COMPONENT_OFFSET change how the
+// transform is applied to XY placement. gvar cannot vary these flags.
+const OFFSET_SCALING_FLAGS: i64 = 0x0800 | 0x1000;
+
 struct Endpoint {
     label: &'static str,
     order: Arc<GlyphOrder>,
@@ -354,6 +358,7 @@ impl Endpoint {
             || g.components.iter().zip(&regular.components).any(|(a, b)| {
                 self.order.name(a.glyph) != regular_order.name(b.glyph)
                     || a.transform != b.transform
+                    || (a.flags ^ b.flags) & OFFSET_SCALING_FLAGS != 0
                     || !matches!(
                         (&a.placement, &b.placement),
                         (
