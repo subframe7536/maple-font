@@ -198,7 +198,7 @@ def ss_list(full: bool = False):
         [
             ss01.ss01_feat,
             ss02.ss02_feat,
-            ss03.ss03_feat,
+            ss03.ss03_feat(italic=True),
             ss04.ss04_feat,
             ss05.ss05_feat,
             ss06.ss06_feat,

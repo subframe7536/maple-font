@@ -183,7 +183,7 @@ def ss_list(full: bool = False):
         [
             ss01.ss01_feat,
             ss02.ss02_feat,
-            ss03.ss03_feat,
+            ss03.ss03_feat(italic=False),
             ss04.ss04_feat,
             ss05.ss05_feat,
             clone_empty(ss06.ss06_feat, italic_prefix),
