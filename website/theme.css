@@ -421,6 +421,27 @@ pre {
   animation: maple-step-backward 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Disable nested color transitions while capturing the View Transition snapshot. */
+html.theme-transitioning body,
+html.theme-transitioning [data-surface],
+html.theme-transitioning .specimen-card {
+  transition: none !important;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .choose-step-panel[data-active] {
     animation: none !important;
