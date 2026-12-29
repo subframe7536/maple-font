@@ -86,7 +86,7 @@
   font-display: block;
 }
 
-/* Mirrors website/src/styles/theme.css (.dark) */
+/* Mirrors website/theme.css (.dark) */
 :root {
   --bg: #161513;
   --surface: #1d1b18;

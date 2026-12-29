@@ -139,6 +139,13 @@
   --font-cjk-chain: var(--font-cjk-fallback);
   --font-cjk-nr-chain: var(--font-cjk-fallback);
   --font-cjk-sl-chain: var(--font-cjk-fallback);
+  --font-mono: 'Maple Mono VF', var(--font-cjk-chain), ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, var(--font-cjk-fallback), monospace;
+  --font-mono-nr: 'Maple Mono NR VF', 'Maple Mono VF', var(--font-cjk-nr-chain),
+    var(--font-cjk-chain), ui-monospace, SFMono-Regular, var(--font-cjk-fallback), monospace;
+  --font-mono-sl: 'Maple Mono SL VF', 'Maple Mono VF', var(--font-cjk-sl-chain),
+    var(--font-cjk-chain), ui-monospace, SFMono-Regular, var(--font-cjk-fallback), monospace;
+  --font-sans: var(--font-mono);
 }
 
 html[lang='zh-TW'] {
@@ -199,8 +206,7 @@ html {
   background-color: var(--bg);
   color: var(--ink);
   scroll-behavior: smooth;
-  font-family: 'Maple Mono VF', var(--font-cjk-chain), ui-monospace, SFMono-Regular, Menlo, Monaco,
-    Consolas, var(--font-cjk-fallback), monospace;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -209,7 +215,7 @@ body {
   min-height: 100vh;
   background-color: var(--bg);
   color: var(--ink);
-  font-family: inherit;
+  font-family: var(--font-sans);
   transition:
     background-color 220ms ease,
     color 220ms ease;
@@ -229,20 +235,18 @@ body {
 
 button,
 input,
+optgroup,
 select,
-textarea,
-code,
-kbd,
-samp,
-pre {
-  font-family: inherit;
+textarea {
+  font-family: var(--font-sans);
 }
 
-/* Ensure OpenType features set on wrappers inherit into code and pre under presetWind3. */
 code,
 kbd,
 samp,
 pre {
+  font-family: var(--font-mono);
+  /* Preserve OpenType feature/variation overrides set on parent wrappers under presetWind3. */
   font-feature-settings: inherit;
   font-variation-settings: inherit;
 }

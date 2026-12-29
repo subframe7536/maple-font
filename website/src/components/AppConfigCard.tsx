@@ -172,7 +172,7 @@ export function AppConfigCard(props: AppConfigCardProps): JSX.Element {
             'font-feature-settings': props.config.selection.ligature ? '"calt" 1' : '"calt" 0',
           }}
         >
-          <code>{verifyText()}</code>
+          <code style={{ 'font-family': verifyFontFamily() }}>{verifyText()}</code>
         </pre>
       </div>
     </div>

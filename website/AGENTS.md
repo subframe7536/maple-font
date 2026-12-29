@@ -39,8 +39,8 @@ website/
 │   ├── data/                      # Features catalog, samples, install recipes, release snapshot
 │   ├── hooks/                     # `use-font-ready.tsx`, `use-theme.tsx`
 │   ├── i18n/                      # 5 locales: `en` (schema source), `zh-CN`, `zh-TW`, `ja`, `ko`
-│   ├── lib/                       # Unified config, release matrix, acquisition, WASM worker, font probe
-│   └── styles/                    # `theme.css` (light/dark CSS custom properties)
+│   └── lib/                       # Unified config, release matrix, acquisition, WASM worker, font probe
+├── theme.css                      # Light/dark CSS custom properties & font stacks
 └── uno.config.ts                  # UnoCSS (`presetWind3`, `presetIcons`, `presetInView`)
 ```
 
@@ -60,7 +60,7 @@ website/
    - Keep WASM binaries, Compare remote fonts, Nerd Font extended glyphs, and non-active CJK subsets lazy-loaded.
 4. **Styling & primitives**
    - Reuse `brace-ui` primitives wrapped in `src/components/ui/` instead of hand-rolling accessible widgets.
-   - Use CSS variables from `src/styles/theme.css` for both light and dark themes.
+   - Use CSS variables from `theme.css` for both light and dark themes.
    - Preserve `font-feature-settings` / `font-variation-settings` inheritance and exact metric-guide ratios (`1020 / 740 / 550 / 0 / -300`, em `1320`).
    - Use `whitespace-pre` / `<pre>` for ASCII box-drawing and aligned terminal specimens so consecutive spaces never collapse.
 

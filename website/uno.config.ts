@@ -73,12 +73,10 @@ export default defineConfig({
       lg: 'var(--radius-lg)',
     },
     fontFamily: {
-      mono: '"Maple Mono VF", var(--font-cjk-chain), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, var(--font-cjk-fallback), monospace',
-      'mono-nr':
-        '"Maple Mono NR VF", "Maple Mono VF", var(--font-cjk-nr-chain), var(--font-cjk-chain), ui-monospace, SFMono-Regular, var(--font-cjk-fallback), monospace',
-      'mono-sl':
-        '"Maple Mono SL VF", "Maple Mono VF", var(--font-cjk-sl-chain), var(--font-cjk-chain), ui-monospace, SFMono-Regular, var(--font-cjk-fallback), monospace',
-      sans: '"Maple Mono VF", var(--font-cjk-chain), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, var(--font-cjk-fallback), monospace',
+      mono: 'var(--font-mono)',
+      'mono-nr': 'var(--font-mono-nr)',
+      'mono-sl': 'var(--font-mono-sl)',
+      sans: 'var(--font-sans)',
     },
   },
   rules: [
