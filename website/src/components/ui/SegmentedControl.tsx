@@ -37,7 +37,7 @@ export function SegmentedControl<T extends string>(props: SegmentedControlProps<
         }
       }}
       class={[
-        'relative isolate grid rounded-full border border-[var(--pill-track-border)] bg-[var(--pill-track-bg)] p-1',
+        'relative isolate grid rounded-lg border border-[var(--pill-track-border)] bg-[var(--pill-track-bg)] p-1',
         colsClass(),
         props.class,
       ]}
