@@ -39,6 +39,9 @@ importers:
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5
+      '@unocss/reset':
+        specifier: ^66.15.0
+        version: 66.15.0
       satteri:
         specifier: ^0.11.7
         version: 0.11.7
@@ -614,6 +617,9 @@ packages:
 
   '@unocss/preset-wind@66.15.0':
     resolution: {integrity: sha512-/1/CuqnXUEQ3IpuQJWpNmFiBbTx/asGcBwnP2qZ+UvRlIXrd+73z7aHlROFbjT1tFpFylhchYHcp0SldCkezOQ==}
+
+  '@unocss/reset@66.15.0':
+    resolution: {integrity: sha512-o08cC+fs09CTeOEgsIRv43CuYjn1S+PfWOy7+8a05wOAxYvXXOumIfiH8SbuF93cBk1YTo/OMD9WQTi/DlS/yw==}
 
   '@unocss/rollup@66.15.0':
     resolution: {integrity: sha512-ephNjnexzaiTIQubeABq0r1XqMfQmmEerzCczr6DJe038m5n6SLT1t9vfh/kqIp0mdnxGXKoWaOsPKDqtTdn8w==}
@@ -1512,6 +1518,8 @@ snapshots:
     dependencies:
       '@unocss/core': 66.15.0
       '@unocss/preset-wind3': 66.15.0
+
+  '@unocss/reset@66.15.0': {}
 
   '@unocss/rollup@66.15.0(rolldown@1.6.0)':
     dependencies:

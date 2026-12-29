@@ -27,6 +27,7 @@
     "@iconify-json/lucide": "^1.2.169",
     "@solidjs/vite-plugin": "^3.0.1",
     "@types/node": "^24.19.5",
+    "@unocss/reset": "^66.15.0",
     "satteri": "^0.11.7",
     "tsrs": "^7.1.0",
     "unocss": "^66.15.0",

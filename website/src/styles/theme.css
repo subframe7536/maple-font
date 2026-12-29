@@ -8,6 +8,7 @@
   --surface-elevated-rgb: 250, 248, 244;
   --border: #e3ddd2;
   --border-rgb: 227, 221, 210;
+  --un-default-border-color: var(--border);
   --border-strong: #d4cdc0;
   --border-strong-rgb: 212, 205, 192;
   --ink: #181715;
@@ -78,6 +79,7 @@
   --surface-elevated-rgb: 35, 32, 28;
   --border: #2b2824;
   --border-rgb: 43, 40, 36;
+  --un-default-border-color: var(--border);
   --border-strong: #3b3630;
   --border-strong-rgb: 59, 54, 48;
   --ink: #ece8df;
@@ -201,7 +203,6 @@ html {
     Consolas, var(--font-cjk-fallback), monospace;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -237,10 +238,11 @@ pre {
   font-family: inherit;
 }
 
-/* Ensure OpenType features set on <pre> or wrappers inherit into <code> under presetWind3. */
+/* Ensure OpenType features set on wrappers inherit into code and pre under presetWind3. */
 code,
 kbd,
-samp {
+samp,
+pre {
   font-feature-settings: inherit;
   font-variation-settings: inherit;
 }

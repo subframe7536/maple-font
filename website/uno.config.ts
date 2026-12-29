@@ -65,48 +65,6 @@ export default defineConfig({
       },
     }),
   ],
-  preflights: [
-    {
-      layer: 'preflights',
-      getCSS: () => `
-        *, ::before, ::after {
-          box-sizing: border-box;
-          border-width: 0;
-          border-style: solid;
-          border-color: var(--border);
-        }
-        body, h1, h2, h3, h4, h5, h6, p, figure, blockquote, pre, ul, ol, dd, dl {
-          margin: 0;
-        }
-        a {
-          color: inherit;
-          text-decoration: inherit;
-        }
-        button, input, optgroup, select, textarea {
-          font-family: inherit;
-          font-size: 100%;
-          font-weight: inherit;
-          line-height: inherit;
-          color: inherit;
-          margin: 0;
-          padding: 0;
-          background-color: transparent;
-          background-image: none;
-        }
-        button, [role="button"] {
-          cursor: pointer;
-        }
-        ul, ol {
-          list-style: none;
-          padding: 0;
-        }
-        img, svg, video, canvas {
-          display: block;
-          vertical-align: middle;
-        }
-      `,
-    },
-  ],
   theme: {
     borderRadius: {
       xs: 'var(--radius-xs)',
