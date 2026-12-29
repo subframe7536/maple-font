@@ -263,36 +263,18 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
             </div>
           </Show>
         </div>
-
-        <Show when={showItalicHint()}>
-          <div class="flex items-center justify-between gap-2 rounded-sm bg-[var(--accent-soft)] px-3 py-1.5 font-mono text-[11px] text-[var(--accent)]">
-            <span class="truncate">{t('playground.italicHint')}</span>
-            <button
-              type="button"
-              onClick={props.onEnableItalic}
-              class="shrink-0 cursor-pointer font-semibold underline underline-offset-2"
-            >
-              {t('playground.enableItalic')}
-            </button>
-          </div>
-        </Show>
-
-        <Show when={props.italicNotice && props.italic}>
-          <div class="rounded-sm bg-[var(--diff-normal-bg)] px-3 py-1.5 font-mono text-[11px] text-[var(--diff-normal-ink)]">
-            {props.italicNotice}
-          </div>
-        </Show>
       </div>
 
       {/* Scrollable compact feature comparison grid */}
-      <div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
-        <Show
-          when={filteredGroups().length > 0}
-          fallback={
-            <div class="py-12 text-center font-mono text-[12px] text-[var(--subtle)]">
-              {t('playground.emptyFeatures')}
-            </div>
-          }
+      <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+          <Show
+            when={filteredGroups().length > 0}
+            fallback={
+              <div class="py-12 text-center font-mono text-[12px] text-[var(--subtle)]">
+                {t('playground.emptyFeatures')}
+              </div>
+            }
         >
           <For each={filteredGroups()}>
             {(group) => (
@@ -380,6 +362,37 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
               </div>
             )}
           </For>
+          </Show>
+        </div>
+
+        <Show when={showItalicHint() || (props.italicNotice && props.italic)}>
+          <div
+            aria-live="polite"
+            class="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex flex-col gap-1.5"
+          >
+            <Show when={showItalicHint()}>
+              <div class="pointer-events-auto flex items-center justify-between gap-2 overflow-hidden rounded-sm border border-[var(--accent)]/40 bg-[var(--surface-elevated)]/95 shadow-sm backdrop-blur-sm">
+                <div class="flex w-full items-center justify-between gap-2 bg-[var(--accent-soft)] px-3 py-1.5 font-mono text-[11px] text-[var(--accent)]">
+                  <span class="truncate">{t('playground.italicHint')}</span>
+                  <button
+                    type="button"
+                    onClick={props.onEnableItalic}
+                    class="shrink-0 cursor-pointer font-semibold underline underline-offset-2"
+                  >
+                    {t('playground.enableItalic')}
+                  </button>
+                </div>
+              </div>
+            </Show>
+
+            <Show when={props.italicNotice && props.italic}>
+              <div class="pointer-events-auto overflow-hidden rounded-sm border border-[var(--sage)]/40 bg-[var(--surface-elevated)]/95 shadow-sm backdrop-blur-sm">
+                <div class="bg-[var(--diff-normal-bg)] px-3 py-1.5 font-mono text-[11px] text-[var(--diff-normal-ink)]">
+                  {props.italicNotice}
+                </div>
+              </div>
+            </Show>
+          </div>
         </Show>
       </div>
     </div>
