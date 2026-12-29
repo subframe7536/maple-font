@@ -12,7 +12,7 @@ import {
   widthFontFamily,
 } from '../../data/features'
 import { buildPackageRecipes } from '../../data/install-recipes'
-import { CHOOSE_PREVIEW_SAMPLES, CJK_MIXED_SCENES } from '../../data/samples'
+import { CHOOSE_PREVIEW_SAMPLES } from '../../data/samples'
 import { buildPlaygroundPath, useI18n } from '../../i18n'
 import { resolveAcquisitionPlan } from '../../lib/acquisition'
 import {
@@ -37,7 +37,7 @@ import { CodeHighlight } from '../CodeHighlight'
 import { PillTab, PillTabsList, Switch, TabsPanel, TabsRoot } from '../ui'
 
 type ChooseStepId = 'welcome' | 'style' | 'width' | 'language' | 'icons' | 'details' | 'get'
-type PreviewMode = 'code' | 'agent' | 'terminal' | 'cjk'
+type PreviewMode = 'agent' | 'markdown' | 'code' | 'terminal'
 type GetTab = 'download' | 'package' | 'apps' | 'manual'
 
 const STEPS: readonly ChooseStepId[] = [
@@ -107,14 +107,196 @@ interface ChooseLivePreviewProps {
   showInlineDownload: boolean
 }
 
+function nfFileIcon(line: string): string {
+  if (line.includes('.ts')) return '\ue628 '
+  if (line.includes('.md')) return '\ue609 '
+  return '\uf013 '
+}
+
+function renderAgentLine(line: string): JSX.Element {
+  if (!line) return <span>{' '}</span>
+  if (line.startsWith('╭') || line.startsWith('│') || line.startsWith('╰')) {
+    return <span class="block text-[var(--subtle)]">{line}</span>
+  }
+  if (line.startsWith('❯ ')) {
+    return (
+      <span class="block">
+        <span class="font-bold text-[var(--accent)]">{'❯ '}</span>
+        <span class="font-medium text-[var(--ink)]">{line.slice(2)}</span>
+      </span>
+    )
+  }
+  if (line.startsWith('● ')) {
+    const rest = line.slice(2)
+    const openIdx = rest.indexOf('(')
+    if (openIdx > 0) {
+      return (
+        <span class="block">
+          <span class="text-[var(--syn-func)]">{'● '}</span>
+          <span class="font-semibold text-[var(--syn-func)]">{rest.slice(0, openIdx)}</span>
+          <span class="text-[var(--ink)]">{rest.slice(openIdx)}</span>
+        </span>
+      )
+    }
+    return <span class="block text-[var(--syn-func)]">{line}</span>
+  }
+  if (line.startsWith('  └ ')) {
+    const body = line.slice(4)
+    if (body.startsWith('✓ ')) {
+      return (
+        <span class="block">
+          <span class="text-[var(--subtle)]">{'  └ '}</span>
+          <span class="text-[var(--syn-string)]">{'✓ '}</span>
+          <span class="text-[var(--ink)]">{body.slice(2)}</span>
+        </span>
+      )
+    }
+    return (
+      <span class="block">
+        <span class="text-[var(--subtle)]">{'  └ '}</span>
+        <span class="text-[var(--muted)]">{body}</span>
+      </span>
+    )
+  }
+  if (line.startsWith('  - ')) {
+    return (
+      <span class="block rounded-[2px] bg-[var(--accent-soft)]/55 px-1 text-[var(--accent)]">
+        {line}
+      </span>
+    )
+  }
+  if (line.startsWith('  + ')) {
+    return (
+      <span class="block rounded-[2px] bg-[var(--sage-soft)]/65 px-1 text-[var(--syn-string)]">
+        {line}
+      </span>
+    )
+  }
+  if (line.startsWith('▸ ')) {
+    return (
+      <span class="block">
+        <span class="font-semibold text-[var(--syn-string)]">{'▸ '}</span>
+        <span class="font-medium text-[var(--ink)]">{line.slice(2)}</span>
+      </span>
+    )
+  }
+  return <span class="block text-[var(--ink)]">{line}</span>
+}
+
+function AgentLine(props: { line: string }): JSX.Element {
+  const rendered = createMemo(() => renderAgentLine(props.line))
+  return <>{rendered()}</>
+}
+
+function TerminalLine(props: { line: string; hasNerdFont: boolean }): JSX.Element {
+  const rendered = createMemo(() => renderTerminalLine(props.line, props.hasNerdFont))
+  return <>{rendered()}</>
+}
+
+function renderTerminalLine(line: string, hasNerdFont: boolean): JSX.Element {
+  if (!line) return <span>{' '}</span>
+  if (line.startsWith('subf in maple-font on ')) {
+    const branch = line.slice('subf in maple-font on '.length)
+    return (
+      <span class="block">
+        <span class="font-semibold text-[var(--syn-type)]">subf</span>
+        <span class="text-[var(--muted)]"> in </span>
+        <span class="font-semibold text-[var(--syn-func)]">
+          {hasNerdFont ? '\uf07b maple-font' : 'maple-font'}
+        </span>
+        <span class="text-[var(--muted)]"> on </span>
+        <span class="font-semibold text-[var(--syn-string)]">
+          {hasNerdFont ? `\uea68 ${branch}` : branch}
+        </span>
+      </span>
+    )
+  }
+  if (line.startsWith('❯ ')) {
+    return (
+      <span class="block">
+        <span class="font-bold text-[var(--syn-string)]">{'❯ '}</span>
+        <span class="font-medium text-[var(--ink)]">{line.slice(2)}</span>
+      </span>
+    )
+  }
+  if (line.startsWith('## ')) {
+    return <span class="block text-[var(--syn-type)]">{line}</span>
+  }
+  if (line.startsWith('M  ') || line.startsWith('A  ') || line.startsWith('?? ')) {
+    const prefix = line.slice(0, 3)
+    const rest = line.slice(3)
+    const color = line.startsWith('A  ')
+      ? 'text-[var(--syn-string)]'
+      : line.startsWith('?? ')
+        ? 'text-[var(--accent)]'
+        : 'text-[var(--syn-type)]'
+    return (
+      <span class={['block', color]}>
+        {prefix}
+        {hasNerdFont ? nfFileIcon(rest) : ''}
+        <span class="text-[var(--ink)]">{rest}</span>
+      </span>
+    )
+  }
+  if (line.startsWith('✓ ')) {
+    return (
+      <span class="block">
+        <span class="text-[var(--syn-string)]">{hasNerdFont ? '\uf00c ' : '✓ '}</span>
+        <span class="text-[var(--ink)]">{line.slice(2)}</span>
+      </span>
+    )
+  }
+  if (line.startsWith('● ')) {
+    return (
+      <span class="block">
+        <span class="text-[var(--syn-func)]">{'● '}</span>
+        <span class="text-[var(--muted)]">{line.slice(2)}</span>
+      </span>
+    )
+  }
+  if (line.startsWith('dist/')) {
+    const splitAt = line.indexOf('│')
+    if (splitAt > 0) {
+      return (
+        <span class="block">
+          <span class="text-[var(--syn-type)]">{line.slice(0, splitAt)}</span>
+          <span class="text-[var(--subtle)]">│</span>
+          <span class="text-[var(--muted)]">{line.slice(splitAt + 1)}</span>
+        </span>
+      )
+    }
+    return <span class="block text-[var(--syn-type)]">{line}</span>
+  }
+  if (line.startsWith(' ') && line.includes(' | ')) {
+    const barIdx = line.indexOf(' | ')
+    const stats = line.slice(barIdx + 3)
+    const plusStart = stats.indexOf('+')
+    const minusStart = stats.indexOf('-')
+    const splitStat = plusStart >= 0 ? plusStart : minusStart
+    return (
+      <span class="block">
+        <span class="text-[var(--ink)]">{line.slice(0, barIdx)}</span>
+        <span class="text-[var(--subtle)]">{' | '}</span>
+        <Show when={splitStat >= 0} fallback={<span class="text-[var(--muted)]">{stats}</span>}>
+          <span class="text-[var(--muted)]">{stats.slice(0, splitStat)}</span>
+          <span class="text-[var(--syn-string)]">{minusStart > splitStat ? stats.slice(splitStat, minusStart) : ''}</span>
+          <span class="text-[var(--accent)]">{minusStart >= 0 ? stats.slice(minusStart) : ''}</span>
+        </Show>
+      </span>
+    )
+  }
+  if (line.startsWith('exit ')) {
+    return <span class="block font-medium text-[var(--syn-string)]">{line}</span>
+  }
+  return <span class="block text-[var(--muted)]">{line}</span>
+}
+
 function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
   const { t } = useI18n()
   const sampleKey = () => props.config.selection.cjk
-  const cjkKey = () => (props.config.selection.cjk === 'none' ? 'cn' : props.config.selection.cjk)
   const sample = createMemo(() => CHOOSE_PREVIEW_SAMPLES[sampleKey()])
-  const mixedTable = createMemo(
-    () => `${sample().cjkIntro}\n\n${CJK_MIXED_SCENES[cjkKey()].table}\n\n${sample().cjkChecklist}`,
-  )
+  const agentLines = createMemo(() => sample().agent.split('\n'))
+  const terminalLines = createMemo(() => sample().terminal.split('\n'))
   const hasNerdFont = () => props.config.selection.nerdFont !== 'none'
 
   return (
@@ -126,98 +308,37 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
       <div class="flex shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-[var(--border)] bg-[var(--surface-elevated)]/85 px-4 py-2.5">
         <PillTabsList>
           <PillTab value="agent">{t('choose.previewAgent')}</PillTab>
+          <PillTab value="markdown">{t('choose.previewCjk')}</PillTab>
           <PillTab value="code">{t('choose.previewCode')}</PillTab>
           <PillTab value="terminal">{t('choose.previewTerminal')}</PillTab>
-          <PillTab value="cjk">{t('choose.previewCjk')}</PillTab>
         </PillTabsList>
       </div>
 
       <div
-        class="min-h-[320px] flex-1 overflow-auto p-5 text-[13px] leading-[1.7] text-[var(--ink)] sm:p-6 lg:min-h-0"
+        class="min-h-[320px] flex-1 overflow-auto p-5 text-[12.5px] leading-[1.6] text-[var(--ink)] sm:p-6 lg:min-h-0"
         style={{
           'font-family': props.previewFontFamily,
           'font-feature-settings': props.featureSettings,
         }}
       >
         <TabsPanel value="agent" class="[[hidden]]:hidden">
-          <CodeHighlight
-            code={sample().agent}
-            lang="markdown"
-            style={{
-              'font-family': props.previewFontFamily,
-              'font-feature-settings': props.featureSettings,
-            }}
-          />
-        </TabsPanel>
-        <TabsPanel value="code" class="[[hidden]]:hidden">
-          <CodeHighlight
-            code={sample().code}
-            showLineNumbers
-            style={{
-              'font-family': props.previewFontFamily,
-              'font-feature-settings': props.featureSettings,
-            }}
-          />
-        </TabsPanel>
-        <TabsPanel value="terminal" class="[[hidden]]:hidden">
           <pre
-            class="m-0 whitespace-pre font-mono text-[13px] leading-[1.75]"
+            class="m-0 overflow-x-auto whitespace-pre font-mono text-[12.5px] leading-[1.6]"
             style={{
               'font-family': props.previewFontFamily,
               'font-feature-settings': props.featureSettings,
             }}
           >
-            <span class="font-semibold text-[var(--syn-type)]">subf</span>
-            <span class="text-[var(--muted)]"> in </span>
-            <span class="font-semibold text-[var(--syn-func)]">
-              {hasNerdFont() ? '\uf07b maple-font' : 'maple-font'}
-            </span>
-            <span class="text-[var(--muted)]"> on </span>
-            <span class="font-semibold text-[var(--syn-string)]">
-              {hasNerdFont() ? `\uea68 ${sample().terminal.branch}` : sample().terminal.branch}
-            </span>
-            {'\n'}
-            <span class="font-bold text-[var(--syn-string)]">&gt;</span>{' '}
-            <span>{sample().terminal.testCmd}</span>
-            {'\n'}
-            <span class="text-[var(--syn-string)]">
-              {hasNerdFont() ? '\uf00c ' : '✓ '}
-            </span>
-            <span>{sample().terminal.testLine1}</span>
-            {'\n'}
-            <span class="text-[var(--syn-string)]">
-              {hasNerdFont() ? '\uf00c ' : '✓ '}
-            </span>
-            <span>{sample().terminal.testLine2}</span>
-            {'\n\n'}
-            <span class="font-bold text-[var(--syn-string)]">&gt;</span>{' '}
-            <span>git status --short</span>
-            {'\n'}
-            <span class="text-[var(--syn-type)]">
-              {hasNerdFont() ? `\ue628 ${sample().terminal.statusLine1}` : sample().terminal.statusLine1}
-            </span>
-            {'\n'}
-            <span class="text-[var(--syn-string)]">
-              {hasNerdFont() ? `\ue628 ${sample().terminal.statusLine2}` : sample().terminal.statusLine2}
-            </span>
-            {'\n'}
-            <span class="text-[var(--syn-func)]">
-              {hasNerdFont() ? `\ue609 ${sample().terminal.statusLine3}` : sample().terminal.statusLine3}
-            </span>
-            {'\n\n'}
-            <span class="font-bold text-[var(--syn-string)]">&gt;</span>{' '}
-            <span>{sample().terminal.buildCmd}</span>
-            {'\n'}
-            <span class="text-[var(--syn-string)]">
-              {hasNerdFont() ? '\uf00c ' : '✓ '}
-            </span>
-            <span>{sample().terminal.buildDone}</span>
+            <For each={agentLines()} keyed={false}>
+              {(line) => <AgentLine line={line()} />}
+            </For>
           </pre>
         </TabsPanel>
-        <TabsPanel value="cjk" class="[[hidden]]:hidden">
+        <TabsPanel value="markdown" class="[[hidden]]:hidden">
           <CodeHighlight
-            code={mixedTable()}
+            code={sample().markdown}
             lang="markdown"
+            class="text-[12.5px] leading-[1.6]"
             style={{
               'font-family': props.previewFontFamily,
               'font-feature-settings': props.featureSettings,
@@ -228,6 +349,30 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
               {t('choose.cjkOffPreviewNote')}
             </p>
           </Show>
+        </TabsPanel>
+        <TabsPanel value="code" class="[[hidden]]:hidden">
+          <CodeHighlight
+            code={sample().code}
+            showLineNumbers
+            class="text-[12.5px] leading-[1.6]"
+            style={{
+              'font-family': props.previewFontFamily,
+              'font-feature-settings': props.featureSettings,
+            }}
+          />
+        </TabsPanel>
+        <TabsPanel value="terminal" class="[[hidden]]:hidden">
+          <pre
+            class="m-0 overflow-x-auto whitespace-pre font-mono text-[12.5px] leading-[1.6]"
+            style={{
+              'font-family': props.previewFontFamily,
+              'font-feature-settings': props.featureSettings,
+            }}
+          >
+            <For each={terminalLines()} keyed={false}>
+              {(line) => <TerminalLine line={line()} hasNerdFont={hasNerdFont()} />}
+            </For>
+          </pre>
         </TabsPanel>
       </div>
 
@@ -384,7 +529,7 @@ export function ChooseView(): JSX.Element {
     setStep(next)
     if (remember && prevIdx !== nextIdx) rememberChoice(config(), next)
     if (!previewLockedByUser()) {
-      if (next === 'language') setPreviewMode('cjk')
+      if (next === 'language') setPreviewMode('markdown')
       else if (next === 'icons') setPreviewMode('terminal')
       else if (next === 'welcome') setPreviewMode('agent')
       else setPreviewMode('code')

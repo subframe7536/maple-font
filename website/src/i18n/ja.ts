@@ -631,9 +631,9 @@ export const dict: RawDictionary = {
     manualWin: '展開して .ttf ファイルを選択し、右クリックして「すべてのユーザーに対してインストール」。',
     manualLinux: '~/.local/share/fonts/ にコピーし、fc-cache -fv を実行してキャッシュを更新。',
     previewCode: 'コード',
-    previewAgent: 'Agent',
+    previewAgent: 'エージェント',
     previewTerminal: 'ターミナル',
-    previewCjk: '混植 CJK',
+    previewCjk: 'Markdown',
     cjkOffPreviewNote: 'CJK 言語を選ぶとシステム代替ではなく対象フォントで表示されます。',
   },
 }

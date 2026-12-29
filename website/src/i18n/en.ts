@@ -573,7 +573,7 @@ export const dict = {
     previewCode: 'Code',
     previewAgent: 'Agent',
     previewTerminal: 'Terminal',
-    previewCjk: 'Mixed CJK',
+    previewCjk: 'Markdown',
     cjkOffPreviewNote: 'Select a CJK language step to include matched CJK glyphs instead of system fallback.',
   },
 }

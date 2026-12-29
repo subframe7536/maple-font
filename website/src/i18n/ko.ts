@@ -631,9 +631,9 @@ export const dict: RawDictionary = {
     manualWin: '압축을 풀고 .ttf 파일을 선택한 뒤 마우스 오른쪽 클릭으로 "모든 사용자용으로 설치"를 선택하세요.',
     manualLinux: '~/.local/share/fonts/에 복사한 뒤 fc-cache -fv로 캐시를 갱신하세요.',
     previewCode: '코드',
-    previewAgent: 'Agent',
+    previewAgent: '에이전트',
     previewTerminal: '터미널',
-    previewCjk: '혼용 CJK',
+    previewCjk: 'Markdown',
     cjkOffPreviewNote: 'CJK 언어를 선택하면 시스템 대체 대신 해당 글꼴로 표시됩니다.',
   },
 }

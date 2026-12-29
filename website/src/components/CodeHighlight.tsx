@@ -167,6 +167,8 @@ function tokenizeLine(line: string): Token[] {
 
 const MARKDOWN_HEADING_RE = /^(#{1,6})(\s+.*)$/
 const MARKDOWN_RULE_RE = /^\|[\s:|-]+\|$/
+const MARKDOWN_HR_RE = /^-{3,}$/
+const MARKDOWN_FENCE_RE = /^(`{3,})(.*)$/
 
 function tokenizeMarkdownLine(line: string): Token[] {
   const headingMatch = MARKDOWN_HEADING_RE.exec(line)
@@ -175,6 +177,16 @@ function tokenizeMarkdownLine(line: string): Token[] {
       { kind: 'punct', value: headingMatch[1] ?? '' },
       { kind: 'keyword', value: headingMatch[2] ?? '' },
     ]
+  }
+  const fenceMatch = MARKDOWN_FENCE_RE.exec(line.trim())
+  if (fenceMatch) {
+    return [
+      { kind: 'punct', value: fenceMatch[1] ?? '' },
+      { kind: 'type', value: fenceMatch[2] ?? '' },
+    ]
+  }
+  if (MARKDOWN_HR_RE.test(line.trim())) {
+    return [{ kind: 'punct', value: line }]
   }
   if (MARKDOWN_RULE_RE.test(line.trim())) {
     return [{ kind: 'punct', value: line }]

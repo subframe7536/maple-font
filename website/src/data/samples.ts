@@ -787,62 +787,88 @@ const status = ready('maple') ? 'smooth' : 'retry';
 
 export interface ChoosePreviewLocaleSample {
   agent: string
+  markdown: string
   code: string
-  terminal: {
-    branch: string
-    testCmd: string
-    testLine1: string
-    testLine2: string
-    statusLine1: string
-    statusLine2: string
-    statusLine3: string
-    buildCmd: string
-    buildDone: string
-  }
-  cjkIntro: string
-  cjkChecklist: string
+  terminal: string
 }
 
 export const CHOOSE_PREVIEW_SAMPLES: Record<'none' | CjkRegion, ChoosePreviewLocaleSample> = {
   none: {
-    agent: `# Fix theme flash & dialog focus restore
+    agent: `╭─ maple-agent · ~/Developer/maple-font · variable
+│  session: fix-dialog-focus · model: claude-sonnet-4
+╰──────────────────────────────────────────────────
+❯ Closing Dialog with Escape drops focus to <body>.
+  Also eliminate the dark-mode flash on first paint.
 
-> User: Closing the dialog with Escape drops focus to <body>.
-> Also check dark-mode flash on first paint.
+● Search(pattern="onKeyDown.*Escape", path="src/")
+  └ 3 matches across Dialog.tsx, Select.tsx, Combobox.tsx
 
-## Plan
-- [x] Read \`src/hooks/use-theme.tsx\` & \`src/components/ui/Dialog.tsx\`
-- [x] Capture trigger ref before open, restore via \`queueMicrotask\`
-- [x] Inline theme init script in \`Document.tsx\` before hydration
-- [x] Run unit checks & verify production build
+● Read(src/components/ui/Dialog.tsx · lines 38-64)
+  └ captured opener ref missing on Escape dismiss path
 
-## Summary
-- Restored focus to active trigger on Escape & backdrop dismiss
-- Eliminated initial light-to-dark flicker across 19 prerendered routes
-- Check: \`pnpm run typecheck && pnpm test\` -> 14 passed (0.38s)`,
+● Edit(src/components/ui/Dialog.tsx · +6 -2)
+  - if (ev.key === "Escape" && open()) setOpen(false);
+  + if (ev.key === "Escape" && open()) {
+  +   ev.stopPropagation();
+  +   setOpen(false);
+  +   queueMicrotask(() => opener?.focus());
+  + }
+
+● Bash(pnpm run typecheck && pnpm test dialog.focus.test.ts)
+  └ ✓ typecheck passed (0 errors · 0.62s)
+  └ ✓ restores trigger focus on Escape (18ms)
+  └ ✓ restores trigger focus on backdrop click (14ms)
+  └ ✓ 14 passed · 0 failed (0.38s)
+
+▸ Summary: focus restore fixed & initial theme script inlined.
+╰─ Done in 5.8s · 4 tools · 1 file edited · +6 -2`,
+    markdown: `# Maple Mono v8 Preview
+
+A **rounded** monospace font for \`code\`, terminals, and [notes](https://font.subf.dev).
+Designed with *smooth curves*, smart ligatures, and **2:1** CJK grid alignment.
+
+> Tip: Compare \`!==\`, \`===\`, \`=>\`, and \`->\` inside real docs.
+> Symbols stay legible: \`@agent\`, \`$HOME\`, \`&\`, \`%\`, \`Q\`, \`0xA12\`.
+
+## Release Checklist
+- Verify variable weights from \`100\` to \`800\`
+- Check Nerd Font icons alongside branch names
+- [x] Validate \`zero\`, \`cv01\`, and \`ss01\` alternates
+- [ ] Confirm offline bundle sizes before release
+
+### CJK Width Alignment
+| Variant | Width | Sample Text      | Note        |
+| ------- | ----- | ---------------- | ----------- |
+| Normal  | 600u  | 你好，世界！     | 2:1 exact   |
+| Narrow  | 550u  | こんにちは世界！ | split panes |
+| Slim    | 500u  | 안녕하세요!      | wide logs   |
+
+\`\`\`ts
+export const ready = (lang: string) =>
+  lang !== "" && lang.length >= 2 ? "smooth => ok" : "retry";
+\`\`\`
+
+---
+1. Open **Playground** for custom builds · 2. Pick a release ZIP.`,
     code: `// Cache & retry helper (@agent $HOME & % Q — 0xA12 / 8070)
 export interface FetchOptions {
   retries?: number;
   timeoutMs?: number;
-  cacheKey?: string;
 }
 
 const DEFAULT_TIMEOUT = 8070;
 
-/** Load a remote resource with bounded retries and clean fallback. */
 export async function loadGlyphBundle(url: string, opts: FetchOptions = {}) {
   const limit = opts.retries ?? 3;
   const timeout = opts.timeoutMs ?? DEFAULT_TIMEOUT;
 
   for (let attempt = 1; attempt <= limit; attempt += 1) {
-    const ok = url !== "" && attempt >= 1 && attempt <= limit;
-    if (!ok) break;
-
+    if (url === "" || attempt > limit) break;
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
       if (res.status === 200 && res.headers.get("content-type") !== null) {
-        const list = await res.arrayBuffer();
-        return { bytes: list.byteLength, tag: "alpha => ready", cached: false };
+        const buf = await res.arrayBuffer();
+        return { bytes: buf.byteLength, tag: "alpha => ready", cached: false };
       }
     } catch {
       if (attempt === limit) throw new Error(\`failed after \${limit} tries\`);
@@ -850,59 +876,111 @@ export async function loadGlyphBundle(url: string, opts: FetchOptions = {}) {
   }
   return { bytes: 0, tag: "fallback", cached: true };
 }`,
-    terminal: {
-      branch: 'variable',
-      testCmd: 'pnpm test dialog.focus.test.ts',
-      testLine1: 'restores trigger focus on Escape (18ms)',
-      testLine2: '14 passed (0.38s) · 0 failed',
-      statusLine1: 'M  src/components/ui/Dialog.tsx',
-      statusLine2: 'A  src/components/ui/Dialog.focus.test.ts',
-      statusLine3: 'M  docs/accessibility.md',
-      buildCmd: 'pnpm exec vite build --base=/maple-font/',
-      buildDone: 'prerendered 19 routes in 0.74s',
-    },
-    cjkIntro: '# Mixed CJK & Latin Alignment',
-    cjkChecklist: '- [x] Verify 2:1 advance width across Chinese, Japanese, Korean',
+    terminal: `subf in maple-font on variable
+❯ git status --short --branch
+## variable...origin/variable [ahead 2]
+M  src/components/ui/Dialog.tsx
+A  src/components/ui/Dialog.focus.test.ts
+M  src/hooks/use-theme.tsx
+M  documentation/accessibility.md
+?? notes/v8-checklist.md
+
+❯ git diff --stat HEAD~1
+ src/components/ui/Dialog.tsx       | 14 ++++++++---
+ src/hooks/use-theme.tsx            |  9 +++++--
+ documentation/accessibility.md     |  6 +++--
+ 3 files changed, 22 insertions(+), 7 deletions(-)
+
+❯ pnpm run typecheck && pnpm test
+✓ tsrs --noEmit --fast (0 errors · 0.61s)
+✓ dialog.focus.test.ts (6 tests · 42ms)
+✓ font-config.test.ts (8 tests · 19ms)
+● Test Files 2 passed (2) · Tests 14 passed (0.38s)
+
+❯ pnpm exec vite build --base=/maple-font/
+dist/client/assets/index-D9kL2p.js      312.86 kB │ gzip: 98.41 kB
+dist/client/assets/choose-B4mN8x.js      64.12 kB │ gzip: 18.74 kB
+dist/client/assets/index-C7qR1v.css      42.08 kB │ gzip:  8.52 kB
+✓ built in 1.24s · prerendered 19 routes in 0.74s
+
+exit 0 · total 2.34s · 0 warnings`,
   },
   cn: {
-    agent: `# 修复暗色模式闪烁与对话框焦点回退
+    agent: `╭─ maple-agent · ~/Developer/maple-font · variable
+│  会话：修复弹窗焦点与首屏闪烁 · model: claude-sonnet-4
+╰──────────────────────────────────────────────────
+❯ 按 Escape 关闭 Dialog 后焦点落回了 <body>，
+  同时请排查深色模式下首屏加载的短暂闪白。
 
-> 用户：按 Escape 关闭弹窗后焦点落回了 <body>，
-> 另外深色模式下首次打开页面会短暂闪白。
+● Search(pattern="onKeyDown.*Escape", path="src/")
+  └ 命中 3 处：Dialog.tsx, Select.tsx, Combobox.tsx
 
-## 执行步骤
-- [x] 检查 \`src/hooks/use-theme.tsx\` 与 \`src/components/ui/Dialog.tsx\`
-- [x] 打开前记录触发元素引用，关闭时通过 \`queueMicrotask\` 恢复焦点
-- [x] 在 \`Document.tsx\` 中内联首屏主题初始化脚本，避免水合前闪烁
-- [x] 执行类型检查、单元测试与生产构建
+● Read(src/components/ui/Dialog.tsx · 第 38-64 行)
+  └ 确认 Escape 关闭分支未恢复触发元素焦点
 
-## 验证结果
-- 已修复 Escape 及遮罩层关闭时的焦点回退问题
-- 19 条预渲染路由在深色/浅色首屏均无闪烁
-- \`pnpm run typecheck && pnpm test\` -> 14 项通过 (0.38s)`,
+● Edit(src/components/ui/Dialog.tsx · +6 -2)
+  - if (ev.key === "Escape" && open()) setOpen(false);
+  + if (ev.key === "Escape" && open()) {
+  +   ev.stopPropagation();
+  +   setOpen(false);
+  +   queueMicrotask(() => opener?.focus());
+  + }
+
+● Bash(pnpm run typecheck && pnpm test dialog.focus.test.ts)
+  └ ✓ 类型检查通过 (0 错误 · 0.62s)
+  └ ✓ 按 Escape 后正确恢复触发元素焦点 (18ms)
+  └ ✓ 点击遮罩层关闭后恢复焦点 (14ms)
+  └ ✓ 14 项通过 · 0 项失败 (0.38s)
+
+▸ 总结：已修复焦点回退并内联首屏主题脚本，19 条路由无闪烁。
+╰─ 完成于 5.8s · 4 次工具调用 · 修改 1 个文件 · +6 -2`,
+    markdown: `# Maple Mono v8 排版预览
+
+一款面向\`代码\`、终端与 [文档笔记](https://font.subf.dev) 的**圆角等宽字体**。
+兼顾*手写斜体*、智能连字与严格的 **2:1** 中英文等宽对齐。
+
+> 提示：在真实文档中观察 \`!==\`、\`===\`、\`=>\` 与 \`->\` 的连字效果。
+> 易混符号清晰可辨：\`@agent\`、\`$HOME\`、\`&\`、\`%\`、\`Q\`、\`0xA12\`。
+
+## 发布检查清单
+- 校验 \`100\` 到 \`800\` 可变字重渲染
+- 检查 Nerd Font 图标与分支名基线对齐
+- [x] 验证 \`zero\`、\`cv01\` 与 \`ss01\` 字形变体
+- [ ] 发布前确认各格式压缩包体积
+
+### 中英文宽度对齐表
+| 字宽 | 单位 | 混排样例             | 适用场景     |
+| ---- | ---- | -------------------- | ------------ |
+| 标准 | 600u | 你好，世界！2:1 对齐 | 日常编程文档 |
+| 较窄 | 550u | 分屏对比与代码审查   | 笔记本小屏   |
+| 紧凑 | 500u | 终端日志与表格输出   | 长行监控输出 |
+
+\`\`\`ts
+export const ready = (lang: string) =>
+  lang !== "" && lang.length >= 2 ? "平滑 => 就绪" : "重试";
+\`\`\`
+
+---
+1. 自定义特性请前往 **Playground** · 2. 标准版可直接下载 ZIP。`,
     code: `// 字体子集加载与重试工具 (@agent $HOME & % Q — 0xA12 / 8070)
 export interface FetchOptions {
   retries?: number;
   timeoutMs?: number;
-  cacheKey?: string;
 }
 
 const DEFAULT_TIMEOUT = 8070;
 
-/** 带有限次重试与超时控制的字体资源加载器。 */
 export async function loadGlyphBundle(url: string, opts: FetchOptions = {}) {
   const limit = opts.retries ?? 3;
   const timeout = opts.timeoutMs ?? DEFAULT_TIMEOUT;
 
   for (let attempt = 1; attempt <= limit; attempt += 1) {
-    const valid = url !== "" && attempt >= 1 && attempt <= limit;
-    if (!valid) break;
-
+    if (url === "" || attempt > limit) break;
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
       if (res.status === 200 && res.headers.get("content-type") !== null) {
-        const list = await res.arrayBuffer();
-        return { bytes: list.byteLength, tag: "alpha => 就绪", cached: false };
+        const buf = await res.arrayBuffer();
+        return { bytes: buf.byteLength, tag: "alpha => 就绪", cached: false };
       }
     } catch {
       if (attempt === limit) throw new Error(\`重试 \${limit} 次后仍失败\`);
@@ -910,59 +988,111 @@ export async function loadGlyphBundle(url: string, opts: FetchOptions = {}) {
   }
   return { bytes: 0, tag: "回退默认字体", cached: true };
 }`,
-    terminal: {
-      branch: 'variable',
-      testCmd: 'pnpm test dialog.focus.test.ts',
-      testLine1: '按 Escape 后正确恢复触发元素焦点 (18ms)',
-      testLine2: '14 项通过 (0.38s) · 0 项失败',
-      statusLine1: 'M  src/components/ui/Dialog.tsx  // 焦点恢复',
-      statusLine2: 'A  src/components/ui/Dialog.focus.test.ts',
-      statusLine3: 'M  docs/accessibility.md  // 更新说明',
-      buildCmd: 'pnpm exec vite build --base=/maple-font/',
-      buildDone: '已预渲染 19 条路由 (0.74s)',
-    },
-    cjkIntro: '# 中英文混排与 2:1 等宽对齐',
-    cjkChecklist: '- [x] 中文全角标点、表格竖线与代码连字严格对齐',
+    terminal: `subf in maple-font on variable
+❯ git status --short --branch
+## variable...origin/variable [领先 2 个提交]
+M  src/components/ui/Dialog.tsx
+A  src/components/ui/Dialog.focus.test.ts
+M  src/hooks/use-theme.tsx
+M  documentation/accessibility.md
+?? notes/v8-checklist.md
+
+❯ git diff --stat HEAD~1
+ src/components/ui/Dialog.tsx       | 14 ++++++++---
+ src/hooks/use-theme.tsx            |  9 +++++--
+ documentation/accessibility.md     |  6 +++--
+ 3 files changed, 22 insertions(+), 7 deletions(-)  // 焦点修复
+
+❯ pnpm run typecheck && pnpm test
+✓ tsrs --noEmit --fast (0 错误 · 0.61s)
+✓ dialog.focus.test.ts (6 项用例 · 42ms)
+✓ font-config.test.ts (8 项用例 · 19ms)
+● 测试文件 2/2 通过 · 共 14 项通过 (0.38s)
+
+❯ pnpm exec vite build --base=/maple-font/
+dist/client/assets/index-D9kL2p.js      312.86 kB │ gzip: 98.41 kB
+dist/client/assets/choose-B4mN8x.js      64.12 kB │ gzip: 18.74 kB
+dist/client/assets/index-C7qR1v.css      42.08 kB │ gzip:  8.52 kB
+✓ 构建耗时 1.24s · 已预渲染 19 条路由 (0.74s)
+
+exit 0 · 总耗时 2.34s · 0 警告`,
   },
   tc: {
-    agent: `# 修復深色模式閃爍與對話框焦點回退
+    agent: `╭─ maple-agent · ~/Developer/maple-font · variable
+│  工作階段：修復彈窗焦點與首屏閃爍 · model: claude-sonnet-4
+╰──────────────────────────────────────────────────
+❯ 按 Escape 關閉 Dialog 後焦點落回了 <body>，
+  同時請排查深色模式下首屏載入的短暫閃白。
 
-> 使用者：按 Escape 關閉彈窗後焦點落回了 <body>，
-> 另外深色模式下首次開啟頁面會短暫閃白。
+● Search(pattern="onKeyDown.*Escape", path="src/")
+  └ 命中 3 處：Dialog.tsx, Select.tsx, Combobox.tsx
 
-## 執行步驟
-- [x] 檢查 \`src/hooks/use-theme.tsx\` 與 \`src/components/ui/Dialog.tsx\`
-- [x] 開啟前記錄觸發元素參照，關閉時透過 \`queueMicrotask\` 恢復焦點
-- [x] 在 \`Document.tsx\` 中內聯首屏主題初始化腳本，避免水合前閃爍
-- [x] 執行型別檢查、單元測試與正式建置
+● Read(src/components/ui/Dialog.tsx · 第 38-64 行)
+  └ 確認 Escape 關閉分支未恢復觸發元素焦點
 
-## 驗證結果
-- 已修復 Escape 及遮罩層關閉時的焦點回退問題
-- 19 條預渲染路由在深色/淺色首屏均無閃爍
-- \`pnpm run typecheck && pnpm test\` -> 14 項通過 (0.38s)`,
+● Edit(src/components/ui/Dialog.tsx · +6 -2)
+  - if (ev.key === "Escape" && open()) setOpen(false);
+  + if (ev.key === "Escape" && open()) {
+  +   ev.stopPropagation();
+  +   setOpen(false);
+  +   queueMicrotask(() => opener?.focus());
+  + }
+
+● Bash(pnpm run typecheck && pnpm test dialog.focus.test.ts)
+  └ ✓ 型別檢查通過 (0 錯誤 · 0.62s)
+  └ ✓ 按 Escape 後正確恢復觸發元素焦點 (18ms)
+  └ ✓ 點擊遮罩層關閉後恢復焦點 (14ms)
+  └ ✓ 14 項通過 · 0 項失敗 (0.38s)
+
+▸ 總結：已修復焦點回退並內聯首屏主題腳本，19 條路由無閃爍。
+╰─ 完成於 5.8s · 4 次工具呼叫 · 修改 1 個檔案 · +6 -2`,
+    markdown: `# Maple Mono v8 排版預覽
+
+一款面向\`程式碼\`、終端機與 [文件筆記](https://font.subf.dev) 的**圓角等寬字型**。
+兼顧*手寫斜體*、智慧連字與嚴格的 **2:1** 中英文等寬對齊。
+
+> 提示：在真實文件中觀察 \`!==\`、\`===\`、\`=>\` 與 \`->\` 的連字效果。
+> 易混符號清晰可辨：\`@agent\`、\`$HOME\`、\`&\`、\`%\`、\`Q\`、\`0xA12\`。
+
+## 發布檢查清單
+- 校驗 \`100\` 到 \`800\` 可變字重渲染
+- 檢查 Nerd Font 圖示與分支名基線對齊
+- [x] 驗證 \`zero\`、\`cv01\` 與 \`ss01\` 字形變體
+- [ ] 發布前確認各格式壓縮檔體積
+
+### 繁中寬度對齊表
+| 字寬 | 單位 | 混排範例             | 適用情境     |
+| ---- | ---- | -------------------- | ------------ |
+| 標準 | 600u | 你好，世界！2:1 對齊 | 日常編程文件 |
+| 較窄 | 550u | 分割對比與程式審查   | 筆電小螢幕   |
+| 緊湊 | 500u | 終端日誌與表格輸出   | 長行監控輸出 |
+
+\`\`\`ts
+export const ready = (lang: string) =>
+  lang !== "" && lang.length >= 2 ? "平滑 => 就緒" : "重試";
+\`\`\`
+
+---
+1. 自訂特性請前往 **Playground** · 2. 標準版可直接下載 ZIP。`,
     code: `// 字型子集載入與重試工具 (@agent $HOME & % Q — 0xA12 / 8070)
 export interface FetchOptions {
   retries?: number;
   timeoutMs?: number;
-  cacheKey?: string;
 }
 
 const DEFAULT_TIMEOUT = 8070;
 
-/** 含有限次重試與逾時控制的字型資源載入器。 */
 export async function loadGlyphBundle(url: string, opts: FetchOptions = {}) {
   const limit = opts.retries ?? 3;
   const timeout = opts.timeoutMs ?? DEFAULT_TIMEOUT;
 
   for (let attempt = 1; attempt <= limit; attempt += 1) {
-    const valid = url !== "" && attempt >= 1 && attempt <= limit;
-    if (!valid) break;
-
+    if (url === "" || attempt > limit) break;
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
       if (res.status === 200 && res.headers.get("content-type") !== null) {
-        const list = await res.arrayBuffer();
-        return { bytes: list.byteLength, tag: "alpha => 就緒", cached: false };
+        const buf = await res.arrayBuffer();
+        return { bytes: buf.byteLength, tag: "alpha => 就緒", cached: false };
       }
     } catch {
       if (attempt === limit) throw new Error(\`重試 \${limit} 次後仍失敗\`);
@@ -970,119 +1100,223 @@ export async function loadGlyphBundle(url: string, opts: FetchOptions = {}) {
   }
   return { bytes: 0, tag: "回退預設字型", cached: true };
 }`,
-    terminal: {
-      branch: 'variable',
-      testCmd: 'pnpm test dialog.focus.test.ts',
-      testLine1: '按 Escape 後正確恢復觸發元素焦點 (18ms)',
-      testLine2: '14 項通過 (0.38s) · 0 項失敗',
-      statusLine1: 'M  src/components/ui/Dialog.tsx  // 焦點恢復',
-      statusLine2: 'A  src/components/ui/Dialog.focus.test.ts',
-      statusLine3: 'M  docs/accessibility.md  // 更新說明',
-      buildCmd: 'pnpm exec vite build --base=/maple-font/',
-      buildDone: '已預渲染 19 條路由 (0.74s)',
-    },
-    cjkIntro: '# 繁體中文與英數 2:1 等寬對齊',
-    cjkChecklist: '- [x] 全形標點、表格框線與程式碼連字對齊一致',
+    terminal: `subf in maple-font on variable
+❯ git status --short --branch
+## variable...origin/variable [領先 2 個提交]
+M  src/components/ui/Dialog.tsx
+A  src/components/ui/Dialog.focus.test.ts
+M  src/hooks/use-theme.tsx
+M  documentation/accessibility.md
+?? notes/v8-checklist.md
+
+❯ git diff --stat HEAD~1
+ src/components/ui/Dialog.tsx       | 14 ++++++++---
+ src/hooks/use-theme.tsx            |  9 +++++--
+ documentation/accessibility.md     |  6 +++--
+ 3 files changed, 22 insertions(+), 7 deletions(-)  // 焦點修復
+
+❯ pnpm run typecheck && pnpm test
+✓ tsrs --noEmit --fast (0 錯誤 · 0.61s)
+✓ dialog.focus.test.ts (6 項用例 · 42ms)
+✓ font-config.test.ts (8 項用例 · 19ms)
+● 測試檔案 2/2 通過 · 共 14 項通過 (0.38s)
+
+❯ pnpm exec vite build --base=/maple-font/
+dist/client/assets/index-D9kL2p.js      312.86 kB │ gzip: 98.41 kB
+dist/client/assets/choose-B4mN8x.js      64.12 kB │ gzip: 18.74 kB
+dist/client/assets/index-C7qR1v.css      42.08 kB │ gzip:  8.52 kB
+✓ 建置耗時 1.24s · 已預渲染 19 條路由 (0.74s)
+
+exit 0 · 總耗時 2.34s · 0 警告`,
   },
   jp: {
-    agent: `# ダークモードのちらつきとフォーカス復帰を修正
+    agent: `╭─ maple-agent · ~/Developer/maple-font · variable
+│  セッション：フォーカス復帰とちらつき修正 · claude-sonnet-4
+╰──────────────────────────────────────────────────
+❯ Escape で Dialog を閉じるとフォーカスが <body> に移ります。
+  初回描画時のダークモードのちらつきも直してください。
 
-> ユーザー：Escape でダイアログを閉じると <body> にフォーカスが移ります。
-> 初回表示時のダークモードのちらつきも確認してください。
+● Search(pattern="onKeyDown.*Escape", path="src/")
+  └ 3 件ヒット：Dialog.tsx, Select.tsx, Combobox.tsx
 
-## 実施内容
-- [x] \`src/hooks/use-theme.tsx\` と \`src/components/ui/Dialog.tsx\` を確認
-- [x] 開く前のトリガーを保持し、\`queueMicrotask\` でフォーカスを復帰
-- [x] \`Document.tsx\` に初期化スクリプトを埋め込みちらつきを防止
-- [x] 型チェック・テスト・本番ビルドを実行
+● Read(src/components/ui/Dialog.tsx · 38-64 行目)
+  └ Escape 分岐でトリガーへのフォーカス復帰が未実装
 
-## 確認結果
-- Escape・背景クリックのどちらでもトリガーへ正常復帰
-- 全 19 ルートでライト／ダーク初回描画のちらつきなし
-- \`pnpm run typecheck && pnpm test\` -> 14 件成功 (0.38s)`,
-    code: `// フォントサブセット読み込みヘルパー (@agent $HOME & % Q — 0xA12 / 8070)
+● Edit(src/components/ui/Dialog.tsx · +6 -2)
+  - if (ev.key === "Escape" && open()) setOpen(false);
+  + if (ev.key === "Escape" && open()) {
+  +   ev.stopPropagation();
+  +   setOpen(false);
+  +   queueMicrotask(() => opener?.focus());
+  + }
+
+● Bash(pnpm run typecheck && pnpm test dialog.focus.test.ts)
+  └ ✓ 型チェック成功 (0 エラー · 0.62s)
+  └ ✓ Escape 押下後にトリガーへフォーカス復帰 (18ms)
+  └ ✓ 背景クリックで閉じた場合も復帰を確認 (14ms)
+  └ ✓ 14 件成功 · 0 件失敗 (0.38s)
+
+▸ 要約：フォーカス復帰を修正し、初期化スクリプトを埋め込みました。
+╰─ 完了 5.8s · ツール 4 回 · 1 ファイル編集 · +6 -2`,
+    markdown: `# Maple Mono v8 プレビュー
+
+\`コード\`・ターミナル・[ノート](https://font.subf.dev)向けの**丸みのある等幅フォント**。
+*筆記体イタリック*・スマートリガチャ・厳密な **2:1** 和欧整列に対応。
+
+> ヒント：\`!==\`・\`===\`・\`=>\`・\`->\` のリガチャを実文書で確認。
+> 紛らわしい記号も明瞭：\`@agent\`、\`$HOME\`、\`&\`、\`%\`、\`Q\`、\`0xA12\`。
+
+## リリース確認リスト
+- \`100\`〜\`800\` 可変ウェイトの描画を確認
+- Nerd Font アイコンとブランチ名の高さを調整
+- [x] \`zero\`・\`cv01\`・\`ss01\` 字形を検証
+- [ ] 配布前のアーカイブサイズを確認
+
+### 和欧 等幅整列テーブル
+| 字幅 | 単位 | 混植サンプル         | 推奨用途     |
+| ---- | ---- | -------------------- | ------------ |
+| 標準 | 600u | こんにちは世界！2:1  | 日常のコード |
+| 狭め | 550u | 分割画面・差分比較   | ノート PC 用 |
+| 細め | 500u | ログ監視と表の表示   | 横長出力向け |
+
+\`\`\`ts
+export const ready = (lang: string) =>
+  lang !== "" && lang.length >= 2 ? "快適 => 準備完了" : "再試行";
+\`\`\`
+
+---
+1. カスタム版は **Playground** へ · 2. 標準版は ZIP を直接取得。`,
+    code: `// フォントサブセット読み込み (@agent $HOME & % Q — 0xA12 / 8070)
 export interface FetchOptions {
   retries?: number;
   timeoutMs?: number;
-  cacheKey?: string;
 }
 
 const DEFAULT_TIMEOUT = 8070;
 
-/** リトライ回数とタイムアウトを制限してフォントを読み込む。 */
 export async function loadGlyphBundle(url: string, opts: FetchOptions = {}) {
   const limit = opts.retries ?? 3;
   const timeout = opts.timeoutMs ?? DEFAULT_TIMEOUT;
 
   for (let attempt = 1; attempt <= limit; attempt += 1) {
-    const valid = url !== "" && attempt >= 1 && attempt <= limit;
-    if (!valid) break;
-
+    if (url === "" || attempt > limit) break;
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
       if (res.status === 200 && res.headers.get("content-type") !== null) {
-        const list = await res.arrayBuffer();
-        return { bytes: list.byteLength, tag: "alpha => 準備完了", cached: false };
+        const buf = await res.arrayBuffer();
+        return { bytes: buf.byteLength, tag: "alpha => 準備完了", cached: false };
       }
     } catch {
       if (attempt === limit) throw new Error(\`\${limit} 回試行しましたが失敗\`);
     }
   }
-  return { bytes: 0, tag: "代替フォントを使用", cached: true };
+  return { bytes: 0, tag: "代替フォント使用", cached: true };
 }`,
-    terminal: {
-      branch: 'variable',
-      testCmd: 'pnpm test dialog.focus.test.ts',
-      testLine1: 'Escape 押下後にトリガーへフォーカス復帰 (18ms)',
-      testLine2: '14 件成功 (0.38s) · 0 件失敗',
-      statusLine1: 'M  src/components/ui/Dialog.tsx  // フォーカス',
-      statusLine2: 'A  src/components/ui/Dialog.focus.test.ts',
-      statusLine3: 'M  docs/accessibility.md  // ドキュメント更新',
-      buildCmd: 'pnpm exec vite build --base=/maple-font/',
-      buildDone: '19 ルートをプリレンダリング完了 (0.74s)',
-    },
-    cjkIntro: '# 和文・欧文 2:1 等幅整列',
-    cjkChecklist: '- [x] 全角記号・Markdown 表・リガチャが綺麗に整列',
+    terminal: `subf in maple-font on variable
+❯ git status --short --branch
+## variable...origin/variable [先行 2 コミット]
+M  src/components/ui/Dialog.tsx
+A  src/components/ui/Dialog.focus.test.ts
+M  src/hooks/use-theme.tsx
+M  documentation/accessibility.md
+?? notes/v8-checklist.md
+
+❯ git diff --stat HEAD~1
+ src/components/ui/Dialog.tsx       | 14 ++++++++---
+ src/hooks/use-theme.tsx            |  9 +++++--
+ documentation/accessibility.md     |  6 +++--
+ 3 files changed, 22 insertions(+), 7 deletions(-)  // 修正内容
+
+❯ pnpm run typecheck && pnpm test
+✓ tsrs --noEmit --fast (0 エラー · 0.61s)
+✓ dialog.focus.test.ts (6 件 · 42ms)
+✓ font-config.test.ts (8 件 · 19ms)
+● テストファイル 2/2 成功 · 計 14 件成功 (0.38s)
+
+❯ pnpm exec vite build --base=/maple-font/
+dist/client/assets/index-D9kL2p.js      312.86 kB │ gzip: 98.41 kB
+dist/client/assets/choose-B4mN8x.js      64.12 kB │ gzip: 18.74 kB
+dist/client/assets/index-C7qR1v.css      42.08 kB │ gzip:  8.52 kB
+✓ ビルド完了 1.24s · 19 ルート事前描画 (0.74s)
+
+exit 0 · 合計 2.34s · 0 警告`,
   },
   kr: {
-    agent: `# 다크 모드 깜빡임 및 다이얼로그 포커스 복구 수정
+    agent: `╭─ maple-agent · ~/Developer/maple-font · variable
+│  세션: 포커스 복구 및 깜빡임 수정 · claude-sonnet-4
+╰──────────────────────────────────────────────────
+❯ Escape 로 Dialog 를 닫으면 포커스가 <body> 로 이동합니다.
+  초기 로드 시 다크 모드 화면 깜빡임도 함께 수정해 주세요.
 
-> 사용자: Escape 로 대화 상자를 닫으면 포커스가 <body> 로 이동합니다.
-> 초기 로드 시 다크 모드 화면 깜빡임도 함께 확인해 주세요.
+● Search(pattern="onKeyDown.*Escape", path="src/")
+  └ 3건 일치: Dialog.tsx, Select.tsx, Combobox.tsx
 
-## 진행 내역
-- [x] \`src/hooks/use-theme.tsx\` 및 \`src/components/ui/Dialog.tsx\` 점검
-- [x] 열기 전 트리거를 저장하고 \`queueMicrotask\` 로 포커스 복구
-- [x] \`Document.tsx\` 에 테마 초기화 스크립트를 인라인 처리
-- [x] 타입 검사, 테스트, 프로덕션 빌드 검증
+● Read(src/components/ui/Dialog.tsx · 38-64행)
+  └ Escape 분기에서 트리거 포커스 복구 로직 누락 확인
 
-## 검증 결과
-- Escape 및 배경 클릭 닫기 모두 기존 트리거로 포커스 복구
-- 19 개 사전 렌더링 경로에서 초기 깜빡임 제거 확인
-- \`pnpm run typecheck && pnpm test\` -> 14개 통과 (0.38s)`,
-    code: `// 폰트 서브셋 로드 및 재시도 유틸 (@agent $HOME & % Q — 0xA12 / 8070)
+● Edit(src/components/ui/Dialog.tsx · +6 -2)
+  - if (ev.key === "Escape" && open()) setOpen(false);
+  + if (ev.key === "Escape" && open()) {
+  +   ev.stopPropagation();
+  +   setOpen(false);
+  +   queueMicrotask(() => opener?.focus());
+  + }
+
+● Bash(pnpm run typecheck && pnpm test dialog.focus.test.ts)
+  └ ✓ 타입 검사 통과 (0 오류 · 0.62s)
+  └ ✓ Escape 입력 시 트리거 포커스 복구 확인 (18ms)
+  └ ✓ 배경 클릭 닫기 후 포커스 복구 확인 (14ms)
+  └ ✓ 14개 통과 · 0개 실패 (0.38s)
+
+▸ 요약: 포커스 복구 수정 및 초기 테마 스크립트 인라인 완료.
+╰─ 완료 5.8s · 도구 4회 · 파일 1개 수정 · +6 -2`,
+    markdown: `# Maple Mono v8 미리보기
+
+\`코드\`·터미널·[노트](https://font.subf.dev)용 **둥근 고정폭 글꼴**.
+*필기체 이탤릭*, 스마트 합자, 정확한 **2:1** 한영 정렬을 지원합니다.
+
+> 팁: 실제 문서에서 \`!==\`, \`===\`, \`=>\`, \`->\` 합자를 확인하세요.
+> 헷갈리는 기호도 선명합니다: \`@agent\`, \`$HOME\`, \`&\`, \`%\`, \`Q\`, \`0xA12\`.
+
+## 릴리스 점검 목록
+- \`100\`~\`800\` 가변 굵기 렌더링 확인
+- Nerd Font 아이콘과 브랜치명 정렬 확인
+- [x] \`zero\`, \`cv01\`, \`ss01\` 글리프 검증
+- [ ] 배포 전 아카이브 용량 최종 점검
+
+### 한글 고정폭 정렬 표
+| 너비 | 단위 | 혼용 샘플            | 추천 용도   |
+| ---- | ---- | -------------------- | ----------- |
+| 표준 | 600u | 안녕하세요! 2:1 정렬 | 일상 코딩   |
+| 좁게 | 550u | 분할 편집 및 비교    | 노트북 화면 |
+| 슬림 | 500u | 터미널 로그와 표     | 넓은 로그   |
+
+\`\`\`ts
+export const ready = (lang: string) =>
+  lang !== "" && lang.length >= 2 ? "부드러움 => 완료" : "재시도";
+\`\`\`
+
+---
+1. 커스텀 빌드는 **Playground** 이용 · 2. 표준판은 ZIP 다운로드.`,
+    code: `// 폰트 서브셋 로드 유틸 (@agent $HOME & % Q — 0xA12 / 8070)
 export interface FetchOptions {
   retries?: number;
   timeoutMs?: number;
-  cacheKey?: string;
 }
 
 const DEFAULT_TIMEOUT = 8070;
 
-/** 제한된 재시도와 타임아웃으로 폰트 리소스를 불러옵니다. */
 export async function loadGlyphBundle(url: string, opts: FetchOptions = {}) {
   const limit = opts.retries ?? 3;
   const timeout = opts.timeoutMs ?? DEFAULT_TIMEOUT;
 
   for (let attempt = 1; attempt <= limit; attempt += 1) {
-    const valid = url !== "" && attempt >= 1 && attempt <= limit;
-    if (!valid) break;
-
+    if (url === "" || attempt > limit) break;
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
       if (res.status === 200 && res.headers.get("content-type") !== null) {
-        const list = await res.arrayBuffer();
-        return { bytes: list.byteLength, tag: "alpha => 준비됨", cached: false };
+        const buf = await res.arrayBuffer();
+        return { bytes: buf.byteLength, tag: "alpha => 준비됨", cached: false };
       }
     } catch {
       if (attempt === limit) throw new Error(\`\${limit}회 재시도 후 실패\`);
@@ -1090,18 +1324,33 @@ export async function loadGlyphBundle(url: string, opts: FetchOptions = {}) {
   }
   return { bytes: 0, tag: "대체 글꼴 사용", cached: true };
 }`,
-    terminal: {
-      branch: 'variable',
-      testCmd: 'pnpm test dialog.focus.test.ts',
-      testLine1: 'Escape 입력 시 트리거 포커스 복구 확인 (18ms)',
-      testLine2: '14개 통과 (0.38s) · 0개 실패',
-      statusLine1: 'M  src/components/ui/Dialog.tsx  // 포커스 복구',
-      statusLine2: 'A  src/components/ui/Dialog.focus.test.ts',
-      statusLine3: 'M  docs/accessibility.md  // 문서 업데이트',
-      buildCmd: 'pnpm exec vite build --base=/maple-font/',
-      buildDone: '19개 경로 사전 렌더링 완료 (0.74s)',
-    },
-    cjkIntro: '# 한글·영문 2:1 고정폭 정렬',
-    cjkChecklist: '- [x] 전각 문장부호, 마크다운 표, 합자가 일정하게 정렬',
+    terminal: `subf in maple-font on variable
+❯ git status --short --branch
+## variable...origin/variable [앞섬 2개 커밋]
+M  src/components/ui/Dialog.tsx
+A  src/components/ui/Dialog.focus.test.ts
+M  src/hooks/use-theme.tsx
+M  documentation/accessibility.md
+?? notes/v8-checklist.md
+
+❯ git diff --stat HEAD~1
+ src/components/ui/Dialog.tsx       | 14 ++++++++---
+ src/hooks/use-theme.tsx            |  9 +++++--
+ documentation/accessibility.md     |  6 +++--
+ 3 files changed, 22 insertions(+), 7 deletions(-)  // 포커스 수정
+
+❯ pnpm run typecheck && pnpm test
+✓ tsrs --noEmit --fast (0 오류 · 0.61s)
+✓ dialog.focus.test.ts (6개 테스트 · 42ms)
+✓ font-config.test.ts (8개 테스트 · 19ms)
+● 테스트 파일 2/2 통과 · 총 14개 통과 (0.38s)
+
+❯ pnpm exec vite build --base=/maple-font/
+dist/client/assets/index-D9kL2p.js      312.86 kB │ gzip: 98.41 kB
+dist/client/assets/choose-B4mN8x.js      64.12 kB │ gzip: 18.74 kB
+dist/client/assets/index-C7qR1v.css      42.08 kB │ gzip:  8.52 kB
+✓ 빌드 완료 1.24s · 19개 경로 사전 렌더링 (0.74s)
+
+exit 0 · 총 2.34s · 0 경고`,
   },
 }

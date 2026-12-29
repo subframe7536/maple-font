@@ -168,6 +168,14 @@ CJK_SCENE_BLOCK_RE = re.compile(
     r"export const CJK_MIXED_SCENES\b.*?=\s*\{(.*?)\n\}",
     re.DOTALL,
 )
+CHOOSE_SAMPLES_BLOCK_RE = re.compile(
+    r"export const CHOOSE_PREVIEW_SAMPLES\b.*?=\s*\{(.*)\n\}",
+    re.DOTALL,
+)
+CHOOSE_REGION_BLOCK_RE = re.compile(
+    r"^  (cn|tc|jp|kr):\s*\{(.*?)^  \},",
+    re.DOTALL | re.MULTILINE,
+)
 CJK_REGION_BLOCK_RE = re.compile(
     r"^\s*(cn|tc|jp|kr):\s*\{(.*?)^\s*\},",
     re.DOTALL | re.MULTILINE,
@@ -281,9 +289,22 @@ def scan_shared_codepoints() -> dict[str, list[int]]:
             for pg_match in PG_LOCALE_SAMPLE_RE.finditer(pg_block_match.group(1)):
                 region = LOCALE_CODE_TO_REGION[pg_match.group(1)]
                 buckets[region].update(collect_codepoints(pg_match.group(2)))
-        # Remaining CJK lines in samples.ts (e.g. markdown table labels)
+        # Regional /choose preview samples (agent, markdown, code, terminal)
+        choose_block_match = CHOOSE_SAMPLES_BLOCK_RE.search(text)
+        if choose_block_match:
+            for region_match in CHOOSE_REGION_BLOCK_RE.finditer(
+                choose_block_match.group(1)
+            ):
+                region = region_match.group(1)
+                buckets[region].update(collect_codepoints(region_match.group(2)))
+        # Remaining CJK lines in samples.ts (e.g. markdown table labels, Latin-only preview)
         without_rows = PG_SAMPLES_BLOCK_RE.sub(
-            "", CJK_SCENE_BLOCK_RE.sub("", ALIGNMENT_ROW_RE.sub("", text))
+            "",
+            CJK_SCENE_BLOCK_RE.sub("", ALIGNMENT_ROW_RE.sub("", text)),
+        )
+        without_rows = CHOOSE_SAMPLES_BLOCK_RE.sub(
+            lambda m: CHOOSE_REGION_BLOCK_RE.sub("", m.group(1)),
+            without_rows,
         )
         for line in without_rows.splitlines():
             for ch in line:

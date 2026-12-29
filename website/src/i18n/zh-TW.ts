@@ -631,9 +631,9 @@ export const dict: RawDictionary = {
     manualWin: '解壓後選取 .ttf 檔案，右鍵點選「為所有使用者安裝」。',
     manualLinux: '將字型檔複製至 ~/.local/share/fonts/ 並執行 fc-cache -fv 更新快取。',
     previewCode: '程式碼',
-    previewAgent: 'Agent',
+    previewAgent: '智慧體',
     previewTerminal: '終端機',
-    previewCjk: '中英混排',
+    previewCjk: 'Markdown',
     cjkOffPreviewNote: '選擇 CJK 語言版本後，將使用對應字型而非系統回退字型。',
   },
 }
