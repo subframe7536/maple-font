@@ -644,6 +644,8 @@ export const dict: RawDictionary = {
     previewAgent: 'エージェント',
     previewTerminal: 'ターミナル',
     previewCjk: 'Markdown',
+    compareDefault: '既定と比較',
+    comparingDefaultBadge: '既定 Maple Mono',
     cjkOffPreviewNote: 'CJK 言語を選ぶとシステム代替ではなく対象フォントで表示されます。',
   },
 }

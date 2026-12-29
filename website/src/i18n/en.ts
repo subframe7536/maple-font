@@ -584,6 +584,8 @@ export const dict = {
     previewAgent: 'Agent',
     previewTerminal: 'Terminal',
     previewCjk: 'Markdown',
+    compareDefault: 'Compare default',
+    comparingDefaultBadge: 'Default Maple Mono',
     cjkOffPreviewNote: 'Select a CJK language step to include matched CJK glyphs instead of system fallback.',
   },
 }

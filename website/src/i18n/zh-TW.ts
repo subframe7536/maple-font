@@ -644,6 +644,8 @@ export const dict: RawDictionary = {
     previewAgent: '智慧體',
     previewTerminal: '終端機',
     previewCjk: 'Markdown',
+    compareDefault: '對比預設',
+    comparingDefaultBadge: '預設 Maple Mono',
     cjkOffPreviewNote: '選擇 CJK 語言版本後，將使用對應字型而非系統回退字型。',
   },
 }

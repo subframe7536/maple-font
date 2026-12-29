@@ -37,7 +37,7 @@ import {
 } from '../../lib/release-matrix'
 import { AppConfigCard } from '../AppConfigCard'
 import { CodeHighlight } from '../CodeHighlight'
-import { PillTab, PillTabsList, Switch, TabsPanel, TabsRoot } from '../ui'
+import { PillTab, PillTabsList, Slider, Switch, TabsPanel, TabsRoot } from '../ui'
 
 type ChooseStepId = 'welcome' | 'style' | 'width' | 'language' | 'icons' | 'details' | 'get'
 type PreviewMode = 'agent' | 'markdown' | 'code' | 'terminal'
@@ -100,6 +100,12 @@ interface ChooseLivePreviewProps {
   config: UnifiedFontConfig
   previewFontFamily: string
   featureSettings: string
+  fontSizePx: number
+  onFontSizeChange: (value: number) => void
+  fontWeight: number
+  onFontWeightChange: (value: number) => void
+  compareDefault: boolean
+  onCompareDefaultChange: (value: boolean) => void
   archiveName: string
   channel: 'stable' | 'beta'
   releaseTag: string
@@ -347,6 +353,24 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
   const agentLines = createMemo(() => sample().agent.split('\n'))
   const terminalLines = createMemo(() => sample().terminal.split('\n'))
   const hasNerdFont = () => props.config.selection.nerdFont !== 'none'
+  const activeFontFamily = createMemo(() => {
+    if (!props.compareDefault) return props.previewFontFamily
+    const cfg = props.config
+    const cjkPrefix =
+      cfg.selection.cjk !== 'none'
+        ? `${cjkFontFamily(PREVIEW_CJK_REGION[cfg.selection.cjk], 'default')}, `
+        : ''
+    const nfPrefix = cfg.selection.nerdFont !== 'none' ? '"Maple Preview NF", ' : ''
+    return `${nfPrefix}${cjkPrefix}${widthFontFamily('default')}`
+  })
+  const activeFeatureSettings = () => (props.compareDefault ? '"calt" 1' : props.featureSettings)
+  const previewTextStyle = createMemo<JSX.CSSProperties>(() => ({
+    'font-family': activeFontFamily(),
+    'font-feature-settings': activeFeatureSettings(),
+    'font-size': `${props.fontSizePx}px`,
+    'font-weight': String(props.fontWeight),
+    'font-variation-settings': `"wght" ${props.fontWeight}`,
+  }))
 
   return (
     <TabsRoot
@@ -354,30 +378,75 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
       onValueChange={(val) => props.onSelectMode(val as PreviewMode)}
       class="specimen-card flex min-h-0 h-full flex-col overflow-hidden"
     >
-      <div class="flex shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-[var(--border)] bg-[var(--surface-elevated)]/85 px-4 py-2.5">
-        <PillTabsList>
-          <PillTab value="agent">{t('choose.previewAgent')}</PillTab>
-          <PillTab value="markdown">{t('choose.previewCjk')}</PillTab>
-          <PillTab value="code">{t('choose.previewCode')}</PillTab>
-          <PillTab value="terminal">{t('choose.previewTerminal')}</PillTab>
-        </PillTabsList>
+      <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-elevated)]/85 px-4 py-2.5">
+        <div class="min-w-0 overflow-x-auto">
+          <PillTabsList>
+            <PillTab value="agent">{t('choose.previewAgent')}</PillTab>
+            <PillTab value="markdown">{t('choose.previewCjk')}</PillTab>
+            <PillTab value="code">{t('choose.previewCode')}</PillTab>
+            <PillTab value="terminal">{t('choose.previewTerminal')}</PillTab>
+          </PillTabsList>
+        </div>
+        <div class="flex shrink-0 items-center gap-2 font-mono text-[11px] text-[var(--muted)]">
+          <span>{t('choose.compareDefault')}</span>
+          <Switch
+            checked={props.compareDefault}
+            onCheckedChange={props.onCompareDefaultChange}
+            ariaLabel={t('choose.compareDefault')}
+          />
+        </div>
+      </div>
+
+      {/* Preview typography controls: size & weight sliders */}
+      <div class="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-[var(--border)] bg-[var(--surface)]/75 px-4 py-1.5 font-mono text-[11px] text-[var(--muted)]">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <div class="flex items-center gap-2">
+            <span class="shrink-0">{t('specimen.size')}</span>
+            <Slider
+              min={11}
+              max={20}
+              step={1}
+              value={props.fontSizePx}
+              onValueChange={props.onFontSizeChange}
+              ariaLabel={t('specimen.size')}
+              class="w-20"
+            />
+            <span class="w-8 shrink-0 font-semibold tabular-nums text-[var(--ink)]">
+              {props.fontSizePx}px
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="shrink-0">{t('specimen.weight')}</span>
+            <Slider
+              min={100}
+              max={800}
+              step={50}
+              value={props.fontWeight}
+              onValueChange={props.onFontWeightChange}
+              ariaLabel={t('specimen.weight')}
+              class="w-20"
+            />
+            <span class="w-7 shrink-0 font-semibold tabular-nums text-[var(--ink)]">
+              {props.fontWeight}
+            </span>
+          </div>
+        </div>
+        <Show when={props.compareDefault}>
+          <span class="rounded-full bg-[var(--sage-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--sage)]">
+            {t('choose.comparingDefaultBadge')}
+          </span>
+        </Show>
       </div>
 
       <div
-        class="flex min-h-[320px] flex-1 flex-col overflow-hidden text-[12.5px] leading-[1.6] text-[var(--ink)] lg:min-h-0"
-        style={{
-          'font-family': props.previewFontFamily,
-          'font-feature-settings': props.featureSettings,
-        }}
+        class="flex min-h-[320px] flex-1 flex-col overflow-hidden leading-[1.6] text-[var(--ink)] lg:min-h-0"
+        style={previewTextStyle()}
       >
         <TabsPanel value="agent" class="flex min-h-0 flex-1 flex-col [[hidden]]:hidden">
           <div class="min-h-0 flex-1 overflow-auto px-5 pt-4 pb-3 sm:px-6 sm:pt-5">
             <pre
-              class="m-0 overflow-x-auto whitespace-pre font-mono text-[12.5px] leading-[1.58]"
-              style={{
-                'font-family': props.previewFontFamily,
-                'font-feature-settings': props.featureSettings,
-              }}
+              class="m-0 overflow-x-auto whitespace-pre font-mono leading-[1.58]"
+              style={previewTextStyle()}
             >
               <For each={agentLines()} keyed={false}>
                 {(line) => <AgentLine line={line()} />}
@@ -403,11 +472,8 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
           <CodeHighlight
             code={sample().markdown}
             lang="markdown"
-            class="text-[12.5px] leading-[1.6]"
-            style={{
-              'font-family': props.previewFontFamily,
-              'font-feature-settings': props.featureSettings,
-            }}
+            class="leading-[1.6]"
+            style={previewTextStyle()}
           />
           <Show when={props.config.selection.cjk === 'none'}>
             <p class="mt-3 font-mono text-[11px] text-[var(--subtle)]">
@@ -419,20 +485,14 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
           <CodeHighlight
             code={sample().code}
             showLineNumbers
-            class="text-[12.5px] leading-[1.6]"
-            style={{
-              'font-family': props.previewFontFamily,
-              'font-feature-settings': props.featureSettings,
-            }}
+            class="leading-[1.6]"
+            style={previewTextStyle()}
           />
         </TabsPanel>
         <TabsPanel value="terminal" class="min-h-0 flex-1 overflow-auto p-5 sm:p-6 [[hidden]]:hidden">
           <pre
-            class="m-0 overflow-x-auto whitespace-pre font-mono text-[12.5px] leading-[1.6]"
-            style={{
-              'font-family': props.previewFontFamily,
-              'font-feature-settings': props.featureSettings,
-            }}
+            class="m-0 overflow-x-auto whitespace-pre font-mono leading-[1.6]"
+            style={previewTextStyle()}
           >
             <For each={terminalLines()} keyed={false}>
               {(line) => <TerminalLine line={line()} hasNerdFont={hasNerdFont()} />}
@@ -505,6 +565,9 @@ export function ChooseView(): JSX.Element {
   )
   const [previewMode, setPreviewMode] = createSignal<PreviewMode>('agent')
   const [previewLockedByUser, setPreviewLockedByUser] = createSignal(false)
+  const [previewFontSize, setPreviewFontSize] = createSignal(13)
+  const [previewWeight, setPreviewWeight] = createSignal(400)
+  const [compareDefault, setCompareDefault] = createSignal(false)
   const [mobilePreviewOpen, setMobilePreviewOpen] = createSignal(false)
   const [getTab, setGetTab] = createSignal<GetTab>('download')
   const [copiedKey, setCopiedKey] = createSignal<string | null>(null)
@@ -892,6 +955,12 @@ export function ChooseView(): JSX.Element {
                 config={config()}
                 previewFontFamily={previewFontFamily()}
                 featureSettings={featureSettings()}
+                fontSizePx={previewFontSize()}
+                onFontSizeChange={setPreviewFontSize}
+                fontWeight={previewWeight()}
+                onFontWeightChange={setPreviewWeight}
+                compareDefault={compareDefault()}
+                onCompareDefaultChange={setCompareDefault}
                 archiveName={plan().prebuilt.archiveName}
                 channel={plan().prebuilt.channel}
                 releaseTag={plan().prebuilt.releaseTag}
@@ -1952,6 +2021,12 @@ export function ChooseView(): JSX.Element {
               config={config()}
               previewFontFamily={previewFontFamily()}
               featureSettings={featureSettings()}
+              fontSizePx={previewFontSize()}
+              onFontSizeChange={setPreviewFontSize}
+              fontWeight={previewWeight()}
+              onFontWeightChange={setPreviewWeight}
+              compareDefault={compareDefault()}
+              onCompareDefaultChange={setCompareDefault}
               archiveName={plan().prebuilt.archiveName}
               channel={plan().prebuilt.channel}
               releaseTag={plan().prebuilt.releaseTag}

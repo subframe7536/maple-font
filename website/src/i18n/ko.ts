@@ -644,6 +644,8 @@ export const dict: RawDictionary = {
     previewAgent: '에이전트',
     previewTerminal: '터미널',
     previewCjk: 'Markdown',
+    compareDefault: '기본값 비교',
+    comparingDefaultBadge: '기본 Maple Mono',
     cjkOffPreviewNote: 'CJK 언어를 선택하면 시스템 대체 대신 해당 글꼴로 표시됩니다.',
   },
 }
