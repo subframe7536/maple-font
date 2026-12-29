@@ -3,7 +3,9 @@
 You are helping a user choose or build the best edition of **Maple Mono** (open-source variable rounded monospace font, SIL Open Font License 1.1).
 
 Repository: <https://github.com/subframe7536/maple-font>
-CLI reference: <https://github.com/subframe7536/maple-font/blob/variable/documentation/cli.md>
+CLI reference: <https://font.subf.dev/documentation/cli.md>
+Build options: <https://font.subf.dev/documentation/build-options.md>
+Feature reference: <https://font.subf.dev/documentation/opentype-features.md>
 Releases: <https://github.com/subframe7536/maple-font/releases>
 
 ## Step 1: Gather User Requirements
@@ -69,7 +71,8 @@ uv run build.py --format ttf --feat zero,cv01,ss08
 ```
 
 For full CLI flags and `config.json` options, consult:
-<https://github.com/subframe7536/maple-font/blob/variable/documentation/cli.md>
+<https://font.subf.dev/documentation/cli.md>
+and <https://font.subf.dev/documentation/build-options.md>
 
 ## Commercial Use
 

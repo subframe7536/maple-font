@@ -21,7 +21,17 @@
 
 ## Source & Documentation
 
+All Markdown docs from `documentation/` are also bundled directly on the website for direct agent access:
+
+- [Choose Guide](https://font.subf.dev/documentation/choose.md)
+- [Install Guide](https://font.subf.dev/documentation/install.md)
+- [Usage Guide](https://font.subf.dev/documentation/usage.md)
+- [Build Guide](https://font.subf.dev/documentation/build.md)
+- [Build Options](https://font.subf.dev/documentation/build-options.md)
+- [CLI Reference](https://font.subf.dev/documentation/cli.md)
+- [OpenType Features Reference](https://font.subf.dev/documentation/opentype-features.md)
+- [CJK Guide](https://font.subf.dev/documentation/cjk.md)
+- [Google Fonts Notes](https://font.subf.dev/documentation/google-fonts.md)
+- [Development Guide](https://font.subf.dev/documentation/development.md)
 - [GitHub Repository](https://github.com/subframe7536/maple-font)
 - [Prebuilt Releases](https://github.com/subframe7536/maple-font/releases)
-- [CLI Build Reference](https://github.com/subframe7536/maple-font/blob/variable/documentation/cli.md)
-- [OpenType Features Reference](https://github.com/subframe7536/maple-font/blob/variable/documentation/opentype-features.md)

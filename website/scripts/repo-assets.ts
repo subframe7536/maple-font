@@ -1,4 +1,11 @@
-import { copyFileSync, createReadStream, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  createReadStream,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin, PreviewServer, ViteDevServer } from 'vite'
@@ -15,6 +22,7 @@ export interface SitemapOptions {
 }
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
+const DOCS_DIR = resolve(REPO_ROOT, 'documentation')
 
 const REPO_STATIC_ASSETS = [
   {
@@ -30,6 +38,21 @@ const REPO_STATIC_ASSETS = [
     contentType: 'image/png',
   },
 ]
+
+function listDocumentationAssets() {
+  if (!existsSync(DOCS_DIR)) {
+    return []
+  }
+  return readdirSync(DOCS_DIR)
+    .filter((name) => name.endsWith('.md'))
+    .sort()
+    .map((name) => ({
+      urlPath: `/documentation/${name}`,
+      source: resolve(DOCS_DIR, name),
+      dest: `documentation/${name}`,
+      contentType: 'text/markdown; charset=utf-8',
+    }))
+}
 
 function normalizeBase(raw: string) {
   const value = (raw ?? '/').trim()
@@ -81,6 +104,7 @@ export function copyRepoStaticAssets(sitemapOptions?: SitemapOptions): Plugin {
   let base = '/'
   let outDir = ''
   const sitemapXml = sitemapOptions ? buildSitemapXml(sitemapOptions) : null
+  const getAssets = () => [...REPO_STATIC_ASSETS, ...listDocumentationAssets()]
 
   const registerMiddleware = (server: ViteDevServer | PreviewServer) => {
     const prefix = base === '/' ? '' : base.slice(0, -1)
@@ -91,7 +115,7 @@ export function copyRepoStaticAssets(sitemapOptions?: SitemapOptions): Plugin {
         res.end(sitemapXml)
         return
       }
-      for (const asset of REPO_STATIC_ASSETS) {
+      for (const asset of getAssets()) {
         if (pathname === `${prefix}${asset.urlPath}` && existsSync(asset.source)) {
           res.setHeader('Content-Type', asset.contentType)
           createReadStream(asset.source).pipe(res)
@@ -115,9 +139,11 @@ export function copyRepoStaticAssets(sitemapOptions?: SitemapOptions): Plugin {
         return
       }
       mkdirSync(outDir, { recursive: true })
-      for (const asset of REPO_STATIC_ASSETS) {
+      for (const asset of getAssets()) {
         if (existsSync(asset.source)) {
-          copyFileSync(asset.source, resolve(outDir, asset.dest))
+          const destPath = resolve(outDir, asset.dest)
+          mkdirSync(dirname(destPath), { recursive: true })
+          copyFileSync(asset.source, destPath)
         }
       }
       if (sitemapXml) {
