@@ -158,58 +158,56 @@ export function InActionSection(): JSX.Element {
           </div>
 
           {/* Row 2: Live typography controls */}
-          <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-[var(--border)] bg-[var(--surface)]/65 px-4 py-2.5 sm:px-6">
-            <div class="flex flex-wrap items-center gap-x-6 gap-y-2.5">
-              <div class="flex items-center gap-2.5">
-                <span class="font-mono text-[11.5px] font-medium text-[var(--muted)]">
-                  {t('specimen.weight')}
-                </span>
-                <Slider
-                  min={200}
-                  max={700}
-                  step={50}
-                  value={weight()}
-                  onValueChange={setWeight}
-                  ariaLabel={t('specimen.weight')}
-                  class="w-24 sm:w-28"
-                />
-                <span class="w-7 font-mono text-[11px] font-semibold tabular-nums text-[var(--ink)]">
-                  {weight()}
-                </span>
-              </div>
-
-              <div class="flex items-center gap-2.5">
-                <span class="font-mono text-[11.5px] font-medium text-[var(--muted)]">
-                  {t('specimen.width')}
-                </span>
-                <SegmentedControl<FontWidth>
-                  ariaLabel={t('specimen.width')}
-                  value={width()}
-                  onValueChange={setWidth}
-                  options={[
-                    { value: 'default', label: t('specimen.widthDefault') },
-                    { value: 'narrow', label: t('specimen.widthNarrow') },
-                    { value: 'slim', label: t('specimen.widthSlim') },
-                  ]}
-                />
-              </div>
-
-              <label class="flex cursor-pointer items-center gap-2 font-mono text-[11.5px] font-medium text-[var(--muted)] select-none">
-                <Switch
-                  checked={ligatures()}
-                  onCheckedChange={setLigatures}
-                  ariaLabel={t('specimen.ligatures')}
-                  surface="surface"
-                />
-                <span>{t('specimen.ligatures')}</span>
-              </label>
+          <div class="flex flex-wrap items-center gap-x-6 gap-y-2.5 border-b border-[var(--border)] bg-[var(--surface)]/65 px-4 py-2.5 sm:px-6">
+            <div class="flex items-center gap-2.5">
+              <span class="font-mono text-[11.5px] font-medium text-[var(--muted)]">
+                {t('specimen.weight')}
+              </span>
+              <Slider
+                min={200}
+                max={700}
+                step={50}
+                value={weight()}
+                onValueChange={setWeight}
+                ariaLabel={t('specimen.weight')}
+                class="w-24 sm:w-28"
+              />
+              <span class="w-7 font-mono text-[11px] font-semibold tabular-nums text-[var(--ink)]">
+                {weight()}
+              </span>
             </div>
+
+            <div class="flex items-center gap-2.5">
+              <span class="font-mono text-[11.5px] font-medium text-[var(--muted)]">
+                {t('specimen.width')}
+              </span>
+              <SegmentedControl<FontWidth>
+                ariaLabel={t('specimen.width')}
+                value={width()}
+                onValueChange={setWidth}
+                options={[
+                  { value: 'default', label: t('specimen.widthDefault') },
+                  { value: 'narrow', label: t('specimen.widthNarrow') },
+                  { value: 'slim', label: t('specimen.widthSlim') },
+                ]}
+              />
+            </div>
+
+            <label class="flex cursor-pointer items-center gap-2 font-mono text-[11.5px] font-medium text-[var(--muted)] select-none">
+              <Switch
+                checked={ligatures()}
+                onCheckedChange={setLigatures}
+                ariaLabel={t('specimen.ligatures')}
+                surface="surface"
+              />
+              <span>{t('specimen.ligatures')}</span>
+            </label>
 
             <Show when={hasCustomizations()}>
               <button
                 type="button"
                 onClick={reset}
-                class="ml-auto cursor-pointer font-mono text-[11.5px] text-[var(--subtle)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-[var(--ink)]"
+                class="cursor-pointer font-mono text-[11.5px] text-[var(--subtle)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-[var(--ink)]"
               >
                 {t('playground.reset')}
               </button>

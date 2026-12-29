@@ -120,7 +120,7 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
           <h1
             data-hero-wordmark="true"
             class={[
-              'font-mono text-[clamp(3.6rem,10.5vw,7.8rem)] font-bold leading-[1.32] tracking-[-0.03em] text-[var(--ink)]',
+              'whitespace-nowrap font-mono text-[clamp(2.4rem,10.5vw,7.8rem)] font-bold leading-[1.32] tracking-[-0.03em] text-[var(--ink)]',
               fontPhase() === 'done' ? 'opacity-100' : 'opacity-0',
             ]}
           >

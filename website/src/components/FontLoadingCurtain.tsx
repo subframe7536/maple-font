@@ -177,7 +177,7 @@ export function FontLoadingCurtain(): JSX.Element {
             <div
               ref={typedWrapRef}
               class={[
-                'origin-top-left whitespace-nowrap font-mono text-[clamp(3.6rem,10.5vw,7.8rem)] font-bold leading-[1.32] tracking-[-0.03em] text-[var(--ink)]',
+                'origin-top-left whitespace-nowrap font-mono text-[clamp(2.4rem,10.5vw,7.8rem)] font-bold leading-[1.32] tracking-[-0.03em] text-[var(--ink)]',
                 { 'maple-flying-wordmark': phase() === 'flying' },
               ]}
               style={{
