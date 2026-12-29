@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { For, createSignal } from 'solid-js'
+import { For, Show, createSignal } from 'solid-js'
 
 import { type NerdFontIconSample, NERD_FONT_ICON_SAMPLES } from '../data/showcase'
 import { useI18n } from '../i18n'
@@ -33,7 +33,7 @@ function TerminalPane(props: TerminalPaneProps): JSX.Element {
           ariaLabel={`${props.title}: ${t('icons.toggleIcons')}`}
         />
       </div>
-      <div class="flex-1 overflow-x-auto">{props.children(iconChar)}</div>
+      <div class="flex-1 overflow-x-auto [container-type:inline-size]">{props.children(iconChar)}</div>
     </div>
   )
 }
@@ -142,6 +142,13 @@ function permCharClass(ch: string): string {
 
 export function IconsSection(): JSX.Element {
   const { t } = useI18n()
+  const [detailsOpen, setDetailsOpen] = createSignal(false)
+
+  const shortDescFor = (id: VariantRow['id']) => {
+    if (id === 'default') return t('icons.nfDefaultShort')
+    if (id === 'mono') return t('icons.nfMonoShort')
+    return t('icons.nfPropoShort')
+  }
 
   const descFor = (id: VariantRow['id']) => {
     if (id === 'default') return t('icons.nfDefaultDesc')
@@ -150,13 +157,12 @@ export function IconsSection(): JSX.Element {
   }
 
   return (
-    <section id="icons" class="editorial-rule py-24 sm:py-28">
+    <section id="icons" class="editorial-section">
       <div class="section-shell space-y-12">
         <SectionHeader
           eyebrow={t('icons.eyebrow')}
           title={t('icons.title')}
           copy={t('icons.copy')}
-          class="max-w-[58ch]"
           copyClass="max-w-[56ch]"
         />
 
@@ -167,7 +173,7 @@ export function IconsSection(): JSX.Element {
             <TerminalPane title="maple-agent — cli">
               {(iconChar) => (
               <pre
-                class="m-0 whitespace-pre p-4 font-mono text-[12px] leading-[1.6]"
+                class="m-0 whitespace-pre p-4 font-mono text-[clamp(8.5px,3.05cqi,13px)] leading-[1.6]"
                 style={TERM_FONT_STYLE}
               >
                 <span class="text-[var(--subtle)]">{'╭────────────────────────────────────────────╮\n│ '}</span>
@@ -208,7 +214,7 @@ export function IconsSection(): JSX.Element {
             <TerminalPane title="maple-font — zsh">
               {(iconChar) => (
               <pre
-                class="m-0 whitespace-pre bg-transparent p-4 font-mono text-[12px] leading-[1.6]"
+                class="m-0 whitespace-pre bg-transparent p-4 font-mono text-[clamp(9px,3.3cqi,13.5px)] leading-[1.6]"
                 style={TERM_FONT_STYLE}
               >
                 <span class="font-semibold text-[var(--syn-type)]">subf</span>
@@ -224,8 +230,8 @@ export function IconsSection(): JSX.Element {
                 <For each={TERMINAL_ROWS}>
                   {(row, idx) => (
                     <>
-                      <For each={Array.from(row.perms)}>
-                        {(ch) => <span class={permCharClass(ch)}>{ch}</span>}
+                      <For each={Array.from(row.perms)} keyed={false}>
+                        {(ch) => <span class={permCharClass(ch())}>{ch()}</span>}
                       </For>
                       <span class="text-[var(--syn-type)]">{` ${row.size}`}</span>
                       <span class="text-[var(--syn-string)]">{` ${row.date}`}</span>
@@ -252,7 +258,7 @@ export function IconsSection(): JSX.Element {
             <TerminalPane title="tree">
               {(iconChar) => (
               <pre
-                class="m-0 whitespace-pre p-4 font-mono text-[12px] leading-[1.6]"
+                class="m-0 whitespace-pre p-4 font-mono text-[clamp(10px,3.6cqi,13.5px)] leading-[1.6]"
                 style={TERM_FONT_STYLE}
               >
                 <span class="font-semibold text-[var(--syn-func)]">{`${iconChar('\uf07c')} maple-font`}</span>
@@ -274,7 +280,7 @@ export function IconsSection(): JSX.Element {
                 {(iconChar) => (
                 <div class="flex items-center p-4">
                   <pre
-                    class="m-0 inline-flex whitespace-pre rounded-xs bg-[var(--bg)] font-mono text-[12px] leading-[1.32]"
+                    class="m-0 inline-flex whitespace-pre rounded-xs bg-[var(--bg)] font-mono text-[clamp(8.5px,3.35cqi,13.5px)] leading-[1.32]"
                     style={TERM_FONT_STYLE}
                   >
                     <span class="bg-[var(--accent)] font-semibold text-white">{` ${iconChar('\ue6ae')} NORMAL `}</span>
@@ -292,7 +298,7 @@ export function IconsSection(): JSX.Element {
               <TerminalPane title="build — progress" class="flex-1">
                 {(iconChar) => (
                 <pre
-                  class="m-0 whitespace-pre p-4 font-mono text-[12px] leading-[1.6]"
+                  class="m-0 whitespace-pre p-4 font-mono text-[clamp(9px,3.5cqi,13.5px)] leading-[1.6]"
                   style={TERM_FONT_STYLE}
                 >
                   {`┌─────────────────────────────────────┐\n`}
@@ -309,72 +315,100 @@ export function IconsSection(): JSX.Element {
           </div>
         </div>
 
-        {/* Variant comparison (NF / NF Mono / NF Propo) */}
-        <div class="space-y-5">
-          <h3 class="font-mono text-[17px] font-bold text-[var(--ink)]">
-            <TypewriterText text={t('icons.variantsTitle')} speed={TYPEWRITER_SPEED.title} caret />
-          </h3>
+        {/* Variant comparison (NF / NF Mono / NF Propo) — real width comparison visible; exact units & full breakdown collapsible */}
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h3 class="m-0 font-mono text-[17px] font-bold text-[var(--ink)]">
+              <TypewriterText text={t('icons.variantsTitle')} speed={TYPEWRITER_SPEED.title} caret />
+            </h3>
+            <button
+              type="button"
+              aria-expanded={detailsOpen() ? 'true' : 'false'}
+              onClick={() => setDetailsOpen((v) => !v)}
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 font-mono text-[11.5px] text-[var(--muted)] transition-colors hover:(border-[var(--border-strong)] text-[var(--ink)])"
+            >
+              <span>{detailsOpen() ? t('icons.detailsHide') : t('icons.detailsToggle')}</span>
+              <span
+                class={['i-lucide-chevron-down text-[13px] transition-transform', { 'rotate-180': detailsOpen() }]}
+              />
+            </button>
+          </div>
 
           <div class="specimen-card divide-y divide-[var(--border)] overflow-hidden">
             <For each={VARIANT_ROWS}>
               {(row) => (
-                <div class={`${row.inviewClass} space-y-5 p-5 sm:space-y-6 sm:p-8`}>
-                  <div class="flex flex-wrap items-baseline justify-between gap-2 sm:gap-3">
-                    <h4 class={`m-0 font-mono text-[20px] font-bold tracking-[-0.02em] sm:text-[22px] ${row.headingClass}`}>
-                      {row.label}
-                    </h4>
-                    <p class="m-0 font-mono text-[12px] font-light text-[var(--muted)]">
-                      {descFor(row.id)}
-                    </p>
+                <div class={[row.inviewClass, 'space-y-4 p-5 sm:px-7 sm:py-5']}>
+                  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="min-w-0 space-y-0.5">
+                      <h4 class={['m-0 font-mono text-[16px] font-bold tracking-[-0.02em]', row.headingClass]}>
+                        {row.label}
+                      </h4>
+                      <p class="m-0 font-mono text-[12px] text-[var(--muted)]">
+                        {detailsOpen() ? descFor(row.id) : shortDescFor(row.id)}
+                      </p>
+                    </div>
+                    {/* Real rendered inline width specimen comparing actual NF / NF Mono / NF Propo glyph widths */}
+                    <div
+                      class="overflow-x-auto whitespace-pre rounded-sm bg-[var(--bg)]/70 px-3.5 py-2 font-mono text-[clamp(11px,3.1vw,15px)] leading-[1.4] text-[var(--ink)]"
+                      style={{
+                        'font-family': row.inlineFontFamily,
+                        'font-feature-settings': 'normal',
+                        'font-variation-settings': 'normal',
+                      }}
+                    >
+                      {' src   dialog.tsx   variable   core'}
+                    </div>
                   </div>
 
-                  <div class="grid grid-cols-3 gap-x-4 gap-y-6 [--nf-px:clamp(54px,11vw,76px)] md:gap-x-5 lg:grid-cols-6 lg:[--nf-px:62px]">
-                    <For each={NERD_FONT_ICON_SAMPLES}>
-                      {(item) => (
-                        <figure class="m-0 space-y-2">
-                          <div class="relative flex h-[calc(var(--nf-px)+18px)] w-full items-end justify-start border-b border-[var(--border-strong)]">
+                  <Show when={detailsOpen()}>
+                    <div class="grid grid-cols-3 gap-x-4 gap-y-6 border-t border-[var(--border)] pt-5 [--nf-px:clamp(54px,11vw,76px)] md:gap-x-5 lg:grid-cols-6 lg:[--nf-px:62px]">
+                      <For each={NERD_FONT_ICON_SAMPLES}>
+                        {(item) => (
+                          <figure class="m-0 space-y-2">
+                            <div class="relative flex h-[calc(var(--nf-px)+18px)] w-full items-end justify-start border-b border-[var(--border-strong)]">
+                              <div
+                                class={['absolute bottom-0 left-0 flex h-[calc(var(--nf-px)+10px)] items-end justify-start border-x border-dashed', row.borderClass]}
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  class="relative z-10 inline-block leading-none text-[var(--ink)] select-none"
+                                  style={{
+                                    'font-family': row.fontFamily,
+                                    'font-size': 'var(--nf-px)',
+                                    'font-feature-settings': 'normal',
+                                    'font-variation-settings': 'normal',
+                                  }}
+                                >
+                                  {item.glyph}
+                                </span>
+                              </div>
+                            </div>
+
                             <div
-                              class={`absolute bottom-0 left-0 flex h-[calc(var(--nf-px)+10px)] items-end justify-start border-x border-dashed ${row.borderClass}`}
+                              class="relative h-1.5 border-t border-[var(--border-strong)]"
+                              style={{ width: 'var(--nf-px)' }}
                             >
                               <span
                                 aria-hidden="true"
-                                class="relative z-10 inline-block leading-none text-[var(--ink)] select-none"
+                                class={['block h-1 rounded-full', row.barClass]}
                                 style={{
-                                  'font-family': row.fontFamily,
-                                  'font-size': 'var(--nf-px)',
-                                  'font-feature-settings': 'normal',
-                                  'font-variation-settings': 'normal',
+                                  width: `calc(${row.barUnits(item) / 1000} * var(--nf-px))`,
+                                  'margin-top': '-2px',
                                 }}
-                              >
-                                {item.glyph}
-                              </span>
+                              />
                             </div>
-                          </div>
 
-                          <div
-                            class="relative h-1.5 border-t border-[var(--border-strong)]"
-                            style={{ width: 'var(--nf-px)' }}
-                          >
-                            <span
-                              aria-hidden="true"
-                              class={`block h-1 rounded-full ${row.barClass}`}
-                              style={{
-                                width: `calc(${row.barUnits(item) / 1000} * var(--nf-px))`,
-                                'margin-top': '-2px',
-                              }}
-                            />
-                          </div>
-
-                          <figcaption class="space-y-0.5 font-mono leading-[1.35]">
-                            <div class="truncate text-[11.5px] text-[var(--subtle)]">{item.name}</div>
-                            <div class="text-[12px] tabular-nums text-[var(--ink)]">
-                              {row.advanceUnits(item)} <span class="text-[var(--muted)]">u</span>
-                            </div>
-                          </figcaption>
-                        </figure>
-                      )}
-                    </For>
-                  </div>
+                            <figcaption class="space-y-0.5 font-mono leading-[1.35]">
+                              <div class="truncate text-[11.5px] text-[var(--subtle)]">{item.name}</div>
+                              <div class="text-[12px] tabular-nums text-[var(--ink)]">
+                                {row.advanceUnits(item)} <span class="text-[var(--muted)]">u</span>
+                              </div>
+                            </figcaption>
+                          </figure>
+                        )}
+                      </For>
+                    </div>
+                  </Show>
                 </div>
               )}
             </For>

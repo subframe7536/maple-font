@@ -26,19 +26,18 @@ export function ArrowsSection(): JSX.Element {
   const [connOn, setConnOn] = createSignal(true)
   const connectionClass = () => [
     'rounded-xs transition-colors',
-    connOn() && 'bg-[var(--accent-soft)] text-[var(--accent)]',
+    { 'bg-[var(--accent-soft)] text-[var(--accent)]': connOn() },
   ]
   const [gtsOn, setGtsOn] = createSignal(true)
 
   return (
-    <section id="arrows" class="editorial-rule py-24 sm:py-28">
+    <section id="arrows" class="editorial-section">
       <div class="section-shell space-y-14">
         <SectionHeader
           eyebrow={t('arrows.eyebrow')}
           title={t('arrows.title')}
           copy={t('arrows.copy')}
           dotTone="sage"
-          class="max-w-[58ch]"
           copyClass="max-w-[56ch]"
         />
 
@@ -243,7 +242,7 @@ export function ArrowsSection(): JSX.Element {
             <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-4 font-mono text-[clamp(1.15rem,1.9vw,1.55rem)] leading-[1.35]">
               <For each={INFINITE_ARROW_TOKENS}>
                 {(arrow) => (
-                  <span class={`whitespace-nowrap ${ARROW_TONE_CLASS[arrow.tone ?? 'ink']}`}>
+                  <span class={['whitespace-nowrap', ARROW_TONE_CLASS[arrow.tone ?? 'ink']]}>
                     {arrow.text}
                   </span>
                 )}

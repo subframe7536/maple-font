@@ -1,3 +1,4 @@
+export { Combobox, type ComboboxOption, type ComboboxProps } from './Combobox'
 export { DialogClose, DialogContent, DialogRoot, DialogTrigger, type DialogContentProps } from './Dialog'
 export { LigatureTextarea, type LigatureTextareaProps } from './LigatureTextarea'
 export { SectionHeader, type SectionHeaderProps } from './SectionHeader'

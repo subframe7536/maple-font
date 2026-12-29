@@ -76,14 +76,14 @@ function hash2d(x: number, y: number, seed: number): number {
 }
 
 interface InteractiveGlyphBgProps {
-  theme: () => Theme
+  theme: Theme
 }
 
 export function InteractiveGlyphBg(props: InteractiveGlyphBgProps): JSX.Element {
   let canvasRef: HTMLCanvasElement | undefined
 
   createEffect(
-    () => props.theme(),
+    () => props.theme,
     (activeTheme) => {
       if (typeof window === 'undefined' || !canvasRef) {
         return
@@ -173,31 +173,57 @@ export function InteractiveGlyphBg(props: InteractiveGlyphBgProps): JSX.Element 
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
 
-        const baseRgb = isDark ? '236, 232, 223' : '24, 23, 21'
-        const accentRgb = isDark ? '224, 110, 77' : '217, 93, 57'
+        const baseRgb = isDark ? '236 232 223' : '24 23 21'
+        const accentRgb = isDark ? '224 110 77' : '217 93 57'
         const restAlpha = isDark ? 0.065 : 0.072
+        const restAlphaStr = restAlpha.toFixed(3)
+        const restFill = `rgb(${baseRgb} / ${restAlphaStr})`
+        const alphaDelta = isDark ? 0.58 : 0.52
+        const restWeight = WEIGHT_BUCKETS[0] ?? 200
+        const radiusSq = radius * radius
+        let lastFont = ''
+        let lastFill = ''
 
         for (let i = 0; i < cells.length; i += 1) {
           const cell = cells[i]
           if (!cell) {
             continue
           }
-          const dx = cell.x - currentX
-          const dy = cell.y - currentY
-          const dist = Math.sqrt(dx * dx + dy * dy)
-          const raw = Math.max(0, 1 - dist / radius)
-          const influence = prefersReduced ? 0 : raw * raw * (3 - 2 * raw)
-          const alpha = restAlpha + influence * (isDark ? 0.58 : 0.52)
-          const bucketIdx = Math.min(
-            WEIGHT_BUCKETS.length - 1,
-            Math.floor(influence * (WEIGHT_BUCKETS.length - 0.001)),
-          )
-          const weight = WEIGHT_BUCKETS[bucketIdx] ?? 200
-          ctx.font = `${weight} ${fontSize}px ${cell.family}`
-          if (influence > 0.5 && ACCENT_GLYPHS.has(cell.glyph)) {
-            ctx.fillStyle = `rgba(${accentRgb}, ${alpha.toFixed(3)})`
-          } else {
-            ctx.fillStyle = `rgba(${baseRgb}, ${alpha.toFixed(3)})`
+          let influence = 0
+          if (!prefersReduced) {
+            const dx = cell.x - currentX
+            if (dx > -radius && dx < radius) {
+              const dy = cell.y - currentY
+              if (dy > -radius && dy < radius) {
+                const distSq = dx * dx + dy * dy
+                if (distSq < radiusSq) {
+                  const raw = 1 - Math.sqrt(distSq) / radius
+                  influence = raw * raw * (3 - 2 * raw)
+                }
+              }
+            }
+          }
+          const weight =
+            influence === 0
+              ? restWeight
+              : (WEIGHT_BUCKETS[
+                  Math.min(
+                    WEIGHT_BUCKETS.length - 1,
+                    Math.floor(influence * (WEIGHT_BUCKETS.length - 0.001)),
+                  )
+                ] ?? 200)
+          const font = `${weight} ${fontSize}px ${cell.family}`
+          if (font !== lastFont) {
+            ctx.font = font
+            lastFont = font
+          }
+          const fill =
+            influence === 0
+              ? restFill
+              : `rgb(${influence > 0.5 && ACCENT_GLYPHS.has(cell.glyph) ? accentRgb : baseRgb} / ${(restAlpha + influence * alphaDelta).toFixed(3)})`
+          if (fill !== lastFill) {
+            ctx.fillStyle = fill
+            lastFill = fill
           }
           ctx.fillText(cell.glyph, cell.x, cell.y)
         }
@@ -248,8 +274,11 @@ export function InteractiveGlyphBg(props: InteractiveGlyphBgProps): JSX.Element 
       buildGrid()
       draw()
 
+      let disposed = false
       const handleFontsLoaded = () => {
-        draw()
+        if (!disposed) {
+          draw()
+        }
       }
 
       if ('fonts' in document) {
@@ -262,6 +291,7 @@ export function InteractiveGlyphBg(props: InteractiveGlyphBgProps): JSX.Element 
       window.addEventListener('resize', handleResize, { passive: true })
 
       return () => {
+        disposed = true
         if (rafId) {
           cancelAnimationFrame(rafId)
         }

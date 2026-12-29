@@ -1,5 +1,6 @@
+import '@unocss/reset/tailwind.css'
 import 'uno.css'
-import './src/styles/theme.css'
+import './theme.css'
 
 import type { JSX } from '@solidjs/web'
 import { announceRoutes } from 'solid-file-router'

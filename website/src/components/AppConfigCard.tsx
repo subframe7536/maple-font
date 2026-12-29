@@ -13,7 +13,7 @@ import { widthFontFamily } from '../data/features'
 import { PillTab, PillTabsList, TabsPanel, TabsRoot } from './ui'
 
 export interface AppConfigCardProps {
-  config: () => UnifiedFontConfig
+  config: UnifiedFontConfig
   class?: string
 }
 
@@ -29,25 +29,25 @@ export function AppConfigCard(props: AppConfigCardProps): JSX.Element {
   const [activeApp, setActiveApp] = createSignal<AppConfigTarget>('vscode')
   const [copiedKey, setCopiedKey] = createSignal<string | null>(null)
 
-  const snippets = createMemo(() => buildAppConfigSnippets(props.config()))
-  const verifyText = createMemo(() => buildVerificationText(props.config()))
+  const snippets = createMemo(() => buildAppConfigSnippets(props.config))
+  const verifyText = createMemo(() => buildVerificationText(props.config))
   const familyName = createMemo(() =>
     resolveExactFamilyName({
-      baseFamily: props.config().build.familyName,
-      style: props.config().selection.style,
-      ligature: props.config().selection.ligature,
-      width: props.config().selection.width,
-      nerdFont: props.config().selection.nerdFont,
-      cjk: props.config().selection.cjk,
+      baseFamily: props.config.build.familyName,
+      style: props.config.selection.style,
+      ligature: props.config.selection.ligature,
+      width: props.config.selection.width,
+      nerdFont: props.config.selection.nerdFont,
+      cjk: props.config.selection.cjk,
     }),
   )
 
   const verifyFontFamily = createMemo(() => {
-    const cfg = props.config()
+    const cfg = props.config
     const base = widthFontFamily(cfg.selection.width)
     const cjk = CJK_PREVIEW_FALLBACK[cfg.selection.cjk]
     const nf =
-      cfg.selection.nerdFont !== 'none' || cfg.selection.cjk !== 'none'
+      cfg.selection.nerdFont !== 'none'
         ? '"Maple Preview NF", '
         : ''
     return cjk ? `${nf}${cjk}, ${base}` : `${nf}${base}`
@@ -66,7 +66,7 @@ export function AppConfigCard(props: AppConfigCardProps): JSX.Element {
   }
 
   return (
-    <div class={`space-y-6 ${props.class ?? ''}`}>
+    <div class={['space-y-6', props.class]}>
       {/* Family name quick copy bar */}
       <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--bg)]/70 px-4 py-3">
         <div class="min-w-0">
@@ -169,10 +169,10 @@ export function AppConfigCard(props: AppConfigCardProps): JSX.Element {
           class="m-0 overflow-x-auto p-4 font-mono text-[13.5px] leading-[1.7] text-[var(--ink)]"
           style={{
             'font-family': verifyFontFamily(),
-            'font-feature-settings': props.config().selection.ligature ? '"calt" 1' : '"calt" 0',
+            'font-feature-settings': props.config.selection.ligature ? '"calt" 1' : '"calt" 0',
           }}
         >
-          <code>{verifyText()}</code>
+          <code style={{ 'font-family': verifyFontFamily() }}>{verifyText()}</code>
         </pre>
       </div>
     </div>

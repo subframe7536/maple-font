@@ -18,7 +18,7 @@ export interface SelectProps<T extends string> {
 
 export function Select<T extends string>(props: SelectProps<T>): JSX.Element {
   return (
-    <div class={`space-y-1.5 ${props.class ?? ''}`}>
+    <div class={['space-y-1.5', props.class]}>
       {props.label && (
         <span class="block font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--subtle)]">
           {props.label}
@@ -35,7 +35,7 @@ export function Select<T extends string>(props: SelectProps<T>): JSX.Element {
       >
         <BraceSelect.Trigger
           aria-label={props.label}
-          class="flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-sm border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 font-mono text-[12.5px] text-[var(--ink)] shadow-[0_1px_2px_rgba(0,0,0,0.06)] outline-none select-none transition-colors hover:(border-[var(--ink)]/30 bg-[var(--surface)]) focus-visible:(border-[var(--accent)] ring-2 ring-[var(--accent-soft)])"
+          class="flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-sm border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 font-mono text-[12.5px] text-[var(--ink)] shadow-[0_1px_2px_rgb(0_0_0/0.06)] outline-none select-none transition-colors hover:(border-[var(--ink)]/30 bg-[var(--surface)]) focus-visible:(border-[var(--accent)] ring-2 ring-[var(--accent-soft)])"
         >
           <BraceSelect.Value class="truncate data-[placeholder]:text-[var(--subtle)]" />
           <BraceSelect.Icon class="text-[var(--muted)] transition-transform duration-150 data-[popup-open]:rotate-180">
@@ -50,7 +50,7 @@ export function Select<T extends string>(props: SelectProps<T>): JSX.Element {
             alignItemWithTrigger={false}
             class="z-[60] outline-none"
           >
-            <BraceSelect.Popup class="min-w-[var(--anchor-width)] origin-top data-[side=top]:origin-bottom rounded-md border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-1 text-[var(--ink)] shadow-[0_10px_28px_rgba(0,0,0,0.22)] [transition-property:opacity,transform] duration-160 ease-out data-[starting-style]:(scale-[0.96] opacity-0) data-[side=bottom]:data-[starting-style]:-translate-y-1.5 data-[side=top]:data-[starting-style]:translate-y-1.5 data-[ending-style]:(scale-[0.96] opacity-0) data-[side=bottom]:data-[ending-style]:-translate-y-1.5 data-[side=top]:data-[ending-style]:translate-y-1.5">
+            <BraceSelect.Popup class="min-w-[var(--anchor-width)] origin-top data-[side=top]:origin-bottom rounded-md border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-1 text-[var(--ink)] shadow-[0_10px_28px_rgb(0_0_0/0.22)] [transition-property:opacity,transform] duration-160 ease-out data-[starting-style]:(scale-[0.96] opacity-0) data-[side=bottom]:data-[starting-style]:-translate-y-1.5 data-[side=top]:data-[starting-style]:translate-y-1.5 data-[ending-style]:(scale-[0.96] opacity-0) data-[side=bottom]:data-[ending-style]:-translate-y-1.5 data-[side=top]:data-[ending-style]:translate-y-1.5">
               <BraceSelect.List class="outline-none">
                 <For each={props.options}>
                   {(option) => (

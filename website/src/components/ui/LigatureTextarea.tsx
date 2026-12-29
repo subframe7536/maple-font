@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createMemo, createSignal } from 'solid-js'
+import { For, Show, createEffect, createMemo, createSignal } from 'solid-js'
 
 export interface LigatureTextareaProps {
   value: string
@@ -17,6 +17,43 @@ export interface LigatureTextareaProps {
   spellcheck?: boolean
 }
 
+const CJK_SCRIPT_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
+const STATUS_TAG_TOKEN_RE = /(\[[A-Za-z]{3,6}\]|\([A-Za-z]{3,6}\))/g
+
+interface MirrorSegment {
+  text: string
+  isolateTag: boolean
+}
+
+function splitMirrorSegments(text: string): MirrorSegment[] {
+  const lines = text.split('\n')
+  const segments: MirrorSegment[] = []
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? ''
+    if (CJK_SCRIPT_RE.test(line)) {
+      STATUS_TAG_TOKEN_RE.lastIndex = 0
+      let last = 0
+      let match: RegExpExecArray | null
+      while ((match = STATUS_TAG_TOKEN_RE.exec(line)) !== null) {
+        if (match.index > last) {
+          segments.push({ text: line.slice(last, match.index), isolateTag: false })
+        }
+        segments.push({ text: match[0], isolateTag: true })
+        last = match.index + match[0].length
+      }
+      if (last < line.length) {
+        segments.push({ text: line.slice(last), isolateTag: false })
+      }
+    } else {
+      segments.push({ text: line, isolateTag: false })
+    }
+    if (i < lines.length - 1) {
+      segments.push({ text: '\n', isolateTag: false })
+    }
+  }
+  return segments
+}
+
 function mirrorDisplayText(value: string): string {
   if (!value) {
     return '\u200b'
@@ -32,18 +69,13 @@ function mirrorDisplayText(value: string): string {
  * glyphs during editing.
  */
 export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
-  const mode = () => props.mode ?? 'scroll'
-  let textareaRef: HTMLTextAreaElement | undefined
-  let mirrorRef: HTMLPreElement | undefined
+  const mode = createMemo(() => props.mode ?? 'scroll')
+  const [textareaEl, setTextareaEl] = createSignal<HTMLTextAreaElement | undefined>()
+  const [mirrorEl, setMirrorEl] = createSignal<HTMLPreElement | undefined>()
 
   const [composition, setComposition] = createSignal<{ start: number; end: number } | null>(null)
 
-  const syncMirror = () => {
-    const textarea = textareaRef
-    const mirror = mirrorRef
-    if (!textarea || !mirror || mode() !== 'scroll') {
-      return
-    }
+  const syncMirror = (textarea: HTMLTextAreaElement, mirror: HTMLPreElement) => {
     const computed = window.getComputedStyle(textarea)
     const padTop = (Number.parseFloat(computed.paddingTop) || 0) + (Number.parseFloat(computed.borderTopWidth) || 0)
     const padRight =
@@ -64,27 +96,33 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
   }
 
   createEffect(
-    () => [mode(), props.value, props.style] as const,
-    ([currentMode]) => {
-      if (typeof window === 'undefined' || currentMode !== 'scroll') {
+    () =>
+      ({
+        currentMode: mode(),
+        textarea: textareaEl(),
+        mirror: mirrorEl(),
+        value: props.value,
+        style: props.style,
+      }) as const,
+    ({ currentMode, textarea, mirror }) => {
+      if (typeof window === 'undefined' || currentMode !== 'scroll' || !textarea || !mirror) {
         return
       }
-      const raf = window.requestAnimationFrame(syncMirror)
+      const raf = window.requestAnimationFrame(() => syncMirror(textarea, mirror))
       return () => window.cancelAnimationFrame(raf)
     },
   )
 
   createEffect(
-    () => mode(),
-    (currentMode) => {
-      if (typeof window === 'undefined' || currentMode !== 'scroll' || !textareaRef) {
+    () => ({ currentMode: mode(), textarea: textareaEl(), mirror: mirrorEl() }),
+    ({ currentMode, textarea, mirror }) => {
+      if (typeof window === 'undefined' || currentMode !== 'scroll' || !textarea || !mirror) {
         return
       }
-      const textarea = textareaRef
-      syncMirror()
-      const observer = new ResizeObserver(syncMirror)
+      syncMirror(textarea, mirror)
+      const observer = new ResizeObserver(() => syncMirror(textarea, mirror))
       observer.observe(textarea)
-      const onScroll = () => syncMirror()
+      const onScroll = () => syncMirror(textarea, mirror)
       textarea.addEventListener('scroll', onScroll, { passive: true })
       return () => {
         observer.disconnect()
@@ -119,15 +157,28 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
     })
   }
 
+  const renderSegments = (text: string) => (
+    <For each={splitMirrorSegments(text)} keyed={false}>
+      {(part) => (
+        <Show when={part().isolateTag} fallback={part().text}>
+          <span class="inline-block">{part().text}</span>
+        </Show>
+      )}
+    </For>
+  )
+
   const mirrorContent = () => (
-    <Show when={compositionParts()} fallback={mirrorDisplayText(props.value)}>
+    <Show
+      when={compositionParts()}
+      fallback={renderSegments(mirrorDisplayText(props.value))}
+    >
       {(parts) => (
         <>
-          {parts().before}
+          {renderSegments(parts().before)}
           <span class="underline decoration-[var(--accent)] decoration-dotted underline-offset-4">
             {parts().active}
           </span>
-          {parts().after}
+          {renderSegments(parts().after)}
         </>
       )}
     </Show>
@@ -137,17 +188,20 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
     <Show
       when={mode() === 'scroll'}
       fallback={
-        <div class={`grid grid-cols-[minmax(0,1fr)] ${props.containerClass ?? ''}`}>
+        <div class={['grid grid-cols-[minmax(0,1fr)]', props.containerClass]}>
           <pre
-            ref={mirrorRef}
+            ref={setMirrorEl}
             aria-hidden="true"
-            class={`maple-editor-code pointer-events-none col-start-1 row-start-1 m-0 min-h-[1.45em] min-w-0 whitespace-pre-wrap break-words bg-transparent font-mono text-[var(--ink)] ${props.class ?? ''}`}
+            class={[
+              'maple-editor-code pointer-events-none col-start-1 row-start-1 m-0 min-h-[1.45em] min-w-0 whitespace-pre-wrap break-words bg-transparent font-mono text-[var(--ink)]',
+              props.class,
+            ]}
             style={props.style}
           >
             {mirrorContent()}
           </pre>
           <textarea
-            ref={textareaRef}
+            ref={setTextareaEl}
             rows={props.rows ?? 1}
             wrap={props.wrap ?? 'soft'}
             value={props.value}
@@ -162,23 +216,29 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
             onCompositionEnd={() => setComposition(null)}
             spellcheck={props.spellcheck ?? false}
             aria-label={props.ariaLabel}
-            class={`maple-editor-code maple-ligature-overlay col-start-1 row-start-1 m-0 block h-full min-w-0 w-full resize-none overflow-hidden whitespace-pre-wrap break-words border-0 p-0 font-mono outline-none ${props.class ?? ''}`}
+            class={[
+              'maple-editor-code maple-ligature-overlay col-start-1 row-start-1 m-0 block h-full min-w-0 w-full resize-none overflow-hidden whitespace-pre-wrap break-words border-0 p-0 font-mono outline-none',
+              props.class,
+            ]}
             style={props.style}
           />
         </div>
       }
     >
-      <div class={`relative overflow-hidden ${props.containerClass ?? ''}`}>
+      <div class={['relative overflow-hidden', props.containerClass]}>
         <pre
-          ref={mirrorRef}
+          ref={setMirrorEl}
           aria-hidden="true"
-          class={`maple-editor-code pointer-events-none absolute top-0 left-0 m-0 overflow-visible whitespace-pre-wrap break-words bg-transparent font-mono text-[var(--ink)] ${props.class ?? ''}`}
+          class={[
+            'maple-editor-code pointer-events-none absolute top-0 left-0 m-0 overflow-visible whitespace-pre-wrap break-words bg-transparent font-mono text-[var(--ink)]',
+            props.class,
+          ]}
           style={props.style}
         >
           {mirrorContent()}
         </pre>
         <textarea
-          ref={textareaRef}
+          ref={setTextareaEl}
           wrap={props.wrap ?? 'soft'}
           value={props.value}
           onInput={(e) => {
@@ -186,17 +246,26 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
             if (e.isComposing) {
               updateComposition(e.currentTarget)
             }
-            syncMirror()
+            const mirror = mirrorEl()
+            if (mirror && mode() === 'scroll') {
+              syncMirror(e.currentTarget, mirror)
+            }
           }}
           onCompositionStart={(e) => updateComposition(e.currentTarget)}
           onCompositionUpdate={(e) => updateComposition(e.currentTarget)}
-          onCompositionEnd={() => {
+          onCompositionEnd={(e) => {
             setComposition(null)
-            syncMirror()
+            const mirror = mirrorEl()
+            if (mirror && mode() === 'scroll') {
+              syncMirror(e.currentTarget, mirror)
+            }
           }}
           spellcheck={props.spellcheck ?? false}
           aria-label={props.ariaLabel}
-          class={`maple-editor-code maple-ligature-overlay absolute inset-0 z-10 m-0 block h-full w-full resize-none overflow-y-auto whitespace-pre-wrap break-words border-0 font-mono outline-none ${props.class ?? ''}`}
+          class={[
+            'maple-editor-code maple-ligature-overlay absolute inset-0 z-10 m-0 block h-full w-full resize-none overflow-y-auto whitespace-pre-wrap break-words border-0 font-mono outline-none',
+            props.class,
+          ]}
           style={props.style}
         />
       </div>

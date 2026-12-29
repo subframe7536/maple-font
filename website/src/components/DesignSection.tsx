@@ -86,7 +86,7 @@ export function DesignSection(): JSX.Element {
   const featureSettings = '"zero" 0'
 
   return (
-    <section id="design" class="editorial-rule py-24 sm:py-28">
+    <section id="design" class="editorial-section">
       <div class="section-shell space-y-16">
         {/* Section header */}
         <SectionHeader
@@ -94,7 +94,6 @@ export function DesignSection(): JSX.Element {
           title={t('design.title')}
           copy={t('design.copy')}
           dotTone="sage"
-          class="max-w-[54ch]"
           copyClass="max-w-[52ch]"
         />
 
@@ -193,9 +192,6 @@ export function DesignSection(): JSX.Element {
                   caret={false}
                 />
               </h3>
-              <p class="font-mono text-[13px] font-light leading-[1.7] text-[var(--muted)]">
-                {t('design.explorerDesc')}
-              </p>
             </div>
 
             <div class="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)]/80 px-4 py-1.5 font-mono text-[11.5px] tabular-nums text-[var(--muted)]">
@@ -307,26 +303,26 @@ export function DesignSection(): JSX.Element {
                       class="h-[480px] overflow-y-auto p-4 sm:h-[580px] sm:p-5 lg:h-auto lg:overflow-visible [[hidden]]:hidden"
                     >
                       <div class="grid grid-cols-7 gap-1.5 sm:grid-cols-9 md:grid-cols-10 lg:aspect-square lg:content-start">
-                        <For each={group.chars}>
+                        <For each={group.chars} keyed={false}>
                           {(glyph) => {
-                            const isActive = () => selected().glyph === glyph
+                            const isActive = () => selected().glyph === glyph()
                             return (
                               <button
                                 type="button"
-                                onPointerEnter={() => setSelected({ glyph, category: label() })}
-                                onFocus={() => setSelected({ glyph, category: label() })}
-                                onClick={() => setSelected({ glyph, category: label() })}
-                                aria-label={`${glyph} ${formatCodepoint(glyph)}`}
+                                onPointerEnter={() => setSelected({ glyph: glyph(), category: label() })}
+                                onFocus={() => setSelected({ glyph: glyph(), category: label() })}
+                                onClick={() => setSelected({ glyph: glyph(), category: label() })}
+                                aria-label={`${glyph()} ${formatCodepoint(glyph())}`}
                                 class={[
-                                  'glyph-cell flex cursor-pointer items-center justify-center rounded-sm border font-mono text-[20px] leading-none outline-none transition-colors sm:text-[22px]',
+                                  'glyph-cell flex cursor-pointer items-center justify-center rounded-sm border font-mono text-[20px] leading-none outline-none sm:text-[22px]',
                                   italicOn() ? 'italic' : 'not-italic',
                                   isActive()
-                                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                                    : 'border-transparent bg-[var(--bg)]/55 text-[var(--ink)] hover:(border-[var(--border-strong)] bg-[var(--surface-elevated)])',
+                                    ? 'border-[var(--sage)] bg-[var(--sage-soft)] text-[var(--diff-normal-ink)]'
+                                    : 'border-transparent bg-[var(--bg)]/55 text-[var(--ink)] hover:(border-[var(--sage)]/55 bg-[var(--sage-soft)])',
                                 ]}
                                 style={{ 'font-feature-settings': featureSettings }}
                               >
-                                {glyph}
+                                {glyph()}
                               </button>
                             )
                           }}

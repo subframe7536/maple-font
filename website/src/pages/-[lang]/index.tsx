@@ -15,7 +15,6 @@ import { NormalPresetSection } from '../../components/NormalPresetSection'
 import { SiteFooter } from '../../components/SiteFooter'
 import { SiteHeader } from '../../components/SiteHeader'
 import { SpecimenSection } from '../../components/SpecimenSection'
-import { TestimonialsSection } from '../../components/TestimonialsSection'
 import { useFontReady } from '../../hooks/use-font-ready.tsx'
 import { useSiteTheme } from '../../hooks/use-theme.tsx'
 
@@ -46,10 +45,10 @@ export default definePage(() => {
 
   return (
     <div class="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
-      <SiteHeader theme={theme} toggleTheme={toggleTheme} />
+      <SiteHeader theme={theme()} toggleTheme={toggleTheme} />
       <main>
         {/* 01. Hero */}
-        <HeroSection theme={theme} />
+        <HeroSection theme={theme()} />
         {/* 02. In Action */}
         <InActionSection />
         {/* 02. Design (anatomy, distinction & glyph explorer) */}
@@ -66,8 +65,7 @@ export default definePage(() => {
         <NormalPresetSection />
         {/* 09. Compare */}
         <FeaturesSection />
-        {/* 10. Community & FAQ */}
-        <TestimonialsSection />
+        {/* 09. FAQ */}
         <FaqSection />
         {/* 11. Get Font */}
         <InstallSection />

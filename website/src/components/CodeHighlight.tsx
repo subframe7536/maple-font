@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { For } from 'solid-js'
+import { For, createMemo } from 'solid-js'
 
 type TokenKind =
   | 'plain'
@@ -167,6 +167,8 @@ function tokenizeLine(line: string): Token[] {
 
 const MARKDOWN_HEADING_RE = /^(#{1,6})(\s+.*)$/
 const MARKDOWN_RULE_RE = /^\|[\s:|-]+\|$/
+const MARKDOWN_HR_RE = /^-{3,}$/
+const MARKDOWN_FENCE_RE = /^(`{3,})(.*)$/
 
 function tokenizeMarkdownLine(line: string): Token[] {
   const headingMatch = MARKDOWN_HEADING_RE.exec(line)
@@ -175,6 +177,16 @@ function tokenizeMarkdownLine(line: string): Token[] {
       { kind: 'punct', value: headingMatch[1] ?? '' },
       { kind: 'keyword', value: headingMatch[2] ?? '' },
     ]
+  }
+  const fenceMatch = MARKDOWN_FENCE_RE.exec(line.trim())
+  if (fenceMatch) {
+    return [
+      { kind: 'punct', value: fenceMatch[1] ?? '' },
+      { kind: 'type', value: fenceMatch[2] ?? '' },
+    ]
+  }
+  if (MARKDOWN_HR_RE.test(line.trim())) {
+    return [{ kind: 'punct', value: line }]
   }
   if (MARKDOWN_RULE_RE.test(line.trim())) {
     return [{ kind: 'punct', value: line }]
@@ -249,32 +261,37 @@ interface CodeHighlightProps {
 }
 
 export function CodeHighlight(props: CodeHighlightProps): JSX.Element {
-  const lines = () => props.code.split('\n')
+  const lines = createMemo(() => props.code.split('\n'))
 
   return (
     <pre
-      class={`maple-editor-code m-0 overflow-x-auto bg-transparent p-0 font-mono ${props.class ?? ''}`}
+      class={['maple-editor-code m-0 overflow-x-auto bg-transparent p-0 font-mono', props.class]}
       style={props.style}
     >
       <code style={props.style}>
-        <For each={lines()}>
-          {(line, idx) => (
-            <div class="flex min-h-[1.6em] whitespace-pre">
-              {props.showLineNumbers && (
-                <span
-                  aria-hidden="true"
-                  class="mr-5 w-6 shrink-0 text-right text-[var(--subtle)] select-none"
-                >
-                  {String(idx() + 1).padStart(2, '0')}
+        <For each={lines()} keyed={false}>
+          {(line, idx) => {
+            const tokens = createMemo(() =>
+              props.lang === 'markdown' ? tokenizeMarkdownLine(line()) : tokenizeLine(line()),
+            )
+            return (
+              <div class="flex min-h-[1.6em] whitespace-pre">
+                {props.showLineNumbers && (
+                  <span
+                    aria-hidden="true"
+                    class="mr-5 w-6 shrink-0 text-right text-[var(--subtle)] select-none"
+                  >
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                )}
+                <span>
+                  <For each={tokens()} keyed={false}>
+                    {(tok) => <span class={TOKEN_COLORS[tok().kind]}>{tok().value}</span>}
+                  </For>
                 </span>
-              )}
-              <span>
-                <For each={props.lang === 'markdown' ? tokenizeMarkdownLine(line) : tokenizeLine(line)}>
-                  {(tok) => <span class={TOKEN_COLORS[tok.kind]}>{tok.value}</span>}
-                </For>
-              </span>
-            </div>
-          )}
+              </div>
+            )
+          }}
         </For>
       </code>
     </pre>

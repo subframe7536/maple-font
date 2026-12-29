@@ -19,7 +19,7 @@ export function SectionHeader(props: SectionHeaderProps): JSX.Element {
   return (
     <div class={props.class}>
       <p class="section-eyebrow">
-        <span class={`size-1.5 rounded-full ${dotColor()}`} />
+        <span class={['size-1.5 rounded-full', dotColor()]} />
         <TypewriterText text={props.eyebrow} speed={TYPEWRITER_SPEED.eyebrow} />
       </p>
       {props.as === 'h1' ? (
@@ -32,7 +32,7 @@ export function SectionHeader(props: SectionHeaderProps): JSX.Element {
         </h2>
       )}
       {props.copy && (
-        <p class={`section-copy font-light ${props.copyClass ?? ''}`}>
+        <p class={['section-copy font-light', props.copyClass]}>
           <TypewriterText
             text={props.copy}
             speed={TYPEWRITER_SPEED.copy}

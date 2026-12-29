@@ -46,7 +46,7 @@ function loadStylesheet(href: string): Promise<void> {
     link.rel = 'stylesheet'
     link.href = href
     link.crossOrigin = 'anonymous'
-    link.dataset.mapleCompareFont = 'true'
+    link.dataset.mapleCompareFont = ''
     link.addEventListener(
       'load',
       () => {

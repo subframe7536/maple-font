@@ -29,10 +29,18 @@ export function Switch(props: SwitchProps): JSX.Element {
       aria-label={props.ariaLabel}
       checked={props.checked}
       onCheckedChange={props.onCheckedChange}
-      class={`flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-[var(--border-strong)] p-0.5 transition-colors focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2) ${surface()} ${CHECKED_CLASS[tone()]} ${props.class ?? ''}`}
+      class={[
+        'flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-[var(--border-strong)] p-0.5 transition-colors focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2)',
+        surface(),
+        CHECKED_CLASS[tone()],
+        props.class,
+      ]}
     >
       <BraceSwitch.Thumb
-        class={`size-3.5 rounded-full bg-[var(--muted)] transition-[transform,background-color] duration-150 ${THUMB_CHECKED_CLASS[tone()]}`}
+        class={[
+          'size-3.5 rounded-full bg-[var(--muted)] transition-[transform,background-color] duration-150',
+          THUMB_CHECKED_CLASS[tone()],
+        ]}
       />
     </BraceSwitch.Root>
   )

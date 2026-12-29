@@ -40,27 +40,64 @@ export function FontLoadingCurtain(): JSX.Element {
         setFlyHidden(true)
         return
       }
-      const originRect = typedWrapRef.getBoundingClientRect()
-      const targetRect = target.getBoundingClientRect()
-      if (
-        originRect.width <= 0 ||
-        targetRect.width <= 0 ||
-        targetRect.bottom <= 0 ||
-        targetRect.top >= window.innerHeight
-      ) {
-        setFlyHidden(true)
+      const updateDelta = () => {
+        if (!typedWrapRef) {
+          return false
+        }
+        const originRect = typedWrapRef.getBoundingClientRect()
+        const targetRect = target.getBoundingClientRect()
+        if (
+          originRect.width <= 0 ||
+          targetRect.width <= 0 ||
+          targetRect.bottom <= 0 ||
+          targetRect.top >= window.innerHeight
+        ) {
+          setFlyHidden(true)
+          return false
+        }
+        setFlyHidden(false)
+        setFlyDelta({
+          dx: targetRect.left - originRect.left,
+          dy: targetRect.top - originRect.top,
+        })
+        return true
+      }
+
+      if (!updateDelta()) {
         return
       }
-      const dx = targetRect.left - originRect.left
-      const dy = targetRect.top - originRect.top
-      setFlyDelta({ dx, dy })
       setFlyActive(false)
+      // Re-measure if CJK subset swap or hero reflow shifts the target h1 mid-flight.
+      const heroContent = target.closest('.section-shell') ?? target.closest('section')
+      const resizeObserver =
+        typeof ResizeObserver !== 'undefined' && heroContent
+          ? new ResizeObserver(() => {
+              updateDelta()
+            })
+          : null
+      if (resizeObserver && heroContent) {
+        resizeObserver.observe(heroContent)
+      }
+      const attrObserver =
+        typeof MutationObserver !== 'undefined'
+          ? new MutationObserver(() => {
+              requestAnimationFrame(() => {
+                updateDelta()
+              })
+            })
+          : null
+      attrObserver?.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-cjk-loaded'],
+      })
       // Trigger on the next frame so each character span transitions from (0, 0) cleanly.
       const rafId = requestAnimationFrame(() => {
         setFlyActive(true)
       })
       return () => {
         cancelAnimationFrame(rafId)
+        resizeObserver?.disconnect()
+        attrObserver?.disconnect()
       }
     },
   )
@@ -89,9 +126,10 @@ export function FontLoadingCurtain(): JSX.Element {
       >
         {/* Background veil fades out smoothly only after Maple Mono finishes typing */}
         <div
-          class={`fixed inset-0 bg-[var(--bg)] transition-opacity duration-[920ms] ease-out ${
-            phase() === 'flying' ? 'pointer-events-none opacity-0' : 'opacity-100'
-          }`}
+          class={[
+            'fixed inset-0 bg-[var(--bg)] transition-opacity duration-[920ms] ease-out',
+            phase() === 'flying' ? 'pointer-events-none opacity-0' : 'opacity-100',
+          ]}
         />
 
         <Show when={phase() === 'failed'}>
@@ -105,7 +143,7 @@ export function FontLoadingCurtain(): JSX.Element {
             </div>
             <button
               type="button"
-              class="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[var(--ink)] px-6 py-3 text-sm font-medium text-[var(--bg)] hover:opacity-85 focus-visible:(outline-2 outline-offset-4 outline-[var(--accent)])"
+              class="pill-primary px-6 py-3 text-sm"
               onClick={retry}
             >
               <span aria-hidden="true" class="i-lucide-refresh-cw" />
@@ -116,11 +154,15 @@ export function FontLoadingCurtain(): JSX.Element {
 
         {/* Phase 1 & 2: calmly pulsing hollow vector Maple Mono SVG that fades out smoothly (no re-blink) */}
         <Show when={showOutline()}>
-          <div aria-hidden="true" class="maple-load-progress pointer-events-none fixed inset-0 flex flex-col items-center justify-center px-6">
+          <div
+            aria-hidden="true"
+            class="maple-load-progress pointer-events-none fixed inset-0 flex flex-col items-center justify-center px-6"
+          >
             <div
-              class={`flex flex-col items-center gap-8 transition-opacity duration-[420ms] ease-out ${
-                phase() === 'fadingOut' ? 'opacity-0' : 'opacity-100'
-              }`}
+              class={[
+                'flex flex-col items-center gap-8 transition-opacity duration-[420ms] ease-out',
+                phase() === 'fadingOut' ? 'opacity-0' : 'opacity-100',
+              ]}
             >
               <svg
                 viewBox={MAPLE_WORDMARK_VIEWBOX}
@@ -131,11 +173,11 @@ export function FontLoadingCurtain(): JSX.Element {
                     <path
                       d={MAPLE_WORDMARK_PATH}
                       fill="none"
-                      stroke="#fff"
+                      stroke="rgb(255 255 255)"
                       stroke-width="48"
                       stroke-linejoin="round"
                     />
-                    <path d={MAPLE_WORDMARK_PATH} fill="#000" fill-rule="nonzero" />
+                    <path d={MAPLE_WORDMARK_PATH} fill="rgb(0 0 0)" fill-rule="nonzero" />
                   </mask>
                 </defs>
                 <rect
@@ -171,9 +213,10 @@ export function FontLoadingCurtain(): JSX.Element {
           <div class="pointer-events-none fixed inset-0 flex items-center justify-center">
             <div
               ref={typedWrapRef}
-              class={`origin-top-left whitespace-nowrap font-mono text-[clamp(3.6rem,10.5vw,7.8rem)] font-bold leading-[1.32] tracking-[-0.03em] text-[var(--ink)] ${
-                phase() === 'flying' ? 'maple-flying-wordmark' : ''
-              }`}
+              class={[
+                'origin-top-left whitespace-nowrap font-mono text-[clamp(2.4rem,10.5vw,7.8rem)] font-bold leading-[1.32] tracking-[-0.03em] text-[var(--ink)]',
+                { 'maple-flying-wordmark': phase() === 'flying' },
+              ]}
               style={{
                 opacity: flyHidden() ? 0 : 1,
                 transition: 'opacity 300ms ease',

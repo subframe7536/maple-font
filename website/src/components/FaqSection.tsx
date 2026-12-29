@@ -1,8 +1,8 @@
 import { Accordion } from 'brace-ui/accordion'
 import type { JSX } from '@solidjs/web'
-import { For, Show } from 'solid-js'
+import { For, Show, createMemo } from 'solid-js'
 
-import { buildChoosePath, useI18n } from '../i18n'
+import { buildChoosePath, buildPlaygroundPath, useI18n } from '../i18n'
 import { SectionHeader } from './ui'
 
 const GITHUB_BUILD_DOCS_URL =
@@ -12,15 +12,35 @@ interface FaqEntry {
   id: string
   q: string
   a: string
+  inlineLinkTerm?: string
+  inlineLinkHref?: string
   linkHref?: string
   linkLabel?: string
   external?: boolean
 }
 
+function renderAnswerWithLink(text: string, term?: string, href?: string): JSX.Element {
+  if (!term || !href) return <>{text}</>
+  const idx = text.indexOf(term)
+  if (idx < 0) return <>{text}</>
+  return (
+    <>
+      {text.slice(0, idx)}
+      <a
+        href={href}
+        class="font-medium text-[var(--accent)] underline decoration-[var(--accent)]/50 underline-offset-4 transition-colors hover:decoration-[var(--accent)]"
+      >
+        {term}
+      </a>
+      {text.slice(idx + term.length)}
+    </>
+  )
+}
+
 export function FaqSection(): JSX.Element {
   const { locale, t } = useI18n()
 
-  const items = (): FaqEntry[] => [
+  const items = createMemo<FaqEntry[]>(() => [
     { id: 'q0', q: t('faq.items.0.q') ?? '', a: t('faq.items.0.a') ?? '' },
     { id: 'q1', q: t('faq.items.1.q') ?? '', a: t('faq.items.1.a') ?? '' },
     {
@@ -40,13 +60,15 @@ export function FaqSection(): JSX.Element {
       id: 'q9',
       q: t('faq.items.9.q') ?? '',
       a: t('faq.items.9.a') ?? '',
+      inlineLinkTerm: t('nav.playground'),
+      inlineLinkHref: buildPlaygroundPath(locale()),
       linkHref: GITHUB_BUILD_DOCS_URL,
       linkLabel: t('faq.buildDocsLabel'),
       external: true,
     },
-  ]
+  ])
 
-  const faqJsonLd = () =>
+  const faqJsonLd = createMemo(() =>
     JSON.stringify({
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
@@ -58,17 +80,17 @@ export function FaqSection(): JSX.Element {
           text: item.a,
         },
       })),
-    })
+    }),
+  )
 
   return (
-    <section id="faq" class="editorial-rule py-24 sm:py-32">
+    <section id="faq" class="editorial-section">
       <script type="application/ld+json" innerHTML={faqJsonLd()} />
       <div class="section-shell space-y-10">
         <SectionHeader
           eyebrow={t('faq.eyebrow')}
           title={t('faq.title')}
           copy={t('faq.copy')}
-          class="max-w-[58ch]"
           copyClass="max-w-[56ch]"
         />
 
@@ -88,7 +110,7 @@ export function FaqSection(): JSX.Element {
                 <Accordion.Panel class="h-[var(--accordion-panel-height)] overflow-hidden transition-[height] duration-180 ease-out data-[starting-style]:h-0 data-[ending-style]:h-0">
                   <div class="space-y-3 pb-5">
                     <p class="font-mono text-[13px] font-light leading-[1.78] text-[var(--muted)]">
-                      {item.a}
+                      {renderAnswerWithLink(item.a, item.inlineLinkTerm, item.inlineLinkHref)}
                     </p>
                     <Show when={item.linkHref && item.linkLabel}>
                       <a

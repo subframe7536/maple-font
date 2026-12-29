@@ -195,8 +195,12 @@ export interface CreditLink {
   url: string
 }
 
+export const FOOTER_BASED_ON: CreditLink = {
+  name: 'JetBrains Mono',
+  url: 'https://www.jetbrains.com/lp/mono/',
+}
+
 export const FOOTER_INSPIRED_BY: readonly CreditLink[] = [
-  { name: 'JetBrains Mono', url: 'https://www.jetbrains.com/lp/mono/' },
   { name: 'Fira Code', url: 'https://github.com/tonsky/FiraCode' },
   { name: 'Cascadia Code', url: 'https://github.com/microsoft/cascadia-code' },
   { name: 'Commit Mono', url: 'https://commitmono.com' },
@@ -208,14 +212,16 @@ export const FOOTER_INSPIRED_BY: readonly CreditLink[] = [
 ]
 
 export const FOOTER_BUILT_WITH: readonly CreditLink[] = [
-  { name: 'SolidJS 2', url: 'https://www.solidjs.com' },
-  { name: 'brace-ui', url: 'https://brace-ui.subf.dev' },
-  { name: 'solid-file-router', url: 'https://github.com/subframe7536/solid-file-router' },
-  { name: 'UnoCSS', url: 'https://unocss.dev' },
-  { name: '@solid-primitives/i18n', url: 'https://github.com/solidjs-community/solid-primitives' },
+  { name: 'WenYuan Rounded SC', url: 'https://github.com/takushun-wu/WenYuanFonts' },
+  { name: 'Chiron Go Round TC', url: 'https://github.com/chiron-fonts/chiron-go-round-tc' },
+  { name: 'Resource Han Rounded JP', url: 'https://github.com/CyanoHao/Resource-Han-Rounded' },
   { name: 'Nerd Fonts', url: 'https://github.com/ryanoasis/nerd-fonts' },
   { name: 'fontTools', url: 'https://github.com/fonttools/fonttools' },
+  { name: 'MuTsunTsai/fontoxide', url: 'https://github.com/MuTsunTsai/fontoxide' },
   { name: 'gftools', url: 'https://github.com/googlefonts/gftools' },
+  { name: 'Solid.js', url: 'https://www.solidjs.com' },
+  { name: 'UnoCSS', url: 'https://unocss.dev' },
+  { name: 'Brace UI', url: 'https://github.com/subframe7536/brace-ui' },
 ]
 
 export interface ArrowPreset {
@@ -370,8 +376,8 @@ export const CJK_ALIGNMENT_ROWS: readonly CjkRow[] = [
     code: 'KR',
     label: '한국어',
     cells: [
-      '아', '름', '다', '운', ' ', '글', '꼴', '은', ',', ' ', '읽', '기', '가', ' ',
-      '편', '해', '요', '.', ' ', '코', '드', '가', ' ', '깔', '끔', '해', '요', '!',
+      '아', '름', '다', '운', '  ', '글', '꼴', '은', '。', '읽', '기', '가', '  ', '편',
+      '해', '요', '。', '코', '드', '  ', '깔', '끔', '해', '요',
     ],
     source: 'Chiron Go Round (KR)',
     sourceUrl: 'https://github.com/chiron-fonts/chiron-go-round-tc',
@@ -391,50 +397,95 @@ export const CJK_ALIGNMENT_ROWS: readonly CjkRow[] = [
 
 export type InActionSceneId = 'agent' | 'editor' | 'terminal' | 'markdown' | 'diff'
 
-export const IN_ACTION_AGENT_CODE = `# Refactor the dialog component
-
-- [x] Inspect existing implementation
-- [x] Review accessibility behavior
-- [ ] Update documentation
-
-Running 3 tools in parallel
-
-  Read    src/components/dialog.tsx
-  Search  "createDialog"
-  Bash    pnpm test
-
-✓ 128 tests passed in 1.42s`
-
-export const IN_ACTION_EDITOR_CODE = `// Expressive italics, rounded glyphs, and smart ligatures
-export interface AgentOptions {
-  model: string;
-  temperature?: number; // default 0.2 -> calm output
+export interface AgentToolCall {
+  id: string
+  tool: 'Read' | 'Edit' | 'Bash'
+  target: string
+  summary: string
+  detail: string
 }
 
-export const runTask = async (prompt: string, opts: AgentOptions) => {
-  const ready = opts.model !== "" && (opts.temperature ?? 0.2) <= 1.0;
-  if (!ready) return { ok: false, reason: "invalid_config" };
+export const IN_ACTION_AGENT_TOOL_CALLS: readonly AgentToolCall[] = [
+  {
+    id: 'read',
+    tool: 'Read',
+    target: 'src/components/dialog.tsx',
+    summary: 'lines 42–64',
+    detail: `42 | const onKeyDown = (ev: KeyboardEvent) => {
+43 |   if (ev.key === "Escape" && open()) {
+44 |     setOpen(false); // trigger focus was dropped to <body>
+45 |   }
+46 | };`,
+  },
+  {
+    id: 'edit',
+    tool: 'Edit',
+    target: 'src/components/dialog.tsx',
+    summary: '+7 -3',
+    detail: `- if (ev.key === "Escape" && open()) setOpen(false);
++ if (ev.key === "Escape" && open()) {
++   ev.stopPropagation();
++   closeAndRestoreFocus();
++ }`,
+  },
+  {
+    id: 'bash',
+    tool: 'Bash',
+    target: 'pnpm test dialog.focus.test.ts',
+    summary: '14 passed (0.38s)',
+    detail: `✓ restores trigger focus on Escape (18ms)
+✓ restores trigger focus on backdrop click (12ms)
+✓ skips detached trigger without throwing (9ms)`,
+  },
+]
 
-  const result = await invoke({ prompt, ...opts });
-  return result.status === 200
-    ? { ok: true, tokens: result.usage.total } // 0xA12 / 8070
-    : { ok: false, reason: "retry => backoff" };
+export const IN_ACTION_AGENT_CODE = `# Fix Dialog focus restoration on Escape
+
+- [x] Capture active trigger before opening
+- [x] Restore focus on Escape & backdrop dismiss
+- [x] Verify nested dialog focus tests
+
+  Read  src/components/dialog.tsx (lines 42-64)
+  Edit  src/components/dialog.tsx (+7 -3)
+  Bash  pnpm test dialog.focus.test.ts
+
+✓ 14 focus tests passed in 0.38s`
+
+export const IN_ACTION_EDITOR_CODE = `// src/components/dialog.tsx — restore trigger focus on close
+export interface DialogFocusGuard {
+  trigger: HTMLElement | null;
+  restore: () => void;
+}
+
+export const createDialogFocusGuard = (root: HTMLElement): DialogFocusGuard => {
+  const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+  const restore = () => {
+    if (trigger !== null && trigger.isConnected) {
+      queueMicrotask(() => trigger.focus({ preventScroll: true }));
+    }
+  };
+
+  root.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && ev.keyCode === 0x1B) restore();
+  });
+  return { trigger, restore };
 };`
 
-export const IN_ACTION_MARKDOWN_CODE = `# Release Notes — Maple Mono
+export const IN_ACTION_MARKDOWN_CODE = `# Dialog Focus Restoration
 
-> Rounded monospace for **code**, **terminals**, and **AI conversations**.
+> Return focus to the invoking trigger when closing via \`Escape\` or backdrop click.
 
-## Highlights
-- [x] Smart ligatures: \`===\`, \`!==\`, \`=>\`, \`>>=\`
-- [x] Strict 2:1 CJK alignment across EN / CN / TC / JP / KR
-- [x] Prebuilt static TTF, Variable VF, and Nerd Fonts
+## Checklist
+- [x] Capture \`document.activeElement\` before mount (\`!== null\`)
+- [x] Guard detached triggers with \`trigger.isConnected\`
+- [x] Restore focus with \`preventScroll: true\` -> no viewport jump
 
-| Task     | Status  | Time  |
-| -------- | ------- | ----- |
-| Build    | Success | 1.24s |
-| Typecheck| Passed  | 0.82s |
-| Lint     | Passed  | 0.31s |`
+| Case           | Before       | After          | Time  |
+| -------------- | ------------ | -------------- | ----- |
+| Escape key     | \`<body>\`     | Trigger button | 18ms  |
+| Backdrop click | \`<body>\`     | Trigger button | 12ms  |
+| Nested dialog  | Parent lost  | Parent trigger | 21ms  |`
 
 export interface DiffLine {
   kind: 'context' | 'del' | 'add'
@@ -444,16 +495,16 @@ export interface DiffLine {
 }
 
 export const IN_ACTION_DIFF_LINES: readonly DiffLine[] = [
-  { kind: 'context', oldNum: '12', newNum: '12', text: 'export function resolveWidth(mode: FontWidth) {' },
-  { kind: 'del', oldNum: '13', newNum: '  ', text: '  if (mode == "compact") return 560; // legacy' },
-  { kind: 'add', oldNum: '  ', newNum: '13', text: '  if (mode === "narrow") return 550;' },
-  { kind: 'add', oldNum: '  ', newNum: '14', text: '  if (mode === "slim") return 500;' },
-  { kind: 'context', oldNum: '14', newNum: '15', text: '  return 600;' },
-  { kind: 'context', oldNum: '15', newNum: '16', text: '}' },
-  { kind: 'context', oldNum: '16', newNum: '17', text: '' },
-  { kind: 'del', oldNum: '17', newNum: '  ', text: 'const ratio = (w: number) => w != 0 ? w * 2 : 1200;' },
-  { kind: 'add', oldNum: '  ', newNum: '18', text: '// Exact 2:1 ratio keeps CJK tables aligned' },
-  { kind: 'add', oldNum: '  ', newNum: '19', text: 'const cjkWidth = (w: number) => (w !== 0 ? w * 2 : 1200);' },
+  { kind: 'context', oldNum: '40', newNum: '40', text: 'const closeDialog = (reason: "escape" | "backdrop") => {' },
+  { kind: 'del', oldNum: '41', newNum: '  ', text: '  if (!open()) return;' },
+  { kind: 'del', oldNum: '42', newNum: '  ', text: '  setOpen(false); // drops focus to document.body' },
+  { kind: 'add', oldNum: '  ', newNum: '41', text: '  if (!open()) return;' },
+  { kind: 'add', oldNum: '  ', newNum: '42', text: '  const target = triggerRef;' },
+  { kind: 'add', oldNum: '  ', newNum: '43', text: '  setOpen(false);' },
+  { kind: 'add', oldNum: '  ', newNum: '44', text: '  if (target !== null && target.isConnected) {' },
+  { kind: 'add', oldNum: '  ', newNum: '45', text: '    queueMicrotask(() => target.focus({ preventScroll: true }));' },
+  { kind: 'add', oldNum: '  ', newNum: '46', text: '  }' },
+  { kind: 'context', oldNum: '43', newNum: '47', text: '};' },
 ]
 
 export type CjkSceneId = 'table' | 'terminal' | 'code' | 'punctuation'
@@ -629,19 +680,22 @@ const status = ready('maple') ? 'smooth' : 'retry';
 
 ## 字形样例
 
-- 箭头连字：|----->  <===|===|===>  <------->  ~~~~~~~~~~~>
-- 常用符号：@agent  $HOME  &  %  Q  0xA12  8070  || && ??
-- 字符数字：a g i l r 7 Z z f u y  0123456789
+- 箭头：|----->  <===|===|===>  <------->  ~~~~~~~~~~~>
+- 符号：@agent  $HOME  &  %  Q  0xA12  8070  || && ??
+- 字母：a g i l r 7 Z z f u y ? . , ;  |  []  {}  rn m
+- 数字：0123456789  ABCDEFGHIJKLMNOPQRSTUVWXYZ
 
-## 任务状态
+## 字宽变体
 
-| 任务     | 状态    | 耗时  |
-| -------- | ------- | ----- |
-| 构建任务 | Success | 1.24s |
-| 类型检查 | Passed  | 0.82s |
+| 字宽 | 单位 | 适用场景           |
+| ---- | ---- | ------------------ |
+| 标准 | 600u | 日常编码与文档写作 |
+| 紧凑 | 550u | 分屏编辑与代码对比 |
+| 超窄 | 500u | 密集终端与宽表日志 |
 
 \`\`\`ts
-const check = (a: number, b: number) => a === b && a !== 0;
+const ready = (name: string) => name !== '' && name.length >= 2;
+const status = ready('maple') ? 'smooth' : 'retry';
 \`\`\``,
   'zh-TW': `# Maple Mono
 
@@ -655,19 +709,22 @@ const check = (a: number, b: number) => a === b && a !== 0;
 
 ## 字形範例
 
-- 箭頭連字：|----->  <===|===|===>  <------->  ~~~~~~~~~~~>
-- 常用符號：@agent  $HOME  &  %  Q  0xA12  8070  || && ??
-- 字元數字：a g i l r 7 Z z f u y  0123456789
+- 箭頭：|----->  <===|===|===>  <------->  ~~~~~~~~~~~>
+- 符號：@agent  $HOME  &  %  Q  0xA12  8070  || && ??
+- 字母：a g i l r 7 Z z f u y ? . , ;  |  []  {}  rn m
+- 數字：0123456789  ABCDEFGHIJKLMNOPQRSTUVWXYZ
 
-## 任務狀態
+## 字寬變體
 
-| 任務     | 狀態    | 耗時  |
-| -------- | ------- | ----- |
-| 建置任務 | Success | 1.24s |
-| 型別檢查 | Passed  | 0.82s |
+| 字寬 | 單位 | 適用場景           |
+| ---- | ---- | ------------------ |
+| 標準 | 600u | 日常編碼與文件寫作 |
+| 緊湊 | 550u | 分割編輯與差異比對 |
+| 超窄 | 500u | 密集終端與寬表日誌 |
 
 \`\`\`ts
-const check = (a: number, b: number) => a === b && a !== 0;
+const ready = (name: string) => name !== '' && name.length >= 2;
+const status = ready('maple') ? 'smooth' : 'retry';
 \`\`\``,
   ja: `# Maple Mono
 
@@ -675,7 +732,7 @@ const check = (a: number, b: number) => a === b && a !== 0;
 
 ## チェックリスト
 
-- [x] 明瞭な識別：0 / O、1 / I / l、rn / m
+- [x] 明瞭な識別：0 / O、1 / I / l と rn / m
 - [x] リガチャ：=> -> <- <=> === !== >= <= >>= ->>
 - [ ] タグ：[TODO] [INFO] [WARN] [ERROR] [NOTE] [DEBUG]
 
@@ -683,17 +740,20 @@ const check = (a: number, b: number) => a === b && a !== 0;
 
 - 矢印：|----->  <===|===|===>  <------->  ~~~~~~~~~~~>
 - 記号：@agent  $HOME  &  %  Q  0xA12  8070  || && ??
-- 文字：a g i l r 7 Z z f u y  0123456789
+- 文字：a g i l r 7 Z z f u y ? . , ;  |  []  {}  rn m
+- 数字：0123456789  ABCDEFGHIJKLMNOPQRSTUVWXYZ
 
-## タスク状況
+## バリアント
 
-| タスク   | 状態    | 時間  |
-| -------- | ------- | ----- |
-| ビルド   | Success | 1.24s |
-| 型確認   | Passed  | 0.82s |
+| 字幅 | 単位 | 適した用途       |
+| ---- | ---- | ---------------- |
+| 標準 | 600u | 日常開発と文書   |
+| 狭い | 550u | 分割編集と差分   |
+| 極細 | 500u | 端末とワイドログ |
 
 \`\`\`ts
-const check = (a: number, b: number) => a === b && a !== 0;
+const ready = (name: string) => name !== '' && name.length >= 2;
+const status = ready('maple') ? 'smooth' : 'retry';
 \`\`\``,
   ko: `# Maple Mono
 
@@ -709,16 +769,591 @@ const check = (a: number, b: number) => a === b && a !== 0;
 
 - 화살표: |----->  <===|===|===>  <------->  ~~~~~~~~~~~>
 - 기호:   @agent  $HOME  &  %  Q  0xA12  8070  || && ??
-- 문자:   a g i l r 7 Z z f u y  0123456789
+- 문자:   a g i l r 7 Z z f u y ? . , ;  |  []  {}  rn m
+- 숫자:   0123456789  ABCDEFGHIJKLMNOPQRSTUVWXYZ
 
-## 작업 상태
+## 너비 변형
 
-| 작업     | 상태    | 시간  |
-| -------- | ------- | ----- |
-| 빌드작업 | Success | 1.24s |
-| 타입검사 | Passed  | 0.82s |
+| 너비 | 단위 | 추천 용도          |
+| ---- | ---- | ------------------ |
+| 표준 | 600u | 일상 코딩과 문서   |
+| 좁게 | 550u | 분할 편집과 비교   |
+| 슬림 | 500u | 터미널과 넓은 로그 |
 
 \`\`\`ts
-const check = (a: number, b: number) => a === b && a !== 0;
+const ready = (name: string) => name !== '' && name.length >= 2;
+const status = ready('maple') ? 'smooth' : 'retry';
 \`\`\``,
+}
+
+export interface ChoosePreviewLocaleSample {
+  agent: string
+  agentPromptPlaceholder: string
+  agentStatusHint: string
+  markdown: string
+  code: string
+  terminal: string
+}
+
+export const CHOOSE_PREVIEW_SAMPLES: Record<'none' | CjkRegion, ChoosePreviewLocaleSample> = {
+  none: {
+    agent: `› Closing Dialog with Escape drops focus to <body>.
+  Also fix the dark-mode flash on first paint.
+
+• Explored
+  └ Search onKeyDown.*Escape in src/ (3 matches)
+  └ Read src/components/ui/Dialog.tsx (lines 38-64)
+  └ Read src/hooks/use-theme.tsx (lines 1-42)
+
+• Edited src/components/ui/Dialog.tsx (+6 -2)
+  42 - if (ev.key === "Escape" && open()) setOpen(false);
+  42 + if (ev.key === "Escape" && open()) {
+  43 +   ev.stopPropagation();
+  44 +   setOpen(false);
+  45 +   queueMicrotask(() => opener?.focus());
+  46 + }
+
+• Edited src/components/Document.tsx (+4 -0)
+  18 + <script>{themeInitScript}</script>
+
+• Ran pnpm run typecheck && pnpm test dialog.focus.test.ts
+  └ ✓ typecheck passed (0 errors · 0.62s)
+  └ ✓ restores trigger focus on Escape (18ms)
+  └ ✓ 14 passed · 0 failed (0.38s)
+
+• Fixed focus restore & inlined initial theme script.
+─ Worked for 6s ────────────────────────────────────`,
+    agentPromptPlaceholder: 'Summarize recent commits or ask a follow-up',
+    agentStatusHint: 'gpt-6.3-astra max · 84% context left · ? shortcuts',
+    markdown: `# Maple Mono v8 Preview
+
+A **rounded** monospace font for \`code\`, terminals, and [notes](https://font.subf.dev).
+Designed with *smooth curves*, smart ligatures, and **2:1** CJK grid alignment.
+
+> Tip: Compare \`!==\`, \`===\`, \`=>\`, and \`->\` inside real docs.
+> Symbols stay legible: \`@agent\`, \`$HOME\`, \`&\`, \`%\`, \`Q\`, \`0xA12\`.
+
+## Release Checklist
+- Verify variable weights from \`100\` to \`800\`
+- Check Nerd Font icons alongside branch names
+- [x] Validate \`zero\`, \`cv01\`, and \`ss01\` alternates
+- [ ] Confirm offline bundle sizes before release
+
+### CJK Width Alignment
+| Variant | Width | Sample Text      | Note        |
+| ------- | ----- | ---------------- | ----------- |
+| Normal  | 600u  | 你好，世界！     | 2:1 exact   |
+| Narrow  | 550u  | こんにちは世界！ | split panes |
+| Slim    | 500u  | 안녕하세요!      | wide logs   |
+
+\`\`\`ts
+export const ready = (lang: string) =>
+  lang !== "" && lang.length >= 2 ? "smooth => ok" : "retry";
+\`\`\`
+
+---
+1. Open **Playground** for custom builds · 2. Pick a release ZIP.`,
+    code: `// Cache & retry helper (@agent $HOME & % Q — 0xA12 / 8070)
+export interface FetchOptions {
+  retries?: number;
+  timeoutMs?: number;
+}
+
+const DEFAULT_TIMEOUT = 8070;
+
+export async function loadGlyphBundle(url: string, opts: FetchOptions = {}) {
+  const limit = opts.retries ?? 3;
+  const timeout = opts.timeoutMs ?? DEFAULT_TIMEOUT;
+
+  for (let attempt = 1; attempt <= limit; attempt += 1) {
+    if (url === "" || attempt > limit) break;
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+      if (res.status === 200 && res.headers.get("content-type") !== null) {
+        const buf = await res.arrayBuffer();
+        return { bytes: buf.byteLength, tag: "alpha => ready", cached: false };
+      }
+    } catch {
+      if (attempt === limit) throw new Error(\`failed after \${limit} tries\`);
+    }
+  }
+  return { bytes: 0, tag: "fallback", cached: true };
+}`,
+    terminal: `subf in maple-font on variable
+❯ git status --short --branch
+## variable...origin/variable [ahead 2]
+M  src/components/ui/Dialog.tsx
+A  src/components/ui/Dialog.focus.test.ts
+M  src/hooks/use-theme.tsx
+M  documentation/accessibility.md
+?? notes/v8-checklist.md
+
+❯ git diff --stat HEAD~1
+ src/components/ui/Dialog.tsx       | 14 ++++++++---
+ src/hooks/use-theme.tsx            |  9 +++++--
+ documentation/accessibility.md     |  6 +++--
+ 3 files changed, 22 insertions(+), 7 deletions(-)
+
+❯ pnpm run typecheck && pnpm test
+✓ tsrs --noEmit --fast (0 errors · 0.61s)
+✓ dialog.focus.test.ts (6 tests · 42ms)
+✓ font-config.test.ts (8 tests · 19ms)
+● Test Files 2 passed (2) · Tests 14 passed (0.38s)
+
+❯ pnpm exec vite build --base=/maple-font/
+dist/client/assets/index-D9kL2p.js      312.86 kB │ gzip: 98.41 kB
+dist/client/assets/choose-B4mN8x.js      64.12 kB │ gzip: 18.74 kB
+dist/client/assets/index-C7qR1v.css      42.08 kB │ gzip:  8.52 kB
+✓ built in 1.24s · prerendered 19 routes in 0.74s
+
+exit 0 · total 2.34s · 0 warnings`,
+  },
+  cn: {
+    agent: `› 按 Escape 关闭 Dialog 后焦点落回了 <body>，
+  同时排查深色模式下首屏加载的短暂闪白。
+
+• Explored
+  └ Search onKeyDown.*Escape (命中 3 处)
+  └ Read src/components/ui/Dialog.tsx (第 38-64 行)
+  └ Read src/hooks/use-theme.tsx (第 1-42 行)
+
+• Edited src/components/ui/Dialog.tsx (+6 -2)
+  42 - if (ev.key === "Escape" && open()) setOpen(false);
+  42 + if (ev.key === "Escape" && open()) {
+  43 +   ev.stopPropagation();
+  44 +   setOpen(false);
+  45 +   queueMicrotask(() => opener?.focus());
+  46 + }
+
+• Edited src/components/Document.tsx (+4 -0)
+  18 + <script>{themeInitScript}</script>
+
+• Ran pnpm run typecheck && pnpm test dialog.focus.test.ts
+  └ ✓ 类型检查通过 (0 错误 · 0.62s)
+  └ ✓ 按 Escape 后恢复触发元素焦点 (18ms)
+  └ ✓ 14 项通过 · 0 项失败 (0.38s)
+
+• 已修复焦点回退并内联首屏主题脚本，19 条路由无闪烁。
+─ 已工作 6s ────────────────────────────────────────`,
+    agentPromptPlaceholder: '输入指令，或继续追问当前改动…',
+    agentStatusHint: 'gpt-6.3-astra max · 剩余上下文 84% · ? 快捷键',
+    markdown: `# Maple Mono v8 排版预览
+
+一款面向\`代码\`、终端与 [文档笔记](https://font.subf.dev) 的**圆角等宽字体**。
+兼顾*手写斜体*、智能连字与严格的 **2:1** 中英文等宽对齐。
+
+> 提示：在真实文档中观察 \`!==\`、\`===\`、\`=>\` 与 \`->\` 的连字效果。
+> 易混符号清晰可辨：\`@agent\`、\`$HOME\`、\`&\`、\`%\`、\`Q\`、\`0xA12\`。
+
+## 发布检查清单
+- 校验 \`100\` 到 \`800\` 可变字重渲染
+- 检查 Nerd Font 图标与分支名基线对齐
+- [x] 验证 \`zero\`、\`cv01\` 与 \`ss01\` 字形变体
+- [ ] 发布前确认各格式压缩包体积
+
+### 中英文宽度对齐表
+| 字宽 | 单位 | 混排样例             | 适用场景     |
+| ---- | ---- | -------------------- | ------------ |
+| 标准 | 600u | 你好，世界！2:1 对齐 | 日常编程文档 |
+| 较窄 | 550u | 分屏对比与代码审查   | 笔记本小屏   |
+| 紧凑 | 500u | 终端日志与表格输出   | 长行监控输出 |
+
+\`\`\`ts
+export const ready = (lang: string) =>
+  lang !== "" && lang.length >= 2 ? "平滑 => 就绪" : "重试";
+\`\`\`
+
+---
+1. 自定义特性请前往 **Playground** · 2. 标准版可直接下载 ZIP。`,
+    code: `// 字体子集加载与重试工具 (@agent $HOME & % Q — 0xA12 / 8070)
+export interface FetchOptions {
+  retries?: number;
+  timeoutMs?: number;
+}
+
+const DEFAULT_TIMEOUT = 8070;
+
+export async function loadGlyphBundle(url: string, opts: FetchOptions = {}) {
+  const limit = opts.retries ?? 3;
+  const timeout = opts.timeoutMs ?? DEFAULT_TIMEOUT;
+
+  for (let attempt = 1; attempt <= limit; attempt += 1) {
+    if (url === "" || attempt > limit) break;
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+      if (res.status === 200 && res.headers.get("content-type") !== null) {
+        const buf = await res.arrayBuffer();
+        return { bytes: buf.byteLength, tag: "alpha => 就绪", cached: false };
+      }
+    } catch {
+      if (attempt === limit) throw new Error(\`重试 \${limit} 次后仍失败\`);
+    }
+  }
+  return { bytes: 0, tag: "回退默认字体", cached: true };
+}`,
+    terminal: `subf in maple-font on variable
+❯ git status --short --branch
+## variable...origin/variable [领先 2 个提交]
+M  src/components/ui/Dialog.tsx
+A  src/components/ui/Dialog.focus.test.ts
+M  src/hooks/use-theme.tsx
+M  documentation/accessibility.md
+?? notes/v8-checklist.md
+
+❯ git diff --stat HEAD~1
+ src/components/ui/Dialog.tsx       | 14 ++++++++---
+ src/hooks/use-theme.tsx            |  9 +++++--
+ documentation/accessibility.md     |  6 +++--
+ 3 files changed, 22 insertions(+), 7 deletions(-)  // 焦点修复
+
+❯ pnpm run typecheck && pnpm test
+✓ tsrs --noEmit --fast (0 错误 · 0.61s)
+✓ dialog.focus.test.ts (6 项用例 · 42ms)
+✓ font-config.test.ts (8 项用例 · 19ms)
+● 测试文件 2/2 通过 · 共 14 项通过 (0.38s)
+
+❯ pnpm exec vite build --base=/maple-font/
+dist/client/assets/index-D9kL2p.js      312.86 kB │ gzip: 98.41 kB
+dist/client/assets/choose-B4mN8x.js      64.12 kB │ gzip: 18.74 kB
+dist/client/assets/index-C7qR1v.css      42.08 kB │ gzip:  8.52 kB
+✓ 构建耗时 1.24s · 已预渲染 19 条路由 (0.74s)
+
+exit 0 · 总耗时 2.34s · 0 警告`,
+  },
+  tc: {
+    agent: `› 按 Escape 關閉 Dialog 後焦點落回了 <body>，
+  同時排查深色模式下首屏載入的短暫閃白。
+
+• Explored
+  └ Search onKeyDown.*Escape (命中 3 處)
+  └ Read src/components/ui/Dialog.tsx (第 38-64 行)
+  └ Read src/hooks/use-theme.tsx (第 1-42 行)
+
+• Edited src/components/ui/Dialog.tsx (+6 -2)
+  42 - if (ev.key === "Escape" && open()) setOpen(false);
+  42 + if (ev.key === "Escape" && open()) {
+  43 +   ev.stopPropagation();
+  44 +   setOpen(false);
+  45 +   queueMicrotask(() => opener?.focus());
+  46 + }
+
+• Edited src/components/Document.tsx (+4 -0)
+  18 + <script>{themeInitScript}</script>
+
+• Ran pnpm run typecheck && pnpm test dialog.focus.test.ts
+  └ ✓ 型別檢查通過 (0 錯誤 · 0.62s)
+  └ ✓ 按 Escape 後恢復觸發元素焦點 (18ms)
+  └ ✓ 14 項通過 · 0 項失敗 (0.38s)
+
+• 已修復焦點回退並內聯首屏主題腳本，19 條路由無閃爍。
+─ 已工作 6s ────────────────────────────────────────`,
+    agentPromptPlaceholder: '輸入指令，或繼續追問目前改動…',
+    agentStatusHint: 'gpt-6.3-astra max · 剩餘上下文 84% · ? 快捷鍵',
+    markdown: `# Maple Mono v8 排版預覽
+
+一款面向\`程式碼\`、終端機與 [文件筆記](https://font.subf.dev) 的**圓角等寬字型**。
+兼顧*手寫斜體*、智慧連字與嚴格的 **2:1** 中英文等寬對齊。
+
+> 提示：在真實文件中觀察 \`!==\`、\`===\`、\`=>\` 與 \`->\` 的連字效果。
+> 易混符號清晰可辨：\`@agent\`、\`$HOME\`、\`&\`、\`%\`、\`Q\`、\`0xA12\`。
+
+## 發布檢查清單
+- 校驗 \`100\` 到 \`800\` 可變字重渲染
+- 檢查 Nerd Font 圖示與分支名基線對齊
+- [x] 驗證 \`zero\`、\`cv01\` 與 \`ss01\` 字形變體
+- [ ] 發布前確認各格式壓縮檔體積
+
+### 繁中寬度對齊表
+| 字寬 | 單位 | 混排範例             | 適用情境     |
+| ---- | ---- | -------------------- | ------------ |
+| 標準 | 600u | 你好，世界！2:1 對齊 | 日常編程文件 |
+| 較窄 | 550u | 分割對比與程式審查   | 筆電小螢幕   |
+| 緊湊 | 500u | 終端日誌與表格輸出   | 長行監控輸出 |
+
+\`\`\`ts
+export const ready = (lang: string) =>
+  lang !== "" && lang.length >= 2 ? "平滑 => 就緒" : "重試";
+\`\`\`
+
+---
+1. 自訂特性請前往 **Playground** · 2. 標準版可直接下載 ZIP。`,
+    code: `// 字型子集載入與重試工具 (@agent $HOME & % Q — 0xA12 / 8070)
+export interface FetchOptions {
+  retries?: number;
+  timeoutMs?: number;
+}
+
+const DEFAULT_TIMEOUT = 8070;
+
+export async function loadGlyphBundle(url: string, opts: FetchOptions = {}) {
+  const limit = opts.retries ?? 3;
+  const timeout = opts.timeoutMs ?? DEFAULT_TIMEOUT;
+
+  for (let attempt = 1; attempt <= limit; attempt += 1) {
+    if (url === "" || attempt > limit) break;
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+      if (res.status === 200 && res.headers.get("content-type") !== null) {
+        const buf = await res.arrayBuffer();
+        return { bytes: buf.byteLength, tag: "alpha => 就緒", cached: false };
+      }
+    } catch {
+      if (attempt === limit) throw new Error(\`重試 \${limit} 次後仍失敗\`);
+    }
+  }
+  return { bytes: 0, tag: "回退預設字型", cached: true };
+}`,
+    terminal: `subf in maple-font on variable
+❯ git status --short --branch
+## variable...origin/variable [領先 2 個提交]
+M  src/components/ui/Dialog.tsx
+A  src/components/ui/Dialog.focus.test.ts
+M  src/hooks/use-theme.tsx
+M  documentation/accessibility.md
+?? notes/v8-checklist.md
+
+❯ git diff --stat HEAD~1
+ src/components/ui/Dialog.tsx       | 14 ++++++++---
+ src/hooks/use-theme.tsx            |  9 +++++--
+ documentation/accessibility.md     |  6 +++--
+ 3 files changed, 22 insertions(+), 7 deletions(-)  // 焦點修復
+
+❯ pnpm run typecheck && pnpm test
+✓ tsrs --noEmit --fast (0 錯誤 · 0.61s)
+✓ dialog.focus.test.ts (6 項用例 · 42ms)
+✓ font-config.test.ts (8 項用例 · 19ms)
+● 測試檔案 2/2 通過 · 共 14 項通過 (0.38s)
+
+❯ pnpm exec vite build --base=/maple-font/
+dist/client/assets/index-D9kL2p.js      312.86 kB │ gzip: 98.41 kB
+dist/client/assets/choose-B4mN8x.js      64.12 kB │ gzip: 18.74 kB
+dist/client/assets/index-C7qR1v.css      42.08 kB │ gzip:  8.52 kB
+✓ 建置耗時 1.24s · 已預渲染 19 條路由 (0.74s)
+
+exit 0 · 總耗時 2.34s · 0 警告`,
+  },
+  jp: {
+    agent: `› Escape で Dialog を閉じるとフォーカスが <body> に移ります。
+  初回描画時のダークモードのちらつきも直してください。
+
+• Explored
+  └ Search onKeyDown.*Escape (3 件ヒット)
+  └ Read src/components/ui/Dialog.tsx (38-64 行目)
+  └ Read src/hooks/use-theme.tsx (1-42 行目)
+
+• Edited src/components/ui/Dialog.tsx (+6 -2)
+  42 - if (ev.key === "Escape" && open()) setOpen(false);
+  42 + if (ev.key === "Escape" && open()) {
+  43 +   ev.stopPropagation();
+  44 +   setOpen(false);
+  45 +   queueMicrotask(() => opener?.focus());
+  46 + }
+
+• Edited src/components/Document.tsx (+4 -0)
+  18 + <script>{themeInitScript}</script>
+
+• Ran pnpm run typecheck && pnpm test dialog.focus.test.ts
+  └ ✓ 型チェック成功 (0 エラー · 0.62s)
+  └ ✓ Escape 押下後にトリガーへフォーカス復帰 (18ms)
+  └ ✓ 14 件成功 · 0 件失敗 (0.38s)
+
+• フォーカス復帰を修正し、初期化スクリプトを埋め込みました。
+─ 実行時間 6s ──────────────────────────────────────`,
+    agentPromptPlaceholder: '指示を入力するか、続けて質問…',
+    agentStatusHint: 'gpt-6.3-astra max · 残りコンテキスト 84% · ? 操作',
+    markdown: `# Maple Mono v8 プレビュー
+
+\`コード\`・ターミナル・[ノート](https://font.subf.dev)向けの**丸みのある等幅フォント**。
+*筆記体イタリック*・スマートリガチャ・厳密な **2:1** 和欧整列に対応。
+
+> ヒント：\`!==\`・\`===\`・\`=>\`・\`->\` のリガチャを実文書で確認。
+> 紛らわしい記号も明瞭：\`@agent\`、\`$HOME\`、\`&\`、\`%\`、\`Q\`、\`0xA12\`。
+
+## リリース確認リスト
+- \`100\`〜\`800\` 可変ウェイトの描画を確認
+- Nerd Font アイコンとブランチ名の高さを調整
+- [x] \`zero\`・\`cv01\`・\`ss01\` 字形を検証
+- [ ] 配布前のアーカイブサイズを確認
+
+### 和欧 等幅整列テーブル
+| 字幅 | 単位 | 混植サンプル         | 推奨用途     |
+| ---- | ---- | -------------------- | ------------ |
+| 標準 | 600u | こんにちは世界！2:1  | 日常のコード |
+| 狭め | 550u | 分割画面・差分比較   | ノート PC 用 |
+| 細め | 500u | ログ監視と表の表示   | 横長出力向け |
+
+\`\`\`ts
+export const ready = (lang: string) =>
+  lang !== "" && lang.length >= 2 ? "快適 => 準備完了" : "再試行";
+\`\`\`
+
+---
+1. カスタム版は **Playground** へ · 2. 標準版は ZIP を直接取得。`,
+    code: `// フォントサブセット読み込み (@agent $HOME & % Q — 0xA12 / 8070)
+export interface FetchOptions {
+  retries?: number;
+  timeoutMs?: number;
+}
+
+const DEFAULT_TIMEOUT = 8070;
+
+export async function loadGlyphBundle(url: string, opts: FetchOptions = {}) {
+  const limit = opts.retries ?? 3;
+  const timeout = opts.timeoutMs ?? DEFAULT_TIMEOUT;
+
+  for (let attempt = 1; attempt <= limit; attempt += 1) {
+    if (url === "" || attempt > limit) break;
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+      if (res.status === 200 && res.headers.get("content-type") !== null) {
+        const buf = await res.arrayBuffer();
+        return { bytes: buf.byteLength, tag: "alpha => 準備完了", cached: false };
+      }
+    } catch {
+      if (attempt === limit) throw new Error(\`\${limit} 回試行しましたが失敗\`);
+    }
+  }
+  return { bytes: 0, tag: "代替フォント使用", cached: true };
+}`,
+    terminal: `subf in maple-font on variable
+❯ git status --short --branch
+## variable...origin/variable [先行 2 コミット]
+M  src/components/ui/Dialog.tsx
+A  src/components/ui/Dialog.focus.test.ts
+M  src/hooks/use-theme.tsx
+M  documentation/accessibility.md
+?? notes/v8-checklist.md
+
+❯ git diff --stat HEAD~1
+ src/components/ui/Dialog.tsx       | 14 ++++++++---
+ src/hooks/use-theme.tsx            |  9 +++++--
+ documentation/accessibility.md     |  6 +++--
+ 3 files changed, 22 insertions(+), 7 deletions(-)  // 修正内容
+
+❯ pnpm run typecheck && pnpm test
+✓ tsrs --noEmit --fast (0 エラー · 0.61s)
+✓ dialog.focus.test.ts (6 件 · 42ms)
+✓ font-config.test.ts (8 件 · 19ms)
+● テストファイル 2/2 成功 · 計 14 件成功 (0.38s)
+
+❯ pnpm exec vite build --base=/maple-font/
+dist/client/assets/index-D9kL2p.js      312.86 kB │ gzip: 98.41 kB
+dist/client/assets/choose-B4mN8x.js      64.12 kB │ gzip: 18.74 kB
+dist/client/assets/index-C7qR1v.css      42.08 kB │ gzip:  8.52 kB
+✓ ビルド完了 1.24s · 19 ルート事前描画 (0.74s)
+
+exit 0 · 合計 2.34s · 0 警告`,
+  },
+  kr: {
+    agent: `› Escape 로 Dialog 를 닫으면 포커스가 <body> 로 이동합니다.
+  초기 로드 시 다크 모드 화면 깜빡임도 함께 수정해 주세요.
+
+• Explored
+  └ Search onKeyDown.*Escape (3건 일치)
+  └ Read src/components/ui/Dialog.tsx (38-64행)
+  └ Read src/hooks/use-theme.tsx (1-42행)
+
+• Edited src/components/ui/Dialog.tsx (+6 -2)
+  42 - if (ev.key === "Escape" && open()) setOpen(false);
+  42 + if (ev.key === "Escape" && open()) {
+  43 +   ev.stopPropagation();
+  44 +   setOpen(false);
+  45 +   queueMicrotask(() => opener?.focus());
+  46 + }
+
+• Edited src/components/Document.tsx (+4 -0)
+  18 + <script>{themeInitScript}</script>
+
+• Ran pnpm run typecheck && pnpm test dialog.focus.test.ts
+  └ ✓ 타입 검사 통과 (0 오류 · 0.62s)
+  └ ✓ Escape 입력 시 트리거 포커스 복구 확인 (18ms)
+  └ ✓ 14개 통과 · 0개 실패 (0.38s)
+
+• 포커스 복구 수정 및 초기 테마 스크립트 인라인 완료.
+─ 작업 시간 6s ─────────────────────────────────────`,
+    agentPromptPlaceholder: '명령을 입력하거나 후속 질문…',
+    agentStatusHint: 'gpt-6.3-astra max · 컨텍스트 84% 남음 · ? 단축키',
+    markdown: `# Maple Mono v8 미리보기
+
+\`코드\`·터미널·[노트](https://font.subf.dev)용 **둥근 고정폭 글꼴**.
+*필기체 이탤릭*, 스마트 합자, 정확한 **2:1** 한영 정렬을 지원합니다.
+
+> 팁: 실제 문서에서 \`!==\`, \`===\`, \`=>\`, \`->\` 합자를 확인하세요.
+> 헷갈리는 기호도 선명합니다: \`@agent\`, \`$HOME\`, \`&\`, \`%\`, \`Q\`, \`0xA12\`.
+
+## 릴리스 점검 목록
+- \`100\`~\`800\` 가변 굵기 렌더링 확인
+- Nerd Font 아이콘과 브랜치명 정렬 확인
+- [x] \`zero\`, \`cv01\`, \`ss01\` 글리프 검증
+- [ ] 배포 전 아카이브 용량 최종 점검
+
+### 한글 고정폭 정렬 표
+| 너비 | 단위 | 혼용 샘플            | 추천 용도   |
+| ---- | ---- | -------------------- | ----------- |
+| 표준 | 600u | 안녕하세요! 2:1 정렬 | 일상 코딩   |
+| 좁게 | 550u | 분할 편집 및 비교    | 노트북 화면 |
+| 슬림 | 500u | 터미널 로그와 표     | 넓은 로그   |
+
+\`\`\`ts
+export const ready = (lang: string) =>
+  lang !== "" && lang.length >= 2 ? "부드러움 => 완료" : "재시도";
+\`\`\`
+
+---
+1. 커스텀 빌드는 **Playground** 이용 · 2. 표준판은 ZIP 다운로드.`,
+    code: `// 폰트 서브셋 로드 유틸 (@agent $HOME & % Q — 0xA12 / 8070)
+export interface FetchOptions {
+  retries?: number;
+  timeoutMs?: number;
+}
+
+const DEFAULT_TIMEOUT = 8070;
+
+export async function loadGlyphBundle(url: string, opts: FetchOptions = {}) {
+  const limit = opts.retries ?? 3;
+  const timeout = opts.timeoutMs ?? DEFAULT_TIMEOUT;
+
+  for (let attempt = 1; attempt <= limit; attempt += 1) {
+    if (url === "" || attempt > limit) break;
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+      if (res.status === 200 && res.headers.get("content-type") !== null) {
+        const buf = await res.arrayBuffer();
+        return { bytes: buf.byteLength, tag: "alpha => 준비됨", cached: false };
+      }
+    } catch {
+      if (attempt === limit) throw new Error(\`\${limit}회 재시도 후 실패\`);
+    }
+  }
+  return { bytes: 0, tag: "대체 글꼴 사용", cached: true };
+}`,
+    terminal: `subf in maple-font on variable
+❯ git status --short --branch
+## variable...origin/variable [앞섬 2개 커밋]
+M  src/components/ui/Dialog.tsx
+A  src/components/ui/Dialog.focus.test.ts
+M  src/hooks/use-theme.tsx
+M  documentation/accessibility.md
+?? notes/v8-checklist.md
+
+❯ git diff --stat HEAD~1
+ src/components/ui/Dialog.tsx       | 14 ++++++++---
+ src/hooks/use-theme.tsx            |  9 +++++--
+ documentation/accessibility.md     |  6 +++--
+ 3 files changed, 22 insertions(+), 7 deletions(-)  // 포커스 수정
+
+❯ pnpm run typecheck && pnpm test
+✓ tsrs --noEmit --fast (0 오류 · 0.61s)
+✓ dialog.focus.test.ts (6개 테스트 · 42ms)
+✓ font-config.test.ts (8개 테스트 · 19ms)
+● 테스트 파일 2/2 통과 · 총 14개 통과 (0.38s)
+
+❯ pnpm exec vite build --base=/maple-font/
+dist/client/assets/index-D9kL2p.js      312.86 kB │ gzip: 98.41 kB
+dist/client/assets/choose-B4mN8x.js      64.12 kB │ gzip: 18.74 kB
+dist/client/assets/index-C7qR1v.css      42.08 kB │ gzip:  8.52 kB
+✓ 빌드 완료 1.24s · 19개 경로 사전 렌더링 (0.74s)
+
+exit 0 · 총 2.34s · 0 경고`,
+  },
 }

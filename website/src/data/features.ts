@@ -46,7 +46,7 @@ export const OPENTYPE_FEATURES: readonly OpenTypeFeatureDef[] = [
     id: 'zero',
     category: 'core',
     since: 'v7.0',
-    label: 'Slashed zero style variant',
+    label: 'Dotted zero style variant (default is slashed)',
     sample: '0 0xA12 1024',
     featured: true,
   },
@@ -212,12 +212,17 @@ export function matchFeatureQuery(
   return false
 }
 
+export function cjkFontFamily(region: 'CN' | 'TC' | 'JP' | 'KR', width: FontWidth = 'default'): string {
+  const tag = width === 'narrow' ? ' NR' : width === 'slim' ? ' SL' : ''
+  return `"Maple Mono CJK ${region}${tag}", "Maple Mono CJK Subset${tag}", "Maple Mono CJK ${region}", "Maple Mono CJK Subset"`
+}
+
 export function widthFontFamily(width: FontWidth): string {
   if (width === 'narrow') {
-    return '"Maple Preview CN CV", "Maple Mono NR VF", "Maple Mono VF", "Maple Mono CJK Subset", "Maple Mono CJK CN", "Maple Mono CJK TC", "Maple Mono CJK JP", "Maple Mono CJK KR", monospace'
+    return '"Maple Preview CN CV", "Maple Mono NR VF", "Maple Mono VF", var(--font-cjk-nr-chain), var(--font-cjk-chain), var(--font-cjk-fallback), monospace'
   }
   if (width === 'slim') {
-    return '"Maple Preview CN CV", "Maple Mono SL VF", "Maple Mono VF", "Maple Mono CJK Subset", "Maple Mono CJK CN", "Maple Mono CJK TC", "Maple Mono CJK JP", "Maple Mono CJK KR", monospace'
+    return '"Maple Preview CN CV", "Maple Mono SL VF", "Maple Mono VF", var(--font-cjk-sl-chain), var(--font-cjk-chain), var(--font-cjk-fallback), monospace'
   }
-  return '"Maple Preview CN CV", "Maple Mono VF", "Maple Mono CJK Subset", "Maple Mono CJK CN", "Maple Mono CJK TC", "Maple Mono CJK JP", "Maple Mono CJK KR", monospace'
+  return '"Maple Preview CN CV", "Maple Mono VF", var(--font-cjk-chain), var(--font-cjk-fallback), monospace'
 }

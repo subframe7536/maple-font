@@ -27,9 +27,10 @@ function PresetDiffCode(props: { variant: 'default' | 'normal'; featureSettings:
               <For each={line}>
                 {(seg) => (
                   <span
-                    class={`${seg.italic ? 'italic' : ''} ${
-                      seg.changed ? highlightClass() : 'text-[var(--muted)]'
-                    }`}
+                    class={[
+                      { italic: Boolean(seg.italic) },
+                      seg.changed ? highlightClass() : 'text-[var(--muted)]',
+                    ]}
                   >
                     {seg.text}
                   </span>
@@ -61,7 +62,7 @@ export function NormalPresetSection(): JSX.Element {
   }
 
   return (
-    <section id="presets" class="editorial-rule py-24 sm:py-32">
+    <section id="presets" class="editorial-section">
       <div class="section-shell grid grid-cols-1 items-start gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16">
         <div>
           <SectionHeader
@@ -121,7 +122,7 @@ export function NormalPresetSection(): JSX.Element {
               </a>
               <a
                 href={`${buildPlaygroundPath(locale())}?st=normal`}
-                class="pill-secondary h-9 px-4 text-[12px]"
+                class="pill-sage h-9 px-4 text-[12px]"
               >
                 <span>{t('preset.openPlayground')}</span>
                 <span class="i-lucide-arrow-right text-[13px]" />

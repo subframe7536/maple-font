@@ -7,7 +7,7 @@ import { buildChoosePath, buildPlaygroundPath, useI18n } from '../i18n'
 import { buildHrefWithConfig } from '../lib/font-config'
 import { LigatureTextarea, SectionHeader, SegmentedControl, Slider, Switch } from './ui'
 
-const WAVE_TEXT = 'Variable'
+const WAVE_CHARS = Array.from('Variable')
 const DEFAULT_SPECIMEN_TEXT = `const tasks = ["build", "test", "deploy"];
 const queue = tasks.filter(task => task !== "deploy");
 
@@ -17,10 +17,10 @@ if (queue.length >= 1 && queue.length <= 3) {
 
 const SPECIMEN_FONT_BY_WIDTH: Record<FontWidth, string> = {
   default:
-    '"Maple Mono VF", "Maple Mono CJK Subset", "Maple Mono CJK CN", "Maple Mono CJK TC", "Maple Mono CJK JP", "Maple Mono CJK KR", monospace',
+    '"Maple Mono VF", "Maple Mono CJK CN", "Maple Mono CJK TC", "Maple Mono CJK JP", "Maple Mono CJK KR", "Maple Mono CJK Subset", monospace',
   narrow:
-    '"Maple Mono NR VF", "Maple Mono VF", "Maple Mono CJK Subset", "Maple Mono CJK CN", "Maple Mono CJK TC", "Maple Mono CJK JP", "Maple Mono CJK KR", monospace',
-  slim: '"Maple Mono SL VF", "Maple Mono VF", "Maple Mono CJK Subset", "Maple Mono CJK CN", "Maple Mono CJK TC", "Maple Mono CJK JP", "Maple Mono CJK KR", monospace',
+    '"Maple Mono NR VF", "Maple Mono VF", "Maple Mono CJK CN NR", "Maple Mono CJK TC NR", "Maple Mono CJK JP NR", "Maple Mono CJK KR NR", "Maple Mono CJK Subset NR", "Maple Mono CJK CN", "Maple Mono CJK Subset", monospace',
+  slim: '"Maple Mono SL VF", "Maple Mono VF", "Maple Mono CJK CN SL", "Maple Mono CJK TC SL", "Maple Mono CJK JP SL", "Maple Mono CJK KR SL", "Maple Mono CJK Subset SL", "Maple Mono CJK CN", "Maple Mono CJK Subset", monospace',
 }
 
 export function SpecimenSection(): JSX.Element {
@@ -32,14 +32,14 @@ export function SpecimenSection(): JSX.Element {
   const [ligatures, setLigatures] = createSignal(true)
   const [text, setText] = createSignal(DEFAULT_SPECIMEN_TEXT)
 
-  const specimenStyle = () => ({
+  const specimenStyle = createMemo(() => ({
     'font-family': SPECIMEN_FONT_BY_WIDTH[width()],
     'font-size': `${fontSize()}px`,
     'font-weight': String(weight()),
     'font-variation-settings': `"wght" ${weight()}`,
     'font-style': italic() ? 'italic' : 'normal',
     'font-feature-settings': ligatures() ? '"calt" 1' : '"calt" 0',
-  })
+  }))
 
   const chooseHref = createMemo(() =>
     buildHrefWithConfig(buildChoosePath(locale()), {
@@ -55,19 +55,18 @@ export function SpecimenSection(): JSX.Element {
   )
 
   return (
-    <section id="variable" class="editorial-rule py-24 sm:py-28">
+    <section id="variable" class="editorial-section">
       <div class="section-shell space-y-12">
         <div class="flex flex-wrap items-end justify-between gap-6">
           <SectionHeader
             eyebrow={t('specimen.eyebrow')}
             title={t('specimen.title')}
             copy={t('specimen.copy')}
-            class="max-w-[58ch]"
             copyClass="max-w-[56ch]"
           />
 
           <div class="inview-1 flex flex-wrap items-center gap-3">
-            <a href={playgroundHref()} class="pill-secondary h-9 px-4 text-[12px]">
+            <a href={playgroundHref()} class="pill-sage h-9 px-4 text-[12px]">
               <span>{t('inAction.openPlayground')}</span>
               <span class="i-lucide-arrow-right text-[13px]" />
             </a>
@@ -81,13 +80,13 @@ export function SpecimenSection(): JSX.Element {
         {/* Animated wave-weight "Variable" display */}
         <div class="inview-2 flex overflow-hidden py-2">
           <div class="flex whitespace-nowrap font-mono text-[clamp(2.5rem,9vw,7.4rem)] leading-[1.06] tracking-[-0.02em] text-[var(--accent)]">
-            <For each={WAVE_TEXT.split('')}>
+            <For each={WAVE_CHARS} keyed={false}>
               {(char, index) => (
                 <span
                   class="animate-wave-weight"
-                  style={{ 'animation-delay': `${index() * 0.2}s` }}
+                  style={{ 'animation-delay': `${index * 0.2}s` }}
                 >
-                  {char}
+                  {char()}
                 </span>
               )}
             </For>

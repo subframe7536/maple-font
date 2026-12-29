@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { For, createEffect, createMemo, createSignal } from 'solid-js'
+import { For, Show, createEffect, createMemo, createSignal } from 'solid-js'
 
 const CARET_BLINK_COUNT = 3
 const CARET_BLINK_DURATION_S = 0.72
@@ -58,22 +58,33 @@ export function TypewriterText(props: TypewriterTextProps): JSX.Element {
   let caretRef: HTMLSpanElement | undefined
   let textRef: HTMLSpanElement | undefined
 
-  const [hasEntered, setHasEntered] = createSignal(Boolean(props.immediate))
+  const [entered, setEntered] = createSignal(false)
+  const [settled, setSettled] = createSignal(false)
 
   const chars = createMemo(() => Array.from(props.text))
-  const isReady = createMemo(() => hasEntered() && (props.active ?? true))
+  const isReady = createMemo(() => (Boolean(props.immediate) || entered()) && (props.active ?? true))
+  const shouldObserve = createMemo(() => !props.immediate && !entered())
+  const shouldRenderChars = createMemo(() => isReady() && !settled())
+
+  // Reset to character spans when text changes (e.g. locale switch).
+  createEffect(
+    () => props.text,
+    () => {
+      setSettled(false)
+    },
+  )
 
   createEffect(
-    () => !props.immediate && !hasEntered(),
-    (shouldObserve) => {
-      if (typeof window === 'undefined' || !shouldObserve || !hostRef) {
+    () => shouldObserve(),
+    (observe) => {
+      if (typeof window === 'undefined' || !observe || !hostRef) {
         return
       }
       const el = hostRef
       const observer = new IntersectionObserver(
         (entries) => {
           if (entries.some((entry) => entry.isIntersecting)) {
-            setHasEntered(true)
+            setEntered(true)
           }
         },
         { threshold: 0.08, rootMargin: '0px 0px -16px 0px' },
@@ -84,9 +95,16 @@ export function TypewriterText(props: TypewriterTextProps): JSX.Element {
   )
 
   createEffect(
-    () => [chars(), isReady(), props.speed ?? 26, props.delay ?? 0, Boolean(props.caret)] as const,
-    ([list, ready, speed, delay, caretEnabled]) => {
-      if (typeof window === 'undefined' || !textRef) {
+    () =>
+      [
+        chars(),
+        shouldRenderChars(),
+        props.speed ?? 26,
+        props.delay ?? 0,
+        Boolean(props.caret),
+      ] as const,
+    ([list, active, speed, delay, caretEnabled]) => {
+      if (typeof window === 'undefined' || !active || !textRef) {
         return
       }
       // Reused characters can move when the locale changes. Follow live DOM order.
@@ -118,7 +136,7 @@ export function TypewriterText(props: TypewriterTextProps): JSX.Element {
         }
       }
 
-      if (!ready || list.length === 0) {
+      if (!active || list.length === 0) {
         hideAll()
         hideCaret()
         return
@@ -128,6 +146,7 @@ export function TypewriterText(props: TypewriterTextProps): JSX.Element {
       if (prefersReduced) {
         showAll()
         hideCaret()
+        setSettled(true)
         return
       }
 
@@ -137,6 +156,7 @@ export function TypewriterText(props: TypewriterTextProps): JSX.Element {
       let revealedCount = 0
       let caretVisible = false
       let rafId = 0
+      let blinkRafId = 0
       let onBlinkEnd: (() => void) | undefined
       const activeCaretEl = caretRef
       const startAt = performance.now() + delay
@@ -170,12 +190,18 @@ export function TypewriterText(props: TypewriterTextProps): JSX.Element {
         } else {
           rafId = 0
           if (caretEnabled && activeCaretEl) {
-            void activeCaretEl.offsetWidth
-            onBlinkEnd = () => {
-              hideCaret()
-            }
-            activeCaretEl.addEventListener('animationend', onBlinkEnd, { once: true })
-            activeCaretEl.style.animation = `maple-caret-blink ${CARET_BLINK_DURATION_S}s steps(1, end) ${CARET_BLINK_COUNT} forwards`
+            blinkRafId = window.requestAnimationFrame(() => {
+              blinkRafId = 0
+              onBlinkEnd = () => {
+                hideCaret()
+                setSettled(true)
+              }
+              activeCaretEl.addEventListener('animationend', onBlinkEnd, { once: true })
+              activeCaretEl.style.animation = `maple-caret-blink ${CARET_BLINK_DURATION_S}s steps(1, end) ${CARET_BLINK_COUNT} forwards`
+            })
+          } else {
+            // Collapse per-character <span> wrappers back to a single text node after reveal.
+            setSettled(true)
           }
         }
       }
@@ -186,6 +212,9 @@ export function TypewriterText(props: TypewriterTextProps): JSX.Element {
         if (rafId) {
           window.cancelAnimationFrame(rafId)
         }
+        if (blinkRafId) {
+          window.cancelAnimationFrame(blinkRafId)
+        }
         if (onBlinkEnd && activeCaretEl) {
           activeCaretEl.removeEventListener('animationend', onBlinkEnd)
         }
@@ -194,20 +223,25 @@ export function TypewriterText(props: TypewriterTextProps): JSX.Element {
   )
 
   return (
-    <span ref={hostRef} aria-label={props.text} class={`relative inline-block align-baseline ${props.class ?? ''}`}>
-      <span ref={textRef} aria-hidden="true">
-        <For each={chars()} keyed={false}>
-          {(ch) => <span class="maple-tw-char">{ch()}</span>}
-        </For>
-      </span>
-      {Boolean(props.caret) && (
-        <span
-          ref={caretRef}
-          aria-hidden="true"
-          class="maple-typewriter-caret"
-          style={{ visibility: 'hidden', opacity: '0' }}
-        />
-      )}
+    <span ref={hostRef} aria-label={props.text} class={['relative inline-block align-baseline', props.class]}>
+      <Show
+        when={shouldRenderChars()}
+        fallback={<span class={settled() ? undefined : 'opacity-0'}>{props.text}</span>}
+      >
+        <span ref={textRef} aria-hidden="true">
+          <For each={chars()} keyed={false}>
+            {(ch) => <span class="maple-tw-char">{ch()}</span>}
+          </For>
+        </span>
+        {Boolean(props.caret) && (
+          <span
+            ref={caretRef}
+            aria-hidden="true"
+            class="maple-typewriter-caret"
+            style={{ visibility: 'hidden', opacity: '0' }}
+          />
+        )}
+      </Show>
     </span>
   )
 }
