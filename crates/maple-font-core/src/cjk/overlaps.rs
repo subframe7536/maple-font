@@ -112,7 +112,7 @@ pub(crate) fn remove_overlaps_in_place(
     let order = font.glyph_order()?;
     let target_names = glyph_names.unwrap_or_else(|| order.names().to_vec());
 
-    let mut simple: Vec<(u32, String, Glyph, Option<(u16, i16)>)> = Vec::new();
+    let mut simple = Vec::new();
     let mut composites: Vec<String> = Vec::new();
     let mut empty_gids: Vec<u32> = Vec::new();
 
@@ -128,18 +128,18 @@ pub(crate) fn remove_overlaps_in_place(
             remove_overlaps(font, &options)?;
             return Ok(());
         };
-        let (is_simple, is_comp, glyph_clone) = {
+        let (is_simple, is_comp) = {
             let Some(glyf) = font.get::<Glyf>()? else {
                 continue;
             };
             let Some(g) = glyf.glyphs.get(&gid) else {
                 continue;
             };
-            (g.number_of_contours > 0, g.is_composite(), g.clone())
+            (g.number_of_contours > 0, g.is_composite())
         };
         if is_simple {
             let metric = font.get::<Hmtx>()?.and_then(|h| h.get(gid));
-            simple.push((gid, name.clone(), glyph_clone, metric));
+            simple.push((gid, name.as_str(), metric));
         } else if is_comp {
             composites.push(name.clone());
         } else {
@@ -161,11 +161,19 @@ pub(crate) fn remove_overlaps_in_place(
         .div_ceil(target_chunks)
         .clamp(MIN_CHUNK_SIZE, MAX_CHUNK_SIZE);
 
+    let glyf = &*font.require::<Glyf>()?;
     let chunk_results: Result<Vec<ChunkOutput>, PatchError> = simple
-        .chunks(chunk_size)
-        .collect::<Vec<_>>()
-        .into_par_iter()
-        .map(|chunk| process_simple_chunk(chunk, padding, extended, remove_hinting, ignore_errors))
+        .par_chunks(chunk_size)
+        .map(|chunk| {
+            process_simple_chunk(
+                chunk,
+                glyf,
+                padding,
+                extended,
+                remove_hinting,
+                ignore_errors,
+            )
+        })
         .collect();
 
     let results = chunk_results?;
@@ -206,7 +214,8 @@ pub(crate) fn remove_overlaps_in_place(
 }
 
 fn process_simple_chunk(
-    chunk: &[(u32, String, Glyph, Option<(u16, i16)>)],
+    chunk: &[(u32, &str, Option<(u16, i16)>)],
+    source: &Glyf,
     padding: u8,
     extended: bool,
     remove_hinting: bool,
@@ -221,10 +230,12 @@ fn process_simple_chunk(
     };
     let mut chunk_hmtx = Hmtx::default();
 
-    for (local_gid, (_orig_gid, name, glyph, metric)) in chunk.iter().enumerate() {
+    for (local_gid, (orig_gid, name, metric)) in chunk.iter().enumerate() {
         let lgid = local_gid as u32;
-        chunk_names.push(name.clone());
-        chunk_glyf.glyphs.insert(lgid, glyph.clone());
+        chunk_names.push((*name).to_owned());
+        chunk_glyf
+            .glyphs
+            .insert(lgid, source.glyphs[orig_gid].clone());
         if let Some(m) = metric {
             chunk_hmtx.set(lgid, *m);
         }
@@ -243,7 +254,7 @@ fn process_simple_chunk(
     remove_overlaps(&mut chunk_font, &chunk_options)?;
 
     let mut out = Vec::with_capacity(chunk.len());
-    for (local_gid, (orig_gid, _name, _glyph, _metric)) in chunk.iter().enumerate() {
+    for (local_gid, (orig_gid, _name, _metric)) in chunk.iter().enumerate() {
         let lgid = local_gid as u32;
         let glyph = chunk_font
             .get::<Glyf>()?

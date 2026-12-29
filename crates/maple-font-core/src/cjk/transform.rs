@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use fontoxide_pens::recording_pen::DecomposingRecordingPen;
 use fontoxide_ttlib::pens::TtGlyphPen;
 use fontoxide_ttlib::tables::glyf::{ComponentPlacement, Glyph, Number};
-use fontoxide_ttlib::tables::{Cmap, Fpgm, Glyf, Hhea, Hmtx};
+use fontoxide_ttlib::tables::{Cmap, Fpgm, Glyf, Gvar, Hhea, Hmtx};
 use fontoxide_ttlib::{Font, GlyphOrder, GlyphSet, ReadOptions, WriteOptions};
 use serde::{Deserialize, Serialize};
 
@@ -62,7 +62,7 @@ impl Default for CjkTransformConfig {
     }
 }
 
-/// Mirror `scripts/font_ops/transform/cjk.py::change_glyph_width_or_scale`.
+/// Transform a static TrueType font. Instantiate variable fonts before calling this function.
 pub fn change_glyph_width_or_scale(
     font_bytes: &[u8],
     config: &CjkTransformConfig,
@@ -84,6 +84,11 @@ pub(crate) fn apply_glyph_width_or_scale_in_place(
         ));
     }
 
+    if font.has::<Gvar>() {
+        return Err(PatchError::InvalidConfig(
+            "instantiate the variable font before applying CJK width transforms".into(),
+        ));
+    }
     let punctuation_factor = config
         .scale_punctuation_factor
         .unwrap_or(config.scale_factor);
@@ -160,22 +165,16 @@ pub(crate) fn apply_glyph_width_or_scale_in_place(
         }
     }
 
-    let existing_glyf_gids: BTreeSet<u32> = font
-        .get::<Glyf>()?
-        .map(|g| g.glyphs.keys().copied().collect())
-        .unwrap_or_default();
-
-    let shifted_gids: BTreeSet<u32> = (0..order.names().len() as u32)
-        .filter(|gid| {
-            !special_gids.contains(gid)
-                && existing_glyf_gids.contains(gid)
-                && metrics_snapshot
-                    .get(gid)
-                    .is_some_and(|&(w, _)| w == config.match_width)
-        })
-        .collect();
-
     let num_glyphs = order.names().len() as u32;
+    let mut shifted = vec![false; num_glyphs as usize];
+    for &gid in font.require::<Glyf>()?.glyphs.keys() {
+        if let Some(flag) = shifted.get_mut(gid as usize) {
+            *flag = !special_gids.contains(&gid)
+                && metrics_snapshot
+                    .get(&gid)
+                    .is_some_and(|&(w, _)| w == config.match_width);
+        }
+    }
     for gid in 0..num_glyphs {
         let name = order.name(gid);
         let active_target_width = config
@@ -269,7 +268,7 @@ pub(crate) fn apply_glyph_width_or_scale_in_place(
                 && let Some(glyph) = glyf.glyphs.get_mut(&gid)
             {
                 for comp in &mut glyph.components {
-                    let comp_delta = if shifted_gids.contains(&comp.glyph) {
+                    let comp_delta = if shifted.get(comp.glyph as usize).copied().unwrap_or(false) {
                         0.0
                     } else {
                         delta
@@ -711,10 +710,16 @@ fn find_mismatched_cjk_composites(
             .get(name.as_ref())
             .copied()
             .unwrap_or(config.target_width);
-        let delta = (tw as f64 - (width as f64 * scale.0).round()) / 2.0;
+        let delta = (tw as f64 - (width as f64 * scale.0).round_ties_even()) / 2.0;
         (scale, delta, Some(width))
     };
 
+    // Shared components often appear in many separate composites.
+    let mut cache = vec![None; order.names().len()];
+    let mut transform = |gid: u32| match cache.get_mut(gid as usize) {
+        Some(slot) => *slot.get_or_insert_with(|| glyph_transform(gid)),
+        None => glyph_transform(gid),
+    };
     let mut result = Vec::new();
     for (&gid, glyph) in &glyf.glyphs {
         if !glyph.is_composite() {
@@ -730,7 +735,7 @@ fn find_mismatched_cjk_composites(
             result.push(gid);
             continue;
         }
-        let (target_scale, target_delta, _) = glyph_transform(gid);
+        let (target_scale, target_delta, _) = transform(gid);
         let mut stack: Vec<u32> = glyph.components.iter().map(|c| c.glyph).collect();
         let mut visited: BTreeSet<u32> = BTreeSet::new();
         visited.insert(gid);
@@ -743,7 +748,7 @@ fn find_mismatched_cjk_composites(
                 needs = true;
                 break;
             }
-            let (base_scale, base_delta, base_width) = glyph_transform(child_gid);
+            let (base_scale, base_delta, base_width) = transform(child_gid);
             if base_scale != target_scale
                 || (base_width == Some(config.match_width) && base_delta != target_delta)
             {

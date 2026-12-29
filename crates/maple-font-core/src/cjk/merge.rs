@@ -109,7 +109,7 @@ fn merge_ttfonts_in_memory(
 
     let base_order = base.glyph_order()?;
     let extra_order = extra.glyph_order()?;
-    let (glyphs_to_add, rename_map) =
+    let (glyphs_to_add, rename_map, cmaps) =
         resolve_glyph_additions(base, extra, &base_order, &extra_order)?;
     let reverse_rename: BTreeMap<&str, &str> = rename_map
         .iter()
@@ -171,15 +171,23 @@ fn merge_ttfonts_in_memory(
 
     // Extract glyphs and metrics from `extra`, remapping any composite component GIDs
     // into `base`'s updated glyph order.
-    let mut copied_glyphs: Vec<(u32, Glyph, (u16, i16))> = Vec::with_capacity(glyphs_to_add.len());
+    let gid_map: Vec<_> = extra_order
+        .names()
+        .iter()
+        .map(|name| {
+            updated_name_to_gid
+                .get(rename_map.get(name).unwrap_or(name))
+                .copied()
+        })
+        .collect();
     for (dest_name, source_name) in glyphs_to_add.iter().zip(source_names.iter()) {
         let dest_gid = updated_name_to_gid[dest_name];
         let Some(src_gid) = extra_order.id(source_name) else {
             continue;
         };
         let mut glyph = match extra.get::<Glyf>()? {
-            Some(extra_glyf) => match extra_glyf.glyphs.get(&src_gid) {
-                Some(g) => g.clone(),
+            Some(extra_glyf) => match extra_glyf.glyphs.remove(&src_gid) {
+                Some(g) => g,
                 None => continue,
             },
             None => continue,
@@ -190,30 +198,23 @@ fn merge_ttfonts_in_memory(
         }
         if glyph.is_composite() {
             for comp in &mut glyph.components {
-                let comp_name = extra_order.name(comp.glyph);
-                let target_name = rename_map
-                    .get(comp_name.as_ref())
-                    .map(String::as_str)
-                    .unwrap_or(comp_name.as_ref());
-                if let Some(&new_comp_gid) = updated_name_to_gid.get(target_name) {
-                    comp.glyph = new_comp_gid;
-                }
+                comp.glyph = gid_map
+                    .get(comp.glyph as usize)
+                    .copied()
+                    .flatten()
+                    .ok_or_else(|| {
+                        PatchError::InvalidConfig(format!("missing component for {source_name}"))
+                    })?;
             }
         }
         let metric = match extra.get::<Hmtx>()? {
             Some(extra_hmtx) => extra_hmtx.get(src_gid).unwrap_or((0, 0)),
             None => (0, 0),
         };
-        copied_glyphs.push((dest_gid, glyph, metric));
-    }
-
-    // Insert copied glyphs and horizontal metrics into `base`.
-    let has_hmtx = base.has::<Hmtx>();
-    for (dest_gid, glyph, metric) in copied_glyphs {
         if let Some(base_glyf) = base.get::<Glyf>()? {
             base_glyf.glyphs.insert(dest_gid, glyph);
         }
-        if has_hmtx && let Some(base_hmtx) = base.get::<Hmtx>()? {
+        if let Some(base_hmtx) = base.get::<Hmtx>()? {
             base_hmtx.set(dest_gid, metric);
         }
     }
@@ -226,7 +227,7 @@ fn merge_ttfonts_in_memory(
 
     let added_codepoints = merge_cmap_entries(
         base,
-        extra,
+        cmaps,
         &extra_order,
         &updated_name_to_gid,
         &glyphs_to_add,
@@ -290,12 +291,18 @@ pub(crate) fn allocate_disambiguated_name(name: &str, used: &BTreeSet<String>) -
     candidate
 }
 
+#[derive(Default)]
+pub(crate) struct MergeCmaps {
+    base: BTreeMap<u32, u32>,
+    extra: BTreeMap<u32, u32>,
+}
+
 pub(crate) fn resolve_glyph_additions(
     base: &mut Font,
     extra: &mut Font,
     base_order: &GlyphOrder,
     extra_order: &GlyphOrder,
-) -> Result<(Vec<String>, BTreeMap<String, String>), PatchError> {
+) -> Result<(Vec<String>, BTreeMap<String, String>, MergeCmaps), PatchError> {
     let base_names: BTreeSet<String> = base_order.names().iter().cloned().collect();
     let mut used_names: BTreeSet<String> = base_names
         .iter()
@@ -311,13 +318,12 @@ pub(crate) fn resolve_glyph_additions(
         .collect();
     let mut rename_map: BTreeMap<String, String> = BTreeMap::new();
 
+    let mut cmaps = MergeCmaps::default();
     if base.has::<Cmap>() && extra.has::<Cmap>() {
-        let base_cmap = base.get_best_cmap(&CMAP_PREFERENCES)?.unwrap_or_default();
-        let extra_cmap = extra.get_best_cmap(&CMAP_PREFERENCES)?.unwrap_or_default();
-        for (cp, extra_gid) in extra_cmap {
-            if base_cmap.contains_key(&cp) {
-                continue;
-            }
+        cmaps.base = base.get_best_cmap(&CMAP_PREFERENCES)?.unwrap_or_default();
+        cmaps.extra = extra.get_best_cmap(&CMAP_PREFERENCES)?.unwrap_or_default();
+        cmaps.extra.retain(|cp, _| !cmaps.base.contains_key(cp));
+        for &extra_gid in cmaps.extra.values() {
             let glyph_name = extra_order.name(extra_gid).into_owned();
             if base_names.contains(&glyph_name) && !rename_map.contains_key(&glyph_name) {
                 let new_name = allocate_disambiguated_name(&glyph_name, &used_names);
@@ -327,7 +333,7 @@ pub(crate) fn resolve_glyph_additions(
             }
         }
     }
-    Ok((glyphs_to_add, rename_map))
+    Ok((glyphs_to_add, rename_map, cmaps))
 }
 
 fn find_conflicting_composites(
@@ -394,24 +400,15 @@ fn find_conflicting_composites(
 
 pub(crate) fn merge_cmap_entries(
     base: &mut Font,
-    extra: &mut Font,
+    cmaps: MergeCmaps,
     extra_order: &GlyphOrder,
     updated_name_to_gid: &BTreeMap<String, u32>,
     glyphs_to_add: &[String],
     rename_map: &BTreeMap<String, String>,
 ) -> Result<usize, PatchError> {
-    if !base.has::<Cmap>() || !extra.has::<Cmap>() {
-        return Ok(0);
-    }
     let allowed: BTreeSet<&str> = glyphs_to_add.iter().map(String::as_str).collect();
-    let base_cmap = base.get_best_cmap(&CMAP_PREFERENCES)?.unwrap_or_default();
-    let extra_cmap = extra.get_best_cmap(&CMAP_PREFERENCES)?.unwrap_or_default();
-
-    let mut entries: BTreeMap<u32, u32> = BTreeMap::new();
-    for (cp, extra_gid) in extra_cmap {
-        if base_cmap.contains_key(&cp) {
-            continue;
-        }
+    let mut entries = BTreeMap::new();
+    for (cp, extra_gid) in cmaps.extra {
         let glyph_name = extra_order.name(extra_gid);
         let target_name = rename_map
             .get(glyph_name.as_ref())
@@ -437,7 +434,7 @@ pub(crate) fn merge_cmap_entries(
             .any(|t| t.is_unicode() && !t.is_symbol() && matches!(t.format, 10 | 12 | 13));
 
     if needs_full {
-        let mut full_map = base_cmap.clone();
+        let mut full_map = cmaps.base;
         for table in &cmap.tables {
             if !table.is_unicode() || table.is_symbol() || !matches!(table.format, 0 | 2 | 4 | 6) {
                 continue;

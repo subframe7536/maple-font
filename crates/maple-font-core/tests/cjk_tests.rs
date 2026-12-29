@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use fontoxide_ttlib::tables::{Cmap, Fvar, Head, Hhea, Hmtx, Os2};
+use fontoxide_ttlib::ot::types::{VarRegionList, VarStore};
+use fontoxide_ttlib::tables::{Cff2, Cmap, Fvar, Glyf, Gvar, Head, Hhea, Hmtx, Maxp, Os2};
 use fontoxide_ttlib::{Font, ReadOptions, Tag};
 use maple_font_core::cjk::{
     CjkTransformConfig, InstanceSpec, SourceMasterTransform, change_glyph_width_or_scale,
@@ -339,17 +340,10 @@ fn file_backed_apis_match_in_memory_and_fuse_transform() {
 }
 
 #[test]
+#[ignore = "requires external ResourceHanRoundedJP-VF.otf"]
 fn instantiate_cff2_masters_to_glyf_preserves_multi_master_topology() {
     let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let cff2_path = repo_root.join("sources/cjk/variable-source/ResourceHanRoundedJP-VF.otf");
-    if !cff2_path.is_file() {
-        eprintln!(
-            "skipping CFF2 multi-master test: {} not present",
-            cff2_path.display()
-        );
-        return;
-    }
-
     let tmp = scratch("maple-cff2-masters-test");
 
     let master_axes: Vec<BTreeMap<String, f64>> = [300.0, 500.0, 900.0]
@@ -408,4 +402,120 @@ fn instantiate_cff2_masters_to_glyf_preserves_multi_master_topology() {
     }
 
     let _ = std::fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn small_cff2_masters_produce_truetype_files() {
+    let dir = scratch("small-cff2");
+    let mut input = Font::read(
+        read_fixture("crates/maple-font-core/tests/fixtures/cff2_simple.otf"),
+        Default::default(),
+    )
+    .unwrap();
+    // Add a neutral axis to exercise the multi-master writer without external fonts.
+    let mut axis = fontoxide_ttlib::tables::fvar::Axis::new(Tag::new(b"wght"));
+    axis.min_value = 100.;
+    axis.default_value = 400.;
+    axis.max_value = 800.;
+    input.insert(Box::new(Fvar {
+        axes: vec![axis],
+        ..Default::default()
+    }));
+    let top = &mut input.require::<Cff2>().unwrap().cff.top_dicts[0];
+    top.var_store = Some(Box::new(VarStore {
+        format: 1,
+        var_region_list: Some(Box::new(VarRegionList {
+            region_axis_count: Some(1),
+            ..Default::default()
+        })),
+        ..Default::default()
+    }));
+    let path = dir.join("input.otf");
+    std::fs::write(&path, input.write(&Default::default()).unwrap()).unwrap();
+    let axes = [100., 400., 800.].map(|w| BTreeMap::from([("wght".into(), w)]));
+    let outputs = ["a.ttf", "b.ttf", "c.ttf"].map(|name| dir.join(name));
+    instantiate_cff2_masters_to_glyf_files(&path, &axes, &outputs, None, None).unwrap();
+    for p in outputs {
+        let bytes = std::fs::read(p).unwrap();
+        assert_eq!(&bytes[..4], b"\0\x01\0\0");
+        let mut font = Font::read(bytes, Default::default()).unwrap();
+        assert!(font.has::<Glyf>());
+        assert_eq!(font.require::<Maxp>().unwrap().v1.max_zones, 2);
+        assert!(!font.has::<Fvar>());
+    }
+}
+
+#[test]
+fn reject_duplicate_destinations_before_io() {
+    let dir = scratch("duplicate");
+    let output = dir.join("duplicate.ttf");
+    let paths = [output.clone(), output.clone()];
+    let missing = dir.join("missing.ttf");
+    let specs = [InstanceSpec::default(), InstanceSpec::default()];
+    let axes = [BTreeMap::new(), BTreeMap::new()];
+    for result in [
+        instantiate_variable_font_batch_to_files(&missing, &specs, &paths),
+        instantiate_cff2_masters_to_glyf_files(&missing, &axes, &paths, None, None),
+    ] {
+        assert!(
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("duplicate output path")
+        );
+    }
+    assert!(!output.exists());
+}
+
+#[test]
+fn reject_variable_width_transform_and_missing_endpoint_glyph() {
+    let vf = read_fixture("sources/cjk/variable-source/MapleMono-CJK-Base-VF.ttf");
+    assert!(change_glyph_width_or_scale(&vf, &CjkTransformConfig::default()).is_err());
+    let nf = read_fixture("sources/MapleMono-NF-Base.ttf");
+    let mut min = Font::read(nf.clone(), Default::default()).unwrap();
+    let gid = min.glyph_id("uF1AF0").unwrap();
+    for table in &mut min.require::<Cmap>().unwrap().tables {
+        table.cmap_mut().retain(|_, id| *id != gid);
+    }
+    let bytes = min.write(&Default::default()).unwrap();
+    let err = merge_masters_into_vf(&vf, &bytes, &nf, &nf, "wght").unwrap_err();
+    assert!(
+        err.to_string().contains("Min master missing glyph uF1AF0"),
+        "{err}"
+    );
+}
+
+#[test]
+fn merge_reuses_equal_endpoints_and_rejects_incompatible_contours() {
+    let vf = read_fixture("sources/cjk/variable-source/MapleMono-CJK-Base-VF.ttf");
+    let nf = read_fixture("sources/MapleMono-NF-Base.ttf");
+    let mut endpoint = Font::read(nf.as_slice(), ReadOptions::default()).unwrap();
+    let gid = endpoint.glyph_id("uF1AF0").unwrap();
+    let hmtx = endpoint.require::<Hmtx>().unwrap();
+    let (width, lsb) = hmtx.get(gid).unwrap();
+    hmtx.set(gid, (width + 20, lsb));
+    let bytes = endpoint.write(&Default::default()).unwrap();
+    let result = merge_masters_into_vf(&vf, &bytes, &nf, &bytes, "wght").unwrap();
+    let mut merged = Font::read(result.bytes, ReadOptions::default()).unwrap();
+    let dest = merged.glyph_id("uF1AF0").unwrap();
+    assert_eq!(
+        merged.require::<Gvar>().unwrap().get(dest).unwrap().len(),
+        2
+    );
+
+    let glyph = endpoint
+        .require::<Glyf>()
+        .unwrap()
+        .glyphs
+        .get_mut(&gid)
+        .unwrap();
+    glyph.flags[0] ^= 1;
+    glyph.data = None;
+    let incompatible = endpoint.write(&Default::default()).unwrap();
+    let err = merge_masters_into_vf(&vf, &nf, &nf, &incompatible, "wght").unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("Max master has incompatible topology for uF1AF0"),
+        "{err}"
+    );
 }

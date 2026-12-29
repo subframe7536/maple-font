@@ -26,7 +26,7 @@ pub fn convert_cff_fonts_to_glyf(font_bytes_list: &[Vec<u8>]) -> Result<Vec<Vec<
     read_opts.recalc_timestamp = false;
     let mut fonts: Vec<Font> = font_bytes_list
         .iter()
-        .map(|b| Font::read(b.clone(), read_opts.clone()).map_err(PatchError::from))
+        .map(|b| Font::read(b.as_slice(), read_opts.clone()).map_err(PatchError::from))
         .collect::<Result<Vec<_>, _>>()?;
 
     if !fonts[0].contains(Tag::new(b"CFF ")) && !fonts[0].contains(Tag::new(b"CFF2")) {
@@ -62,45 +62,51 @@ pub(crate) fn convert_fonts_to_glyf_in_place(fonts: &mut [Font]) -> Result<(), P
         }
     }
 
-    // Record segment commands for every glyph in every master up front so
-    // `Cu2QuMultiPen` conversion can run purely in parallel via `rayon`.
-    let num_masters = fonts.len();
+    // Keep a single drawing context per master, but bound temporary recordings
+    // and converted outlines to one batch.
     let num_glyphs = expected_names.len();
-    let mut all_recordings: Vec<Vec<Vec<PenOp>>> =
-        vec![Vec::with_capacity(num_glyphs); num_masters];
-    for (m_idx, font) in fonts.iter_mut().enumerate() {
-        let glyph_set = GlyphSet::new(font)?;
-        for name in &expected_names {
-            let mut pen = RecordingPen::new();
-            glyph_set.draw(name, &mut pen)?;
-            all_recordings[m_idx].push(pen.value);
+    let sets = fonts
+        .iter_mut()
+        .map(GlyphSet::new)
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut tables: Vec<_> = (0..sets.len()).map(|_| Glyf::default()).collect();
+    const BATCH_SIZE: usize = 512;
+    for (batch, names) in expected_names.chunks(BATCH_SIZE).enumerate() {
+        let mut recordings = Vec::with_capacity(names.len());
+        for name in names {
+            let mut masters = Vec::with_capacity(sets.len());
+            for set in &sets {
+                let mut pen = RecordingPen::new();
+                set.draw(name, &mut pen)?;
+                masters.push(pen.value);
+            }
+            recordings.push(masters);
+        }
+        let converted = recordings
+            .into_par_iter()
+            .zip(names.par_iter())
+            .map(|(masters, name)| {
+                let refs: Vec<_> = masters.iter().map(Vec::as_slice).collect();
+                convert_single_glyph_across_masters(name, &refs, &shared_order)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        for (index, glyphs) in converted.into_iter().enumerate() {
+            let gid = (batch * BATCH_SIZE + index) as u32;
+            for (table, mut glyph) in tables.iter_mut().zip(glyphs) {
+                glyph.data = None;
+                table.glyphs.insert(gid, glyph);
+            }
         }
     }
-
-    let converted: Vec<Vec<Glyph>> = (0..num_glyphs)
-        .into_par_iter()
-        .map(|gid| {
-            let glyph_name = &expected_names[gid];
-            let master_recs: Vec<&[PenOp]> =
-                all_recordings.iter().map(|m| m[gid].as_slice()).collect();
-            convert_single_glyph_across_masters(glyph_name, &master_recs, &shared_order)
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-
-    for (m_idx, font) in fonts.iter_mut().enumerate() {
-        let mut glyf = Glyf::default();
-        for (gid, per_master) in converted.iter().enumerate() {
-            let mut glyph = per_master[m_idx].clone();
-            glyph.data = None;
-            glyf.glyphs.insert(gid as u32, glyph);
-        }
+    drop(sets);
+    for (font, mut glyf) in fonts.iter_mut().zip(tables) {
         for gid in 0..num_glyphs {
             let is_positive_contours = glyf
                 .glyphs
                 .get(&(gid as u32))
                 .is_some_and(|g| g.number_of_contours > 0);
             if is_positive_contours {
-                let _ = glyf.recalc_glyph_bounds(gid as u32, &shared_order);
+                glyf.recalc_glyph_bounds(gid as u32, &shared_order)?;
             } else if let Some(g) = glyf.glyphs.get_mut(&(gid as u32)) {
                 g.x_min = 0;
                 g.y_min = 0;
@@ -116,6 +122,7 @@ pub(crate) fn convert_fonts_to_glyf_in_place(fonts: &mut [Font]) -> Result<(), P
         }
         font.remove(Tag::new(b"CFF "));
         font.remove(Tag::new(b"CFF2"));
+        font.sfnt_version = Tag::new(b"\0\x01\0\0");
         update_maxp_for_glyf(font, num_glyphs as u32)?;
     }
 
@@ -280,6 +287,7 @@ fn update_maxp_for_glyf(font: &mut Font, num_glyphs: u32) -> Result<(), PatchErr
     let mut maxp = font.get::<Maxp>()?.cloned().unwrap_or_default();
     maxp.table_version = 0x0001_0000;
     maxp.num_glyphs = num_glyphs;
+    maxp.v1.max_zones = 2;
     font.insert(Box::new(maxp));
     Ok(())
 }

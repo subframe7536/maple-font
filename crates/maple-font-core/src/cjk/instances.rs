@@ -116,6 +116,19 @@ pub fn instantiate_variable_font_batch(
         .collect()
 }
 
+fn validate_output_paths(paths: &[PathBuf]) -> Result<(), PatchError> {
+    let mut seen = BTreeSet::new();
+    for path in paths {
+        if !seen.insert(path) {
+            return Err(PatchError::InvalidConfig(format!(
+                "duplicate output path: {}",
+                path.display()
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// Read `input_path` once, instantiate every spec in parallel via `rayon`,
 /// and write each output atomically to disk from Rust.
 pub fn instantiate_variable_font_batch_to_files(
@@ -133,6 +146,7 @@ pub fn instantiate_variable_font_batch_to_files(
     if specs.is_empty() {
         return Ok(());
     }
+    validate_output_paths(output_paths)?;
     let raw = fs::read(input_path).map_err(|e| {
         PatchError::InvalidConfig(format!("failed to read {}: {e}", input_path.display()))
     })?;
@@ -167,6 +181,7 @@ pub fn instantiate_cff2_masters_to_glyf_files(
     if master_axes.is_empty() {
         return Ok(());
     }
+    validate_output_paths(output_paths)?;
     let raw = fs::read(input_path).map_err(|e| {
         PatchError::InvalidConfig(format!("failed to read {}: {e}", input_path.display()))
     })?;
@@ -368,10 +383,12 @@ fn apply_source_master_transform(
             crate::cjk::clear_glyph_program(glyph);
             glyph.data = None;
         }
-        let _ = glyf.recalc_glyph_bounds(gid, order);
+        if !glyph.is_composite() {
+            glyf.recalc_glyph_bounds(gid, order)?;
+        }
     }
     for &gid in &composites {
-        let _ = glyf.recalc_glyph_bounds(gid, order);
+        glyf.recalc_glyph_bounds(gid, order)?;
     }
     let mut updated_lsbs = Vec::new();
     for &gid in &target_gids {

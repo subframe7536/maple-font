@@ -9,8 +9,8 @@ CFF/CFF2 feature freezing from issue #896 using
 - `maple-font-core`: Pure Rust library with no Python or JS glue. Exposes
   `inspect_font` and `patch_font` for already-compiled TTF/OTF/VF binaries:
   - Feature freezing (`calt` disable, `moving_rules` migration, `LookupType 1`
-    and `LookupType 7` extension single substitutions, `glyf` self-referential
-    composite decomposition, `gvar` variation sync, and `CFF`/`CFF2`
+    and `LookupType 7` extension single substitutions, private copies of `glyf`
+    components to prevent cycles, `gvar` variation sync, and `CFF`/`CFF2`
     charstring + `PrivateRef`/`TopDict.fd_select`/`CharStrings.fd_select`
     copying for CID-keyed fonts).
   - `standard_zero` (`zero` ↔ `zero.zero` swap).
@@ -19,7 +19,7 @@ CFF/CFF2 feature freezing from issue #896 using
     `CFF` `TopDict`, `head.fontRevision`, >31-char warnings).
   - `codepoint_alias` (with automatic format 12 cmap fallback above `U+FFFF`).
   - `weight_mapping` (`OS/2.usWeightClass` on static fonts; `OS/2`, `fvar`,
-    `avar`, and `STAT` on variable fonts).
+    `avar`, and `STAT` on Maple variable fonts with `wght` endpoints 100 and 800).
   - `legacy_thin_weight_class` (`100 -> 250`, `200 -> 275`).
   - Feature `cjk` (enabled only in `maple-font-py`, excluded from WASM):
     - `merge_ttfonts` (with optional `remove_extra_overlaps` via pure-Rust
@@ -30,7 +30,8 @@ CFF/CFF2 feature freezing from issue #896 using
       `fontoxide-cu2qu` and `rayon`).
     - `change_glyph_width_or_scale` (CJK width/scale transform with separate
       fullwidth punctuation scaling, composite decomposition, and special glyph
-      width/offset adjustment).
+      width/offset adjustment). Instantiate fonts with `gvar` before applying
+      this static transform.
     - `remove_overlaps_font` (`fontoxide-ttlib/pathops`).
     - `instantiate_variable_font` (with optional fused `SourceMasterTransform`
       covering outline transform, width normalization, CFF-to-`glyf` `cu2qu`,
@@ -62,6 +63,14 @@ cargo check -p maple-font-wasm --target wasm32-unknown-unknown
 
 Minimal CFF, CFF2, and CID-keyed CFF regression fixtures for #896 live under
 `crates/maple-font-core/tests/fixtures/`.
+
+The default suite builds a small CFF2 test font in memory. To also test the
+external Japanese variable font, place `ResourceHanRoundedJP-VF.otf` under
+`sources/cjk/variable-source/` and run the following command.
+
+```sh
+cargo test -p maple-font-core --features cjk --test cjk_tests instantiate_cff2_masters_to_glyf_preserves_multi_master_topology -- --ignored
+```
 
 ## Shared feature metadata
 
