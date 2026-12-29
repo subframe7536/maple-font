@@ -5,7 +5,8 @@
 - Builds per-locale CJK Variable Font subsets (`cjk-zh-cn.css`, `cjk-zh-tw.css`,
   `cjk-ja.css`, `cjk-ko.css`) from `sources/cjk/{cn,tc,jp,kr}/MapleMono-*-VF.ttf`.
   - Normal VF subsets include all CJK/extended codepoints in that locale's i18n file.
-  - Italic VF subsets include ONLY codepoints used in that locale's hero slogan.
+  - Italic VF subsets include codepoints used in italic locale UI strings
+    (hero slogan, design captions, and footer license).
 - Builds tiny regional shared subsets (`cjk-shared.css`) for non-i18n UI elements
   that appear on every page (header language switcher, 2:1 alignment showcase,
   table samples, and `cv96`-`cv99` feature samples).
@@ -159,7 +160,9 @@ LOCALE_CODE_TO_REGION: dict[str, str] = {
     "KR": "kr",
 }
 
-SLOGAN_FIELD_RE = re.compile(r"slogan(?:Prefix|Agent|Suffix)\s*:\s*['\"]([^'\"]*)['\"]")
+ITALIC_FIELD_RE = re.compile(
+    r"(?:slogan(?:Prefix|Agent|Suffix)|caption(?:Il1|0Oo|RnM)|license)\s*:\s*['\"]([^'\"]*)['\"]"
+)
 ALIGNMENT_ROW_RE = re.compile(
     r"code:\s*'(CN|TC|JP|KR)'.*?cells:\s*\[([^\]]*)\]",
     re.DOTALL,
@@ -226,10 +229,10 @@ def scan_locale_codepoints(i18n_stem: str) -> tuple[list[int], list[int]]:
         return [], []
     content = path.read_text(encoding="utf-8")
     all_cps = sorted(collect_codepoints(content))
-    slogan_cps: set[int] = set()
-    for match in SLOGAN_FIELD_RE.finditer(content):
-        slogan_cps.update(collect_codepoints(match.group(1)))
-    return all_cps, sorted(slogan_cps)
+    italic_cps: set[int] = set()
+    for match in ITALIC_FIELD_RE.finditer(content):
+        italic_cps.update(collect_codepoints(match.group(1)))
+    return all_cps, sorted(italic_cps)
 
 
 def _log(message: str) -> None:
@@ -659,7 +662,7 @@ def build_locale_subsets(
     )
 
     for i18n_stem, slug, subdir, prefix, _family_suffix in LOCALE_SPECS:
-        all_cps, slogan_cps = scan_locale_codepoints(i18n_stem)
+        all_cps, italic_cps = scan_locale_codepoints(i18n_stem)
         shared_set = set(shared_by_region.get(subdir, ()))
         # Reuse glyphs already bundled in the regional shared subset so pages
         # never download duplicate CJK outlines across shared & locale subsets.
@@ -736,7 +739,7 @@ def build_locale_subsets(
 
         if not italic_src.exists():
             _warn(f"missing CJK Italic VF source: {italic_src}")
-        elif slogan_cps:
+        elif italic_cps:
             out_name = f"MapleMono-{prefix}-Italic-subset.woff2"
             var_names = [
                 f"MapleMono-{prefix}-{tag}-Italic-subset.woff2"
@@ -746,7 +749,7 @@ def build_locale_subsets(
             digest = _hash_payload(
                 {
                     "src": _file_sig(italic_src),
-                    "cps": slogan_cps,
+                    "cps": italic_cps,
                     "freeze": freeze_feat,
                     "variants": CJK_WIDTH_VARIANTS,
                 }
@@ -756,17 +759,17 @@ def build_locale_subsets(
                 supported = cached
                 size_kb = (OUT_DIR / out_name).stat().st_size / 1024
                 _log(
-                    f"  CACH {out_name} ({size_kb:.1f} KB, {len(supported)} glyphs, {slug} slogan italic VF)"
+                    f"  CACH {out_name} ({size_kb:.1f} KB, {len(supported)} glyphs, {slug} italic VF)"
                 )
             else:
                 dest = OUT_DIR / out_name
                 supported = subset_vf_font(
-                    italic_src, dest, slogan_cps, freeze_feature=freeze_feat
+                    italic_src, dest, italic_cps, freeze_feature=freeze_feat
                 )
                 if supported:
                     size_kb = dest.stat().st_size / 1024
                     _log(
-                        f"  CJK  {out_name} ({size_kb:.1f} KB, {len(supported)} glyphs, {slug} slogan italic VF)"
+                        f"  CJK  {out_name} ({size_kb:.1f} KB, {len(supported)} glyphs, {slug} italic VF)"
                     )
                     for variant_tag, target_width in CJK_WIDTH_VARIANTS:
                         var_name = (
