@@ -796,19 +796,13 @@ export interface ChoosePreviewLocaleSample {
 
 export const CHOOSE_PREVIEW_SAMPLES: Record<'none' | CjkRegion, ChoosePreviewLocaleSample> = {
   none: {
-    agent: `╭──────────────────────────────────────────────────╮
-│ >_ OpenAI Codex (v0.42.0)                        │
-│                                                  │
-│ model:     gpt-6.3-astra max   /model to change  │
-│ directory: ~/Developer/maple-font                │
-╰──────────────────────────────────────────────────╯
-
-› Closing Dialog with Escape drops focus to <body>.
+    agent: `› Closing Dialog with Escape drops focus to <body>.
   Also fix the dark-mode flash on first paint.
 
 • Explored
   └ Search onKeyDown.*Escape in src/ (3 matches)
   └ Read src/components/ui/Dialog.tsx (lines 38-64)
+  └ Read src/hooks/use-theme.tsx (lines 1-42)
 
 • Edited src/components/ui/Dialog.tsx (+6 -2)
   42 - if (ev.key === "Escape" && open()) setOpen(false);
@@ -818,9 +812,14 @@ export const CHOOSE_PREVIEW_SAMPLES: Record<'none' | CjkRegion, ChoosePreviewLoc
   45 +   queueMicrotask(() => opener?.focus());
   46 + }
 
+• Edited src/components/Document.tsx (+4 -0)
+  18 + <script>{themeInitScript}</script>
+
 • Ran pnpm run typecheck && pnpm test dialog.focus.test.ts
   └ ✓ typecheck passed (0 errors · 0.62s)
+  └ ✓ restores trigger focus on Escape (18ms)
   └ ✓ 14 passed · 0 failed (0.38s)
+
 • Fixed focus restore & inlined initial theme script.
 ─ Worked for 6s ────────────────────────────────────`,
     agentPromptPlaceholder: 'Summarize recent commits or ask a follow-up',
@@ -909,19 +908,13 @@ dist/client/assets/index-C7qR1v.css      42.08 kB │ gzip:  8.52 kB
 exit 0 · total 2.34s · 0 warnings`,
   },
   cn: {
-    agent: `╭──────────────────────────────────────────────────╮
-│ >_ OpenAI Codex (v0.42.0)                        │
-│                                                  │
-│ model:     gpt-6.3-astra max   /model to change  │
-│ directory: ~/Developer/maple-font                │
-╰──────────────────────────────────────────────────╯
-
-› 按 Escape 关闭 Dialog 后焦点落回了 <body>，
+    agent: `› 按 Escape 关闭 Dialog 后焦点落回了 <body>，
   同时排查深色模式下首屏加载的短暂闪白。
 
 • Explored
   └ Search onKeyDown.*Escape (命中 3 处)
   └ Read src/components/ui/Dialog.tsx (第 38-64 行)
+  └ Read src/hooks/use-theme.tsx (第 1-42 行)
 
 • Edited src/components/ui/Dialog.tsx (+6 -2)
   42 - if (ev.key === "Escape" && open()) setOpen(false);
@@ -931,9 +924,14 @@ exit 0 · total 2.34s · 0 warnings`,
   45 +   queueMicrotask(() => opener?.focus());
   46 + }
 
+• Edited src/components/Document.tsx (+4 -0)
+  18 + <script>{themeInitScript}</script>
+
 • Ran pnpm run typecheck && pnpm test dialog.focus.test.ts
   └ ✓ 类型检查通过 (0 错误 · 0.62s)
+  └ ✓ 按 Escape 后恢复触发元素焦点 (18ms)
   └ ✓ 14 项通过 · 0 项失败 (0.38s)
+
 • 已修复焦点回退并内联首屏主题脚本，19 条路由无闪烁。
 ─ 已工作 6s ────────────────────────────────────────`,
     agentPromptPlaceholder: '输入指令，或继续追问当前改动…',
@@ -1022,19 +1020,13 @@ dist/client/assets/index-C7qR1v.css      42.08 kB │ gzip:  8.52 kB
 exit 0 · 总耗时 2.34s · 0 警告`,
   },
   tc: {
-    agent: `╭──────────────────────────────────────────────────╮
-│ >_ OpenAI Codex (v0.42.0)                        │
-│                                                  │
-│ model:     gpt-6.3-astra max   /model to change  │
-│ directory: ~/Developer/maple-font                │
-╰──────────────────────────────────────────────────╯
-
-› 按 Escape 關閉 Dialog 後焦點落回了 <body>，
+    agent: `› 按 Escape 關閉 Dialog 後焦點落回了 <body>，
   同時排查深色模式下首屏載入的短暫閃白。
 
 • Explored
   └ Search onKeyDown.*Escape (命中 3 處)
   └ Read src/components/ui/Dialog.tsx (第 38-64 行)
+  └ Read src/hooks/use-theme.tsx (第 1-42 行)
 
 • Edited src/components/ui/Dialog.tsx (+6 -2)
   42 - if (ev.key === "Escape" && open()) setOpen(false);
@@ -1044,9 +1036,14 @@ exit 0 · 总耗时 2.34s · 0 警告`,
   45 +   queueMicrotask(() => opener?.focus());
   46 + }
 
+• Edited src/components/Document.tsx (+4 -0)
+  18 + <script>{themeInitScript}</script>
+
 • Ran pnpm run typecheck && pnpm test dialog.focus.test.ts
   └ ✓ 型別檢查通過 (0 錯誤 · 0.62s)
+  └ ✓ 按 Escape 後恢復觸發元素焦點 (18ms)
   └ ✓ 14 項通過 · 0 項失敗 (0.38s)
+
 • 已修復焦點回退並內聯首屏主題腳本，19 條路由無閃爍。
 ─ 已工作 6s ────────────────────────────────────────`,
     agentPromptPlaceholder: '輸入指令，或繼續追問目前改動…',
@@ -1135,19 +1132,13 @@ dist/client/assets/index-C7qR1v.css      42.08 kB │ gzip:  8.52 kB
 exit 0 · 總耗時 2.34s · 0 警告`,
   },
   jp: {
-    agent: `╭──────────────────────────────────────────────────╮
-│ >_ OpenAI Codex (v0.42.0)                        │
-│                                                  │
-│ model:     gpt-6.3-astra max   /model to change  │
-│ directory: ~/Developer/maple-font                │
-╰──────────────────────────────────────────────────╯
-
-› Escape で Dialog を閉じるとフォーカスが <body> に移ります。
+    agent: `› Escape で Dialog を閉じるとフォーカスが <body> に移ります。
   初回描画時のダークモードのちらつきも直してください。
 
 • Explored
   └ Search onKeyDown.*Escape (3 件ヒット)
   └ Read src/components/ui/Dialog.tsx (38-64 行目)
+  └ Read src/hooks/use-theme.tsx (1-42 行目)
 
 • Edited src/components/ui/Dialog.tsx (+6 -2)
   42 - if (ev.key === "Escape" && open()) setOpen(false);
@@ -1157,9 +1148,14 @@ exit 0 · 總耗時 2.34s · 0 警告`,
   45 +   queueMicrotask(() => opener?.focus());
   46 + }
 
+• Edited src/components/Document.tsx (+4 -0)
+  18 + <script>{themeInitScript}</script>
+
 • Ran pnpm run typecheck && pnpm test dialog.focus.test.ts
   └ ✓ 型チェック成功 (0 エラー · 0.62s)
+  └ ✓ Escape 押下後にトリガーへフォーカス復帰 (18ms)
   └ ✓ 14 件成功 · 0 件失敗 (0.38s)
+
 • フォーカス復帰を修正し、初期化スクリプトを埋め込みました。
 ─ 実行時間 6s ──────────────────────────────────────`,
     agentPromptPlaceholder: '指示を入力するか、続けて質問…',
@@ -1248,19 +1244,13 @@ dist/client/assets/index-C7qR1v.css      42.08 kB │ gzip:  8.52 kB
 exit 0 · 合計 2.34s · 0 警告`,
   },
   kr: {
-    agent: `╭──────────────────────────────────────────────────╮
-│ >_ OpenAI Codex (v0.42.0)                        │
-│                                                  │
-│ model:     gpt-6.3-astra max   /model to change  │
-│ directory: ~/Developer/maple-font                │
-╰──────────────────────────────────────────────────╯
-
-› Escape 로 Dialog 를 닫으면 포커스가 <body> 로 이동합니다.
+    agent: `› Escape 로 Dialog 를 닫으면 포커스가 <body> 로 이동합니다.
   초기 로드 시 다크 모드 화면 깜빡임도 함께 수정해 주세요.
 
 • Explored
   └ Search onKeyDown.*Escape (3건 일치)
   └ Read src/components/ui/Dialog.tsx (38-64행)
+  └ Read src/hooks/use-theme.tsx (1-42행)
 
 • Edited src/components/ui/Dialog.tsx (+6 -2)
   42 - if (ev.key === "Escape" && open()) setOpen(false);
@@ -1270,9 +1260,14 @@ exit 0 · 合計 2.34s · 0 警告`,
   45 +   queueMicrotask(() => opener?.focus());
   46 + }
 
+• Edited src/components/Document.tsx (+4 -0)
+  18 + <script>{themeInitScript}</script>
+
 • Ran pnpm run typecheck && pnpm test dialog.focus.test.ts
   └ ✓ 타입 검사 통과 (0 오류 · 0.62s)
+  └ ✓ Escape 입력 시 트리거 포커스 복구 확인 (18ms)
   └ ✓ 14개 통과 · 0개 실패 (0.38s)
+
 • 포커스 복구 수정 및 초기 테마 스크립트 인라인 완료.
 ─ 작업 시간 6s ─────────────────────────────────────`,
     agentPromptPlaceholder: '명령을 입력하거나 후속 질문…',

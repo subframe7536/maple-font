@@ -39,17 +39,17 @@ import { AppConfigCard } from '../AppConfigCard'
 import { CodeHighlight } from '../CodeHighlight'
 import { PillTab, PillTabsList, Slider, Switch, TabsPanel, TabsRoot } from '../ui'
 
-type ChooseStepId = 'welcome' | 'style' | 'width' | 'language' | 'icons' | 'details' | 'get'
+type ChooseStepId = 'welcome' | 'format' | 'style' | 'width' | 'language' | 'icons' | 'get'
 type PreviewMode = 'agent' | 'markdown' | 'code' | 'terminal'
 type GetTab = 'download' | 'package' | 'apps' | 'manual'
 
 const STEPS: readonly ChooseStepId[] = [
   'welcome',
+  'format',
   'style',
   'width',
   'language',
   'icons',
-  'details',
   'get',
 ]
 
@@ -65,23 +65,6 @@ const LANGUAGE_ITEMS: readonly { id: CjkLocale; label: string; sample: string; c
   { id: 'tc', label: '繁體中文', sample: '你好，世界！2:1 對齊', code: 'TC' },
   { id: 'jp', label: '日本語', sample: 'こんにちは世界！2:1 整列', code: 'JP' },
   { id: 'kr', label: '한국어', sample: '안녕하세요! 2:1 정렬', code: 'KR' },
-]
-
-const DETAIL_TOGGLES: readonly {
-  id: string
-  sample: string
-  acquisition: 'prebuilt' | 'app-config' | 'custom'
-  italicOnly?: boolean
-  requiresCalt?: boolean
-}[] = [
-  { id: 'zero', sample: '0 0xA12', acquisition: 'app-config' },
-  { id: 'cv01', sample: '@ $ & % Q', acquisition: 'app-config' },
-  { id: 'cv02', sample: 'alpha', acquisition: 'app-config' },
-  { id: 'cv04', sample: 'list 1Il', acquisition: 'app-config' },
-  { id: 'cv05', sample: 'glyph', acquisition: 'app-config' },
-  { id: 'ss01', sample: '== === !==', acquisition: 'app-config', requiresCalt: true },
-  { id: 'ss08', sample: '>>= -<<', acquisition: 'app-config' },
-  { id: 'ss06', sample: 'all ill', acquisition: 'app-config', italicOnly: true, requiresCalt: true },
 ]
 
 const WIDTH_SAMPLE_LINE =
@@ -126,45 +109,6 @@ const DIFF_LINE_RE = /^(\s*\d+\s+)([+-])(\s.*)$/
 
 function renderAgentLine(line: string): JSX.Element {
   if (!line) return <span class="block h-[0.9em]">{' '}</span>
-  if (line.startsWith('╭') || line.startsWith('╰')) {
-    return <span class="block text-[var(--border-strong)]">{line}</span>
-  }
-  if (line.startsWith('│')) {
-    const inner = line.slice(1, -1)
-    if (inner.includes('OpenAI Codex')) {
-      return (
-        <span class="block">
-          <span class="text-[var(--border-strong)]">│</span>
-          <span class="font-bold text-[var(--accent)]">{inner.slice(0, 4)}</span>
-          <span class="font-semibold text-[var(--ink)]">{inner.slice(4)}</span>
-          <span class="text-[var(--border-strong)]">│</span>
-        </span>
-      )
-    }
-    const colonIdx = inner.indexOf(':')
-    if (colonIdx > 0 && (inner.startsWith(' model:') || inner.startsWith(' directory:'))) {
-      const value = inner.slice(colonIdx + 1)
-      const hintIdx = value.indexOf('/model')
-      return (
-        <span class="block">
-          <span class="text-[var(--border-strong)]">│</span>
-          <span class="text-[var(--subtle)]">{inner.slice(0, colonIdx + 1)}</span>
-          <Show when={hintIdx >= 0} fallback={<span class="text-[var(--ink)]">{value}</span>}>
-            <span class="text-[var(--ink)]">{value.slice(0, hintIdx)}</span>
-            <span class="text-[var(--subtle)]">{value.slice(hintIdx)}</span>
-          </Show>
-          <span class="text-[var(--border-strong)]">│</span>
-        </span>
-      )
-    }
-    return (
-      <span class="block">
-        <span class="text-[var(--border-strong)]">│</span>
-        <span class="text-[var(--muted)]">{inner}</span>
-        <span class="text-[var(--border-strong)]">│</span>
-      </span>
-    )
-  }
   if (line.startsWith('› ')) {
     return (
       <span class="block rounded-[3px] bg-[var(--bg)]/85 px-1.5 text-[var(--ink)]">
@@ -757,18 +701,19 @@ export function ChooseView(): JSX.Element {
       if (partial.cjk === 'none' && prev.selection.cjk !== 'none' && partial.nerdFont === undefined) {
         nextSel.nerdFont = 'none'
       }
+      const preserveNoNfWithCjk = nextSel.cjk !== 'none' && nextSel.nerdFont === 'none'
       const normalized = normalizeArchiveSelection({
         width: nextSel.width,
         format: prev.build.format,
         hinted: prev.build.hinted,
         cjk: nextSel.cjk,
-        nerdFont: nextSel.nerdFont,
+        nerdFont: preserveNoNfWithCjk ? 'default' : nextSel.nerdFont,
       })
       return {
         ...prev,
         selection: {
           ...nextSel,
-          nerdFont: normalized.nerdFont,
+          nerdFont: preserveNoNfWithCjk ? 'none' : normalized.nerdFont,
         },
         build: {
           ...prev.build,
@@ -782,12 +727,13 @@ export function ChooseView(): JSX.Element {
   const updateBuild = (partial: Partial<UnifiedFontConfig['build']>) => {
     editConfig((prev) => {
       const nextBuild = { ...prev.build, ...partial }
+      const preserveNoNfWithCjk = prev.selection.cjk !== 'none' && prev.selection.nerdFont === 'none'
       const normalized = normalizeArchiveSelection({
         width: prev.selection.width,
         format: nextBuild.format,
         hinted: nextBuild.hinted,
         cjk: prev.selection.cjk,
-        nerdFont: prev.selection.nerdFont,
+        nerdFont: preserveNoNfWithCjk ? 'default' : prev.selection.nerdFont,
       })
       return {
         ...prev,
@@ -797,15 +743,6 @@ export function ChooseView(): JSX.Element {
           hinted: normalized.hinted,
         },
       }
-    })
-  }
-
-  const toggleExtraFeature = (id: string) => {
-    editConfig((prev) => {
-      const set = new Set(prev.extraFeatures)
-      if (set.has(id)) set.delete(id)
-      else set.add(id)
-      return { ...prev, extraFeatures: Array.from(set).sort() }
     })
   }
 
@@ -845,6 +782,8 @@ export function ChooseView(): JSX.Element {
     switch (id) {
       case 'welcome':
         return t('choose.stepWelcome')
+      case 'format':
+        return t('choose.stepFormat')
       case 'style':
         return t('choose.stepStyle')
       case 'width':
@@ -853,8 +792,6 @@ export function ChooseView(): JSX.Element {
         return t('choose.stepLanguage')
       case 'icons':
         return t('choose.stepIcons')
-      case 'details':
-        return t('choose.stepDetails')
       case 'get':
         return t('choose.stepGet')
     }
@@ -1056,7 +993,7 @@ export function ChooseView(): JSX.Element {
                         </h2>
                       </div>
                       <div class="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11.5px] text-[var(--muted)]">
-                        <For each={['style', 'width', 'language', 'icons', 'details'] as const}>
+                        <For each={['format', 'style', 'width', 'language', 'icons'] as const}>
                           {(id, index) => (
                             <span class="inline-flex items-center gap-1">
                               <span class="tabular-nums text-[10px] text-[var(--subtle)]">
@@ -1071,7 +1008,7 @@ export function ChooseView(): JSX.Element {
 
                     <button
                       type="button"
-                      onClick={() => goToStep('style')}
+                      onClick={() => goToStep('format')}
                       class="pill-secondary h-9 w-full shrink-0 cursor-pointer justify-center px-4 text-[12px] sm:w-auto"
                     >
                       <span>{t('choose.nextBtn')}</span>
@@ -1104,7 +1041,142 @@ export function ChooseView(): JSX.Element {
               </div>
             </Stepper.Content>
 
-            {/* Step 1: Style */}
+            {/* Step 1: Format (vertically stacked options) */}
+            <Stepper.Content value="format" data-dir={direction()} class="choose-step-panel outline-none">
+              <div class="space-y-6">
+                <div class="space-y-2">
+                  <h2 class="section-title mt-0">{t('choose.formatQuestion')}</h2>
+                  <p class="text-[14px] font-light leading-[1.7] text-[var(--muted)]">
+                    {t('choose.formatHelp')}
+                  </p>
+                </div>
+
+                <div class="flex flex-col gap-2.5">
+                  <For
+                    each={
+                      [
+                        {
+                          fmt: 'ttf' as const,
+                          hinted: false,
+                          desc: t('choose.staticOptionDesc'),
+                          recommended: true,
+                        },
+                        {
+                          fmt: 'ttf' as const,
+                          hinted: true,
+                          desc: t('choose.formatHintedDesc'),
+                          recommended: false,
+                        },
+                        {
+                          fmt: 'variable' as const,
+                          hinted: false,
+                          desc: t('choose.variableOptionDesc'),
+                          recommended: false,
+                        },
+                        {
+                          fmt: 'otf' as const,
+                          hinted: false,
+                          desc: t('choose.formatOtfDesc'),
+                          recommended: false,
+                        },
+                        {
+                          fmt: 'woff2' as const,
+                          hinted: false,
+                          desc: t('choose.formatWoff2Desc'),
+                          recommended: false,
+                        },
+                      ] as const
+                    }
+                  >
+                    {(opt) => {
+                      const disabled = () =>
+                        opt.fmt === 'ttf' && opt.hinted
+                          ? !isHintedAllowed(
+                              config().selection.cjk,
+                              config().selection.nerdFont,
+                              'ttf',
+                              config().selection.width,
+                            )
+                          : !isFormatAllowed(
+                              opt.fmt,
+                              config().selection.cjk,
+                              config().selection.nerdFont,
+                              config().selection.width,
+                            )
+                      const active = () =>
+                        !disabled() &&
+                        config().build.format === opt.fmt &&
+                        (opt.fmt !== 'ttf' || config().build.hinted === opt.hinted)
+                      return (
+                        <button
+                          type="button"
+                          disabled={disabled()}
+                          aria-pressed={active() ? 'true' : 'false'}
+                          onClick={() => {
+                            if (!disabled()) updateBuild({ format: opt.fmt, hinted: opt.hinted })
+                          }}
+                          class={[
+                            'flex w-full items-center justify-between gap-4 rounded-md border px-4 py-3.5 text-left transition-colors',
+                            disabled()
+                              ? 'cursor-not-allowed border-dashed border-[var(--border)] bg-[var(--surface)]/45 opacity-55'
+                              : active()
+                                ? 'cursor-pointer border-[var(--accent)] bg-[var(--accent-soft)]/55'
+                                : 'cursor-pointer border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]',
+                          ]}
+                        >
+                          <div class="min-w-0 space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                              <span class="font-mono text-[14px] font-bold text-[var(--ink)]">
+                                {formatLabel(opt.fmt, opt.hinted)}
+                              </span>
+                              <Show when={opt.recommended}>
+                                <span class="rounded-full bg-[var(--sage-soft)] px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[var(--sage)]">
+                                  {t('choose.recommendedBadge')}
+                                </span>
+                              </Show>
+                            </div>
+                            <p class="m-0 font-mono text-[11.5px] font-light text-[var(--muted)]">
+                              {opt.desc}
+                            </p>
+                          </div>
+                          <span
+                            class={[
+                              'size-4 shrink-0 rounded-full border',
+                              active()
+                                ? 'border-[var(--accent)] bg-[var(--accent)]'
+                                : 'border-[var(--border-strong)]',
+                            ]}
+                          />
+                        </button>
+                      )
+                    }}
+                  </For>
+                </div>
+
+                <Show
+                  when={
+                    !isFormatAllowed(
+                      'variable',
+                      config().selection.cjk,
+                      config().selection.nerdFont,
+                      config().selection.width,
+                    )
+                  }
+                >
+                  <p class="m-0 rounded-md border border-[var(--border)] bg-[var(--surface)]/70 px-3.5 py-2.5 font-mono text-[11.5px] leading-[1.55] text-[var(--muted)]">
+                    {t('choose.compactWidthNoVariableNote')}
+                  </p>
+                </Show>
+
+                <Show when={config().selection.cjk !== 'none' || config().selection.nerdFont !== 'none'}>
+                  <p class="m-0 font-mono text-[11.5px] leading-[1.55] text-[var(--subtle)]">
+                    {t('choose.formatLatinOnlyNote')}
+                  </p>
+                </Show>
+              </div>
+            </Stepper.Content>
+
+            {/* Step 2: Style (includes ligatures toggle; no format picker) */}
             <Stepper.Content value="style" data-dir={direction()} class="choose-step-panel outline-none">
               <div class="space-y-6">
                 <div class="space-y-2">
@@ -1180,108 +1252,54 @@ export function ChooseView(): JSX.Element {
                   {t('choose.normalVsRegularNote')}
                 </p>
 
-                {/* Static (recommended) vs Variable font selector */}
-                <div class="space-y-2.5">
-                  <p class="m-0 font-mono text-[12px] font-semibold text-[var(--ink)]">
-                    {t('choose.fontTypeLabel')}
-                  </p>
-                  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <For
-                      each={
-                        [
-                          {
-                            id: 'static' as const,
-                            title: t('choose.staticOption'),
-                            desc: t('choose.staticOptionDesc'),
-                            recommended: true,
-                          },
-                          {
-                            id: 'variable' as const,
-                            title: t('choose.variableOption'),
-                            desc: t('choose.variableOptionDesc'),
-                            recommended: false,
-                          },
-                        ] as const
-                      }
-                    >
-                      {(opt) => {
-                        const isVar = opt.id === 'variable'
-                        const disabled = () =>
-                          isVar &&
-                          !isFormatAllowed(
-                            'variable',
-                            config().selection.cjk,
-                            config().selection.nerdFont,
-                            config().selection.width,
-                          )
-                        const active = () =>
-                          isVar
-                            ? config().build.format === 'variable'
-                            : config().build.format !== 'variable'
-                        return (
-                          <button
-                            type="button"
-                            disabled={disabled()}
-                            aria-pressed={active() ? 'true' : 'false'}
-                            onClick={() => {
-                              if (!disabled()) {
-                                updateBuild({
-                                  format: isVar ? 'variable' : 'ttf',
-                                  hinted: false,
-                                })
-                              }
-                            }}
-                            class={[
-                              'flex flex-col gap-1.5 rounded-md border px-4 py-3 text-left transition-colors',
-                              disabled()
-                                ? 'cursor-not-allowed border-dashed border-[var(--border)] bg-[var(--surface)]/45 opacity-55'
-                                : active()
-                                  ? 'cursor-pointer border-[var(--accent)] bg-[var(--accent-soft)]/55'
-                                  : 'cursor-pointer border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]',
-                            ]}
-                          >
-                            <div class="flex items-center justify-between gap-2">
-                              <div class="flex items-center gap-2">
-                                <span class="font-mono text-[13.5px] font-bold text-[var(--ink)]">
-                                  {opt.title}
-                                </span>
-                                <Show when={opt.recommended}>
-                                  <span class="rounded-full bg-[var(--sage-soft)] px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[var(--sage)]">
-                                    {t('choose.recommendedBadge')}
-                                  </span>
-                                </Show>
-                              </div>
-                              <span
-                                class={[
-                                  'size-3.5 rounded-full border',
-                                  active()
-                                    ? 'border-[var(--accent)] bg-[var(--accent)]'
-                                    : 'border-[var(--border-strong)]',
-                                ]}
-                              />
-                            </div>
-                            <span class="font-mono text-[11.5px] font-light text-[var(--muted)]">
-                              {opt.desc}
-                            </span>
-                          </button>
-                        )
-                      }}
-                    </For>
+                {/* Ligatures (calt) toggle moved from removed Details step */}
+                <div class="flex flex-wrap items-center justify-between gap-4 rounded-md border border-[var(--border)] bg-[var(--surface)] px-5 py-4">
+                  <div class="min-w-0 flex-1 space-y-2">
+                    <div class="flex items-baseline gap-2">
+                      <span class="font-mono text-[14px] font-bold text-[var(--ink)]">
+                        {t('choose.ligaturesLabel')}
+                      </span>
+                      <span class="font-mono text-[10.5px] text-[var(--subtle)]">calt</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[14px]">
+                      <span
+                        class={[
+                          'transition-colors',
+                          !config().selection.ligature
+                            ? 'font-semibold text-[var(--ink)]'
+                            : 'text-[var(--subtle)]',
+                        ]}
+                        style={{
+                          'font-feature-settings': '"calt" 0',
+                          'font-variant-ligatures': 'none',
+                        }}
+                      >
+                        {'=> -> !== ==='}
+                      </span>
+                      <span aria-hidden="true" class="text-[11px] text-[var(--subtle)]">
+                        /
+                      </span>
+                      <span
+                        class={[
+                          'transition-colors',
+                          config().selection.ligature
+                            ? 'font-semibold text-[var(--accent)]'
+                            : 'text-[var(--subtle)]',
+                        ]}
+                        style={{
+                          'font-feature-settings': '"calt" 1',
+                          'font-variant-ligatures': 'contextual',
+                        }}
+                      >
+                        {'=> -> !== ==='}
+                      </span>
+                    </div>
                   </div>
-                  <Show
-                    when={
-                      !isFormatAllowed(
-                        'variable',
-                        config().selection.cjk,
-                        config().selection.nerdFont,
-                        config().selection.width,
-                      )
-                    }
-                  >
-                    <p class="m-0 rounded-md border border-[var(--border)] bg-[var(--surface)]/70 px-3.5 py-2.5 font-mono text-[11.5px] leading-[1.55] text-[var(--muted)]">
-                      {t('choose.compactWidthNoVariableNote')}
-                    </p>
-                  </Show>
+                  <Switch
+                    checked={config().selection.ligature}
+                    onCheckedChange={(checked) => updateSelection({ ligature: checked })}
+                    ariaLabel={t('choose.ligaturesLabel')}
+                  />
                 </div>
               </div>
             </Stepper.Content>
@@ -1448,17 +1466,19 @@ export function ChooseView(): JSX.Element {
                   </div>
                 </Show>
 
+                <Show when={config().selection.cjk !== 'none' && config().selection.nerdFont === 'none'}>
+                  <div class="rounded-md border border-[var(--accent)]/40 bg-[var(--accent-soft)]/50 px-4 py-3 font-mono text-[12px] text-[var(--ink)]">
+                    {t('choose.cjkNoNfNote')}
+                  </div>
+                </Show>
+
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <button
                     type="button"
-                    disabled={config().selection.cjk !== 'none'}
                     aria-pressed={config().selection.nerdFont === 'none' ? 'true' : 'false'}
-                    onClick={() => {
-                      if (config().selection.cjk === 'none') updateSelection({ nerdFont: 'none' })
-                    }}
+                    onClick={() => updateSelection({ nerdFont: 'none' })}
                     class={[
-                      'flex flex-col gap-3 rounded-md border p-5 text-left transition-colors disabled:(cursor-not-allowed opacity-45)',
-                      config().selection.cjk === 'none' ? 'cursor-pointer' : '',
+                      'flex cursor-pointer flex-col gap-3 rounded-md border p-5 text-left transition-colors',
                       config().selection.nerdFont === 'none'
                         ? 'border-[var(--accent)] bg-[var(--accent-soft)]/55'
                         : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]',
@@ -1562,155 +1582,6 @@ export function ChooseView(): JSX.Element {
                     </Show>
                   </div>
                 </Show>
-              </div>
-            </Stepper.Content>
-
-            {/* Step 5: Details */}
-            <Stepper.Content value="details" data-dir={direction()} class="choose-step-panel outline-none">
-              <div class="space-y-6">
-                <div class="space-y-2">
-                  <h2 class="section-title mt-0">{t('choose.detailsQuestion')}</h2>
-                  <p class="text-[14px] font-light leading-[1.7] text-[var(--muted)]">
-                    {t('choose.detailsHelp')}
-                  </p>
-                </div>
-
-                <div class="flex flex-wrap items-center justify-between gap-4 rounded-md border border-[var(--border)] bg-[var(--surface)] px-5 py-4">
-                  <div class="min-w-0 flex-1 space-y-2">
-                    <div class="flex items-baseline gap-2">
-                      <span class="font-mono text-[14px] font-bold text-[var(--ink)]">
-                        {t('choose.ligaturesLabel')}
-                      </span>
-                      <span class="font-mono text-[10.5px] text-[var(--subtle)]">calt</span>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[14px]">
-                      <span
-                        class={[
-                          'transition-colors',
-                          !config().selection.ligature
-                            ? 'font-semibold text-[var(--ink)]'
-                            : 'text-[var(--subtle)]',
-                        ]}
-                        style={{
-                          'font-feature-settings': '"calt" 0',
-                          'font-variant-ligatures': 'none',
-                        }}
-                      >
-                        {'=> -> !== ==='}
-                      </span>
-                      <span aria-hidden="true" class="text-[11px] text-[var(--subtle)]">
-                        /
-                      </span>
-                      <span
-                        class={[
-                          'transition-colors',
-                          config().selection.ligature
-                            ? 'font-semibold text-[var(--accent)]'
-                            : 'text-[var(--subtle)]',
-                        ]}
-                        style={{
-                          'font-feature-settings': '"calt" 1',
-                          'font-variant-ligatures': 'contextual',
-                        }}
-                      >
-                        {'=> -> !== ==='}
-                      </span>
-                    </div>
-                  </div>
-                  <Switch
-                    checked={config().selection.ligature}
-                    onCheckedChange={(checked) => updateSelection({ ligature: checked })}
-                    ariaLabel={t('choose.ligaturesLabel')}
-                  />
-                </div>
-
-                <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <For each={DETAIL_TOGGLES}>
-                    {(feat) => {
-                      const caltOn = () => config().selection.ligature
-                      const demoted = () => Boolean(feat.requiresCalt && !caltOn())
-                      const active = () => !demoted() && effectiveFeatures().has(feat.id)
-                      const caltFlag = () => (caltOn() ? 1 : 0)
-                      return (
-                        <button
-                          type="button"
-                          disabled={demoted()}
-                          aria-pressed={active() ? 'true' : 'false'}
-                          onClick={() => {
-                            if (!demoted()) toggleExtraFeature(feat.id)
-                          }}
-                          class={[
-                            'flex flex-col gap-2 rounded-md border p-3.5 text-left transition-colors',
-                            demoted()
-                              ? 'cursor-not-allowed border-dashed border-[var(--border)] bg-[var(--surface)]/45 opacity-55'
-                              : active()
-                                ? 'cursor-pointer border-[var(--accent)]/70 bg-[var(--accent-soft)]/50'
-                                : 'cursor-pointer border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]',
-                          ]}
-                        >
-                          <div class="flex items-center justify-between gap-2">
-                            <span class="truncate font-mono text-[12px] font-semibold text-[var(--ink)]">
-                              {t(`choose.feat_${feat.id}` as 'choose.feat_zero')}
-                            </span>
-                            <div class="flex shrink-0 items-center gap-1.5">
-                              <Show when={demoted()}>
-                                <span class="font-mono text-[10px] text-[var(--subtle)]">
-                                  {t('choose.requiresLigatures')}
-                                </span>
-                              </Show>
-                              <span class="font-mono text-[10px] text-[var(--subtle)]">
-                                {feat.id}
-                              </span>
-                            </div>
-                          </div>
-                          <div class="flex items-baseline justify-between gap-2 font-mono text-[14.5px]">
-                            <span
-                              class={[
-                                'min-w-0 truncate transition-colors',
-                                { italic: Boolean(feat.italicOnly) },
-                                !active() && !demoted()
-                                  ? 'text-[var(--ink)]'
-                                  : 'text-[var(--subtle)]',
-                              ]}
-                              style={{
-                                'font-feature-settings': `"calt" ${caltFlag()}, "${feat.id}" 0`,
-                                'font-variant-ligatures': caltOn() ? 'contextual' : 'none',
-                              }}
-                            >
-                              {feat.sample}
-                            </span>
-                            <span aria-hidden="true" class="shrink-0 text-[11px] text-[var(--subtle)]">
-                              →
-                            </span>
-                            <span
-                              class={[
-                                'min-w-0 truncate transition-colors',
-                                { italic: Boolean(feat.italicOnly) },
-                                active()
-                                  ? 'font-semibold text-[var(--accent)]'
-                                  : 'text-[var(--muted)]',
-                              ]}
-                              style={{
-                                'font-feature-settings': `"calt" ${caltFlag()}, "${feat.id}" 1`,
-                                'font-variant-ligatures': caltOn() ? 'contextual' : 'none',
-                              }}
-                            >
-                              {feat.sample}
-                            </span>
-                          </div>
-                        </button>
-                      )
-                    }}
-                  </For>
-                </div>
-
-                <a
-                  href={playgroundHref()}
-                  class="inline-flex items-center gap-1.5 font-mono text-[12.5px] font-medium text-[var(--accent)] underline decoration-[var(--accent)]/40 underline-offset-4 hover:decoration-[var(--accent)]"
-                >
-                  <span>{t('choose.customizeAllFeatures')}</span>
-                  <span class="i-lucide-arrow-right text-[13px]" />
-                </a>
               </div>
             </Stepper.Content>
 
