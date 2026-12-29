@@ -1,7 +1,8 @@
+import { useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { createContext, createEffect, createMemo, createSignal, onSettled, useContext } from 'solid-js'
 
-import { getCjkStylesheetHref, useI18n } from '../i18n'
+import { getCjkStylesheetHref, stripLocalePrefix, useI18n } from '../i18n'
 import { type CjkLoadProgress, loadCjkFonts, loadSiteFonts } from '../lib/site-fonts'
 
 export type FontLoadingPhase = 'loading' | 'failed' | 'fadingOut' | 'typing' | 'flying' | 'done'
@@ -54,6 +55,7 @@ const ZERO_CJK_PROGRESS: CjkLoadProgress = { loadedBytes: 0, totalBytes: 0, perc
 
 export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Element {
   const { locale } = useI18n()
+  const location = useLocation()
   const [phase, setPhase] = createSignal<FontLoadingPhase>('loading')
   const [progress, setProgress] = createSignal(0)
   const [attempt, setAttempt] = createSignal(0)
@@ -74,6 +76,8 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
   const ready = createMemo(() => phase() === 'flying' || phase() === 'done')
   const settled = createMemo(() => phase() === 'done')
   const localeUrl = createMemo(() => getCjkStylesheetHref(locale()))
+  const isChoosePage = createMemo(() => stripLocalePrefix(location.pathname) === '/choose')
+  const shouldLoadCjk = createMemo(() => cjkConsented() || isChoosePage())
   // Memoize boolean so the scroll-lock effect only runs when lock state actually flips.
   const scrollLocked = createMemo(() => phase() !== 'done')
 
@@ -285,11 +289,15 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
     },
   )
 
-  // Prompt before downloading any CJK WOFF2 files; never auto-load unless confirmed.
+  // Prompt before downloading any CJK WOFF2 files, except on /choose where they load directly.
   createEffect(
-    () => ({ isSettled: settled(), url: localeUrl(), consented: cjkConsented() }),
-    ({ isSettled, url, consented }) => {
-      if (typeof document === 'undefined' || !isSettled || !url) {
+    () => ({
+      isSettled: settled(),
+      url: localeUrl(),
+      autoLoad: shouldLoadCjk(),
+    }),
+    ({ isSettled, url, autoLoad }) => {
+      if (typeof document === 'undefined' || !isSettled || !url || autoLoad) {
         setCjkPromptOpen(false)
         return
       }
@@ -298,7 +306,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
         setCjkPromptOpen(false)
         return
       }
-      const consent = consented ? 'accepted' : readCjkConsent()
+      const consent = readCjkConsent()
       if (consent === 'declined' || consent === 'accepted') {
         if (consent === 'declined') setCjkPromptOpen(false)
         return
@@ -309,11 +317,11 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
     },
   )
 
-  // Stream CJK subsets with real byte-level progress once confirmed.
+  // Stream CJK subsets with real byte-level progress once confirmed or on /choose.
   createEffect(
-    () => ({ isReady: ready(), url: localeUrl(), consented: cjkConsented(), retry: cjkRetry() }),
-    ({ isReady, url, consented }) => {
-      if (typeof document === 'undefined' || !isReady || !url || !consented) {
+    () => ({ isReady: ready(), url: localeUrl(), autoLoad: shouldLoadCjk(), retry: cjkRetry() }),
+    ({ isReady, url, autoLoad }) => {
+      if (typeof document === 'undefined' || !isReady || !url || !autoLoad) {
         return
       }
       if (loadedCjkUrls.has(url)) {
