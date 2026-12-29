@@ -12,7 +12,7 @@ import {
   widthFontFamily,
 } from '../../data/features'
 import { buildPackageRecipes } from '../../data/install-recipes'
-import { CJK_MIXED_SCENES, IN_ACTION_AGENT_CODE } from '../../data/samples'
+import { CHOOSE_PREVIEW_SAMPLES, CJK_MIXED_SCENES } from '../../data/samples'
 import { buildPlaygroundPath, useI18n } from '../../i18n'
 import { resolveAcquisitionPlan } from '../../lib/acquisition'
 import {
@@ -84,12 +84,6 @@ const DETAIL_TOGGLES: readonly {
 const WIDTH_SAMPLE_LINE =
   'export const render = (msg: string) => msg.trim().length > 0 ? msg : "ready => 0xA12";'
 
-const PREVIEW_CODE_SAMPLE = `// @agent $HOME & % Q — 0xA12 / 8070
-export const greet = (name: string) => {
-  const ready = name !== "" && name.length >= 2;
-  return ready ? \`hello, \${name} =>\` : "retry";
-};`
-
 const PREVIEW_CJK_REGION: Record<Exclude<CjkLocale, 'none'>, 'CN' | 'TC' | 'JP' | 'KR'> = {
   cn: 'CN',
   tc: 'TC',
@@ -115,45 +109,50 @@ interface ChooseLivePreviewProps {
 
 function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
   const { t } = useI18n()
+  const sampleKey = () => props.config.selection.cjk
   const cjkKey = () => (props.config.selection.cjk === 'none' ? 'cn' : props.config.selection.cjk)
-  const mixedTable = createMemo(() => CJK_MIXED_SCENES[cjkKey()].table)
+  const sample = createMemo(() => CHOOSE_PREVIEW_SAMPLES[sampleKey()])
+  const mixedTable = createMemo(
+    () => `${sample().cjkIntro}\n\n${CJK_MIXED_SCENES[cjkKey()].table}\n\n${sample().cjkChecklist}`,
+  )
   const hasNerdFont = () => props.config.selection.nerdFont !== 'none'
 
   return (
     <TabsRoot
       value={props.mode}
       onValueChange={(val) => props.onSelectMode(val as PreviewMode)}
-      class="specimen-card flex flex-col overflow-hidden"
+      class="specimen-card flex h-full flex-col overflow-hidden"
     >
-      <div class="flex items-center justify-between gap-2 overflow-x-auto border-b border-[var(--border)] bg-[var(--surface-elevated)]/85 px-4 py-2.5">
+      <div class="flex shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-[var(--border)] bg-[var(--surface-elevated)]/85 px-4 py-2.5">
         <PillTabsList>
-          <PillTab value="code">{t('choose.previewCode')}</PillTab>
           <PillTab value="agent">{t('choose.previewAgent')}</PillTab>
+          <PillTab value="code">{t('choose.previewCode')}</PillTab>
           <PillTab value="terminal">{t('choose.previewTerminal')}</PillTab>
           <PillTab value="cjk">{t('choose.previewCjk')}</PillTab>
         </PillTabsList>
       </div>
 
       <div
-        class="min-h-[240px] overflow-x-auto p-5 text-[13.5px] leading-[1.7] text-[var(--ink)] sm:p-6"
+        class="min-h-[320px] flex-1 overflow-auto p-5 text-[13px] leading-[1.7] text-[var(--ink)] sm:p-6"
         style={{
           'font-family': props.previewFontFamily,
           'font-feature-settings': props.featureSettings,
         }}
       >
-        <TabsPanel value="code" class="[[hidden]]:hidden">
+        <TabsPanel value="agent" class="[[hidden]]:hidden">
           <CodeHighlight
-            code={PREVIEW_CODE_SAMPLE}
+            code={sample().agent}
+            lang="markdown"
             style={{
               'font-family': props.previewFontFamily,
               'font-feature-settings': props.featureSettings,
             }}
           />
         </TabsPanel>
-        <TabsPanel value="agent" class="[[hidden]]:hidden">
+        <TabsPanel value="code" class="[[hidden]]:hidden">
           <CodeHighlight
-            code={IN_ACTION_AGENT_CODE}
-            lang="markdown"
+            code={sample().code}
+            showLineNumbers
             style={{
               'font-family': props.previewFontFamily,
               'font-feature-settings': props.featureSettings,
@@ -175,39 +174,55 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
             </span>
             <span class="text-[var(--muted)]"> on </span>
             <span class="font-semibold text-[var(--syn-string)]">
-              {hasNerdFont() ? '\uea68 main' : 'main'}
+              {hasNerdFont() ? `\uea68 ${sample().terminal.branch}` : sample().terminal.branch}
             </span>
             {'\n'}
             <span class="font-bold text-[var(--syn-string)]">&gt;</span>{' '}
-            <span>ls -la</span>
+            <span>{sample().terminal.testCmd}</span>
             {'\n'}
-            <span class="text-[var(--syn-func)]">
-              {hasNerdFont() ? '\uf07b src' : 'src/'}
+            <span class="text-[var(--syn-string)]">
+              {hasNerdFont() ? '\uf00c ' : '✓ '}
             </span>
+            <span>{sample().terminal.testLine1}</span>
             {'\n'}
-            <span>
-              {hasNerdFont() ? '\ueae9 index.ts' : 'index.ts'}
+            <span class="text-[var(--syn-string)]">
+              {hasNerdFont() ? '\uf00c ' : '✓ '}
             </span>
+            <span>{sample().terminal.testLine2}</span>
+            {'\n\n'}
+            <span class="font-bold text-[var(--syn-string)]">&gt;</span>{' '}
+            <span>git status --short</span>
             {'\n'}
-            <span>
-              {hasNerdFont() ? '\ue609 README.md' : 'README.md'}
+            <span class="text-[var(--syn-type)]">
+              {hasNerdFont() ? `\ue628 ${sample().terminal.statusLine1}` : sample().terminal.statusLine1}
             </span>
             {'\n'}
             <span class="text-[var(--syn-string)]">
-              {hasNerdFont() ? '\uf00c 128 passed' : 'ok 128 passed'}
+              {hasNerdFont() ? `\ue628 ${sample().terminal.statusLine2}` : sample().terminal.statusLine2}
             </span>
+            {'\n'}
+            <span class="text-[var(--syn-func)]">
+              {hasNerdFont() ? `\ue609 ${sample().terminal.statusLine3}` : sample().terminal.statusLine3}
+            </span>
+            {'\n\n'}
+            <span class="font-bold text-[var(--syn-string)]">&gt;</span>{' '}
+            <span>{sample().terminal.buildCmd}</span>
+            {'\n'}
+            <span class="text-[var(--syn-string)]">
+              {hasNerdFont() ? '\uf00c ' : '✓ '}
+            </span>
+            <span>{sample().terminal.buildDone}</span>
           </pre>
         </TabsPanel>
         <TabsPanel value="cjk" class="[[hidden]]:hidden">
-          <pre
-            class="m-0 whitespace-pre font-mono text-[13px] leading-[1.75]"
+          <CodeHighlight
+            code={mixedTable()}
+            lang="markdown"
             style={{
               'font-family': props.previewFontFamily,
               'font-feature-settings': props.featureSettings,
             }}
-          >
-            {mixedTable()}
-          </pre>
+          />
           <Show when={props.config.selection.cjk === 'none'}>
             <p class="mt-3 font-mono text-[11px] text-[var(--subtle)]">
               {t('choose.cjkOffPreviewNote')}
@@ -278,7 +293,7 @@ export function ChooseView(): JSX.Element {
   const [config, setConfig] = createSignal<UnifiedFontConfig>(() =>
     query() ? parseFontConfigFromParams(new URLSearchParams(query()), getRecommendedConfig('en')) : getRecommendedConfig(locale()),
   )
-  const [previewMode, setPreviewMode] = createSignal<PreviewMode>('code')
+  const [previewMode, setPreviewMode] = createSignal<PreviewMode>('agent')
   const [previewLockedByUser, setPreviewLockedByUser] = createSignal(false)
   const [mobilePreviewOpen, setMobilePreviewOpen] = createSignal(false)
   const [getTab, setGetTab] = createSignal<GetTab>('download')
@@ -371,7 +386,7 @@ export function ChooseView(): JSX.Element {
     if (!previewLockedByUser()) {
       if (next === 'language') setPreviewMode('cjk')
       else if (next === 'icons') setPreviewMode('terminal')
-      else if (next === 'welcome') setPreviewMode(config().selection.cjk !== 'none' ? 'cjk' : 'code')
+      else if (next === 'welcome') setPreviewMode('agent')
       else setPreviewMode('code')
     }
   }
@@ -648,7 +663,7 @@ export function ChooseView(): JSX.Element {
         </div>
 
         {/* Main 2-column desktop split */}
-        <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:gap-12">
+        <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-stretch lg:gap-12">
           {/* Left: conversational step panel */}
           <div class="min-w-0">
             <div><div ref={stepBody} class="flow-root">
@@ -1504,8 +1519,8 @@ export function ChooseView(): JSX.Element {
             </Show>
           </div>
 
-          {/* Right: sticky live preview on desktop */}
-          <div class="hidden lg:sticky lg:top-[calc(var(--header-height)+24px)] lg:block">
+          {/* Right: full-height live preview on desktop */}
+          <div class="hidden lg:block lg:h-full">
             <ChooseLivePreview
               mode={previewMode()}
               onSelectMode={handleSelectPreviewMode}

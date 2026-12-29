@@ -568,7 +568,7 @@ export const dict: RawDictionary = {
     recommendedBadge: '추천',
     nfBadge: '아이콘 포함',
     downloadRecommended: '추천 버전 다운로드',
-    configureBtn: '직접 구성하기',
+    configureBtn: '맞춤 설정',
     advancedPlayground: '플레이그라운드',
     allReleases: 'GitHub Releases',
     recReasonLatin: '순수 라틴 정적 TTF. 가볍고 깔끔합니다.',

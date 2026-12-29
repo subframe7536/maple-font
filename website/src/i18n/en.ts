@@ -508,7 +508,7 @@ export const dict = {
     recommendedBadge: 'Recommended',
     nfBadge: 'With Icons',
     downloadRecommended: 'Download Recommended',
-    configureBtn: 'Configure My Font',
+    configureBtn: 'Customize',
     advancedPlayground: 'Playground',
     allReleases: 'GitHub Releases',
     recReasonLatin: 'Static TTF (unhinted) for Latin coding.',

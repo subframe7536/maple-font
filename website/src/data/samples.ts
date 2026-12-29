@@ -784,3 +784,324 @@ const ready = (name: string) => name !== '' && name.length >= 2;
 const status = ready('maple') ? 'smooth' : 'retry';
 \`\`\``,
 }
+
+export interface ChoosePreviewLocaleSample {
+  agent: string
+  code: string
+  terminal: {
+    branch: string
+    testCmd: string
+    testLine1: string
+    testLine2: string
+    statusLine1: string
+    statusLine2: string
+    statusLine3: string
+    buildCmd: string
+    buildDone: string
+  }
+  cjkIntro: string
+  cjkChecklist: string
+}
+
+export const CHOOSE_PREVIEW_SAMPLES: Record<'none' | CjkRegion, ChoosePreviewLocaleSample> = {
+  none: {
+    agent: `# Fix theme flash & dialog focus restore
+
+> User: Closing the dialog with Escape drops focus to <body>.
+> Also check dark-mode flash on first paint.
+
+## Plan
+- [x] Read \`src/hooks/use-theme.tsx\` & \`src/components/ui/Dialog.tsx\`
+- [x] Capture trigger ref before open, restore via \`queueMicrotask\`
+- [x] Inline theme init script in \`Document.tsx\` before hydration
+- [x] Run unit checks & verify production build
+
+## Summary
+- Restored focus to active trigger on Escape & backdrop dismiss
+- Eliminated initial light-to-dark flicker across 19 prerendered routes
+- Check: \`pnpm run typecheck && pnpm test\` -> 14 passed (0.38s)`,
+    code: `// Cache & retry helper (@agent $HOME & % Q — 0xA12 / 8070)
+export interface FetchOptions {
+  retries?: number;
+  timeoutMs?: number;
+  cacheKey?: string;
+}
+
+const DEFAULT_TIMEOUT = 8070;
+
+/** Load a remote resource with bounded retries and clean fallback. */
+export async function loadGlyphBundle(url: string, opts: FetchOptions = {}) {
+  const limit = opts.retries ?? 3;
+  const timeout = opts.timeoutMs ?? DEFAULT_TIMEOUT;
+
+  for (let attempt = 1; attempt <= limit; attempt += 1) {
+    const ok = url !== "" && attempt >= 1 && attempt <= limit;
+    if (!ok) break;
+
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+      if (res.status === 200 && res.headers.get("content-type") !== null) {
+        const list = await res.arrayBuffer();
+        return { bytes: list.byteLength, tag: "alpha => ready", cached: false };
+      }
+    } catch {
+      if (attempt === limit) throw new Error(\`failed after \${limit} tries\`);
+    }
+  }
+  return { bytes: 0, tag: "fallback", cached: true };
+}`,
+    terminal: {
+      branch: 'variable',
+      testCmd: 'pnpm test dialog.focus.test.ts',
+      testLine1: 'restores trigger focus on Escape (18ms)',
+      testLine2: '14 passed (0.38s) · 0 failed',
+      statusLine1: 'M  src/components/ui/Dialog.tsx',
+      statusLine2: 'A  src/components/ui/Dialog.focus.test.ts',
+      statusLine3: 'M  docs/accessibility.md',
+      buildCmd: 'pnpm exec vite build --base=/maple-font/',
+      buildDone: 'prerendered 19 routes in 0.74s',
+    },
+    cjkIntro: '# Mixed CJK & Latin Alignment',
+    cjkChecklist: '- [x] Verify 2:1 advance width across Chinese, Japanese, Korean',
+  },
+  cn: {
+    agent: `# 修复暗色模式闪烁与对话框焦点回退
+
+> 用户：按 Escape 关闭弹窗后焦点落回了 <body>，
+> 另外深色模式下首次打开页面会短暂闪白。
+
+## 执行步骤
+- [x] 检查 \`src/hooks/use-theme.tsx\` 与 \`src/components/ui/Dialog.tsx\`
+- [x] 打开前记录触发元素引用，关闭时通过 \`queueMicrotask\` 恢复焦点
+- [x] 在 \`Document.tsx\` 中内联首屏主题初始化脚本，避免水合前闪烁
+- [x] 执行类型检查、单元测试与生产构建
+
+## 验证结果
+- 已修复 Escape 及遮罩层关闭时的焦点回退问题
+- 19 条预渲染路由在深色/浅色首屏均无闪烁
+- \`pnpm run typecheck && pnpm test\` -> 14 项通过 (0.38s)`,
+    code: `// 字体子集加载与重试工具 (@agent $HOME & % Q — 0xA12 / 8070)
+export interface FetchOptions {
+  retries?: number;
+  timeoutMs?: number;
+  cacheKey?: string;
+}
+
+const DEFAULT_TIMEOUT = 8070;
+
+/** 带有限次重试与超时控制的字体资源加载器。 */
+export async function loadGlyphBundle(url: string, opts: FetchOptions = {}) {
+  const limit = opts.retries ?? 3;
+  const timeout = opts.timeoutMs ?? DEFAULT_TIMEOUT;
+
+  for (let attempt = 1; attempt <= limit; attempt += 1) {
+    const valid = url !== "" && attempt >= 1 && attempt <= limit;
+    if (!valid) break;
+
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+      if (res.status === 200 && res.headers.get("content-type") !== null) {
+        const list = await res.arrayBuffer();
+        return { bytes: list.byteLength, tag: "alpha => 就绪", cached: false };
+      }
+    } catch {
+      if (attempt === limit) throw new Error(\`重试 \${limit} 次后仍失败\`);
+    }
+  }
+  return { bytes: 0, tag: "回退默认字体", cached: true };
+}`,
+    terminal: {
+      branch: 'variable',
+      testCmd: 'pnpm test dialog.focus.test.ts',
+      testLine1: '按 Escape 后正确恢复触发元素焦点 (18ms)',
+      testLine2: '14 项通过 (0.38s) · 0 项失败',
+      statusLine1: 'M  src/components/ui/Dialog.tsx  // 焦点恢复',
+      statusLine2: 'A  src/components/ui/Dialog.focus.test.ts',
+      statusLine3: 'M  docs/accessibility.md  // 更新说明',
+      buildCmd: 'pnpm exec vite build --base=/maple-font/',
+      buildDone: '已预渲染 19 条路由 (0.74s)',
+    },
+    cjkIntro: '# 中英文混排与 2:1 等宽对齐',
+    cjkChecklist: '- [x] 中文全角标点、表格竖线与代码连字严格对齐',
+  },
+  tc: {
+    agent: `# 修復深色模式閃爍與對話框焦點回退
+
+> 使用者：按 Escape 關閉彈窗後焦點落回了 <body>，
+> 另外深色模式下首次開啟頁面會短暫閃白。
+
+## 執行步驟
+- [x] 檢查 \`src/hooks/use-theme.tsx\` 與 \`src/components/ui/Dialog.tsx\`
+- [x] 開啟前記錄觸發元素參照，關閉時透過 \`queueMicrotask\` 恢復焦點
+- [x] 在 \`Document.tsx\` 中內聯首屏主題初始化腳本，避免水合前閃爍
+- [x] 執行型別檢查、單元測試與正式建置
+
+## 驗證結果
+- 已修復 Escape 及遮罩層關閉時的焦點回退問題
+- 19 條預渲染路由在深色/淺色首屏均無閃爍
+- \`pnpm run typecheck && pnpm test\` -> 14 項通過 (0.38s)`,
+    code: `// 字型子集載入與重試工具 (@agent $HOME & % Q — 0xA12 / 8070)
+export interface FetchOptions {
+  retries?: number;
+  timeoutMs?: number;
+  cacheKey?: string;
+}
+
+const DEFAULT_TIMEOUT = 8070;
+
+/** 含有限次重試與逾時控制的字型資源載入器。 */
+export async function loadGlyphBundle(url: string, opts: FetchOptions = {}) {
+  const limit = opts.retries ?? 3;
+  const timeout = opts.timeoutMs ?? DEFAULT_TIMEOUT;
+
+  for (let attempt = 1; attempt <= limit; attempt += 1) {
+    const valid = url !== "" && attempt >= 1 && attempt <= limit;
+    if (!valid) break;
+
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+      if (res.status === 200 && res.headers.get("content-type") !== null) {
+        const list = await res.arrayBuffer();
+        return { bytes: list.byteLength, tag: "alpha => 就緒", cached: false };
+      }
+    } catch {
+      if (attempt === limit) throw new Error(\`重試 \${limit} 次後仍失敗\`);
+    }
+  }
+  return { bytes: 0, tag: "回退預設字型", cached: true };
+}`,
+    terminal: {
+      branch: 'variable',
+      testCmd: 'pnpm test dialog.focus.test.ts',
+      testLine1: '按 Escape 後正確恢復觸發元素焦點 (18ms)',
+      testLine2: '14 項通過 (0.38s) · 0 項失敗',
+      statusLine1: 'M  src/components/ui/Dialog.tsx  // 焦點恢復',
+      statusLine2: 'A  src/components/ui/Dialog.focus.test.ts',
+      statusLine3: 'M  docs/accessibility.md  // 更新說明',
+      buildCmd: 'pnpm exec vite build --base=/maple-font/',
+      buildDone: '已預渲染 19 條路由 (0.74s)',
+    },
+    cjkIntro: '# 繁體中文與英數 2:1 等寬對齊',
+    cjkChecklist: '- [x] 全形標點、表格框線與程式碼連字對齊一致',
+  },
+  jp: {
+    agent: `# ダークモードのちらつきとフォーカス復帰を修正
+
+> ユーザー：Escape でダイアログを閉じると <body> にフォーカスが移ります。
+> 初回表示時のダークモードのちらつきも確認してください。
+
+## 実施内容
+- [x] \`src/hooks/use-theme.tsx\` と \`src/components/ui/Dialog.tsx\` を確認
+- [x] 開く前のトリガーを保持し、\`queueMicrotask\` でフォーカスを復帰
+- [x] \`Document.tsx\` に初期化スクリプトを埋め込みちらつきを防止
+- [x] 型チェック・テスト・本番ビルドを実行
+
+## 確認結果
+- Escape・背景クリックのどちらでもトリガーへ正常復帰
+- 全 19 ルートでライト／ダーク初回描画のちらつきなし
+- \`pnpm run typecheck && pnpm test\` -> 14 件成功 (0.38s)`,
+    code: `// フォントサブセット読み込みヘルパー (@agent $HOME & % Q — 0xA12 / 8070)
+export interface FetchOptions {
+  retries?: number;
+  timeoutMs?: number;
+  cacheKey?: string;
+}
+
+const DEFAULT_TIMEOUT = 8070;
+
+/** リトライ回数とタイムアウトを制限してフォントを読み込む。 */
+export async function loadGlyphBundle(url: string, opts: FetchOptions = {}) {
+  const limit = opts.retries ?? 3;
+  const timeout = opts.timeoutMs ?? DEFAULT_TIMEOUT;
+
+  for (let attempt = 1; attempt <= limit; attempt += 1) {
+    const valid = url !== "" && attempt >= 1 && attempt <= limit;
+    if (!valid) break;
+
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+      if (res.status === 200 && res.headers.get("content-type") !== null) {
+        const list = await res.arrayBuffer();
+        return { bytes: list.byteLength, tag: "alpha => 準備完了", cached: false };
+      }
+    } catch {
+      if (attempt === limit) throw new Error(\`\${limit} 回試行しましたが失敗\`);
+    }
+  }
+  return { bytes: 0, tag: "代替フォントを使用", cached: true };
+}`,
+    terminal: {
+      branch: 'variable',
+      testCmd: 'pnpm test dialog.focus.test.ts',
+      testLine1: 'Escape 押下後にトリガーへフォーカス復帰 (18ms)',
+      testLine2: '14 件成功 (0.38s) · 0 件失敗',
+      statusLine1: 'M  src/components/ui/Dialog.tsx  // フォーカス',
+      statusLine2: 'A  src/components/ui/Dialog.focus.test.ts',
+      statusLine3: 'M  docs/accessibility.md  // ドキュメント更新',
+      buildCmd: 'pnpm exec vite build --base=/maple-font/',
+      buildDone: '19 ルートをプリレンダリング完了 (0.74s)',
+    },
+    cjkIntro: '# 和文・欧文 2:1 等幅整列',
+    cjkChecklist: '- [x] 全角記号・Markdown 表・リガチャが綺麗に整列',
+  },
+  kr: {
+    agent: `# 다크 모드 깜빡임 및 다이얼로그 포커스 복구 수정
+
+> 사용자: Escape 로 대화 상자를 닫으면 포커스가 <body> 로 이동합니다.
+> 초기 로드 시 다크 모드 화면 깜빡임도 함께 확인해 주세요.
+
+## 진행 내역
+- [x] \`src/hooks/use-theme.tsx\` 및 \`src/components/ui/Dialog.tsx\` 점검
+- [x] 열기 전 트리거를 저장하고 \`queueMicrotask\` 로 포커스 복구
+- [x] \`Document.tsx\` 에 테마 초기화 스크립트를 인라인 처리
+- [x] 타입 검사, 테스트, 프로덕션 빌드 검증
+
+## 검증 결과
+- Escape 및 배경 클릭 닫기 모두 기존 트리거로 포커스 복구
+- 19 개 사전 렌더링 경로에서 초기 깜빡임 제거 확인
+- \`pnpm run typecheck && pnpm test\` -> 14개 통과 (0.38s)`,
+    code: `// 폰트 서브셋 로드 및 재시도 유틸 (@agent $HOME & % Q — 0xA12 / 8070)
+export interface FetchOptions {
+  retries?: number;
+  timeoutMs?: number;
+  cacheKey?: string;
+}
+
+const DEFAULT_TIMEOUT = 8070;
+
+/** 제한된 재시도와 타임아웃으로 폰트 리소스를 불러옵니다. */
+export async function loadGlyphBundle(url: string, opts: FetchOptions = {}) {
+  const limit = opts.retries ?? 3;
+  const timeout = opts.timeoutMs ?? DEFAULT_TIMEOUT;
+
+  for (let attempt = 1; attempt <= limit; attempt += 1) {
+    const valid = url !== "" && attempt >= 1 && attempt <= limit;
+    if (!valid) break;
+
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+      if (res.status === 200 && res.headers.get("content-type") !== null) {
+        const list = await res.arrayBuffer();
+        return { bytes: list.byteLength, tag: "alpha => 준비됨", cached: false };
+      }
+    } catch {
+      if (attempt === limit) throw new Error(\`\${limit}회 재시도 후 실패\`);
+    }
+  }
+  return { bytes: 0, tag: "대체 글꼴 사용", cached: true };
+}`,
+    terminal: {
+      branch: 'variable',
+      testCmd: 'pnpm test dialog.focus.test.ts',
+      testLine1: 'Escape 입력 시 트리거 포커스 복구 확인 (18ms)',
+      testLine2: '14개 통과 (0.38s) · 0개 실패',
+      statusLine1: 'M  src/components/ui/Dialog.tsx  // 포커스 복구',
+      statusLine2: 'A  src/components/ui/Dialog.focus.test.ts',
+      statusLine3: 'M  docs/accessibility.md  // 문서 업데이트',
+      buildCmd: 'pnpm exec vite build --base=/maple-font/',
+      buildDone: '19개 경로 사전 렌더링 완료 (0.74s)',
+    },
+    cjkIntro: '# 한글·영문 2:1 고정폭 정렬',
+    cjkChecklist: '- [x] 전각 문장부호, 마크다운 표, 합자가 일정하게 정렬',
+  },
+}
