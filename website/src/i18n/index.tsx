@@ -1,14 +1,10 @@
 import * as i18n from '@solid-primitives/i18n'
 import { useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
-import { createContext, createEffect, createMemo, useContext } from 'solid-js'
+import { Loading, createContext, createEffect, createMemo, useContext } from 'solid-js'
 
 import { stripBase, withBase } from '../lib/base-path'
-import { dict as enDict, type RawDictionary } from './en'
-import { dict as jaDict } from './ja'
-import { dict as koDict } from './ko'
-import { dict as zhCNDict } from './zh-CN'
-import { dict as zhTWDict } from './zh-TW'
+import type { RawDictionary } from './en'
 
 export type Locale = 'en' | 'zh-CN' | 'zh-TW' | 'ja' | 'ko'
 export type LocaleSlug = 'en' | 'zh-cn' | 'zh-tw' | 'ja' | 'ko'
@@ -44,12 +40,27 @@ const LOCALE_TO_SLUG: Record<Locale, LocaleSlug> = {
   ko: 'ko',
 }
 
-const DICTS: Record<Locale, i18n.Flatten<RawDictionary>> = {
-  en: i18n.flatten(enDict),
-  'zh-CN': i18n.flatten(zhCNDict),
-  'zh-TW': i18n.flatten(zhTWDict),
-  ja: i18n.flatten(jaDict),
-  ko: i18n.flatten(koDict),
+type FlatDictionary = i18n.Flatten<RawDictionary>
+
+const DICT_LOADERS: Record<Locale, () => Promise<{ dict: RawDictionary }>> = {
+  en: () => import('./en'),
+  'zh-CN': () => import('./zh-CN'),
+  'zh-TW': () => import('./zh-TW'),
+  ja: () => import('./ja'),
+  ko: () => import('./ko'),
+}
+
+const DICT_CACHE = new Map<Locale, FlatDictionary>()
+
+async function fetchDictionary(locale: Locale): Promise<FlatDictionary> {
+  const cached = DICT_CACHE.get(locale)
+  if (cached) {
+    return cached
+  }
+  const mod = await DICT_LOADERS[locale]()
+  const flattened = i18n.flatten(mod.dict)
+  DICT_CACHE.set(locale, flattened)
+  return flattened
 }
 
 export function resolveLocaleFromPathname(pathname: string): Locale {
@@ -117,10 +128,17 @@ export function I18nProvider(props: { children?: JSX.Element }): JSX.Element {
     },
   )
 
-  const dict = createMemo(() => DICTS[locale()])
+  const dict = createMemo(() => {
+    const active = locale()
+    return DICT_CACHE.get(active) ?? fetchDictionary(active)
+  })
   const t = i18n.translator(dict)
 
-  return <I18nContext value={{ locale, t }}>{props.children}</I18nContext>
+  return (
+    <I18nContext value={{ locale, t }}>
+      <Loading fallback={null}>{props.children}</Loading>
+    </I18nContext>
+  )
 }
 
 export function useI18n(): I18nContextValue {
