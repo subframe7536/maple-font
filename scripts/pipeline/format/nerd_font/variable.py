@@ -12,7 +12,6 @@ from scripts.font_ops.names import (
     update_font_names,
 )
 from scripts.font_ops.variable import (
-    drop_font_tables,
     merge_masters_into_vf,
     merge_masters_into_vf_from_paths,
     recalculate_font_metrics,
@@ -80,7 +79,6 @@ def build_nf_variable_job(job: NerdFontVariableBuildJob) -> Path:
     try:
         if source is not None:
             merge_masters_into_vf(font, source, source, source)
-        drop_font_tables(font, ("HVAR", "VVAR"))
         recalculate_font_metrics(font)
 
         symbol = job.font_config.get_nf_variant().symbol

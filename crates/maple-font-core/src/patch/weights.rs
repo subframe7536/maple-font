@@ -99,7 +99,7 @@ fn apply_static_weight_mapping(
     Ok(())
 }
 
-fn detect_static_weight_key(font: &mut Font) -> Result<Option<String>, PatchError> {
+pub(super) fn detect_static_weight_key(font: &mut Font) -> Result<Option<String>, PatchError> {
     let Some(name) = font.get::<Name>()? else {
         return Ok(None);
     };

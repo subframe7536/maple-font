@@ -20,3 +20,7 @@ fontoxide-varlib = { workspace = true, optional = true }
 rayon = { workspace = true, optional = true }
 serde.workspace = true
 thiserror.workspace = true
+
+[[example]]
+name = "bench_master_merge"
+required-features = ["cjk"]

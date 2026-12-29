@@ -3,15 +3,18 @@ use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 
+use fontoxide_ttlib::ot::types::VarStore;
 use fontoxide_ttlib::tables::glyf::{ComponentPlacement, Glyph, Number};
 use fontoxide_ttlib::tables::tuple_variation::{Delta, TupleVariation};
-use fontoxide_ttlib::tables::{Avar, Cmap, Fvar, Glyf, Gvar, Head, Hhea, Hmtx, Maxp, Os2};
+use fontoxide_ttlib::tables::{
+    Avar, Cmap, Fvar, Glyf, Gvar, Head, Hhea, Hmtx, Hvar, Maxp, Os2, Vmtx, Vvar,
+};
 use fontoxide_ttlib::{Font, GlyphOrder, ReadOptions, Tag, WriteOptions};
 
 use crate::PatchError;
 use crate::cjk::merge::{
-    CMAP_PREFERENCES, MergeFileResult, MergeResult, allocate_disambiguated_name,
-    compatible_hint_programs, merge_cmap_entries, resolve_glyph_additions,
+    MergeFileResult, MergeResult, allocate_disambiguated_name, compatible_hint_programs,
+    merge_cmap_entries, resolve_glyph_additions,
 };
 use crate::cjk::write_bytes_atomic;
 
@@ -124,6 +127,76 @@ fn append_variable_glyph(
     Ok(())
 }
 
+// An appended GID can alias the last mapped delta. Until metric maps are
+// rebuilt across fonts, only discard tables whose entire delta store is zero.
+fn check_metric_variations(font: &mut Font, role: &str) -> Result<(), PatchError> {
+    let check = |tag: &str, store: Option<&VarStore>| -> Result<(), PatchError> {
+        let store = store.filter(|s| s.format == 1).ok_or_else(|| {
+            PatchError::InvalidConfig(format!("{role} has an unsupported {tag} variation store"))
+        })?;
+        if store
+            .var_data
+            .iter()
+            .flatten()
+            .any(|data| data.item.iter().flatten().any(|&delta| delta != 0))
+        {
+            return Err(PatchError::InvalidConfig(format!(
+                "cannot merge new glyphs: {role} contains nonzero {tag} deltas"
+            )));
+        }
+        Ok(())
+    };
+    let horizontal = font.has::<Hvar>();
+    let vertical = font.has::<Vvar>();
+    if !horizontal && !vertical {
+        return Ok(());
+    }
+    if let Some(table) = font.get::<Hvar>()? {
+        check("HVAR", table.var_store.as_deref())?;
+    }
+    if let Some(table) = font.get::<Vvar>()? {
+        check("VVAR", table.var_store.as_deref())?;
+    }
+    // HarfBuzz prefers the metric table over gvar phantoms even when the
+    // metric deltas are zero. Dropping it would expose a masked advance.
+    if let Some(gvar) = font.get::<Gvar>()? {
+        for (_, tuples) in &gvar.variations {
+            for tuple in tuples {
+                let [.., left, right, top, bottom] = tuple.coordinates.as_slice() else {
+                    return Err(PatchError::InvalidConfig(format!(
+                        "{role} is missing gvar phantom points"
+                    )));
+                };
+                let xy = |point: &Option<Delta>| match *point {
+                    Some(Delta::Point(x, y)) => (x.value(), y.value()),
+                    _ => (0., 0.),
+                };
+                let tag = if horizontal && xy(left).0 != xy(right).0 {
+                    "HVAR"
+                } else if vertical && xy(top).1 != xy(bottom).1 {
+                    "VVAR"
+                } else {
+                    continue;
+                };
+                return Err(PatchError::InvalidConfig(format!(
+                    "cannot merge new glyphs: {role} {tag} masks a nonzero gvar advance"
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn check_base_merge_metrics(base: &mut Font) -> Result<(), PatchError> {
+    check_metric_variations(base, "base font")?;
+    if base.has::<Vmtx>() {
+        return Err(PatchError::InvalidConfig(
+            "cannot add glyphs to a base font with vmtx: vertical metrics are not merged".into(),
+        ));
+    }
+    Ok(())
+}
+
 fn merge_vf_in_memory(
     base: &mut Font,
     extra: &mut Font,
@@ -138,6 +211,11 @@ fn merge_vf_in_memory(
     let extra_order = extra.glyph_order()?;
     let (mut glyphs_to_add, mut rename_map, cmaps) =
         resolve_glyph_additions(base, extra, &base_order, &extra_order)?;
+    if glyphs_to_add.is_empty() {
+        return Ok((glyphs_to_add, 0));
+    }
+    check_base_merge_metrics(base)?;
+    check_metric_variations(extra, "extra font")?;
     let reverse_rename: BTreeMap<String, String> = rename_map
         .iter()
         .map(|(src, dst)| (dst.clone(), src.clone()))
@@ -429,7 +507,7 @@ fn merge_master_inputs(
         endpoints.push(Endpoint {
             label,
             order: font.glyph_order()?,
-            metrics: font.require::<Hmtx>()?.metrics.clone(),
+            metrics: std::mem::take(&mut font.require::<Hmtx>()?.metrics),
             font,
         });
     }
@@ -439,6 +517,14 @@ fn merge_master_inputs(
 
     let (mut glyphs_to_add, mut rename_map, cmaps) =
         resolve_glyph_additions(base, regular_master, &base_order, &reg_order)?;
+    if glyphs_to_add.is_empty() {
+        return Ok((glyphs_to_add, 0));
+    }
+    check_base_merge_metrics(base)?;
+    check_metric_variations(regular_master, "regular master")?;
+    for endpoint in &mut endpoints {
+        check_metric_variations(&mut endpoint.font, endpoint.label)?;
+    }
     let reverse_rename: BTreeMap<String, String> = rename_map
         .iter()
         .map(|(src, dst)| (dst.clone(), src.clone()))
@@ -497,10 +583,7 @@ fn merge_master_inputs(
         .map(|(i, n)| (n.clone(), i as u32))
         .collect();
 
-    let reg_h_metrics = regular_master
-        .get::<Hmtx>()?
-        .map(|h| h.metrics.clone())
-        .unwrap_or_default();
+    let reg_h_metrics = std::mem::take(&mut regular_master.require::<Hmtx>()?.metrics);
 
     for (dest_name, source_name) in glyphs_to_add.iter().zip(source_names.iter()) {
         let dest_gid = updated_name_to_gid[dest_name];
@@ -571,6 +654,9 @@ fn merge_master_inputs(
         &glyphs_to_add,
         &rename_map,
     )?;
+    if added_codepoints != 0 {
+        recalculate_os2_ranges(base)?;
+    }
     base.remove(Tag::new(b"HVAR"));
     base.remove(Tag::new(b"VVAR"));
 
@@ -710,10 +796,6 @@ fn recalculate_font_metrics(font: &mut Font) -> Result<(), PatchError> {
         }
     }
     if font.has::<Os2>() {
-        let unicodes: BTreeSet<u32> = font
-            .get_best_cmap(&CMAP_PREFERENCES)?
-            .map(|m| m.keys().copied().collect())
-            .unwrap_or_default();
         let widths: Vec<u16> = font
             .get::<Hmtx>()?
             .map(|h| h.metrics.values().map(|&(w, _)| w).collect())
@@ -722,9 +804,27 @@ fn recalculate_font_metrics(font: &mut Font) -> Result<(), PatchError> {
             if !widths.is_empty() {
                 os2.recalc_avg_char_width(widths);
             }
-            let _ = os2.recalc_unicode_ranges(&unicodes, false)?;
-            let _ = os2.recalc_code_page_ranges(&unicodes, false)?;
         }
+        recalculate_os2_ranges(font)?;
+    }
+    Ok(())
+}
+
+fn recalculate_os2_ranges(font: &mut Font) -> Result<(), PatchError> {
+    if !font.has::<Os2>() {
+        return Ok(());
+    }
+    let unicodes = font
+        .require::<Cmap>()?
+        .tables
+        .iter()
+        .filter(|t| t.is_unicode() && !t.is_symbol() && t.format != 14)
+        .flat_map(|t| t.cmap.keys().copied())
+        .collect();
+    let os2 = font.require::<Os2>()?;
+    os2.recalc_unicode_ranges(&unicodes, false)?;
+    if os2.version >= 1 {
+        os2.recalc_code_page_ranges(&unicodes, false)?;
     }
     Ok(())
 }

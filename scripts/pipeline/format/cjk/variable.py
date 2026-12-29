@@ -20,7 +20,6 @@ from scripts.font_ops.names import (
 )
 from scripts.font_ops.transform.glyph import reduce_glyph_side_bearings
 from scripts.font_ops.variable import (
-    drop_font_tables,
     freeze_variable_gsub_features,
     merge_masters_into_vf,
     merge_masters_into_vf_from_paths,
@@ -434,7 +433,6 @@ def _postprocess_cjk_variable_font(
             panose = merged_font.table("OS/2").panose
             panose.bProportion = 0
             panose.bSpacing = 0
-    drop_font_tables(merged_font, ("HVAR", "VVAR"))
 
 
 def _update_cjk_variable_names(

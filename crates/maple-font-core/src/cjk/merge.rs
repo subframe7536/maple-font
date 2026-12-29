@@ -5,14 +5,14 @@ use std::path::Path;
 use fontoxide_pens::recording_pen::DecomposingRecordingPen;
 use fontoxide_ttlib::pens::TtGlyphPen;
 use fontoxide_ttlib::tables::glyf::Glyph;
-use fontoxide_ttlib::tables::{Cmap, CmapSubtable, Glyf, Head, Hhea, Hmtx, Maxp, Os2};
+use fontoxide_ttlib::tables::{Cmap, CmapSubtable, Fvar, Glyf, Gvar, Head, Hhea, Hmtx, Maxp, Os2};
 use fontoxide_ttlib::{Font, GlyphOrder, GlyphSet, ReadOptions, Tag, WriteOptions};
 
 use crate::PatchError;
 use crate::cjk::transform::{CjkTransformConfig, apply_glyph_width_or_scale_in_place};
 use crate::cjk::write_bytes_atomic;
 
-pub(crate) const CMAP_PREFERENCES: [(u16, u16); 4] = [(3, 10), (3, 1), (0, 4), (0, 3)];
+pub(crate) use fontoxide_ttlib::tables::cmap::DEFAULT_CMAP_PREFERENCES as CMAP_PREFERENCES;
 const HINT_TABLES: [&[u8; 4]; 3] = [b"fpgm", b"cvt ", b"prep"];
 
 /// Result of merging glyphs missing from `base` out of `extra`.
@@ -92,6 +92,13 @@ fn merge_ttfonts_in_memory(
     remove_extra_overlaps: bool,
     transform: Option<&CjkTransformConfig>,
 ) -> Result<(Vec<String>, usize), PatchError> {
+    for (role, font) in [("base", &*base), ("extra", &*extra)] {
+        if font.has::<Fvar>() || font.has::<Gvar>() {
+            return Err(PatchError::InvalidConfig(format!(
+                "merge_ttfonts requires static inputs; {role} is variable. Use merge_vf or merge_masters_into_vf, or instantiate a static font first."
+            )));
+        }
+    }
     let base_upem = base.get::<Head>()?.map(|h| h.units_per_em);
     let extra_upem = extra.get::<Head>()?.map(|h| h.units_per_em);
     if let (Some(b), Some(e)) = (base_upem, extra_upem)
@@ -126,10 +133,7 @@ fn merge_ttfonts_in_memory(
         })
         .collect();
 
-    if remove_extra_overlaps
-        && !source_names.is_empty()
-        && super::overlaps::has_any_overlap_flag(extra, &source_names)?
-    {
+    if remove_extra_overlaps && !source_names.is_empty() {
         super::overlaps::remove_overlaps_in_place(extra, Some(source_names.clone()), true, false)?;
     }
 

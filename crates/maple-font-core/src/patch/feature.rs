@@ -1,6 +1,6 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use fontoxide_ttlib::ot::types::{ExtensionSubst, LookupList, LookupSubTable};
+use fontoxide_ttlib::ot::types::{ExtensionSubst, LookupList, LookupSubTable, SingleSubst};
 use fontoxide_ttlib::tables::{Cff, Cff2, Glyf, Gsub, Gvar, Hmtx, Maxp, Post, Vmtx};
 use fontoxide_ttlib::{Font, Tag};
 
@@ -77,7 +77,9 @@ pub fn freeze_features(
         .unwrap_or(FreezeStatus::Ignore);
     let enable_calt = calt_status != FreezeStatus::Disable;
 
+    let can_bake = detect_outline_format(font) != OutlineFormat::Unknown;
     let mut enabled = BTreeSet::new();
+    let mut baking_tags = BTreeSet::new();
     let mut substitutions = Vec::new();
     let mut disable_tags: BTreeSet<String> = BTreeSet::new();
 
@@ -133,21 +135,40 @@ pub fn freeze_features(
                         "No calt destination for {tag}, baking supported single substitutions"
                     ));
                 }
+                baking_tags.insert(tag.as_str());
                 enabled.extend(matching_indices);
             }
         }
 
         if let Some(lookups) = lookup_list {
-            substitutions = collect_single_substitutions(lookups, enabled);
+            enabled.retain(|&index| {
+                can_bake
+                    && lookups
+                        .lookup
+                        .get(index as usize)
+                        .and_then(Option::as_ref)
+                        .is_some_and(|lookup| {
+                            !lookup.sub_table.is_empty()
+                                && lookup
+                                    .sub_table
+                                    .iter()
+                                    .all(|sub| sub.as_deref().and_then(single_subst).is_some())
+                        })
+            });
+            substitutions = collect_single_substitutions(lookups, &enabled);
+        } else {
+            enabled.clear();
         }
         if !moved_lookup_indices.is_empty() {
             for rec in &mut feature_list.feature_record {
                 if rec.feature_tag == Tag::new(b"calt")
                     && let Some(feature) = rec.feature.as_mut()
                 {
-                    feature
-                        .lookup_list_index
-                        .extend(moved_lookup_indices.iter().copied());
+                    for index in &moved_lookup_indices {
+                        if !feature.lookup_list_index.contains(index) {
+                            feature.lookup_list_index.push(*index);
+                        }
+                    }
                     feature.lookup_count = Some(feature.lookup_list_index.len() as u32);
                 }
             }
@@ -155,12 +176,21 @@ pub fn freeze_features(
 
         for rec in &mut feature_list.feature_record {
             let tag = rec.feature_tag.to_string();
-            if disable_tags.contains(&tag)
-                && let Some(feature) = rec.feature.as_mut()
-            {
+            let Some(feature) = rec.feature.as_mut() else {
+                continue;
+            };
+            if disable_tags.contains(&tag) {
                 feature.lookup_list_index.clear();
-                feature.lookup_count = Some(0);
+            } else if baking_tags.contains(tag.as_str()) {
+                // Only detach the baked entries of this feature. Other features
+                // can share these lookups, or use substitutions we cannot bake.
+                feature
+                    .lookup_list_index
+                    .retain(|index| !enabled.contains(index));
+            } else {
+                continue;
             }
+            feature.lookup_count = Some(feature.lookup_list_index.len() as u32);
         }
     }
 
@@ -170,31 +200,40 @@ pub fn freeze_features(
     Ok(())
 }
 
+fn single_subst(sub: &LookupSubTable) -> Option<&SingleSubst> {
+    let inner = match sub {
+        LookupSubTable::ExtensionSubst(ExtensionSubst::Format1(ext))
+            if ext.extension_lookup_type == 1 =>
+        {
+            ext.ext_sub_table.as_deref()?
+        }
+        other => other,
+    };
+    match inner {
+        LookupSubTable::SingleSubst(single) => Some(single),
+        _ => None,
+    }
+}
+
 fn collect_single_substitutions(
     lookup_list: &LookupList,
-    lookup_indices: BTreeSet<u16>,
+    lookup_indices: &BTreeSet<u16>,
 ) -> Vec<(u32, u32)> {
     // Apply lookups in LookupList order. Within a lookup the first matching
     // subtable wins and every replacement reads the same pre-lookup state.
     let mut result = BTreeMap::new();
-    for index in lookup_indices {
+    for &index in lookup_indices {
         let Some(Some(lookup)) = lookup_list.lookup.get(index as usize) else {
             continue;
         };
         let mut step = BTreeMap::new();
-        for subtable in lookup.sub_table.iter().flatten() {
-            let inner = match subtable.as_ref() {
-                LookupSubTable::ExtensionSubst(ExtensionSubst::Format1(ext))
-                    if ext.extension_lookup_type == 1 =>
-                {
-                    ext.ext_sub_table.as_deref()
-                }
-                other => Some(other),
-            };
-            if let Some(LookupSubTable::SingleSubst(single)) = inner {
-                for (&src, &dst) in &single.mapping {
-                    step.entry(src).or_insert(dst);
-                }
+        for single in lookup
+            .sub_table
+            .iter()
+            .filter_map(|sub| sub.as_deref().and_then(single_subst))
+        {
+            for (&src, &dst) in &single.mapping {
+                step.entry(src).or_insert(dst);
             }
         }
         for target in result.values_mut() {
@@ -269,20 +308,35 @@ fn bake_glyf(font: &mut Font, substitutions: &[(u32, u32)]) -> Result<Vec<(u32, 
 
     // Preserve original components that would otherwise refer back to a
     // replaced glyph. Keep the topology so component and point deltas survive.
-    let mut affected: BTreeSet<_> = copies.iter().map(|&(dst, _)| dst).collect();
-    let mut parents: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
-    for (&gid, glyph) in &glyf.glyphs {
-        for comp in &glyph.components {
-            parents.entry(comp.glyph).or_default().push(gid);
-        }
-    }
-    let mut stack: Vec<_> = affected.iter().copied().collect();
-    while let Some(child) = stack.pop() {
-        for &parent in parents.get(&child).into_iter().flatten() {
-            if affected.insert(parent) {
-                stack.push(parent);
+    let mut affected = BTreeSet::new();
+    if copies
+        .iter()
+        .any(|(_, src)| !glyf.glyphs[src].components.is_empty())
+    {
+        let replaced: BTreeSet<_> = copies.iter().map(|&(dst, _)| dst).collect();
+        affected.clone_from(&replaced);
+        let mut parents: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+        for (&gid, glyph) in &glyf.glyphs {
+            for comp in &glyph.components {
+                parents.entry(comp.glyph).or_default().push(gid);
             }
         }
+        let mut stack: Vec<_> = replaced.iter().copied().collect();
+        while let Some(child) = stack.pop() {
+            for &parent in parents.get(&child).into_iter().flatten() {
+                if affected.insert(parent) {
+                    stack.push(parent);
+                }
+            }
+        }
+        // The original alternates are still addressable by other features.
+        // Keep their appearance too, without overwriting simultaneous swaps.
+        let alternates: BTreeSet<_> = copies
+            .iter()
+            .map(|&(_, src)| src)
+            .filter(|src| affected.contains(src) && !replaced.contains(src))
+            .collect();
+        copies.extend(alternates.into_iter().map(|gid| (gid, gid)));
     }
 
     let mut private = BTreeMap::new();
@@ -310,12 +364,31 @@ fn bake_glyf(font: &mut Font, substitutions: &[(u32, u32)]) -> Result<Vec<(u32, 
     }
     glyf.glyphs.extend(pending);
     if let Some(gvar) = font.get::<Gvar>()? {
+        let positions: HashMap<_, _> = gvar
+            .variations
+            .iter()
+            .enumerate()
+            .map(|(index, (gid, _))| (*gid, index))
+            .collect();
         let vars: Vec<_> = copies
             .iter()
-            .map(|&(dst, src)| (dst, gvar.get(src).unwrap_or_default().to_vec()))
+            .filter(|(dst, src)| dst != src)
+            .map(|&(dst, src)| {
+                (
+                    dst,
+                    positions
+                        .get(&src)
+                        .map(|&i| gvar.variations[i].1.clone())
+                        .unwrap_or_default(),
+                )
+            })
             .collect();
         for (gid, v) in vars {
-            gvar.set(gid, v);
+            if let Some(&i) = positions.get(&gid) {
+                gvar.variations[i].1 = v;
+            } else {
+                gvar.variations.push((gid, v));
+            }
         }
     }
     if !private.is_empty() {

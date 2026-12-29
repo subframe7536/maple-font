@@ -1,10 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use fontoxide_pens::recording_pen::DecomposingRecordingPen;
-use fontoxide_ttlib::pens::TtGlyphPen;
 use fontoxide_ttlib::tables::glyf::{ComponentPlacement, Glyph, Number};
 use fontoxide_ttlib::tables::{Cmap, Fpgm, Glyf, Gvar, Hhea, Hmtx};
-use fontoxide_ttlib::{Font, GlyphOrder, GlyphSet, ReadOptions, WriteOptions};
+use fontoxide_ttlib::{Font, GlyphOrder, ReadOptions, WriteOptions};
 use serde::{Deserialize, Serialize};
 
 use crate::PatchError;
@@ -141,26 +139,30 @@ pub(crate) fn apply_glyph_width_or_scale_in_place(
             &special_gids,
         )?;
         if !to_decompose.is_empty() {
-            let mut decomposed: BTreeMap<u32, Glyph> = BTreeMap::new();
-            {
-                let glyph_set = GlyphSet::new(font)?;
-                for gid in &to_decompose {
-                    let name = order.name(*gid);
-                    let mut recorder = DecomposingRecordingPen::new(&glyph_set);
-                    glyph_set.draw(&name, &mut recorder)?;
-                    let mut tt_pen = TtGlyphPen::new(None);
-                    recorder.recording.replay(&mut tt_pen)?;
-                    let mut glyph = tt_pen.glyph(&order)?;
-                    glyph.data = None;
-                    decomposed.insert(*gid, glyph);
+            let glyf = font.require::<Glyf>()?;
+            // Snapshot all outlines before editing their shared components. Work in
+            // glyf coordinates: drawing through a glyph set can apply LSB offsets.
+            let mut decomposed = Vec::with_capacity(to_decompose.len());
+            for gid in to_decompose {
+                let (mut coordinates, end_pts_of_contours, flags) =
+                    glyf.coordinates(gid, &order, false)?;
+                for (x, y) in &mut coordinates {
+                    *x = (*x + 0.5).floor();
+                    *y = (*y + 0.5).floor();
                 }
+                let mut glyph = Glyph {
+                    number_of_contours: end_pts_of_contours.len() as i64,
+                    coordinates,
+                    end_pts_of_contours,
+                    flags,
+                    ..Glyph::default()
+                };
+                crate::cjk::clear_glyph_program(&mut glyph);
+                decomposed.push((gid, glyph));
             }
-            if let Some(glyf) = font.get::<Glyf>()? {
-                for (gid, mut glyph) in decomposed {
-                    glyf.glyphs.insert(gid, std::mem::take(&mut glyph));
-                    let _ = glyf.recalc_glyph_bounds(gid, &order);
-                    modified_gids.insert(gid);
-                }
+            for (gid, glyph) in decomposed {
+                glyf.glyphs.insert(gid, glyph);
+                glyf.recalc_glyph_bounds(gid, &order)?;
             }
         }
     }
@@ -375,7 +377,11 @@ fn recalculate_composite_metrics(
             }
         }
     }
-    let mut affected_composites: BTreeSet<u32> = BTreeSet::new();
+    let mut affected_composites: BTreeSet<u32> = modified_gids
+        .iter()
+        .copied()
+        .filter(|gid| glyf.glyphs.get(gid).is_some_and(Glyph::is_composite))
+        .collect();
     let mut stack: Vec<u32> = modified_gids.iter().copied().collect();
     while let Some(gid) = stack.pop() {
         if let Some(parent_list) = parents.get(&gid) {
@@ -393,7 +399,7 @@ fn recalculate_composite_metrics(
             crate::cjk::clear_glyph_program(glyph);
             glyph.data = None;
         }
-        let _ = glyf.recalc_glyph_bounds(gid, order);
+        glyf.recalc_glyph_bounds(gid, order)?;
         let x_min = glyf.glyphs.get(&gid).map(|g| g.x_min as i16).unwrap_or(0);
         updated_lsbs.push((gid, x_min));
     }
@@ -696,6 +702,23 @@ fn find_mismatched_cjk_composites(
         if width != 0 && width != config.match_width {
             return ((1.0, 1.0), 0.0, Some(width));
         }
+        let name = order.name(gid);
+        let tw = config
+            .glyph_target_widths
+            .get(name.as_ref())
+            .copied()
+            .unwrap_or(config.target_width);
+        if special_gids.contains(&gid) {
+            return if width == config.match_width {
+                (
+                    (tw as f64 / width as f64, 1.0),
+                    special_cjk_translate_x(&name, tw),
+                    Some(width),
+                )
+            } else {
+                ((1.0, 1.0), 0.0, Some(width))
+            };
+        }
         let scale = if punctuation_gids.contains(&gid) {
             punctuation_factor
         } else {
@@ -704,12 +727,6 @@ fn find_mismatched_cjk_composites(
         if width == 0 {
             return (scale, 0.0, Some(0));
         }
-        let name = order.name(gid);
-        let tw = config
-            .glyph_target_widths
-            .get(name.as_ref())
-            .copied()
-            .unwrap_or(config.target_width);
         let delta = (tw as f64 - (width as f64 * scale.0).round_ties_even()) / 2.0;
         (scale, delta, Some(width))
     };
@@ -728,40 +745,21 @@ fn find_mismatched_cjk_composites(
         let Some(&(width, _)) = metrics.get(&gid) else {
             continue;
         };
-        if width != 0 && width != config.match_width {
-            continue;
-        }
-        if special_gids.contains(&gid) || has_unsafe_cjk_component(glyph) {
+        let selected = width == config.match_width || (width == 0 && !special_gids.contains(&gid));
+        if selected && (special_gids.contains(&gid) || has_unsafe_cjk_component(glyph)) {
             result.push(gid);
             continue;
         }
+        // Each child is itself isolated from incompatible children below it.
+        // Its cached transform therefore describes the final geometry of the
+        // whole subtree; only direct edges need to be checked, even in a DAG.
         let (target_scale, target_delta, _) = transform(gid);
-        let mut stack: Vec<u32> = glyph.components.iter().map(|c| c.glyph).collect();
-        let mut visited: BTreeSet<u32> = BTreeSet::new();
-        visited.insert(gid);
-        let mut needs = false;
-        while let Some(child_gid) = stack.pop() {
-            if !visited.insert(child_gid) {
-                continue;
-            }
-            if special_gids.contains(&child_gid) {
-                needs = true;
-                break;
-            }
-            let (base_scale, base_delta, base_width) = transform(child_gid);
-            if base_scale != target_scale
-                || (base_width == Some(config.match_width) && base_delta != target_delta)
-            {
-                needs = true;
-                break;
-            }
-            if let Some(child) = glyf.glyphs.get(&child_gid)
-                && child.is_composite()
-            {
-                stack.extend(child.components.iter().map(|c| c.glyph));
-            }
-        }
-        if needs {
+        if glyph.components.iter().any(|comp| {
+            let (scale, delta, width) = transform(comp.glyph);
+            (selected && special_gids.contains(&comp.glyph))
+                || scale != target_scale
+                || (width == Some(config.match_width) && delta != target_delta)
+        }) {
             result.push(gid);
         }
     }

@@ -14,7 +14,7 @@ from scripts.utils.logging import logger
 from scripts.utils.native import load_native_module
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping, Sequence
+    from collections.abc import Iterable, Mapping
 
     from scripts.font_ops.fonttools import MetricsTable
 
@@ -193,27 +193,6 @@ def merge_cmap_entries(
     return merged_codepoints
 
 
-_OVERLAP_SIMPLE_FLAG = 0x40
-_OVERLAP_COMPOUND_FLAG = 0x0400
-
-
-def has_any_overlap_flag(font: TTFont, glyph_names: Sequence[str]) -> bool:
-    """Return True if any requested ``glyf`` glyph carries an overlap flag."""
-    if "glyf" not in font:
-        return False
-    glyf = font["glyf"]
-    for name in glyph_names:
-        if name not in glyf:
-            continue
-        glyph = glyf[name]
-        if glyph.isComposite():
-            if any(c.flags & _OVERLAP_COMPOUND_FLAG for c in glyph.components):
-                return True
-        elif getattr(glyph, "flags", None) and (glyph.flags[0] & _OVERLAP_SIMPLE_FLAG):
-            return True
-    return False
-
-
 def _try_native_merge_ttfonts(
     base_font_path: str,
     extra_font_path: str,
@@ -307,6 +286,12 @@ def _merge_ttfonts_python(
     try:
         base_font = load_font(base_font_path)
         extra_font = load_font(extra_font_path)
+        for role, font in (("base", base_font), ("extra", extra_font)):
+            if "fvar" in font or "gvar" in font:
+                raise ValueError(
+                    f"merge_ttfonts requires static inputs; {role} is variable. "
+                    "Use merge_vf or merge_masters_into_vf, or instantiate a static font first."
+                )
         if "head" in base_font and "head" in extra_font:
             base_upem = base_font.table("head").unitsPerEm
             extra_upem = extra_font.table("head").unitsPerEm
@@ -326,11 +311,7 @@ def _merge_ttfonts_python(
         reverse_rename = {target: source for source, target in rename_map.items()}
         source_glyphs = [reverse_rename.get(name, name) for name in glyphs_to_add]
 
-        if (
-            remove_extra_overlaps
-            and source_glyphs
-            and has_any_overlap_flag(extra_font, source_glyphs)
-        ):
+        if remove_extra_overlaps and source_glyphs:
             remove_overlaps(extra_font, source_glyphs)
 
         strip_foreign_hints = not compatible_hint_programs(base_font, extra_font)

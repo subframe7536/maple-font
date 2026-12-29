@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fontTools.fontBuilder import FontBuilder
 from fontTools.misc.transform import Transform
@@ -265,6 +266,44 @@ class TestAvgCharWidthAndCjk(unittest.TestCase):
         self.assertEqual(font["hmtx"]["uni4E00"], (1000, 0))
         self.assertEqual(font["glyf"]["uni4E00"].xMin, 0)
         self.assertEqual(font["glyf"]["uni4E00"].xMax, 1000)
+
+    @patch(
+        "scripts.font_ops.transform.cjk._try_native_change_glyph_width_or_scale",
+        return_value=False,
+    )
+    def test_cjk_unmatched_composite_keeps_its_outline(self, _native: object) -> None:
+        font = _build_test_ttfont(
+            {
+                ".notdef": Glyph(),
+                "base": _rect_glyph(30, 0, 80, 50),
+                "mark": _rect_glyph(10, 0, 30, 40),
+                "marked": _composite_glyph([("mark", 0, 0, None)]),
+                "unmatched": _composite_glyph([("base", 20, 0, None)]),
+                "nested": _composite_glyph([("unmatched", 10, 0, None)]),
+            },
+            {
+                ".notdef": (500, 0),
+                "base": (1000, 30),
+                "mark": (0, 10),
+                "marked": (500, 10),
+                "unmatched": (500, 45),
+                "nested": (500, 55),
+            },
+        )
+        glyf = font["glyf"]
+        before = {
+            name: list(glyf[name].getCoordinates(glyf)[0])
+            for name in ("unmatched", "nested", "marked")
+        }
+        change_glyph_width_or_scale(
+            font, 1000, 1200, (1.0, 1.0), special_names=["mark"]
+        )
+        self.assertEqual(glyf["mark"].xMin, 12)
+        self.assertEqual(glyf["base"].xMin, 130)
+        for name, points in before.items():
+            self.assertEqual(list(glyf[name].getCoordinates(glyf)[0]), points)
+        self.assertEqual(font["hmtx"]["unmatched"], (500, 45))
+        self.assertEqual(font["hmtx"]["nested"], (500, 55))
 
     def test_x_avg_char_width_uses_cell_width(self) -> None:
         cfg = ResolvedConfig(

@@ -1,6 +1,6 @@
 use fontoxide_ttlib::remove_overlaps::{RemoveOverlapsOptions, remove_overlaps};
 use fontoxide_ttlib::tables::glyf::Glyph;
-use fontoxide_ttlib::tables::{Glyf, Hmtx};
+use fontoxide_ttlib::tables::{Fvar, Glyf, Gvar, Hmtx};
 use fontoxide_ttlib::{Font, ReadOptions, Tag, WriteOptions};
 use rayon::prelude::*;
 
@@ -16,19 +16,6 @@ const MAX_CHUNK_SIZE: usize = 1024;
 
 type ChunkOutput = Vec<(u32, Glyph, Option<(u16, i16)>)>;
 
-fn glyph_has_overlap_flag(glyph: &Glyph) -> bool {
-    if glyph.is_composite() {
-        return glyph
-            .components
-            .iter()
-            .any(|c| (c.flags & OVERLAP_COMPOUND) != 0);
-    }
-    glyph
-        .flags
-        .first()
-        .is_some_and(|&f| (f & FLAG_OVERLAP_SIMPLE) != 0)
-}
-
 fn clear_glyph_overlap_flag(glyph: &mut Glyph) {
     if glyph.is_composite() {
         for comp in &mut glyph.components {
@@ -39,31 +26,6 @@ fn clear_glyph_overlap_flag(glyph: &mut Glyph) {
             *flag &= !FLAG_OVERLAP_SIMPLE;
         }
     }
-}
-
-/// Return true if any of the requested `glyf` glyphs still carries an overlap flag.
-pub(crate) fn has_any_overlap_flag(
-    font: &mut Font,
-    glyph_names: &[String],
-) -> Result<bool, PatchError> {
-    if !font.has::<Glyf>() {
-        return Ok(false);
-    }
-    let order = font.glyph_order()?;
-    let Some(glyf) = font.get::<Glyf>()? else {
-        return Ok(false);
-    };
-    for name in glyph_names {
-        let Some(gid) = order.id(name) else {
-            continue;
-        };
-        if let Some(glyph) = glyf.glyphs.get(&gid)
-            && glyph_has_overlap_flag(glyph)
-        {
-            return Ok(true);
-        }
-    }
-    Ok(false)
 }
 
 fn clear_overlap_flags_for_names(
@@ -95,6 +57,11 @@ pub(crate) fn remove_overlaps_in_place(
     remove_hinting: bool,
     ignore_errors: bool,
 ) -> Result<(), PatchError> {
+    if font.has::<Fvar>() || font.has::<Gvar>() {
+        return Err(PatchError::InvalidConfig(
+            "remove_overlaps requires static outlines; instantiate a static font first".into(),
+        ));
+    }
     let options = RemoveOverlapsOptions {
         glyph_names: glyph_names.clone(),
         remove_hinting,

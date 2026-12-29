@@ -316,11 +316,7 @@ def install_glyf_tables(
             else:
                 glyph.xMin = glyph.yMin = glyph.xMax = glyph.yMax = 0
 
-    for font, table in zip(fonts, glyf_tables, strict=False):
-        font["glyf"] = table
-        font["loca"] = newTable("loca")
-        drop_font_tables(font, ("CFF ", "CFF2", "VORG", "VVAR", "vhea", "vmtx"))
-        update_maxp_for_glyf(font)
+    install_existing_glyf_tables(fonts, glyf_tables)
 
 
 def install_existing_glyf_tables(
@@ -329,6 +325,7 @@ def install_existing_glyf_tables(
 ) -> None:
     """Install already-built glyf tables into fonts."""
     for font, glyf in zip(fonts, glyf_tables, strict=False):
+        font.sfntVersion = "\x00\x01\x00\x00"
         font["glyf"] = glyf
         font["loca"] = newTable("loca")
         drop_font_tables(font, ("CFF ", "CFF2", "VORG", "VVAR", "vhea", "vmtx"))
@@ -349,6 +346,7 @@ def _try_native_convert_cff_fonts_to_glyf(fonts: Sequence[TTFont]) -> bool:
     converted_buffers = native.convert_cff_fonts_to_glyf(buffers)
     for font, out_bytes in zip(fonts, converted_buffers, strict=True):
         with TTFont(BytesIO(out_bytes), recalcTimestamp=False) as converted:
+            font.sfntVersion = converted.sfntVersion
             font.setGlyphOrder(converted.getGlyphOrder())
             font["glyf"] = converted["glyf"]
             font["loca"] = converted["loca"]

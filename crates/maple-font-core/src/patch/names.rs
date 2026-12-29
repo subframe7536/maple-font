@@ -1,3 +1,5 @@
+use std::fmt::Write;
+
 use fontoxide_ttlib::Font;
 use fontoxide_ttlib::cff::dict::Value as CffValue;
 use fontoxide_ttlib::tables::{Cff, Fvar, Head, Name};
@@ -114,7 +116,7 @@ pub fn apply_name_updates(
     let effective_version = version_override.unwrap_or(&orig_version).to_string();
 
     if let Some(new_base_family) = renaming {
-        let new_compact = compact_name(new_base_family);
+        let ps_family = postscript_component(new_base_family);
         if new_base_family.chars().count() > 31 {
             warnings.push(format!(
                 "Family name '{}' exceeds 31 characters and may hit legacy Windows limits",
@@ -137,11 +139,14 @@ pub fn apply_name_updates(
             parsed.legacy_style.clone()
         };
         let new_full_4 = format!("{new_base_family} {}", parsed.preferred_style);
-        let new_ps_6 = if is_variable {
-            format!("{new_compact}-{new_style_2}")
-        } else {
-            format!("{new_compact}-{style_compact}")
-        };
+        let new_ps_6 = postscript_name(
+            &ps_family,
+            if is_variable {
+                &new_style_2
+            } else {
+                &style_compact
+            },
+        );
 
         let mut suffix = String::new();
         if !config.append_freeze_suffix_only && is_variable && !orig_unique_id.contains("Variable;")
@@ -160,22 +165,21 @@ pub fn apply_name_updates(
 
         // Update variable font instance PostScript names in place before writing `name`.
         if is_variable {
-            let instance_ps_ids: Vec<u16> = match font.get::<Fvar>()? {
-                Some(fvar) => fvar
-                    .instances
-                    .iter()
-                    .map(|i| i.postscript_name_id)
-                    .filter(|&id| id >= 256)
-                    .collect(),
-                None => Vec::new(),
-            };
+            let instances: Vec<_> = font
+                .require::<Fvar>()?
+                .instances
+                .iter()
+                .filter(|i| (256..=32767).contains(&i.postscript_name_id))
+                .map(|i| (i.postscript_name_id, i.subfamily_name_id))
+                .collect();
+            let old_prefix = format!("{old_ps_prefix}-");
             if let Some(name) = font.get::<Name>()? {
-                for rec in &mut name.names {
-                    if instance_ps_ids.contains(&rec.name_id) {
-                        let val = rec.to_str_lossy();
-                        if let Some(rest) = val.strip_prefix(&format!("{old_ps_prefix}-")) {
-                            rec.string = format!("{new_compact}-{rest}").into();
-                        }
+                for (ps_id, style_id) in instances {
+                    let style = read_win_name(name, ps_id)
+                        .and_then(|s| s.strip_prefix(&old_prefix).map(str::to_owned))
+                        .or_else(|| read_win_name(name, style_id));
+                    if let Some(style) = style {
+                        set_shared_name(name, &postscript_name(&ps_family, &style), ps_id);
                     }
                 }
             }
@@ -188,17 +192,17 @@ pub fn apply_name_updates(
             set_win_name(name, &unique_id, 3);
             set_win_name(name, &new_full_4, 4);
             set_win_name(name, &effective_version, 5);
-            set_win_name(name, &new_ps_6, 6);
+            set_shared_name(name, &new_ps_6, 6);
 
             if is_variable {
                 set_win_name(name, new_base_family, 16);
                 set_win_name(name, &new_style_2, 17);
-                let variations_prefix = if parsed.is_italic {
-                    format!("{new_compact}-Italic")
-                } else {
-                    new_compact.clone()
-                };
-                set_win_name(name, &variations_prefix, 25);
+                // ID 25 only allows ASCII letters and digits, even on italic faces.
+                let mut prefix = ascii_component(new_base_family, |c| c.is_ascii_alphanumeric());
+                if parsed.is_italic {
+                    prefix.push_str("Italic");
+                }
+                set_shared_name(name, &prefix, 25);
             } else if !parsed.is_skip_subfamily {
                 set_win_name(name, new_base_family, 16);
                 set_win_name(name, &parsed.preferred_style, 17);
@@ -211,14 +215,14 @@ pub fn apply_name_updates(
         // Sync CFF TopDict names when present.
         if let Some(cff_table) = font.get::<Cff>()? {
             if let Some(first_name) = cff_table.cff.font_names.first_mut() {
-                *first_name =
-                    normalize_postscript_name(&format!("{new_base_family}-{style_compact}"));
+                first_name.clone_from(&new_ps_6);
             }
             if let Some(top) = cff_table.cff.top_dicts.first_mut() {
-                top.values
-                    .insert("FamilyName", CffValue::Str(new_base_family.to_string()));
-                top.values
-                    .insert("FullName", CffValue::Str(new_full_4.clone()));
+                // CFF String INDEX cannot encode Unicode display names. Keep those in `name`.
+                let cff_family = cff_ascii_name(new_base_family, &ps_family);
+                let cff_full = cff_ascii_name(&new_full_4, &new_ps_6);
+                top.values.insert("FamilyName", CffValue::Str(cff_family));
+                top.values.insert("FullName", CffValue::Str(cff_full));
                 top.values
                     .insert("version", CffValue::Str(effective_version.clone()));
             }
@@ -272,12 +276,45 @@ fn set_win_name(name: &mut Name, value: &str, name_id: u16) {
     name.set_name(value.to_string(), name_id, 3, 1, 0x0409);
 }
 
-fn compact_name(name: &str) -> String {
-    name.chars().filter(|c| !c.is_whitespace()).collect()
+// These identifiers must agree across languages and platform encodings.
+fn set_shared_name(name: &mut Name, value: &str, id: u16) {
+    for record in &mut name.names {
+        if record.name_id == id {
+            record.string = value.to_string().into();
+        }
+    }
+    set_win_name(name, value, id);
 }
 
-fn normalize_postscript_name(name: &str) -> String {
-    name.chars()
-        .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
-        .collect()
+fn ascii_component(name: &str, allowed: impl Fn(char) -> bool) -> String {
+    let filtered: String = name.chars().filter(|&c| allowed(c)).collect();
+    if !filtered.is_empty() {
+        return filtered;
+    }
+    // Preserve an identity for non-Latin names rather than renaming all of them "Maple".
+    let mut encoded = String::from("U");
+    for c in name.chars() {
+        write!(encoded, "{:X}U", c as u32).unwrap();
+    }
+    encoded
+}
+
+fn postscript_component(name: &str) -> String {
+    ascii_component(name, |c| c.is_ascii_graphic() && !"[](){}<>/%".contains(c))
+}
+
+fn postscript_name(family: &str, style: &str) -> String {
+    // ID 6 is at most 63 ASCII bytes; reserve room for the style to distinguish faces.
+    let style = postscript_component(style);
+    let style = &style[..style.len().min(61)];
+    let family = &family[..family.len().min(62 - style.len())];
+    format!("{family}-{style}")
+}
+
+fn cff_ascii_name(display: &str, fallback: &str) -> String {
+    if display.bytes().all(|c| c == b' ' || c.is_ascii_graphic()) {
+        display.to_owned()
+    } else {
+        fallback.to_owned()
+    }
 }

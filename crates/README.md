@@ -12,7 +12,8 @@ CFF/CFF2 feature freezing from issue #896 using
     and `LookupType 7` extension single substitutions, private copies of `glyf`
     components to prevent cycles, `gvar` variation sync, and `CFF`/`CFF2`
     charstring + `PrivateRef`/`TopDict.fd_select`/`CharStrings.fd_select`
-    copying for CID-keyed fonts).
+    copying for CID-keyed fonts). Baked single-substitution lookups are detached
+    from the frozen feature. Reapplying a frozen feature does not grow the glyph set.
   - `standard_zero` (`zero` ↔ `zero.zero` swap).
   - Line height metrics (`hhea` + `OS/2`).
   - Font renaming (`name` table, RIBBI, `fvar` instance PostScript prefixes,
@@ -22,19 +23,23 @@ CFF/CFF2 feature freezing from issue #896 using
     `avar`, and `STAT` on Maple variable fonts with `wght` endpoints 100 and 800).
     Changing an intermediate weight other than Regular requires its source
     coordinate in a named `fvar` instance or a labeled `STAT` axis value.
-  - `legacy_thin_weight_class` (`100 -> 250`, `200 -> 275`).
+  - `legacy_thin_weight_class` (static Thin and ExtraLight faces only).
   - Feature `cjk` (enabled only in `maple-font-py`, excluded from WASM):
     - `merge_ttfonts` (with optional `remove_extra_overlaps` via pure-Rust
-      `linesweeper` and composite GID remapping).
+      `linesweeper` and composite GID remapping). Both inputs must be static.
     - `merge_vf` and `merge_masters_into_vf` (variable-font merging with
-      private composite cloning and `gvar` weight deltas).
+      private composite cloning and `gvar` weight deltas). Merges that add no
+      glyphs preserve the original metric-variation tables. New glyphs cannot
+      be merged if doing so would lose metric variations or if the base has
+      vertical metrics (`vmtx`), which these APIs do not extend.
     - `convert_cff_fonts_to_glyf` (parallel `Cu2QuMultiPen` conversion via
       `fontoxide-cu2qu` and `rayon`).
     - `change_glyph_width_or_scale` (CJK width/scale transform with separate
       fullwidth punctuation scaling, composite decomposition, and special glyph
       width/offset adjustment). Instantiate fonts with `gvar` before applying
       this static transform.
-    - `remove_overlaps_font` (`fontoxide-ttlib/pathops`).
+    - `remove_overlaps_font` (`fontoxide-ttlib/pathops`; instantiate variable
+      fonts first). Explicit overlap removal also processes unflagged contours.
     - `instantiate_variable_font` (with optional fused `SourceMasterTransform`
       covering outline transform, width normalization, CFF-to-`glyf` `cu2qu`,
       and metric recalculation) and parallel `instantiate_variable_font_batch`
@@ -73,6 +78,16 @@ external Japanese variable font, place `ResourceHanRoundedJP-VF.otf` under
 ```sh
 cargo test -p maple-font-core --features cjk --test cjk_tests instantiate_cff2_masters_to_glyf_preserves_multi_master_topology -- --ignored
 ```
+
+To benchmark a real CJK master set (file I/O excluded from the printed time):
+
+```sh
+cargo build --locked --release -p maple-font-core --features cjk --example bench_master_merge
+/usr/bin/time -v target/release/examples/bench_master_merge base-vf.ttf min.ttf regular.ttf max.ttf
+```
+
+Run both revisions on the same files. Use distinct master files to exercise the
+endpoint path; passing the same master three times benchmarks the reuse fast path.
 
 ## Shared feature metadata
 

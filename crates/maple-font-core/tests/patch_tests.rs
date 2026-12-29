@@ -429,6 +429,57 @@ fn simultaneous_cff_substitutions_swap_outlines_and_advances() {
 }
 
 #[test]
+fn freezing_preserves_shared_lookups_and_does_not_duplicate_moved_rules() {
+    let mut font = Font::read(fixture_bytes("cff_simple.otf"), Default::default()).unwrap();
+    let records = &mut font
+        .require::<Gsub>()
+        .unwrap()
+        .table
+        .feature_list
+        .as_mut()
+        .unwrap()
+        .feature_record;
+    let mut shared = records
+        .iter()
+        .find(|r| r.feature_tag == Tag::new(b"zero"))
+        .unwrap()
+        .clone();
+    let original = shared.feature.as_ref().unwrap().lookup_list_index.clone();
+    assert!(!original.is_empty());
+    shared.feature_tag = Tag::new(b"ss01");
+    let mut calt = shared.clone();
+    calt.feature_tag = Tag::new(b"calt");
+    calt.feature.as_mut().unwrap().lookup_list_index.clear();
+    records.extend([shared, calt]);
+    let mut cfg = PatchConfig {
+        feature_freeze: BTreeMap::from([("zero".into(), FreezeStatus::Enable)]),
+        moving_rules: vec!["zero".into()],
+        ..Default::default()
+    };
+    for _ in 0..2 {
+        maple_font_core::patch::feature::freeze_features(&mut font, &cfg, &mut vec![]).unwrap();
+    }
+    cfg.moving_rules.clear();
+    maple_font_core::patch::feature::freeze_features(&mut font, &cfg, &mut vec![]).unwrap();
+    let records = &font
+        .require::<Gsub>()
+        .unwrap()
+        .table
+        .feature_list
+        .as_ref()
+        .unwrap()
+        .feature_record;
+    for rec in records {
+        let indices = &rec.feature.as_ref().unwrap().lookup_list_index;
+        if rec.feature_tag == Tag::new(b"zero") {
+            assert!(indices.is_empty());
+        } else if [Tag::new(b"ss01"), Tag::new(b"calt")].contains(&rec.feature_tag) {
+            assert_eq!(indices, &original);
+        }
+    }
+}
+
+#[test]
 fn weight_mapping_retains_breakpoints_and_is_repeatable() {
     let mapping = resolve_weight_mapping(&BTreeMap::new()).unwrap();
     let extra = [(-1., -1.), (0., 0.), (0.125, 0.1875), (1., 1.)];
@@ -458,13 +509,39 @@ fn cv10_freeze_commutes_with_instantiation() {
     cfg.feature_freeze
         .insert("cv10".into(), FreezeStatus::Enable);
     let frozen = patch_font(&bytes, &cfg).unwrap().bytes;
+    let twice = patch_font(&frozen, &cfg).unwrap().bytes;
+    assert_eq!(
+        inspect_font(&frozen).unwrap().glyph_count,
+        inspect_font(&twice).unwrap().glyph_count
+    );
+    let mut font = Font::read(&twice[..], Default::default()).unwrap();
+    for feature in &font
+        .require::<Gsub>()
+        .unwrap()
+        .table
+        .feature_list
+        .as_ref()
+        .unwrap()
+        .feature_record
+    {
+        if feature.feature_tag == Tag::new(b"cv10") {
+            assert!(
+                feature
+                    .feature
+                    .as_ref()
+                    .unwrap()
+                    .lookup_list_index
+                    .is_empty()
+            );
+        }
+    }
     for w in [100., 400., 800.] {
         let spec = InstanceSpec {
             axes: BTreeMap::from([("wght".into(), w)]),
             ..Default::default()
         };
         let mut actual = Font::read(
-            instantiate_variable_font(&frozen, &spec).unwrap(),
+            instantiate_variable_font(&twice, &spec).unwrap(),
             Default::default(),
         )
         .unwrap();
@@ -490,6 +567,16 @@ fn cv10_freeze_commutes_with_instantiation() {
                 .unwrap();
             assert_eq!(got.0, expected.0, "{name} at {w}");
             assert_eq!(got.1, expected.1);
+            let original_alt = actual
+                .require::<fontoxide_ttlib::tables::Glyf>()
+                .unwrap()
+                .coordinates(alt, &order, false)
+                .unwrap();
+            assert_eq!(
+                original_alt.0, expected.0,
+                "original alternate {name} at {w}"
+            );
+            assert_eq!(original_alt.1, expected.1);
         }
     }
 }

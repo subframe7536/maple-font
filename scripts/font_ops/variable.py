@@ -46,6 +46,38 @@ def drop_font_tables(font: TTFont, table_tags: Iterable[str]) -> bool:
     return changed
 
 
+def _check_metric_variations(font: TTFont, role: str) -> None:
+    # Appended glyphs can alias the last delta in a glyph-indexed metric map.
+    for tag in ("HVAR", "VVAR"):
+        if tag not in font:
+            continue
+        store = font[tag].table.VarStore
+        if store is None or store.Format != 1:
+            raise ValueError(f"{role} has an unsupported {tag} variation store")
+        if any(any(row) for data in store.VarData for row in data.Item):
+            raise ValueError(
+                f"cannot merge new glyphs: {role} contains nonzero {tag} deltas"
+            )
+        if "gvar" not in font:
+            continue
+        axis, a, b = (0, -4, -3) if tag == "HVAR" else (1, -2, -1)
+        for tuples in font["gvar"].variations.values():
+            for variation in tuples:
+                coords = variation.coordinates
+                if (coords[a] or (0, 0))[axis] != (coords[b] or (0, 0))[axis]:
+                    raise ValueError(
+                        f"cannot merge new glyphs: {role} {tag} masks a nonzero gvar advance"
+                    )
+
+
+def _check_base_merge_metrics(base: TTFont) -> None:
+    _check_metric_variations(base, "base font")
+    if "vmtx" in base:
+        raise ValueError(
+            "cannot add glyphs to a base font with vmtx: vertical metrics are not merged"
+        )
+
+
 def _font_input_to_bytes(font_input: FontInput) -> bytes:
     if isinstance(font_input, TTFont):
         buf = BytesIO()
@@ -123,6 +155,8 @@ def merge_vf(
             _align_cjk_wght_axis(base, extra)
         _validate_merge_inputs(base, extra)
         added_glyphs, rename_map = _merge_glyph_tables(base, extra)
+        if not added_glyphs:
+            return base, [], 0
         added_codepoints = len(
             merge_cmap_entries(
                 base,
@@ -228,7 +262,11 @@ def _try_native_merge_masters_into_vf(
         for tag in ("glyf", "loca", "hmtx", "gvar", "cmap", "maxp", "post"):
             if tag in merged:
                 base[tag] = merged[tag]
-    drop_font_tables(base, ("HVAR", "VVAR"))
+        for tag in ("OS/2", "HVAR", "VVAR"):
+            if tag in merged:
+                base[tag] = merged[tag]
+            elif tag in base:
+                del base[tag]
     return added_glyphs, added_codepoints
 
 
@@ -273,6 +311,15 @@ def merge_masters_into_vf(
 
     base_glyph_order = base.getGlyphOrder()
     glyphs_to_add, rename_map = resolve_glyph_additions(base, regular_master)
+    if not glyphs_to_add:
+        return [], 0
+    _check_base_merge_metrics(base)
+    for master, label in (
+        (regular_master, "regular master"),
+        (min_master, "min master"),
+        (max_master, "max master"),
+    ):
+        _check_metric_variations(master, label)
     reverse_rename = {target: source for source, target in rename_map.items()}
     source_glyphs = [reverse_rename.get(name, name) for name in glyphs_to_add]
 
@@ -347,6 +394,8 @@ def merge_masters_into_vf(
             glyph_rename_map=rename_map,
         )
     )
+    if added_codepoints and "OS/2" in base:
+        _recalculate_os2_ranges(base)
     drop_font_tables(base, ("HVAR", "VVAR"))
 
     return glyphs_to_add, added_codepoints
@@ -361,8 +410,14 @@ def recalculate_font_metrics(font: TTFont) -> None:
 
     if "OS/2" in font:
         font.table("OS/2").recalcAvgCharWidth(font)
-        font.table("OS/2").recalcUnicodeRanges(font)
-        font.table("OS/2").recalcCodePageRanges(font)
+        _recalculate_os2_ranges(font)
+
+
+def _recalculate_os2_ranges(font: TTFont) -> None:
+    os2 = font.table("OS/2")
+    os2.recalcUnicodeRanges(font)
+    if os2.version >= 1:
+        os2.recalcCodePageRanges(font)
 
 
 def _glyph_coordinates(font: TTFont, glyph_name: str) -> GlyphCoordinates:
@@ -625,6 +680,10 @@ def _merge_glyph_tables(
 ) -> tuple[list[str], dict[str, str]]:
     base_glyph_order = base.getGlyphOrder()
     glyphs_to_add, rename_map = resolve_glyph_additions(base, extra)
+    if not glyphs_to_add:
+        return [], {}
+    _check_base_merge_metrics(base)
+    _check_metric_variations(extra, "extra font")
     reverse_rename = {target: source for source, target in rename_map.items()}
     source_glyphs = [reverse_rename.get(name, name) for name in glyphs_to_add]
 

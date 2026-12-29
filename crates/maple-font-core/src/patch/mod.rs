@@ -111,7 +111,9 @@ pub fn patch_font(bytes: &[u8], config: &PatchConfig) -> Result<PatchResult, Pat
         let aliases = config
             .parsed_codepoint_aliases()
             .map_err(PatchError::InvalidConfig)?;
-        cmap::alias_codepoints(&mut font, &aliases)?;
+        if !cmap::try_alias_codepoints(&mut font, &aliases)? {
+            warnings.push("Skipped codepoint aliases: no supported Unicode cmap".into());
+        }
     }
 
     if !config.weight_mapping.is_empty() {
