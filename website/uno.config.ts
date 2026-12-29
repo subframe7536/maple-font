@@ -163,15 +163,15 @@ export default defineConfig({
       'specimen-card':
         'rounded-lg border border-[var(--border)] bg-[var(--surface)]/92 shadow-[0_1px_0_rgb(0_0_0/0.02)] backdrop-blur-[2px]',
       'pill-track':
-        'relative isolate inline-flex items-center rounded-lg border border-[var(--pill-track-border)] bg-[var(--pill-track-bg)] p-1',
+        'relative isolate inline-flex items-center rounded-sm border border-[var(--pill-track-border)] bg-[var(--pill-track-bg)] p-1',
       'pill-tab':
-        'relative z-10 min-h-7 cursor-pointer whitespace-nowrap rounded-md px-3.5 py-1 font-mono text-[11.5px] text-[var(--muted)] outline-none focus-visible:(outline-2 outline-[var(--accent)] outline-offset-0) transition-colors hover:text-[var(--ink)] data-[active]:(font-semibold text-[var(--ink)] hover:text-[var(--ink)])',
+        'relative z-10 min-h-7 cursor-pointer whitespace-nowrap rounded-xs px-3.5 py-1 font-mono text-[11.5px] text-[var(--muted)] outline-none focus-visible:(outline-2 outline-[var(--accent)] outline-offset-0) transition-colors hover:text-[var(--ink)] data-[active]:(font-semibold text-[var(--ink)] hover:text-[var(--ink)])',
       'pill-tab-indicator':
-        'pointer-events-none absolute top-1 left-0 z-0 h-[calc(100%-0.5rem)] w-[var(--active-tab-width)] translate-x-[var(--active-tab-left)] rounded-md border border-[var(--pill-active-border)] bg-[var(--pill-active-bg)] shadow-[0_1px_2px_rgb(0_0_0/0.08)] [transition-property:transform,width] duration-220 ease-out',
+        'pointer-events-none absolute top-1 left-0 z-0 h-[calc(100%-0.5rem)] w-[var(--active-tab-width)] translate-x-[var(--active-tab-left)] rounded-xs border border-[var(--pill-active-border)] bg-[var(--pill-active-bg)] shadow-[0_1px_2px_rgb(0_0_0/0.08)] [transition-property:transform,width] duration-220 ease-out',
       'pill-segment-indicator':
-        'pointer-events-none absolute z-0 rounded-md border border-[var(--pill-active-border)] bg-[var(--pill-active-bg)] shadow-[0_1px_2px_rgb(0_0_0/0.08)] top-[var(--segmented-control-indicator-top)] left-[var(--segmented-control-indicator-left)] w-[var(--segmented-control-indicator-width)] h-[var(--segmented-control-indicator-height)] [transition-property:top,left,width,height] duration-200 ease-out opacity-0 data-[visible]:opacity-100',
+        'pointer-events-none absolute z-0 rounded-xs border border-[var(--pill-active-border)] bg-[var(--pill-active-bg)] shadow-[0_1px_2px_rgb(0_0_0/0.08)] top-[var(--segmented-control-indicator-top)] left-[var(--segmented-control-indicator-left)] w-[var(--segmented-control-indicator-width)] h-[var(--segmented-control-indicator-height)] [transition-property:top,left,width,height] duration-200 ease-out opacity-0 data-[visible]:opacity-100',
       'pill-segment-item':
-        'relative z-10 min-h-7 cursor-pointer whitespace-nowrap rounded-md px-3 py-1 text-center font-mono text-[11.5px] text-[var(--muted)] outline-none focus-visible:(outline-2 outline-[var(--accent)] outline-offset-0) transition-colors hover:text-[var(--ink)] data-[checked]:(font-semibold text-[var(--ink)] hover:text-[var(--ink)])',
+        'relative z-10 min-h-7 cursor-pointer whitespace-nowrap rounded-xs px-3 py-1 text-center font-mono text-[11.5px] text-[var(--muted)] outline-none focus-visible:(outline-2 outline-[var(--accent)] outline-offset-0) transition-colors hover:text-[var(--ink)] data-[checked]:(font-semibold text-[var(--ink)] hover:text-[var(--ink)])',
       'glyph-cell': 'aspect-square',
       'ligature-container': '[container-type:inline-size]',
       'agent-highlight':
