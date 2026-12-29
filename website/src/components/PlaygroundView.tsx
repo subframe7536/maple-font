@@ -1190,7 +1190,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
 
           <Resizable.Handle
             aria-label="Resize editor and OpenType features panels"
-            class="group relative mx-1 flex w-2.5 shrink-0 cursor-col-resize items-center justify-center rounded-full outline-none focus-visible:(ring-2 ring-[var(--accent)])"
+            class="group relative mx-1 flex w-2.5 shrink-0 cursor-ew-resize items-center justify-center rounded-full outline-none focus-visible:(ring-2 ring-[var(--accent)])"
           >
             <span
               aria-hidden="true"
