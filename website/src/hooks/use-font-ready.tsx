@@ -76,8 +76,8 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
   const ready = createMemo(() => phase() === 'flying' || phase() === 'done')
   const settled = createMemo(() => phase() === 'done')
   const localeUrl = createMemo(() => getCjkStylesheetHref(locale()))
-  const isChoosePage = createMemo(() => stripLocalePrefix(location.pathname) === '/choose')
-  const shouldLoadCjk = createMemo(() => cjkConsented() || isChoosePage())
+  const isPlaygroundPage = createMemo(() => stripLocalePrefix(location.pathname) === '/playground')
+  const shouldLoadCjk = createMemo(() => cjkConsented() || !isPlaygroundPage())
   // Memoize boolean so the scroll-lock effect only runs when lock state actually flips.
   const scrollLocked = createMemo(() => phase() !== 'done')
 
@@ -289,7 +289,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
     },
   )
 
-  // Prompt before downloading any CJK WOFF2 files, except on /choose where they load directly.
+  // Only prompt before downloading CJK WOFF2 files on /playground; auto-load elsewhere.
   createEffect(
     () => ({
       isSettled: settled(),
@@ -317,7 +317,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
     },
   )
 
-  // Stream CJK subsets with real byte-level progress once confirmed or on /choose.
+  // Stream CJK subsets with real byte-level progress (confirmed on /playground, auto-loaded elsewhere).
   createEffect(
     () => ({ isReady: ready(), url: localeUrl(), autoLoad: shouldLoadCjk(), retry: cjkRetry() }),
     ({ isReady, url, autoLoad }) => {
