@@ -17,7 +17,7 @@ function PresetDiffCode(props: { variant: 'default' | 'normal'; featureSettings:
 
   return (
     <pre
-      class="maple-editor-code m-0 overflow-x-auto bg-transparent p-0 font-mono text-base leading-[1.85]"
+      class="maple-editor-code m-0 overflow-x-auto bg-transparent p-0 font-mono text-base leading-relaxed"
       style={{ 'font-feature-settings': props.featureSettings }}
     >
       <code style={{ 'font-feature-settings': props.featureSettings }}>
@@ -72,7 +72,7 @@ export function NormalPresetSection(): JSX.Element {
           />
 
           {/* Highlight prebuilt Maple Mono Normal availability */}
-          <div class="inview-1 mt-6 rounded-md border border-[var(--sage)]/45 bg-[var(--diff-normal-bg)] px-4 py-3 font-mono text-xs leading-[1.6] text-[var(--diff-normal-ink)]">
+          <div class="inview-1 mt-6 rounded-md border border-[var(--sage)]/45 bg-[var(--diff-normal-bg)] px-4 py-3 font-mono text-xs leading-relaxed text-[var(--diff-normal-ink)]">
             {t('preset.prebuiltNote')}
           </div>
 
@@ -82,7 +82,7 @@ export function NormalPresetSection(): JSX.Element {
                 <p class="font-mono text-xs font-semibold text-[var(--ink)]">
                   {t('preset.aiGuideTitle')}
                 </p>
-                <p class="font-mono text-xs font-light leading-[1.65] text-[var(--muted)]">
+                <p class="font-mono text-xs font-light leading-relaxed text-[var(--muted)]">
                   {t('preset.aiGuideDesc')}
                 </p>
               </div>

@@ -18,6 +18,7 @@
   --subtle: rgb(var(--subtle-rgb));
   --accent-rgb: 217 93 57;
   --accent: rgb(var(--accent-rgb));
+  --accent-ink: rgb(176 60 28);
   --accent-soft: rgb(var(--accent-rgb) / 0.12);
   --accent-line: rgb(var(--accent-rgb) / 0.42);
   --accent-line-55: rgb(var(--accent-rgb) / 0.231);
@@ -27,6 +28,15 @@
   --sage: rgb(var(--sage-rgb));
   --sage-soft: rgb(var(--sage-rgb) / 0.11);
   --sage-soft-35: rgb(var(--sage-rgb) / 0.0385);
+  --danger-rgb: 185 48 38;
+  --danger: rgb(var(--danger-rgb));
+  --danger-soft: rgb(var(--danger-rgb) / 0.1);
+  --danger-ink: rgb(166 38 30);
+  --warning-rgb: 176 108 12;
+  --warning: rgb(var(--warning-rgb));
+  --warning-soft: rgb(var(--warning-rgb) / 0.12);
+  --warning-ink: rgb(138 79 4);
+  --backdrop: rgb(0 0 0 / 0.45);
   --glyph-dim: rgb(var(--ink-rgb) / 0.11);
   --glyph-lit: rgb(var(--ink-rgb) / 0.62);
 
@@ -38,7 +48,7 @@
   --syn-type: rgb(var(--syn-type-rgb));
   --syn-string: rgb(61 107 71);
   --syn-number: rgb(124 77 140);
-  --syn-comment: rgb(140 133 121);
+  --syn-comment: rgb(111 105 94);
   --syn-punct: rgb(109 102 92);
   --syn-accent: rgb(201 82 49);
 
@@ -61,6 +71,12 @@
   --cta-sage-bg: rgb(62 92 65);
   --cta-sage-ink: rgb(250 248 244);
   --cta-sage-border: var(--cta-sage-bg);
+
+  /* Unified elevation scale */
+  --shadow-card: 0 1px 0 rgb(0 0 0 / 0.02);
+  --shadow-control: 0 1px 2px rgb(0 0 0 / 0.08);
+  --shadow-pop: 0 10px 28px rgb(0 0 0 / 0.18);
+  --shadow-dialog: 0 24px 64px rgb(0 0 0 / 0.28);
 
   /* Unified border-radius scale (concentric: lg 16 -> md 12 -> sm 8 -> xs 4) */
   --radius-xs: 4px;
@@ -92,6 +108,7 @@
   --subtle: rgb(var(--subtle-rgb));
   --accent-rgb: 224 110 77;
   --accent: rgb(var(--accent-rgb));
+  --accent-ink: rgb(243 161 136);
   --accent-soft: rgb(var(--accent-rgb) / 0.18);
   --accent-line: rgb(var(--accent-rgb) / 0.48);
   --accent-line-55: rgb(var(--accent-rgb) / 0.264);
@@ -101,6 +118,15 @@
   --sage: rgb(var(--sage-rgb));
   --sage-soft: rgb(var(--sage-rgb) / 0.16);
   --sage-soft-35: rgb(var(--sage-rgb) / 0.056);
+  --danger-rgb: 224 96 85;
+  --danger: rgb(var(--danger-rgb));
+  --danger-soft: rgb(var(--danger-rgb) / 0.16);
+  --danger-ink: rgb(244 152 144);
+  --warning-rgb: 229 174 78;
+  --warning: rgb(var(--warning-rgb));
+  --warning-soft: rgb(var(--warning-rgb) / 0.16);
+  --warning-ink: rgb(240 200 120);
+  --backdrop: rgb(0 0 0 / 0.58);
   --glyph-dim: rgb(var(--ink-rgb) / 0.1);
   --glyph-lit: rgb(var(--ink-rgb) / 0.7);
 
@@ -112,7 +138,7 @@
   --syn-type: rgb(var(--syn-type-rgb));
   --syn-string: rgb(157 194 140);
   --syn-number: rgb(198 154 214);
-  --syn-comment: rgb(118 112 103);
+  --syn-comment: rgb(140 132 120);
   --syn-punct: rgb(166 159 146);
   --syn-accent: rgb(235 138 110);
 
@@ -135,6 +161,12 @@
   --cta-sage-bg: var(--sage);
   --cta-sage-ink: rgb(24 23 21);
   --cta-sage-border: var(--cta-sage-bg);
+
+  /* Unified elevation scale */
+  --shadow-card: 0 1px 0 rgb(0 0 0 / 0.2);
+  --shadow-control: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-pop: 0 10px 28px rgb(0 0 0 / 0.45);
+  --shadow-dialog: 0 24px 64px rgb(0 0 0 / 0.55);
 
   color-scheme: dark;
 }
@@ -351,6 +383,18 @@ pre {
 /* Custom hairline focus styles */
 ::selection {
   background: var(--accent-soft);
+}
+
+/* Low-specificity fallback so component-level outline/ring utilities win cleanly */
+:where(
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible,
+  [role='button']:focus-visible,
+  [tabindex]:not([tabindex='-1']):focus-visible
+) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 @keyframes maple-caret-blink {

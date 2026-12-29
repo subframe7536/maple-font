@@ -18,7 +18,7 @@ export default definePage(() => {
     <div class="flex min-h-screen flex-col bg-[var(--bg)] text-[var(--ink)]">
       <SiteHeader theme={theme()} toggleTheme={toggleTheme} />
       <main class="flex flex-1 flex-col items-center justify-center px-6 py-24 text-center">
-        <p class="font-mono text-xs tracking-[0.12em] uppercase text-[var(--accent)]">404</p>
+        <p class="font-mono text-xs tracking-widest uppercase text-[var(--accent-ink)]">404</p>
         <h1 class="mt-3 font-mono text-[clamp(2rem,4vw,3rem)] font-medium text-[var(--ink)]">
           Glyph not found.
         </h1>

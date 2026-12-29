@@ -70,7 +70,7 @@ export function AppConfigCard(props: AppConfigCardProps): JSX.Element {
       {/* Family name quick copy bar */}
       <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--bg)]/70 px-4 py-3">
         <div class="min-w-0">
-          <span class="block font-mono text-xs uppercase tracking-[0.08em] text-[var(--subtle)]">
+          <span class="block font-mono text-xs uppercase tracking-wider text-[var(--subtle)]">
             {t('choose.familyNameLabel')}
           </span>
           <code class="font-mono text-sm font-semibold text-[var(--ink)]">{familyName()}</code>
@@ -130,11 +130,11 @@ export function AppConfigCard(props: AppConfigCardProps): JSX.Element {
                     </span>
                   </button>
                 </div>
-                <pre class="m-0 overflow-x-auto p-4 font-mono text-xs leading-[1.65] text-[var(--ink)]">
+                <pre class="m-0 overflow-x-auto p-4 font-mono text-xs leading-relaxed text-[var(--ink)]">
                   <code>{snippet.code}</code>
                 </pre>
                 <Show when={snippet.needsBakedFont}>
-                  <div class="border-t border-[var(--border)] bg-[var(--accent-soft)]/70 px-4 py-2 font-mono text-xs text-[var(--accent)]">
+                  <div class="border-t border-[var(--border)] bg-[var(--accent-soft)]/70 px-4 py-2 font-mono text-xs text-[var(--accent-ink)]">
                     {t('choose.appNeedsBakeNote')}
                   </div>
                 </Show>
@@ -166,7 +166,7 @@ export function AppConfigCard(props: AppConfigCardProps): JSX.Element {
           </button>
         </div>
         <pre
-          class="m-0 overflow-x-auto p-4 font-mono text-sm leading-[1.7] text-[var(--ink)]"
+          class="m-0 overflow-x-auto p-4 font-mono text-sm leading-relaxed text-[var(--ink)]"
           style={{
             'font-family': verifyFontFamily(),
             'font-feature-settings': props.config.selection.ligature ? '"calt" 1' : '"calt" 0',

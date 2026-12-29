@@ -173,18 +173,18 @@ export function IconsSection(): JSX.Element {
             <TerminalPane title="maple-agent — cli">
               {(iconChar) => (
               <pre
-                class="m-0 whitespace-pre p-4 font-mono text-[clamp(8.5px,3.05cqi,13px)] leading-[1.6]"
+                class="m-0 whitespace-pre p-4 font-mono icon-demo-code leading-relaxed"
                 style={TERM_FONT_STYLE}
               >
                 <span class="text-[var(--subtle)]">{'╭────────────────────────────────────────────╮\n│ '}</span>
-                <span class="font-semibold text-[var(--accent)]">{iconChar('\uf013')}</span>
+                <span class="font-semibold text-[var(--accent-ink)]">{iconChar('\uf013')}</span>
                 <span class="font-semibold text-[var(--ink)]">{' maple-agent'}</span>
                 <span class="text-[var(--subtle)]">{' · '}</span>
                 <span class="text-[var(--syn-string)]">{`${iconChar('\ue0a0')} variable`}</span>
                 <span class="text-[var(--subtle)]">{' · '}</span>
                 <span class="text-[var(--syn-func)]">{`${iconChar('\uf017')} 0.82s`}</span>
                 <span class="text-[var(--subtle)]">{'       │\n╰────────────────────────────────────────────╯\n\n'}</span>
-                <span class="font-bold text-[var(--accent)]">{'❯ '}</span>
+                <span class="font-bold text-[var(--accent-ink)]">{'❯ '}</span>
                 <span class="font-semibold text-[var(--ink)]">{'Tighten statusline icon spacing\n\n'}</span>
                 <span class="text-[var(--syn-func)]">{`  ▸ ${iconChar('\uf15c')} Read    `}</span>
                 <span class="text-[var(--muted)]">{'components/IconsSection.tsx\n'}</span>
@@ -203,7 +203,7 @@ export function IconsSection(): JSX.Element {
                 <span class="text-[var(--subtle)]">{' · '}</span>
                 <span class="text-[var(--syn-string)]">{'git diff --check clean\n\n'}</span>
                 <span class="text-[var(--border-strong)]">{'──────────────────────────────────────────────\n'}</span>
-                <span class="font-bold text-[var(--accent)]">{'❯ '}</span>
+                <span class="font-bold text-[var(--accent-ink)]">{'❯ '}</span>
                 <span class="text-[var(--subtle)]">{'Ask anything…                         '}</span>
                 <span class="text-[var(--syn-func)]">{'/model\n'}</span>
                 <span class="text-[var(--border-strong)]">{'──────────────────────────────────────────────'}</span>
@@ -214,7 +214,7 @@ export function IconsSection(): JSX.Element {
             <TerminalPane title="maple-font — zsh">
               {(iconChar) => (
               <pre
-                class="m-0 whitespace-pre bg-transparent p-4 font-mono text-[clamp(9px,3.3cqi,13.5px)] leading-[1.6]"
+                class="m-0 whitespace-pre bg-transparent p-4 font-mono icon-demo-code leading-relaxed"
                 style={TERM_FONT_STYLE}
               >
                 <span class="font-semibold text-[var(--syn-type)]">subf</span>
@@ -258,7 +258,7 @@ export function IconsSection(): JSX.Element {
             <TerminalPane title="tree">
               {(iconChar) => (
               <pre
-                class="m-0 whitespace-pre p-4 font-mono text-[clamp(10px,3.6cqi,13.5px)] leading-[1.6]"
+                class="m-0 whitespace-pre p-4 font-mono icon-demo-code leading-relaxed"
                 style={TERM_FONT_STYLE}
               >
                 <span class="font-semibold text-[var(--syn-func)]">{`${iconChar('\uf07c')} maple-font`}</span>
@@ -280,11 +280,11 @@ export function IconsSection(): JSX.Element {
                 {(iconChar) => (
                 <div class="flex items-center p-4">
                   <pre
-                    class="m-0 inline-flex whitespace-pre rounded-xs bg-[var(--bg)] font-mono text-[clamp(8.5px,3.35cqi,13.5px)] leading-[1.32]"
+                    class="m-0 inline-flex whitespace-pre rounded-xs bg-[var(--bg)] font-mono icon-demo-code leading-snug"
                     style={TERM_FONT_STYLE}
                   >
-                    <span class="bg-[var(--accent)] font-semibold text-white">{` ${iconChar('\ue6ae')} NORMAL `}</span>
-                    <span class="bg-[var(--surface-elevated)] text-[var(--accent)]">{iconChar('\ue0b0')}</span>
+                    <span class="bg-[var(--cta-bg)] font-semibold text-[var(--cta-ink)]">{` ${iconChar('\ue6ae')} NORMAL `}</span>
+                    <span class="bg-[var(--surface-elevated)] text-[var(--cta-bg)]">{iconChar('\ue0b0')}</span>
                     <span class="bg-[var(--surface-elevated)] text-[var(--ink)]">{` ${iconChar('\ue0a0')} variable `}</span>
                     <span class="bg-[var(--surface-elevated)] text-[var(--syn-string)]">{`${iconChar('\uf00c')} 0 `}</span>
                     <span class="bg-[var(--surface-elevated)] text-[var(--syn-type)]">{`${iconChar('\uea6c')} 1 `}</span>
@@ -298,7 +298,7 @@ export function IconsSection(): JSX.Element {
               <TerminalPane title="build — progress" class="flex-1">
                 {(iconChar) => (
                 <pre
-                  class="m-0 whitespace-pre p-4 font-mono text-[clamp(9px,3.5cqi,13.5px)] leading-[1.6]"
+                  class="m-0 whitespace-pre p-4 font-mono icon-demo-code leading-relaxed"
                   style={TERM_FONT_STYLE}
                 >
                   {`┌─────────────────────────────────────┐\n`}
@@ -340,7 +340,7 @@ export function IconsSection(): JSX.Element {
                 <div class={[row.inviewClass, 'space-y-4 p-5 sm:px-7 sm:py-5']}>
                   <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div class="min-w-0 space-y-0.5">
-                      <h4 class={['m-0 font-mono text-base font-bold tracking-[-0.02em]', row.headingClass]}>
+                      <h4 class={['m-0 font-mono text-base font-bold tracking-tight', row.headingClass]}>
                         {row.label}
                       </h4>
                       <p class="m-0 font-mono text-xs text-[var(--muted)]">
@@ -349,7 +349,7 @@ export function IconsSection(): JSX.Element {
                     </div>
                     {/* Real rendered inline width specimen comparing actual NF / NF Mono / NF Propo glyph widths */}
                     <div
-                      class="overflow-x-auto whitespace-pre rounded-sm bg-[var(--bg)]/70 px-3.5 py-2 font-mono text-[clamp(11px,3.1vw,15px)] leading-[1.4] text-[var(--ink)]"
+                      class="overflow-x-auto whitespace-pre rounded-sm bg-[var(--bg)]/70 px-3.5 py-2 font-mono text-[clamp(11px,3.1vw,15px)] leading-snug text-[var(--ink)]"
                       style={{
                         'font-family': row.inlineFontFamily,
                         'font-feature-settings': 'normal',
@@ -398,7 +398,7 @@ export function IconsSection(): JSX.Element {
                               />
                             </div>
 
-                            <figcaption class="space-y-0.5 font-mono leading-[1.35]">
+                            <figcaption class="space-y-0.5 font-mono leading-snug">
                               <div class="truncate text-xs text-[var(--subtle)]">{item.name}</div>
                               <div class="text-xs tabular-nums text-[var(--ink)]">
                                 {row.advanceUnits(item)} <span class="text-[var(--muted)]">u</span>

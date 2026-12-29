@@ -88,7 +88,7 @@ export function CjkSection(): JSX.Element {
             <For each={CJK_ALIGNMENT_ROWS}>
               {(row) => (
                 <div class="flex items-center gap-2.5 sm:gap-4">
-                  <span class="w-7 shrink-0 text-xs font-medium tracking-[0.06em] text-[var(--subtle)] sm:w-9">
+                  <span class="w-7 shrink-0 text-xs font-medium tracking-wider text-[var(--subtle)] sm:w-9">
                     {row.code}
                   </span>
                   <span
@@ -143,7 +143,7 @@ export function CjkSection(): JSX.Element {
                   return (
                     <div class="min-w-max">
                       <span
-                        class="cjk-ruler inline-block whitespace-pre text-base leading-[1.85] text-[var(--ink)] sm:text-xl"
+                        class="cjk-ruler inline-block whitespace-pre text-base leading-loose text-[var(--ink)] sm:text-xl"
                         style={{
                           'font-family': fontFamily(),
                           'font-feature-settings': useFallback() ? 'normal' : '"calt" 1',

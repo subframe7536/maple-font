@@ -39,7 +39,7 @@ export function SiteFooter(): JSX.Element {
         <div class="grid grid-cols-1 gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)_minmax(0,0.96fr)]">
           {/* Brand & license */}
           <div class="space-y-3">
-            <p class="font-mono text-lg font-bold tracking-[-0.025em] text-[var(--ink)]">
+            <p class="font-mono text-lg font-bold tracking-tight text-[var(--ink)]">
               <TypewriterText
                 text="Maple Mono"
                 immediate
@@ -61,7 +61,7 @@ export function SiteFooter(): JSX.Element {
             <div class="flex flex-wrap items-center gap-5 pt-2 font-mono text-xs font-medium text-[var(--ink)]/82">
               <a
                 href={buildPlaygroundPath(locale())}
-                class="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--accent)]"
+                class="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--accent-ink)]"
               >
                 <span aria-hidden="true" class="i-lucide-sliders-horizontal size-3.5 shrink-0" />
                 <TypewriterText
@@ -78,7 +78,7 @@ export function SiteFooter(): JSX.Element {
                 href="https://github.com/subframe7536/maple-font/tree/variable/documentation"
                 target="_blank"
                 rel="noreferrer"
-                class="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--accent)]"
+                class="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--accent-ink)]"
               >
                 <span aria-hidden="true" class="i-lucide-book-open size-3.5 shrink-0" />
                 <TypewriterText
@@ -95,7 +95,7 @@ export function SiteFooter(): JSX.Element {
                 href="https://github.com/subframe7536/maple-font/releases"
                 target="_blank"
                 rel="noreferrer"
-                class="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--accent)]"
+                class="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--accent-ink)]"
               >
                 <span aria-hidden="true" class="i-lucide-tag size-3.5 shrink-0" />
                 <TypewriterText
@@ -114,7 +114,7 @@ export function SiteFooter(): JSX.Element {
           {/* Based on & Inspired by */}
           <div class="space-y-6">
             <div class="space-y-3">
-              <p class="font-mono text-xs font-bold uppercase tracking-[0.12em] text-[var(--ink)]/80">
+              <p class="font-mono text-xs font-bold uppercase tracking-widest text-[var(--ink)]/80">
                 <TypewriterText
                   text={t('footer.basedOn')}
                   mode="chars"
@@ -130,7 +130,7 @@ export function SiteFooter(): JSX.Element {
                     href={FOOTER_BASED_ON.url}
                     target="_blank"
                     rel="noreferrer"
-                    class="group inline-flex items-center gap-1 font-medium text-[var(--ink)] underline decoration-[var(--accent)]/70 underline-offset-4 transition-colors hover:(text-[var(--accent)] decoration-[var(--accent)])"
+                    class="group inline-flex items-center gap-1 font-medium text-[var(--ink)] underline decoration-[var(--accent)]/70 underline-offset-4 transition-colors hover:(text-[var(--accent-ink)] decoration-[var(--accent)])"
                   >
                     <TypewriterText
                       text={FOOTER_BASED_ON.name}
@@ -143,7 +143,7 @@ export function SiteFooter(): JSX.Element {
                     />
                     <span
                       aria-hidden="true"
-                      class="i-lucide-arrow-up-right size-3.5 shrink-0 text-[var(--accent)]/80 transition-transform group-hover:(translate-x-0.5 -translate-y-0.5)"
+                      class="i-lucide-arrow-up-right size-3.5 shrink-0 text-[var(--accent-ink)] transition-transform group-hover:(translate-x-0.5 -translate-y-0.5)"
                     />
                   </a>
                 </li>
@@ -151,7 +151,7 @@ export function SiteFooter(): JSX.Element {
             </div>
 
             <div class="space-y-3">
-              <p class="font-mono text-xs font-bold uppercase tracking-[0.12em] text-[var(--ink)]/80">
+              <p class="font-mono text-xs font-bold uppercase tracking-widest text-[var(--ink)]/80">
                 <TypewriterText
                   text={t('footer.inspiredBy')}
                   mode="chars"
@@ -182,7 +182,7 @@ export function SiteFooter(): JSX.Element {
                         />
                         <span
                           aria-hidden="true"
-                          class="i-lucide-arrow-up-right size-3.5 shrink-0 text-[var(--subtle)] transition-transform group-hover:(translate-x-0.5 -translate-y-0.5 text-[var(--accent)])"
+                          class="i-lucide-arrow-up-right size-3.5 shrink-0 text-[var(--subtle)] transition-transform group-hover:(translate-x-0.5 -translate-y-0.5 text-[var(--accent-ink)])"
                         />
                       </a>
                     </li>
@@ -194,7 +194,7 @@ export function SiteFooter(): JSX.Element {
 
           {/* Built with */}
           <div class="space-y-3">
-            <p class="font-mono text-xs font-bold uppercase tracking-[0.12em] text-[var(--ink)]/80">
+            <p class="font-mono text-xs font-bold uppercase tracking-widest text-[var(--ink)]/80">
               <TypewriterText
                 text={t('footer.builtWith')}
                 mode="chars"

@@ -79,11 +79,11 @@ export function LocaleSuggestionBanner(): JSX.Element {
         return (
           <aside
             aria-label={copy().message}
-            class="fixed right-4 bottom-4 z-40 flex max-w-[min(360px,calc(100vw-2rem))] flex-col gap-3 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)]/96 p-4 text-[var(--ink)] shadow-[0_12px_32px_rgb(0_0_0/0.18)] backdrop-blur-[6px]"
+            class="fixed right-4 bottom-4 z-40 flex max-w-[min(360px,calc(100vw-2rem))] flex-col gap-3 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)]/96 p-4 text-[var(--ink)] shadow-pop backdrop-blur-[6px]"
             style={{ 'font-family': LOCALE_FONT_FAMILY[target()] }}
           >
             <div class="flex items-start justify-between gap-3">
-              <p class="m-0 font-mono text-xs leading-[1.5] text-[var(--ink)]">
+              <p class="m-0 font-mono text-xs leading-normal text-[var(--ink)]">
                 {copy().message}
               </p>
               <button

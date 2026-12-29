@@ -143,7 +143,7 @@ export function InActionSection(): JSX.Element {
               class={[
                 'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2)',
                 localInvert()
-                  ? 'border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)]'
+                  ? 'border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent-ink)]'
                   : 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--muted)] hover:(border-[var(--ink)]/30 text-[var(--ink)])',
               ]}
             >
@@ -219,10 +219,10 @@ export function InActionSection(): JSX.Element {
             class="bg-[var(--surface)] text-[var(--ink)] transition-colors"
           >
             <TabsPanel value="agent" class="overflow-x-auto p-5 sm:p-7 [[hidden]]:hidden">
-              <div class="space-y-4 text-sm leading-[1.75]" style={fontStyle()}>
+              <div class="space-y-4 text-sm leading-relaxed" style={fontStyle()}>
                 {/* User prompt */}
                 <div class="flex items-start gap-2.5">
-                  <span class="shrink-0 font-bold text-[var(--accent)]">&gt;</span>
+                  <span class="shrink-0 font-bold text-[var(--accent-ink)]">&gt;</span>
                   <p class="m-0 font-medium text-[var(--ink)]">{t('inAction.agentPrompt')}</p>
                 </div>
 
@@ -254,7 +254,7 @@ export function InActionSection(): JSX.Element {
                           </button>
                           <Show when={isOpen()}>
                             <pre
-                              class="m-0 overflow-x-auto border-t border-[var(--border)] bg-[var(--bg)]/75 px-3 py-2 text-xs leading-[1.65] text-[var(--muted)] transition-colors"
+                              class="m-0 overflow-x-auto border-t border-[var(--border)] bg-[var(--bg)]/75 px-3 py-2 text-xs leading-relaxed text-[var(--muted)] transition-colors"
                               style={fontStyle()}
                             >
                               {call.detail}
@@ -280,14 +280,14 @@ export function InActionSection(): JSX.Element {
               <CodeHighlight
                 code={IN_ACTION_EDITOR_CODE}
                 showLineNumbers
-                class="text-sm leading-[1.78]"
+                class="text-sm leading-relaxed"
                 style={fontStyle()}
               />
             </TabsPanel>
 
             <TabsPanel value="terminal" class="overflow-x-auto p-5 sm:p-7 [[hidden]]:hidden">
               <pre
-                class="m-0 whitespace-pre text-sm leading-[1.72]"
+                class="m-0 whitespace-pre text-sm leading-relaxed"
                 style={fontStyle()}
               >
                 <span class="font-semibold text-[var(--syn-type)]">subf</span>
@@ -324,14 +324,14 @@ export function InActionSection(): JSX.Element {
               <CodeHighlight
                 code={markdownSample()}
                 lang="markdown"
-                class="text-sm leading-[1.78]"
+                class="text-sm leading-relaxed"
                 style={fontStyle()}
               />
             </TabsPanel>
 
             <TabsPanel value="diff" class="overflow-x-auto py-4 [[hidden]]:hidden">
               <pre
-                class="m-0 whitespace-pre text-sm leading-[1.75]"
+                class="m-0 whitespace-pre text-sm leading-relaxed"
                 style={fontStyle()}
               >
                 <For each={IN_ACTION_DIFF_LINES}>

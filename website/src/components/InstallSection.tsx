@@ -138,7 +138,7 @@ export function InstallSection(): JSX.Element {
               <TabsPanel value={tab.id} class="p-4 sm:px-5 sm:py-4.5 [[hidden]]:hidden">
                 <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                   <div class="min-w-0 space-y-1 overflow-x-auto">
-                    <pre class="m-0 font-mono text-sm leading-[1.6] text-[var(--ink)]">
+                    <pre class="m-0 font-mono text-sm leading-relaxed text-[var(--ink)]">
                       <code>{tab.command}</code>
                     </pre>
                     <div class="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs font-light text-[var(--subtle)]">
@@ -153,7 +153,7 @@ export function InstallSection(): JSX.Element {
                         {archive().archiveName}
                       </a>
                       <Show when={!tab.exactSupport}>
-                        <span class="text-[var(--accent)]">· {t('choose.pkgFallbackBadge')}</span>
+                        <span class="text-[var(--accent-ink)]">· {t('choose.pkgFallbackBadge')}</span>
                       </Show>
                     </div>
                   </div>

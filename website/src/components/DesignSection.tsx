@@ -100,14 +100,14 @@ export function DesignSection(): JSX.Element {
         {/* Distinction (live Maple Mono VF text + exact font-unit SVG highlight halos) */}
         <div class="inview-1 space-y-8 border-t border-[var(--border)] pt-10 sm:pt-12">
           <div class="max-w-[58ch] space-y-2">
-            <h3 class="font-mono text-base font-bold tracking-[-0.015em] text-[var(--ink)] sm:text-lg">
+            <h3 class="font-mono text-base font-bold tracking-tight text-[var(--ink)] sm:text-lg">
               <TypewriterText
                 text={t('design.distinctionTitle')}
                 speed={TYPEWRITER_SPEED.title}
                 caret={false}
               />
             </h3>
-            <p class="font-mono text-sm font-light leading-[1.78] text-[var(--muted)]">
+            <p class="font-mono text-sm font-light leading-relaxed text-[var(--muted)]">
               <TypewriterText
                 text={t('design.distinctionDesc')}
                 speed={TYPEWRITER_SPEED.copy}
@@ -129,7 +129,7 @@ export function DesignSection(): JSX.Element {
                   <circle cx="1040" cy="968" r="145" fill="var(--accent)" fill-opacity="0.48" />
                   <circle cx="1385" cy="435" r="140" fill="var(--accent)" fill-opacity="0.48" />
                 </svg>
-                <span class="relative z-10 block select-none whitespace-nowrap font-mono text-[clamp(3.6rem,6vw,5.2rem)] font-normal not-italic leading-[1.32] text-[var(--ink)]">
+                <span class="relative z-10 block select-none whitespace-nowrap font-mono text-[clamp(3.6rem,6vw,5.2rem)] font-normal not-italic leading-snug text-[var(--ink)]">
                   Il1
                 </span>
               </div>
@@ -149,7 +149,7 @@ export function DesignSection(): JSX.Element {
                   <circle cx="302" cy="653" r="165" fill="var(--accent)" fill-opacity="0.48" />
                 </svg>
                 <span
-                  class="relative z-10 block select-none whitespace-nowrap font-mono text-[clamp(3.6rem,6vw,5.2rem)] font-normal not-italic leading-[1.32] text-[var(--ink)]"
+                  class="relative z-10 block select-none whitespace-nowrap font-mono text-[clamp(3.6rem,6vw,5.2rem)] font-normal not-italic leading-snug text-[var(--ink)]"
                   style={{ 'font-feature-settings': '"zero" 0' }}
                 >
                   0Oo
@@ -170,7 +170,7 @@ export function DesignSection(): JSX.Element {
                 >
                   <circle cx="613" cy="660" r="145" fill="var(--sage)" fill-opacity="0.52" />
                 </svg>
-                <span class="relative z-10 block select-none whitespace-nowrap font-mono text-[clamp(3.4rem,5.6vw,4.9rem)] font-normal not-italic leading-[1.32] text-[var(--ink)]">
+                <span class="relative z-10 block select-none whitespace-nowrap font-mono text-[clamp(3.4rem,5.6vw,4.9rem)] font-normal not-italic leading-snug text-[var(--ink)]">
                   rn m
                 </span>
               </div>
@@ -185,7 +185,7 @@ export function DesignSection(): JSX.Element {
         <div id="glyphs" class="inview-2 space-y-8 border-t border-[var(--border)] pt-10 sm:pt-12">
           <div class="flex flex-wrap items-end justify-between gap-4">
             <div class="max-w-[54ch] space-y-1.5">
-              <h3 class="font-mono text-base font-bold tracking-[-0.015em] text-[var(--ink)] sm:text-lg">
+              <h3 class="font-mono text-base font-bold tracking-tight text-[var(--ink)] sm:text-lg">
                 <TypewriterText
                   text={t('design.explorerTitle')}
                   speed={TYPEWRITER_SPEED.title}
@@ -204,7 +204,7 @@ export function DesignSection(): JSX.Element {
             {/* Giant live glyph inspector */}
             <div class="specimen-card flex flex-col justify-between gap-6 p-6 sm:p-8">
               <div class="flex items-center justify-between gap-3 font-mono text-xs">
-                <span class="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 font-medium text-[var(--accent)]">
+                <span class="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 font-medium text-[var(--accent-ink)]">
                   {selected().category}
                 </span>
                 <span class="tabular-nums text-[var(--subtle)]">
@@ -242,7 +242,7 @@ export function DesignSection(): JSX.Element {
 
                   <span
                     class={[
-                      'relative z-10 select-none font-mono text-[clamp(7rem,14vw,11.5rem)] font-medium leading-[1.32] transition-colors duration-150',
+                      'relative z-10 select-none font-mono text-[clamp(7rem,14vw,11.5rem)] font-medium leading-snug transition-colors duration-150',
                       italicOn() ? 'italic' : 'not-italic',
                       wireframeOn() ? 'text-transparent' : 'text-[var(--ink)]',
                     ]}
@@ -314,7 +314,7 @@ export function DesignSection(): JSX.Element {
                                 onClick={() => setSelected({ glyph: glyph(), category: label() })}
                                 aria-label={`${glyph()} ${formatCodepoint(glyph())}`}
                                 class={[
-                                  'glyph-cell flex cursor-pointer items-center justify-center rounded-sm border font-mono text-xl leading-none outline-none sm:text-2xl',
+                                  'glyph-cell flex cursor-pointer items-center justify-center rounded-sm border font-mono text-xl leading-none outline-none focus-visible:(outline-2 outline-[var(--sage)] outline-offset-2) sm:text-2xl',
                                   italicOn() ? 'italic' : 'not-italic',
                                   isActive()
                                     ? 'border-[var(--sage)] bg-[var(--sage-soft)] text-[var(--diff-normal-ink)]'

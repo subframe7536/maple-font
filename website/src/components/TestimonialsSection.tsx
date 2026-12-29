@@ -103,7 +103,7 @@ export function TestimonialsSection(): JSX.Element {
                     ]}
                   >
                     <figure class="specimen-card m-0 flex h-full min-h-[220px] flex-col justify-between gap-6 p-6 sm:p-7">
-                      <blockquote class="m-0 font-mono text-sm font-light leading-[1.78] text-[var(--ink)]">
+                      <blockquote class="m-0 font-mono text-sm font-light leading-relaxed text-[var(--ink)]">
                         “{item.content}”
                       </blockquote>
                       <figcaption class="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-3.5 font-mono text-xs">
@@ -133,13 +133,13 @@ export function TestimonialsSection(): JSX.Element {
             <div class="flex items-center gap-2">
               <Carousel.Previous
                 aria-label="Previous testimonial"
-                class="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)] [transition-property:border-color,color,transform,opacity] duration-180 ease-out hover:(border-[var(--accent)] text-[var(--accent)]) active:scale-95 disabled:(cursor-not-allowed opacity-40)"
+                class="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)] [transition-property:border-color,color,transform,opacity] duration-180 ease-out hover:(border-[var(--accent)] text-[var(--accent-ink)]) active:scale-95 disabled:(cursor-not-allowed opacity-40)"
               >
                 <span class="i-lucide-chevron-left block size-4" />
               </Carousel.Previous>
               <Carousel.Next
                 aria-label="Next testimonial"
-                class="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)] [transition-property:border-color,color,transform,opacity] duration-180 ease-out hover:(border-[var(--accent)] text-[var(--accent)]) active:scale-95 disabled:(cursor-not-allowed opacity-40)"
+                class="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)] [transition-property:border-color,color,transform,opacity] duration-180 ease-out hover:(border-[var(--accent)] text-[var(--accent-ink)]) active:scale-95 disabled:(cursor-not-allowed opacity-40)"
               >
                 <span class="i-lucide-chevron-right block size-4" />
               </Carousel.Next>

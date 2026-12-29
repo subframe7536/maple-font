@@ -136,7 +136,7 @@ export function FontLoadingCurtain(): JSX.Element {
           <div class="maple-load-error fixed inset-0 z-1 flex flex-col items-center justify-center gap-6 px-6 text-center text-[var(--ink)]">
             <div role="alert">
               <div class="flex items-center justify-center gap-2.5 text-xl font-semibold">
-                <span aria-hidden="true" class="i-lucide-wifi-off shrink-0 text-[var(--accent)]" />
+                <span aria-hidden="true" class="i-lucide-wifi-off shrink-0 text-[var(--accent-ink)]" />
                 {t('fontLoadError')}
               </div>
               <p class="mt-2 text-sm leading-relaxed text-[var(--muted)]">{t('fontLoadHint')}</p>
@@ -200,7 +200,7 @@ export function FontLoadingCurtain(): JSX.Element {
                     }}
                   />
                 </div>
-                <span class="font-mono text-base font-medium tracking-[0.04em] tabular-nums text-[var(--muted)] sm:text-lg">
+                <span class="font-mono text-base font-medium tracking-wide tabular-nums text-[var(--muted)] sm:text-lg">
                   {progress()}%
                 </span>
               </div>
@@ -214,7 +214,7 @@ export function FontLoadingCurtain(): JSX.Element {
             <div
               ref={typedWrapRef}
               class={[
-                'origin-top-left whitespace-nowrap font-mono text-[clamp(2.4rem,10.5vw,7.8rem)] font-bold leading-[1.32] tracking-[-0.03em] text-[var(--ink)]',
+                'origin-top-left whitespace-nowrap font-mono text-[clamp(2.4rem,10.5vw,7.8rem)] font-bold leading-snug tracking-tighter text-[var(--ink)]',
                 { 'maple-flying-wordmark': phase() === 'flying' },
               ]}
               style={{

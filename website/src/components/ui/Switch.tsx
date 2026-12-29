@@ -16,8 +16,8 @@ const CHECKED_CLASS: Record<NonNullable<SwitchProps['tone']>, string> = {
 }
 
 const THUMB_CHECKED_CLASS: Record<NonNullable<SwitchProps['tone']>, string> = {
-  accent: 'data-checked:(translate-x-4 bg-white)',
-  sage: 'data-checked:(translate-x-4 bg-white)',
+  accent: 'data-checked:(translate-x-4 bg-[var(--surface-elevated)])',
+  sage: 'data-checked:(translate-x-4 bg-[var(--surface-elevated)])',
 }
 
 export function Switch(props: SwitchProps): JSX.Element {

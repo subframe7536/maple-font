@@ -15,7 +15,7 @@ const GENERIC_LIGATURE_ROWS: readonly (readonly string[])[] = [
 const ARROW_TONE_CLASS: Record<NonNullable<ArrowToken['tone']>, string> = {
   ink: 'text-[var(--ink)]',
   muted: 'text-[var(--muted)]',
-  accent: 'text-[var(--accent)]',
+  accent: 'text-[var(--accent-ink)]',
   sage: 'text-[var(--sage)]',
 }
 
@@ -26,7 +26,7 @@ export function ArrowsSection(): JSX.Element {
   const [connOn, setConnOn] = createSignal(true)
   const connectionClass = () => [
     'rounded-xs transition-colors',
-    { 'bg-[var(--accent-soft)] text-[var(--accent)]': connOn() },
+    { 'bg-[var(--accent-soft)] text-[var(--accent-ink)]': connOn() },
   ]
   const [gtsOn, setGtsOn] = createSignal(true)
 
@@ -63,7 +63,7 @@ export function ArrowsSection(): JSX.Element {
           </TabsRoot>
 
           <div
-            class="ligature-display flex flex-col gap-4 overflow-hidden font-mono leading-[1.12] text-[var(--subtle)]/55 transition-colors duration-250"
+            class="ligature-display flex flex-col gap-4 overflow-hidden font-mono leading-tight text-[var(--subtle)]/55 transition-colors duration-250"
             style={{
               'font-feature-settings': `"calt" ${calt()}`,
               'font-variant-ligatures': calt() === '1' ? 'contextual' : 'none',
@@ -81,7 +81,7 @@ export function ArrowsSection(): JSX.Element {
                           <span
                             class={
                               calt() === '1'
-                                ? 'text-[var(--accent)] transition-colors duration-250'
+                                ? 'text-[var(--accent-ink)] transition-colors duration-250'
                                 : 'text-[var(--ink)]/70 transition-colors duration-250'
                             }
                           >
@@ -122,7 +122,7 @@ export function ArrowsSection(): JSX.Element {
                 <span>[INFO]</span>
                 <span>[WARN]</span>
               </div>
-              <p class="font-mono text-xs font-light leading-[1.65] text-[var(--muted)]">
+              <p class="font-mono text-xs font-light leading-relaxed text-[var(--muted)]">
                 {t('arrows.specialTagDesc')}
               </p>
             </div>
@@ -146,7 +146,7 @@ export function ArrowsSection(): JSX.Element {
                 <span class={connectionClass()}>ul</span>tra{' '}
                 su<span class={connectionClass()}>ff</span>ix
               </div>
-              <p class="font-mono text-xs font-light leading-[1.65] text-[var(--muted)]">
+              <p class="font-mono text-xs font-light leading-relaxed text-[var(--muted)]">
                 {t('arrows.specialConnDesc')}
               </p>
             </div>
@@ -179,7 +179,7 @@ export function ArrowsSection(): JSX.Element {
                   <span
                     aria-hidden="true"
                     class={[
-                      'pointer-events-none absolute inset-0 text-[var(--accent)] transition-opacity',
+                      'pointer-events-none absolute inset-0 text-[var(--accent-ink)] transition-opacity',
                       gtsOn() ? 'opacity-100' : 'opacity-0',
                     ]}
                     style={{ 'clip-path': 'inset(0 0 0 7ch)' }}
@@ -200,7 +200,7 @@ export function ArrowsSection(): JSX.Element {
                   <span
                     aria-hidden="true"
                     class={[
-                      'pointer-events-none absolute inset-0 text-[var(--accent)] transition-opacity',
+                      'pointer-events-none absolute inset-0 text-[var(--accent-ink)] transition-opacity',
                       gtsOn() ? 'opacity-100' : 'opacity-0',
                     ]}
                     style={{ 'clip-path': 'inset(0 1ch 0 1ch)' }}
@@ -209,7 +209,7 @@ export function ArrowsSection(): JSX.Element {
                   </span>
                 </span>
               </div>
-              <p class="font-mono text-xs font-light leading-[1.65] text-[var(--muted)]">
+              <p class="font-mono text-xs font-light leading-relaxed text-[var(--muted)]">
                 {t('arrows.specialGtsDesc')}
               </p>
             </div>
@@ -222,7 +222,7 @@ export function ArrowsSection(): JSX.Element {
             <h3 class="font-mono text-lg font-bold text-[var(--ink)]">
               <TypewriterText text={t('arrows.infiniteTitle')} speed={TYPEWRITER_SPEED.title} caret />
             </h3>
-            <p class="mt-2 text-sm font-light leading-[1.7] text-[var(--muted)]">
+            <p class="mt-2 text-sm font-light leading-relaxed text-[var(--muted)]">
               <TypewriterText
                 text={t('arrows.infiniteCopy')}
                 speed={TYPEWRITER_SPEED.copy}
@@ -239,7 +239,7 @@ export function ArrowsSection(): JSX.Element {
               'font-variant-ligatures': 'contextual',
             }}
           >
-            <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-4 font-mono text-[clamp(1.15rem,1.9vw,1.55rem)] leading-[1.35]">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-4 font-mono text-[clamp(1.15rem,1.9vw,1.55rem)] leading-snug">
               <For each={INFINITE_ARROW_TOKENS}>
                 {(arrow) => (
                   <span class={['whitespace-nowrap', ARROW_TONE_CLASS[arrow.tone ?? 'ink']]}>

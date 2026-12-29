@@ -73,6 +73,12 @@ export default defineConfig({
       md: 'var(--radius-md)',
       lg: 'var(--radius-lg)',
     },
+    boxShadow: {
+      card: 'var(--shadow-card)',
+      control: 'var(--shadow-control)',
+      pop: 'var(--shadow-pop)',
+      dialog: 'var(--shadow-dialog)',
+    },
     fontFamily: {
       mono: 'var(--font-mono)',
       'mono-nr': 'var(--font-mono-nr)',
@@ -149,10 +155,10 @@ export default defineConfig({
     {
       'section-shell': 'mx-auto w-full max-w-[1160px] px-5 sm:px-10 lg:px-12',
       'section-eyebrow':
-        'font-mono text-xs font-medium tracking-[0.14em] uppercase text-[var(--muted)] flex items-center gap-2',
+        'font-mono text-xs font-medium tracking-widest uppercase text-[var(--muted)] flex items-center gap-2',
       'section-title':
-        'mt-3 font-mono text-[clamp(1.65rem,2.8vw,2.2rem)] font-bold leading-[1.18] tracking-[-0.025em] text-[var(--ink)] [text-wrap:balance]',
-      'section-copy': 'mt-4 max-w-[44ch] text-base leading-[1.72] text-[var(--muted)]',
+        'mt-3 font-mono text-[clamp(1.65rem,2.8vw,2.2rem)] font-bold leading-tight tracking-tight text-[var(--ink)] [text-wrap:balance]',
+      'section-copy': 'mt-4 max-w-[44ch] text-base leading-relaxed text-[var(--muted)]',
       'editorial-rule': 'border-t border-[var(--border)]',
       'editorial-section': 'editorial-rule py-16 sm:py-24 lg:py-28',
       'pill-primary':
@@ -162,21 +168,22 @@ export default defineConfig({
       'pill-secondary':
         'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg)]/80 px-5 font-mono text-sm font-medium text-[var(--ink)] backdrop-blur-[2px] transition-colors hover:(bg-[var(--surface)] border-[var(--ink)]/30) focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2)',
       'specimen-card':
-        'rounded-lg border border-[var(--border)] bg-[var(--surface)]/92 shadow-[0_1px_0_rgb(0_0_0/0.02)] backdrop-blur-[2px]',
+        'rounded-lg border border-[var(--border)] bg-[var(--surface)]/92 shadow-card backdrop-blur-[2px]',
       'pill-track':
         'relative isolate inline-flex items-center rounded-sm border border-[var(--pill-track-border)] bg-[var(--pill-track-bg)] p-0.5',
       'pill-tab':
         'relative z-10 min-h-6.5 cursor-pointer whitespace-nowrap rounded-inner px-3 py-0.5 font-mono text-xs text-[var(--muted)] outline-none focus-visible:(outline-2 outline-[var(--accent)] outline-offset-0) transition-colors hover:text-[var(--ink)] data-[active]:(font-semibold text-[var(--ink)] hover:text-[var(--ink)])',
       'pill-tab-indicator':
-        'pointer-events-none absolute top-0.5 left-0 z-0 h-[calc(100%-0.25rem)] w-[var(--active-tab-width)] translate-x-[var(--active-tab-left)] rounded-inner border border-[var(--pill-active-border)] bg-[var(--pill-active-bg)] shadow-[0_1px_2px_rgb(0_0_0/0.08)] [transition-property:transform,width] duration-220 ease-out',
+        'pointer-events-none absolute top-0.5 left-0 z-0 h-[calc(100%-0.25rem)] w-[var(--active-tab-width)] translate-x-[var(--active-tab-left)] rounded-inner border border-[var(--pill-active-border)] bg-[var(--pill-active-bg)] shadow-control [transition-property:transform,width] duration-220 ease-out',
       'pill-segment-indicator':
-        'pointer-events-none absolute z-0 rounded-inner border border-[var(--pill-active-border)] bg-[var(--pill-active-bg)] shadow-[0_1px_2px_rgb(0_0_0/0.08)] top-[var(--segmented-control-indicator-top)] left-[var(--segmented-control-indicator-left)] w-[var(--segmented-control-indicator-width)] h-[var(--segmented-control-indicator-height)] [transition-property:top,left,width,height] duration-200 ease-out opacity-0 data-[visible]:opacity-100',
+        'pointer-events-none absolute z-0 rounded-inner border border-[var(--pill-active-border)] bg-[var(--pill-active-bg)] shadow-control top-[var(--segmented-control-indicator-top)] left-[var(--segmented-control-indicator-left)] w-[var(--segmented-control-indicator-width)] h-[var(--segmented-control-indicator-height)] [transition-property:top,left,width,height] duration-200 ease-out opacity-0 data-[visible]:opacity-100',
       'pill-segment-item':
         'relative z-10 min-h-6.5 cursor-pointer whitespace-nowrap rounded-inner px-2.5 py-0.5 text-center font-mono text-xs text-[var(--muted)] outline-none focus-visible:(outline-2 outline-[var(--accent)] outline-offset-0) transition-colors hover:text-[var(--ink)] data-[checked]:(font-semibold text-[var(--ink)] hover:text-[var(--ink)])',
       'glyph-cell': 'aspect-square',
       'ligature-container': '[container-type:inline-size]',
+      'icon-demo-code': 'text-[clamp(9px,3.3cqi,13.5px)]',
       'agent-highlight':
-        "text-[var(--accent)] italic font-bold [font-variation-settings:'wght'_700] underline decoration-[var(--accent-line)] decoration-2 underline-offset-[0.18em]",
+        "text-[var(--accent-ink)] italic font-bold [font-variation-settings:'wght'_700] underline decoration-[var(--accent-line)] decoration-2 underline-offset-[0.18em]",
       'animate-wave-weight':
         "animate-[maple-wave-weight_2.2s_ease-in-out_infinite] motion-reduce:(animate-none [font-variation-settings:'wght'_500])",
       'maple-editor-code': '[font-variant-ligatures:contextual] [tab-size:2]',

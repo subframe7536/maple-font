@@ -27,11 +27,11 @@ export function DialogContent(props: DialogContentProps): JSX.Element {
   const { t } = useI18n()
   return (
     <BraceDialog.Portal>
-      <BraceDialog.Backdrop class="fixed inset-0 z-50 bg-black/45 backdrop-blur-[3px] transition-opacity duration-180 ease-out data-[starting-style]:opacity-0 data-[ending-style]:opacity-0" />
+      <BraceDialog.Backdrop class="fixed inset-0 z-50 bg-[var(--backdrop)] backdrop-blur-[3px] transition-opacity duration-180 ease-out data-[starting-style]:opacity-0 data-[ending-style]:opacity-0" />
       <BraceDialog.Viewport class="fixed inset-0 z-50 flex flex-col items-center overflow-y-auto p-4 sm:p-6">
         <BraceDialog.Popup
           class={[
-            'relative my-auto w-full shrink-0 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-5 font-mono text-[var(--ink)] shadow-[0_24px_64px_rgb(0_0_0/0.28)] outline-none [transition-property:opacity,transform] duration-180 ease-out data-[starting-style]:(scale-[0.97] translate-y-1.5 opacity-0) data-[ending-style]:(scale-[0.97] translate-y-1.5 opacity-0) sm:p-6',
+            'relative my-auto w-full shrink-0 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-5 font-mono text-[var(--ink)] shadow-dialog outline-none [transition-property:opacity,transform] duration-180 ease-out data-[starting-style]:(scale-[0.97] translate-y-1.5 opacity-0) data-[ending-style]:(scale-[0.97] translate-y-1.5 opacity-0) sm:p-6',
             props.size ? dialogWidths[props.size] : 'max-w-[600px]',
             props.class,
           ]}
@@ -40,17 +40,17 @@ export function DialogContent(props: DialogContentProps): JSX.Element {
           <div class="mb-5 flex items-start justify-between gap-4">
             <div class="min-w-0 space-y-1.5">
               <div class="flex flex-wrap items-center gap-2.5">
-                <BraceDialog.Title class="m-0 font-mono text-base font-semibold tracking-[-0.015em] text-[var(--ink)]">
+                <BraceDialog.Title class="m-0 font-mono text-base font-semibold tracking-tight text-[var(--ink)]">
                   {props.title}
                 </BraceDialog.Title>
                 {props.badge && (
-                  <span class="rounded-xs bg-[var(--accent-soft)] px-2 py-0.5 font-mono text-xs font-medium text-[var(--accent)]">
+                  <span class="rounded-xs bg-[var(--accent-soft)] px-2 py-0.5 font-mono text-xs font-medium text-[var(--accent-ink)]">
                     {props.badge}
                   </span>
                 )}
               </div>
               {props.description && (
-                <BraceDialog.Description class="m-0 font-mono text-xs font-light leading-[1.6] text-[var(--muted)]">
+                <BraceDialog.Description class="m-0 font-mono text-xs font-light leading-relaxed text-[var(--muted)]">
                   {props.description}
                 </BraceDialog.Description>
               )}

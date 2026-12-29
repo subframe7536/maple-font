@@ -79,7 +79,7 @@ export function SpecimenSection(): JSX.Element {
 
         {/* Animated wave-weight "Variable" display */}
         <div class="inview-2 flex overflow-hidden py-2">
-          <div class="flex whitespace-nowrap font-mono text-[clamp(2.5rem,9vw,7.4rem)] leading-[1.06] tracking-[-0.02em] text-[var(--accent)]">
+          <div class="flex whitespace-nowrap font-mono text-[clamp(2.5rem,9vw,7.4rem)] leading-none tracking-tight text-[var(--accent-ink)]">
             <For each={WAVE_CHARS} keyed={false}>
               {(char, index) => (
                 <span
@@ -178,7 +178,7 @@ export function SpecimenSection(): JSX.Element {
               value={text()}
               onInput={setText}
               ariaLabel={t('specimen.editableHint')}
-              class="leading-[1.45]"
+              class="leading-normal"
               style={specimenStyle()}
             />
           </div>

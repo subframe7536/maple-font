@@ -107,7 +107,7 @@ export function Combobox<T extends ComboboxOption>(props: ComboboxProps<T>): JSX
           <BraceCombobox.Popup
             ref={(el) => setPopupEl(el)}
             class={[
-              'min-w-[var(--anchor-width)] origin-top overscroll-contain data-[side=top]:origin-bottom rounded-md border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-1 text-[var(--ink)] shadow-[0_10px_28px_rgb(0_0_0/0.22)] [transition-property:opacity,transform] duration-160 ease-out data-[starting-style]:(scale-[0.96] opacity-0) data-[side=bottom]:data-[starting-style]:-translate-y-1.5 data-[side=top]:data-[starting-style]:translate-y-1.5 data-[ending-style]:(scale-[0.96] opacity-0) data-[side=bottom]:data-[ending-style]:-translate-y-1.5 data-[side=top]:data-[ending-style]:translate-y-1.5',
+              'min-w-[var(--anchor-width)] origin-top overscroll-contain data-[side=top]:origin-bottom rounded-md border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-1 text-[var(--ink)] shadow-pop [transition-property:opacity,transform] duration-160 ease-out data-[starting-style]:(scale-[0.96] opacity-0) data-[side=bottom]:data-[starting-style]:-translate-y-1.5 data-[side=top]:data-[starting-style]:translate-y-1.5 data-[ending-style]:(scale-[0.96] opacity-0) data-[side=bottom]:data-[ending-style]:-translate-y-1.5 data-[side=top]:data-[ending-style]:translate-y-1.5',
               props.popupClass,
             ]}
           >
@@ -126,7 +126,7 @@ export function Combobox<T extends ComboboxOption>(props: ComboboxProps<T>): JSX
                     {item.label}
                   </span>
                   <span class="flex size-3.5 shrink-0 items-center justify-center">
-                    <BraceCombobox.ItemIndicator class="flex items-center justify-center text-[var(--accent)]">
+                    <BraceCombobox.ItemIndicator class="flex items-center justify-center text-[var(--accent-ink)]">
                       <span class="i-lucide-check block size-3.5" />
                     </BraceCombobox.ItemIndicator>
                   </span>

@@ -48,7 +48,7 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
             aria-hidden="true"
             data-visible={fontPhase() === 'done'}
             style={{ '--metric-delay': '0ms' }}
-            class="hero-metric-label pointer-events-none absolute left-full top-0 hidden -translate-y-1/2 whitespace-nowrap pl-3 font-mono text-xs font-medium tracking-[0.04em] text-[var(--accent)]/85 sm:block"
+            class="hero-metric-label pointer-events-none absolute left-full top-0 hidden -translate-y-1/2 whitespace-nowrap pl-3 font-mono text-xs font-medium tracking-wide text-[var(--accent-ink)] sm:block"
           >
             {t('hero.badgeAsc')}
           </span>
@@ -64,7 +64,7 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
             aria-hidden="true"
             data-visible={fontPhase() === 'done'}
             style={{ '--metric-delay': '80ms' }}
-            class="hero-metric-label pointer-events-none absolute left-full top-[21.21%] hidden -translate-y-1/2 whitespace-nowrap pl-3 font-mono text-xs font-medium tracking-[0.04em] text-[var(--accent)] sm:block"
+            class="hero-metric-label pointer-events-none absolute left-full top-[21.21%] hidden -translate-y-1/2 whitespace-nowrap pl-3 font-mono text-xs font-medium tracking-wide text-[var(--accent-ink)] sm:block"
           >
             {t('hero.badgeCap')}
           </span>
@@ -80,7 +80,7 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
             aria-hidden="true"
             data-visible={fontPhase() === 'done'}
             style={{ '--metric-delay': '160ms' }}
-            class="hero-metric-label pointer-events-none absolute left-full top-[35.61%] hidden -translate-y-1/2 whitespace-nowrap pl-3 font-mono text-xs font-medium tracking-[0.04em] text-[var(--accent)]/85 sm:block"
+            class="hero-metric-label pointer-events-none absolute left-full top-[35.61%] hidden -translate-y-1/2 whitespace-nowrap pl-3 font-mono text-xs font-medium tracking-wide text-[var(--accent-ink)] sm:block"
           >
             {t('hero.badgeX')}
           </span>
@@ -96,7 +96,7 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
             aria-hidden="true"
             data-visible={fontPhase() === 'done'}
             style={{ '--metric-delay': '240ms' }}
-            class="hero-metric-label pointer-events-none absolute left-full top-[77.27%] hidden -translate-y-1/2 whitespace-nowrap pl-3 font-mono text-xs font-medium tracking-[0.04em] text-[var(--accent)] sm:block"
+            class="hero-metric-label pointer-events-none absolute left-full top-[77.27%] hidden -translate-y-1/2 whitespace-nowrap pl-3 font-mono text-xs font-medium tracking-wide text-[var(--accent-ink)] sm:block"
           >
             {t('hero.badgeBase')}
           </span>
@@ -112,7 +112,7 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
             aria-hidden="true"
             data-visible={fontPhase() === 'done'}
             style={{ '--metric-delay': '320ms' }}
-            class="hero-metric-label pointer-events-none absolute left-full bottom-0 hidden translate-y-1/2 whitespace-nowrap pl-3 font-mono text-xs font-medium tracking-[0.04em] text-[var(--accent)]/85 sm:block"
+            class="hero-metric-label pointer-events-none absolute left-full bottom-0 hidden translate-y-1/2 whitespace-nowrap pl-3 font-mono text-xs font-medium tracking-wide text-[var(--accent-ink)] sm:block"
           >
             {t('hero.badgeDesc')}
           </span>
@@ -120,7 +120,7 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
           <h1
             data-hero-wordmark
             class={[
-              'whitespace-nowrap font-mono text-[clamp(2.4rem,10.5vw,7.8rem)] font-bold leading-[1.32] tracking-[-0.03em] text-[var(--ink)]',
+              'whitespace-nowrap font-mono text-[clamp(2.4rem,10.5vw,7.8rem)] font-bold leading-snug tracking-tighter text-[var(--ink)]',
               fontPhase() === 'done' ? 'opacity-100' : 'opacity-0',
             ]}
           >
@@ -129,7 +129,7 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
         </div>
 
         {/* All-italic slogan with typewriter reveal triggered together with subtitle */}
-        <p class="mt-8 font-mono text-[clamp(1.25rem,2.5vw,1.75rem)] font-normal italic leading-[1.45] tracking-[-0.015em] text-[var(--ink)]">
+        <p class="mt-8 font-mono text-[clamp(1.25rem,2.5vw,1.75rem)] font-normal italic leading-normal tracking-tight text-[var(--ink)]">
           <TypewriterText
             text={sloganPrefix()}
             immediate
@@ -158,7 +158,7 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
           />
         </p>
 
-        <p class="mt-6 max-w-[58ch] text-base font-light leading-[1.82] text-[var(--muted)]">
+        <p class="mt-6 max-w-[58ch] text-base font-light leading-relaxed text-[var(--muted)]">
           <TypewriterText
             text={t('hero.subtitle')}
             immediate

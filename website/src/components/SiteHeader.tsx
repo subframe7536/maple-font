@@ -61,11 +61,11 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
       <div class="section-shell flex h-full items-center justify-between gap-3">
         <a
           href={homePath()}
-          class="inline-flex shrink-0 items-center gap-2 font-mono text-sm font-semibold tracking-[-0.02em] text-[var(--ink)] sm:gap-2.5"
+          class="inline-flex shrink-0 items-center gap-2 font-mono text-sm font-semibold tracking-tight text-[var(--ink)] sm:gap-2.5"
         >
           <span
             aria-hidden="true"
-            class="inline-flex size-6 items-center justify-center rounded-sm border border-[var(--border)] bg-[var(--surface-elevated)] font-mono text-sm font-bold leading-none text-[var(--accent)]"
+            class="inline-flex size-6 items-center justify-center rounded-sm border border-[var(--border)] bg-[var(--surface-elevated)] font-mono text-sm font-bold leading-none text-[var(--accent-ink)]"
           >
             $
           </span>
@@ -90,7 +90,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
             class={[
               'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-xs whitespace-nowrap transition-colors',
               props.isPlayground
-                ? 'border-[var(--accent)]/45 bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                ? 'border-[var(--accent)]/45 bg-[var(--accent-soft)] font-semibold text-[var(--accent-ink)]'
                 : 'border-[var(--border)] bg-[var(--surface)]/75 text-[var(--ink)]/90 hover:(border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)])',
             ]}
           >
@@ -201,7 +201,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                     class={[
                       'mt-1 flex items-center justify-between rounded-md border px-3 py-2.5 font-mono text-sm transition-colors',
                       props.isPlayground
-                        ? 'border-[var(--accent)]/45 bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                        ? 'border-[var(--accent)]/45 bg-[var(--accent-soft)] font-semibold text-[var(--accent-ink)]'
                         : 'border-[var(--border)] bg-[var(--surface)]/65 text-[var(--ink)] hover:bg-[var(--surface)]',
                     ]}
                   >
@@ -227,7 +227,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                 </nav>
 
                 <div class="space-y-2">
-                  <p class="px-1 font-mono text-xs font-medium uppercase tracking-[0.08em] text-[var(--subtle)]">
+                  <p class="px-1 font-mono text-xs font-medium uppercase tracking-wider text-[var(--subtle)]">
                     {t('nav.language')}
                   </p>
                   <div class="grid grid-cols-2 gap-1.5">
@@ -249,7 +249,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                           class={[
                             'rounded-sm border px-3 py-2 text-center font-mono text-xs transition-colors',
                             locale() === opt.code
-                              ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                              ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] font-semibold text-[var(--accent-ink)]'
                               : 'border-[var(--border)] bg-[var(--surface)]/70 text-[var(--muted)] hover:text-[var(--ink)]',
                           ]}
                         >
