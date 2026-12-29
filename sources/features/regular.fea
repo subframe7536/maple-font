@@ -47,6 +47,7 @@ languagesystem latn TRK;
 languagesystem latn ROM;
 languagesystem latn MOL;
 languagesystem latn CAT;
+languagesystem latn NLD;
 languagesystem cyrl dflt;
 languagesystem cyrl BGR;
 languagesystem cyrl SRB;
