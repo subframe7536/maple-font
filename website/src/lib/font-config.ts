@@ -66,7 +66,7 @@ export function getRecommendedConfig(locale: Locale): UnifiedFontConfig {
       style: 'default',
       width: 'default',
       cjk,
-      nerdFont: isCjk ? 'default' : 'none',
+      nerdFont: 'default',
       ligature: true,
     },
     extraFeatures: [],

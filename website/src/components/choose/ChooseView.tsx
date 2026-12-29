@@ -504,7 +504,6 @@ export function ChooseView(): JSX.Element {
   const [previewLockedByUser, setPreviewLockedByUser] = createSignal(false)
   const [mobilePreviewOpen, setMobilePreviewOpen] = createSignal(false)
   const [getTab, setGetTab] = createSignal<GetTab>('download')
-  const [advancedFormatOpen, setAdvancedFormatOpen] = createSignal(false)
   const [copiedKey, setCopiedKey] = createSignal<string | null>(null)
   const [widthMeasurePx, setWidthMeasurePx] = createSignal(420)
   const [widthBoxEl, setWidthBoxEl] = createSignal<HTMLDivElement | undefined>()
@@ -604,27 +603,44 @@ export function ChooseView(): JSX.Element {
   const recipes = createMemo(() => downloadable() ? buildPackageRecipes(config()).filter((recipe) => recipe.exactSupport) : [])
   const welcomeCards = createMemo(() => {
     const base = getRecommendedConfig(locale())
+    const fullConfig: UnifiedFontConfig = {
+      ...base,
+      selection: { ...base.selection, nerdFont: 'default' },
+      build: { ...base.build, format: 'ttf', hinted: false },
+    }
     const latinConfig: UnifiedFontConfig = {
       ...base,
       selection: { ...base.selection, cjk: 'none', nerdFont: 'none' },
       build: { ...base.build, format: 'ttf', hinted: false },
     }
-    const nfConfig: UnifiedFontConfig = {
-      ...base,
-      selection: { ...base.selection, nerdFont: 'default' },
-      build: { ...base.build, format: 'ttf', hinted: false },
-    }
+    const fullPlan = resolveAcquisitionPlan(fullConfig)
     const latinPlan = resolveAcquisitionPlan(latinConfig)
-    const nfPlan = resolveAcquisitionPlan(nfConfig)
-    let cjkReason = t('choose.recReasonNf')
-    if (base.selection.cjk === 'cn') cjkReason = t('choose.recReasonCn')
-    else if (base.selection.cjk === 'tc') cjkReason = t('choose.recReasonTc')
-    else if (base.selection.cjk === 'jp') cjkReason = t('choose.recReasonJp')
-    else if (base.selection.cjk === 'kr') cjkReason = t('choose.recReasonKr')
+    let fullReason = t('choose.recReasonNf')
+    if (base.selection.cjk === 'cn') fullReason = t('choose.recReasonCn')
+    else if (base.selection.cjk === 'tc') fullReason = t('choose.recReasonTc')
+    else if (base.selection.cjk === 'jp') fullReason = t('choose.recReasonJp')
+    else if (base.selection.cjk === 'kr') fullReason = t('choose.recReasonKr')
     return [
       {
-        id: 'latin' as const,
+        id: 'full' as const,
         primary: true,
+        badge: t('choose.recommendedBadge'),
+        family: resolveExactFamilyName({
+          baseFamily: 'Maple Mono',
+          style: 'default',
+          ligature: true,
+          width: 'default',
+          nerdFont: 'default',
+          cjk: base.selection.cjk,
+        }),
+        reason: fullReason,
+        plan: fullPlan,
+        sizeLabel: fullPlan.prebuilt.sizeBytes ? formatFileSize(fullPlan.prebuilt.sizeBytes) : null,
+      },
+      {
+        id: 'latin' as const,
+        primary: false,
+        badge: t('choose.latinBadge'),
         family: resolveExactFamilyName({
           baseFamily: 'Maple Mono',
           style: 'default',
@@ -636,21 +652,6 @@ export function ChooseView(): JSX.Element {
         reason: t('choose.recReasonLatin'),
         plan: latinPlan,
         sizeLabel: latinPlan.prebuilt.sizeBytes ? formatFileSize(latinPlan.prebuilt.sizeBytes) : null,
-      },
-      {
-        id: 'nf' as const,
-        primary: false,
-        family: resolveExactFamilyName({
-          baseFamily: 'Maple Mono',
-          style: 'default',
-          ligature: true,
-          width: 'default',
-          nerdFont: 'default',
-          cjk: base.selection.cjk,
-        }),
-        reason: cjkReason,
-        plan: nfPlan,
-        sizeLabel: nfPlan.prebuilt.sizeBytes ? formatFileSize(nfPlan.prebuilt.sizeBytes) : null,
       },
     ]
   })
@@ -887,92 +888,87 @@ export function ChooseView(): JSX.Element {
                   </h1>
                 </div>
 
-                {/* Left: stacked static unhinted TTF recommendations. Right: full-height Custom Configure card. */}
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
-                  <div class="flex flex-col gap-4">
-                    <For each={welcomeCards()}>
-                      {(card) => (
-                        <div
+                {/* Three vertically stacked cards: full recommended, lightweight Latin, and custom stepper */}
+                <div class="flex flex-col gap-3">
+                  <For each={welcomeCards()}>
+                    {(card) => (
+                      <div
+                        class={[
+                          'specimen-card flex flex-col gap-3.5 p-4.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5',
+                          card.primary
+                            ? 'border-[var(--accent)]/45 bg-[var(--surface-elevated)]'
+                            : 'border-[var(--border)] bg-[var(--surface)]/90',
+                        ]}
+                      >
+                        <div class="min-w-0 space-y-1.5">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="m-0 font-mono text-[17.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+                              {card.family}
+                            </h2>
+                            <span
+                              class={[
+                                'rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em]',
+                                card.primary
+                                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                                  : 'bg-[var(--sage-soft)] text-[var(--sage)]',
+                              ]}
+                            >
+                              {card.badge}
+                            </span>
+                          </div>
+                          <p class="m-0 font-mono text-[12px] font-light leading-[1.55] text-[var(--muted)]">
+                            {card.reason}
+                          </p>
+                          <p class="m-0 truncate font-mono text-[11px] tabular-nums text-[var(--subtle)]">
+                            {card.plan.prebuilt.archiveName} · {card.plan.prebuilt.releaseTag}
+                            {card.sizeLabel ? ` · ${card.sizeLabel}` : ''}
+                          </p>
+                        </div>
+
+                        <a
+                          href={card.plan.prebuilt.githubUrl}
+                          target="_blank"
+                          rel="noreferrer"
                           class={[
-                            'specimen-card flex flex-1 flex-col justify-between gap-3.5 p-4.5',
-                            card.primary
-                              ? 'border-[var(--accent)]/45 bg-[var(--surface-elevated)]'
-                              : 'border-[var(--border)] bg-[var(--surface)]/90',
+                            card.primary ? 'pill-primary' : 'pill-sage',
+                            'h-9 w-full shrink-0 justify-center px-4 text-[12px] sm:w-auto',
                           ]}
                         >
-                          <div class="space-y-2">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                              <span
-                                class={[
-                                  'rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em]',
-                                  card.primary
-                                    ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                                    : 'bg-[var(--sage-soft)] text-[var(--sage)]',
-                                ]}
-                              >
-                                {card.primary ? t('choose.recommendedBadge') : t('choose.nfBadge')}
-                              </span>
-                              <span class="font-mono text-[10.5px] tabular-nums text-[var(--subtle)]">
-                                {card.plan.prebuilt.releaseTag}
-                                {card.sizeLabel ? ` · ${card.sizeLabel}` : ''}
-                              </span>
-                            </div>
-                            <div class="space-y-1">
-                              <h2 class="font-mono text-[18px] font-bold tracking-[-0.02em] text-[var(--ink)]">
-                                {card.family}
-                              </h2>
-                              <p class="font-mono text-[12px] font-light leading-[1.6] text-[var(--muted)]">
-                                {card.reason}
-                              </p>
-                              <p class="truncate font-mono text-[11px] text-[var(--subtle)]">
-                                {card.plan.prebuilt.archiveName}
-                              </p>
-                            </div>
-                          </div>
+                          <span class="i-lucide-download text-[13.5px]" />
+                          <span>{t('choose.downloadZip')}</span>
+                        </a>
+                      </div>
+                    )}
+                  </For>
 
-                          <a
-                            href={card.plan.prebuilt.githubUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            class={[
-                              card.primary ? 'pill-primary' : 'pill-sage',
-                              'h-9 w-full justify-center px-4 text-[12px]',
-                            ]}
-                          >
-                            <span class="i-lucide-download text-[13.5px]" />
-                            <span>{t('choose.downloadZip')}</span>
-                          </a>
-                        </div>
-                      )}
-                    </For>
-                  </div>
-
-                  <div class="specimen-card flex flex-col justify-between gap-5 border-[var(--border)] bg-[var(--surface)]/90 p-5">
-                    <div class="space-y-4">
-                      <span class="inline-flex size-9 items-center justify-center rounded-full bg-[var(--surface-elevated)] text-[var(--ink)] ring-1 ring-[var(--border)]">
-                        <span class="i-lucide-sliders-horizontal text-[16px]" />
-                      </span>
-                      <h2 class="font-mono text-[18px] font-bold tracking-[-0.02em] text-[var(--ink)]">
-                        {t('choose.configureBtn')}
-                      </h2>
-                      <ul class="m-0 list-none space-y-2 p-0 font-mono text-[12px] text-[var(--muted)]">
+                  <div class="specimen-card flex flex-col gap-3.5 border-[var(--border)] bg-[var(--surface)]/90 p-4.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
+                    <div class="min-w-0 space-y-2">
+                      <div class="flex items-center gap-2.5">
+                        <span class="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--surface-elevated)] text-[var(--ink)] ring-1 ring-[var(--border)]">
+                          <span class="i-lucide-sliders-horizontal text-[14px]" />
+                        </span>
+                        <h2 class="m-0 font-mono text-[17.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+                          {t('choose.configureBtn')}
+                        </h2>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11.5px] text-[var(--muted)]">
                         <For each={['style', 'width', 'language', 'icons', 'details'] as const}>
                           {(id, index) => (
-                            <li class="flex items-center gap-2.5">
-                              <span class="tabular-nums text-[10.5px] text-[var(--subtle)]">
+                            <span class="inline-flex items-center gap-1">
+                              <span class="tabular-nums text-[10px] text-[var(--subtle)]">
                                 {String(index() + 1).padStart(2, '0')}
                               </span>
                               <span>{stepLabel(id)}</span>
-                            </li>
+                            </span>
                           )}
                         </For>
-                      </ul>
+                      </div>
                     </div>
 
                     <button
                       type="button"
                       onClick={() => goToStep('style')}
-                      class="pill-secondary h-9 w-full cursor-pointer justify-center px-4 text-[12px]"
+                      class="pill-secondary h-9 w-full shrink-0 cursor-pointer justify-center px-4 text-[12px] sm:w-auto"
                     >
                       <span>{t('choose.nextBtn')}</span>
                       <span class="i-lucide-arrow-right text-[13.5px]" />
@@ -1079,6 +1075,96 @@ export function ChooseView(): JSX.Element {
                 <p class="rounded-md border border-[var(--border)] bg-[var(--surface)]/70 px-4 py-3 font-mono text-[12px] text-[var(--muted)]">
                   {t('choose.normalVsRegularNote')}
                 </p>
+
+                {/* Static (recommended) vs Variable font selector */}
+                <div class="space-y-2.5">
+                  <p class="m-0 font-mono text-[12px] font-semibold text-[var(--ink)]">
+                    {t('choose.fontTypeLabel')}
+                  </p>
+                  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <For
+                      each={
+                        [
+                          {
+                            id: 'static' as const,
+                            title: t('choose.staticOption'),
+                            desc: t('choose.staticOptionDesc'),
+                            recommended: true,
+                          },
+                          {
+                            id: 'variable' as const,
+                            title: t('choose.variableOption'),
+                            desc: t('choose.variableOptionDesc'),
+                            recommended: false,
+                          },
+                        ] as const
+                      }
+                    >
+                      {(opt) => {
+                        const isVar = opt.id === 'variable'
+                        const disabled = () =>
+                          isVar &&
+                          !isFormatAllowed(
+                            'variable',
+                            config().selection.cjk,
+                            config().selection.nerdFont,
+                            config().selection.width,
+                          )
+                        const active = () =>
+                          isVar
+                            ? config().build.format === 'variable'
+                            : config().build.format !== 'variable'
+                        return (
+                          <button
+                            type="button"
+                            disabled={disabled()}
+                            aria-pressed={active() ? 'true' : 'false'}
+                            onClick={() => {
+                              if (!disabled()) {
+                                updateBuild({
+                                  format: isVar ? 'variable' : 'ttf',
+                                  hinted: false,
+                                })
+                              }
+                            }}
+                            class={[
+                              'flex flex-col gap-1.5 rounded-md border px-4 py-3 text-left transition-colors',
+                              disabled()
+                                ? 'cursor-not-allowed border-dashed border-[var(--border)] bg-[var(--surface)]/45 opacity-55'
+                                : active()
+                                  ? 'cursor-pointer border-[var(--accent)] bg-[var(--accent-soft)]/55'
+                                  : 'cursor-pointer border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]',
+                            ]}
+                          >
+                            <div class="flex items-center justify-between gap-2">
+                              <div class="flex items-center gap-2">
+                                <span class="font-mono text-[13.5px] font-bold text-[var(--ink)]">
+                                  {opt.title}
+                                </span>
+                                <Show when={opt.recommended}>
+                                  <span class="rounded-full bg-[var(--sage-soft)] px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[var(--sage)]">
+                                    {t('choose.recommendedBadge')}
+                                  </span>
+                                </Show>
+                              </div>
+                              <span
+                                class={[
+                                  'size-3.5 rounded-full border',
+                                  active()
+                                    ? 'border-[var(--accent)] bg-[var(--accent)]'
+                                    : 'border-[var(--border-strong)]',
+                                ]}
+                              />
+                            </div>
+                            <span class="font-mono text-[11.5px] font-light text-[var(--muted)]">
+                              {opt.desc}
+                            </span>
+                          </button>
+                        )
+                      }}
+                    </For>
+                  </div>
+                </div>
               </div>
             </Stepper.Content>
 
@@ -1482,13 +1568,13 @@ export function ChooseView(): JSX.Element {
 
             {/* Step 6: Get It */}
             <Stepper.Content value="get" data-dir={direction()} class="choose-step-panel outline-none">
-              <div class="space-y-6">
-                {/* Result summary card — actual font family name as heading + single primary download CTA */}
-                <div class="specimen-card space-y-4 p-5 sm:p-6">
-                  <div class="flex flex-wrap items-start justify-between gap-4">
-                    <div class="min-w-0 space-y-1.5">
-                      <div class="flex flex-wrap items-center gap-2.5">
-                        <h2 class="m-0 font-mono text-[clamp(1.35rem,2.6vw,1.85rem)] font-bold tracking-[-0.025em] text-[var(--ink)]">
+              <div class="space-y-5">
+                {/* Summary card */}
+                <div class="specimen-card space-y-4 p-5">
+                  <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div class="min-w-0 space-y-1">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="m-0 font-mono text-[clamp(1.3rem,2.4vw,1.7rem)] font-bold tracking-[-0.025em] text-[var(--ink)]">
                           {exactFamily()}
                         </h2>
                         <span
@@ -1502,7 +1588,7 @@ export function ChooseView(): JSX.Element {
                           {plan().prebuilt.channel === 'beta' ? t('choose.beta') : t('choose.stable')}
                         </span>
                       </div>
-                      <p class="m-0 font-mono text-[12px] tabular-nums text-[var(--subtle)]">
+                      <p class="m-0 truncate font-mono text-[11.5px] tabular-nums text-[var(--subtle)]">
                         {downloadable() ? `${plan().prebuilt.archiveName} · ` : ''}{plan().prebuilt.releaseTag}
                         {downloadable() && sizeLabel() ? ` · ${sizeLabel()}` : ''}
                       </p>
@@ -1512,31 +1598,46 @@ export function ChooseView(): JSX.Element {
                       href={downloadable() ? plan().prebuilt.githubUrl : playgroundHref()}
                       target={downloadable() ? '_blank' : undefined}
                       rel="noreferrer"
-                      class="pill-primary shrink-0"
+                      class="pill-primary h-9 shrink-0 justify-center px-4 text-[12px]"
                     >
                       <span class={downloadable() ? 'i-lucide-download text-[14px]' : 'i-lucide-sliders-horizontal text-[14px]'} />
                       <span>{downloadable() ? t('choose.downloadNow') : t('choose.openInPlayground')}</span>
                     </a>
                   </div>
 
-                  {/* Summary tags */}
-                  <div class="flex flex-wrap gap-2 border-t border-[var(--border)] pt-3 font-mono text-[11px] text-[var(--muted)]">
-                    <span class="rounded-full bg-[var(--bg)] px-2.5 py-1">
-                      {t('choose.stepStyle')}: {config().selection.style === 'normal' ? t('choose.normalStyle') : t('choose.defaultStyle')}
-                    </span>
-                    <span class="rounded-full bg-[var(--bg)] px-2.5 py-1">
-                      {t('choose.stepWidth')}: {config().selection.width === 'default' ? t('specimen.widthDefault') : config().selection.width === 'narrow' ? t('specimen.widthNarrow') : t('specimen.widthSlim')}
-                    </span>
-                    <span class="rounded-full bg-[var(--bg)] px-2.5 py-1">
-                      {t('choose.stepLanguage')}: {config().selection.cjk === 'none' ? t('choose.latinOnly') : config().selection.cjk.toUpperCase()}
-                    </span>
-                    <span class="rounded-full bg-[var(--bg)] px-2.5 py-1">
-                      {t('choose.stepIcons')}: {config().selection.nerdFont === 'none' ? t('choose.noIcons') : config().selection.nerdFont === 'default' ? 'NF' : `NF ${config().selection.nerdFont}`}
-                    </span>
-                    <span class="rounded-full bg-[var(--bg)] px-2.5 py-1">
-                      {t('playground.format')}: {formatLabel(config().build.format, config().build.hinted)}
-                    </span>
-                  </div>
+                  {/* Clean key-value spec grid */}
+                  <dl class="m-0 grid grid-cols-2 gap-x-5 gap-y-2 border-t border-[var(--border)] pt-3.5 font-mono text-[11.5px] sm:grid-cols-3">
+                    <div class="space-y-0.5">
+                      <dt class="text-[10.5px] text-[var(--subtle)]">{t('choose.stepStyle')}</dt>
+                      <dd class="m-0 font-medium text-[var(--ink)]">
+                        {config().selection.style === 'normal' ? t('choose.normalStyle') : t('choose.defaultStyle')}
+                      </dd>
+                    </div>
+                    <div class="space-y-0.5">
+                      <dt class="text-[10.5px] text-[var(--subtle)]">{t('choose.stepWidth')}</dt>
+                      <dd class="m-0 font-medium text-[var(--ink)]">
+                        {config().selection.width === 'default' ? t('specimen.widthDefault') : config().selection.width === 'narrow' ? t('specimen.widthNarrow') : t('specimen.widthSlim')}
+                      </dd>
+                    </div>
+                    <div class="space-y-0.5">
+                      <dt class="text-[10.5px] text-[var(--subtle)]">{t('choose.stepLanguage')}</dt>
+                      <dd class="m-0 font-medium text-[var(--ink)]">
+                        {config().selection.cjk === 'none' ? t('choose.latinOnly') : config().selection.cjk.toUpperCase()}
+                      </dd>
+                    </div>
+                    <div class="space-y-0.5">
+                      <dt class="text-[10.5px] text-[var(--subtle)]">{t('choose.stepIcons')}</dt>
+                      <dd class="m-0 font-medium text-[var(--ink)]">
+                        {config().selection.nerdFont === 'none' ? t('choose.noIcons') : config().selection.nerdFont === 'default' ? 'NF' : `NF ${config().selection.nerdFont}`}
+                      </dd>
+                    </div>
+                    <div class="col-span-2 space-y-0.5 sm:col-span-1">
+                      <dt class="text-[10.5px] text-[var(--subtle)]">{t('playground.format')}</dt>
+                      <dd class="m-0 font-medium text-[var(--ink)]">
+                        {formatLabel(config().build.format, config().build.hinted)}
+                      </dd>
+                    </div>
+                  </dl>
 
                   <Show when={!downloadable()}>
                     <div class="rounded-md border border-[var(--accent)]/40 bg-[var(--accent-soft)]/50 px-3.5 py-2.5 font-mono text-[12px] text-[var(--ink)]">
@@ -1569,71 +1670,78 @@ export function ChooseView(): JSX.Element {
                   </div>
 
                   <TabsPanel value="download" class="space-y-4 [[hidden]]:hidden">
+                    {/* Inline format selector */}
+                    <div class="space-y-2.5 rounded-md border border-[var(--border)] bg-[var(--surface)]/80 p-4">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="font-mono text-[12px] font-semibold text-[var(--ink)]">
+                          {t('choose.advancedFormatTitle')}
+                        </span>
+                        <span class="font-mono text-[10.5px] text-[var(--subtle)]">
+                          {t('choose.staticOptionDesc')}
+                        </span>
+                      </div>
+                      <div class="flex flex-wrap gap-2">
+                        <For
+                          each={
+                            (
+                              [
+                                { fmt: 'ttf', hinted: false },
+                                { fmt: 'ttf', hinted: true },
+                                { fmt: 'variable', hinted: false },
+                                { fmt: 'otf', hinted: false },
+                                { fmt: 'woff2', hinted: false },
+                              ] as const
+                            ).filter((opt) =>
+                              isFormatAllowed(
+                                opt.fmt,
+                                config().selection.cjk,
+                                config().selection.nerdFont,
+                                config().selection.width,
+                              ),
+                            )
+                          }
+                        >
+                          {(opt) => {
+                            const active = () =>
+                              config().build.format === opt.fmt &&
+                              (opt.fmt !== 'ttf' || config().build.hinted === opt.hinted)
+                            return (
+                              <button
+                                type="button"
+                                aria-pressed={active() ? 'true' : 'false'}
+                                onClick={() =>
+                                  updateBuild({ format: opt.fmt, hinted: opt.hinted })
+                                }
+                                class={[
+                                  'cursor-pointer rounded-full border px-3 py-1.5 font-mono text-[11.5px] transition-colors',
+                                  active()
+                                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                                    : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--ink)]',
+                                ]}
+                              >
+                                {formatLabel(opt.fmt, opt.hinted)}
+                              </button>
+                            )
+                          }}
+                        </For>
+                      </div>
+                      <p class="m-0 font-mono text-[11px] leading-[1.55] text-[var(--subtle)]">
+                        {t('choose.formatConstraintHint')}
+                      </p>
+                    </div>
+
+                    {/* Secondary Playground CTA row */}
                     <Show when={downloadable()}>
-                      <div class="flex flex-wrap items-center gap-3">
-                        <a href={playgroundHref()} class="pill-sage">
-                          <span class="i-lucide-sliders-horizontal text-[14px]" />
+                      <div class="flex flex-col gap-3 rounded-md border border-[var(--border)] bg-[var(--surface)]/65 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                        <p class="m-0 font-mono text-[12px] text-[var(--muted)]">
+                          {t('choose.playgroundRowDesc')}
+                        </p>
+                        <a href={playgroundHref()} class="pill-sage h-8 shrink-0 justify-center px-3.5 text-[11.5px]">
+                          <span class="i-lucide-sliders-horizontal text-[13px]" />
                           <span>{t('choose.openInPlayground')}</span>
                         </a>
                       </div>
                     </Show>
-
-                    {/* Advanced format overrides (static TTF remains default!) */}
-                    <div class="rounded-md border border-[var(--border)] bg-[var(--surface)]/65">
-                      <button
-                        type="button"
-                        onClick={() => setAdvancedFormatOpen((v) => !v)}
-                        class="flex w-full cursor-pointer items-center justify-between px-4 py-3 font-mono text-[12px] font-medium text-[var(--muted)] hover:text-[var(--ink)]"
-                      >
-                        <span>{t('choose.advancedFormatTitle')}</span>
-                        <span
-                          class={['i-lucide-chevron-down transition-transform', { 'rotate-180': advancedFormatOpen() }]}
-                        />
-                      </button>
-                      <Show when={advancedFormatOpen()}>
-                        <div class="space-y-3 border-t border-[var(--border)] px-4 py-3.5">
-                          <div class="flex flex-wrap gap-2">
-                            <For
-                              each={
-                                [
-                                  { fmt: 'ttf', hinted: true },
-                                  { fmt: 'ttf', hinted: false },
-                                  { fmt: 'otf', hinted: false },
-                                  { fmt: 'woff2', hinted: false },
-                                  { fmt: 'variable', hinted: false },
-                                ] as const
-                              }
-                            >
-                              {(opt) => {
-                                const active = () =>
-                                  config().build.format === opt.fmt &&
-                                  (opt.fmt !== 'ttf' || config().build.hinted === opt.hinted)
-                                return (
-                                  <button
-                                    type="button"
-                                    disabled={!isFormatAllowed(opt.fmt, config().selection.cjk, config().selection.nerdFont, config().selection.width) && (opt.fmt === 'otf' || opt.fmt === 'woff2')}
-                                    onClick={() =>
-                                      updateBuild({ format: opt.fmt, hinted: opt.hinted })
-                                    }
-                                    class={[
-                                      'cursor-pointer rounded-full border px-3 py-1.5 font-mono text-[11.5px] transition-colors',
-                                      active()
-                                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-                                        : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--ink)]',
-                                    ]}
-                                  >
-                                    {formatLabel(opt.fmt, opt.hinted)}
-                                  </button>
-                                )
-                              }}
-                            </For>
-                          </div>
-                          <p class="font-mono text-[11px] text-[var(--subtle)]">
-                            {t('choose.formatConstraintHint')}
-                          </p>
-                        </div>
-                      </Show>
-                    </div>
                   </TabsPanel>
 
                   <TabsPanel value="package" class="space-y-3 [[hidden]]:hidden">
