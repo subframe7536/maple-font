@@ -103,10 +103,10 @@ export function TestimonialsSection(): JSX.Element {
                     ]}
                   >
                     <figure class="specimen-card m-0 flex h-full min-h-[220px] flex-col justify-between gap-6 p-6 sm:p-7">
-                      <blockquote class="m-0 font-mono text-[13.5px] font-light leading-[1.78] text-[var(--ink)]">
+                      <blockquote class="m-0 font-mono text-sm font-light leading-[1.78] text-[var(--ink)]">
                         “{item.content}”
                       </blockquote>
-                      <figcaption class="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-3.5 font-mono text-[11.5px]">
+                      <figcaption class="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-3.5 font-mono text-xs">
                         <span class="font-semibold text-[var(--ink)]">{item.author}</span>
                         <span class="text-[var(--subtle)]">{item.platform}</span>
                       </figcaption>

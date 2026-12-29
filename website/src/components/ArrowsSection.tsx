@@ -53,10 +53,10 @@ export function ArrowsSection(): JSX.Element {
             class="w-fit"
           >
             <PillTabsList title="Toggle calt ligatures">
-              <PillTab value="1" class="px-4 py-1.5 text-[12px]">
+              <PillTab value="1" class="px-4 py-1.5 text-xs">
                 Ligature ON
               </PillTab>
-              <PillTab value="0" class="px-4 py-1.5 text-[12px]">
+              <PillTab value="0" class="px-4 py-1.5 text-xs">
                 Ligature OFF
               </PillTab>
             </PillTabsList>
@@ -99,13 +99,13 @@ export function ArrowsSection(): JSX.Element {
 
         {/* Special Ligatures cards (tags, italic connections, smart generic spacing) */}
         <div class="space-y-6 pt-2">
-          <h3 class="font-mono text-[17px] font-bold text-[var(--ink)]">
+          <h3 class="font-mono text-lg font-bold text-[var(--ink)]">
             <TypewriterText text={t('arrows.specialTitle')} speed={TYPEWRITER_SPEED.title} caret />
           </h3>
           <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
             <div class="inview-1 specimen-card flex flex-col justify-between gap-4 p-6">
               <div class="flex items-center justify-between gap-3">
-                <span class="font-mono text-[12px] font-semibold text-[var(--subtle)]">
+                <span class="font-mono text-xs font-semibold text-[var(--subtle)]">
                   calt
                 </span>
                 <Switch
@@ -115,20 +115,20 @@ export function ArrowsSection(): JSX.Element {
                 />
               </div>
               <div
-                class="flex flex-wrap items-center gap-2 font-mono text-[19px] text-[var(--ink)]"
+                class="flex flex-wrap items-center gap-2 font-mono text-xl text-[var(--ink)]"
                 style={{ 'font-feature-settings': tagOn() ? '"calt" 1' : '"calt" 0' }}
               >
                 <span>[TODO]</span>
                 <span>[INFO]</span>
                 <span>[WARN]</span>
               </div>
-              <p class="font-mono text-[12px] font-light leading-[1.65] text-[var(--muted)]">
+              <p class="font-mono text-xs font-light leading-[1.65] text-[var(--muted)]">
                 {t('arrows.specialTagDesc')}
               </p>
             </div>
             <div class="inview-2 specimen-card flex flex-col justify-between gap-4 p-6">
               <div class="flex items-center justify-between gap-3">
-                <span class="font-mono text-[12px] font-semibold text-[var(--subtle)]">
+                <span class="font-mono text-xs font-semibold text-[var(--subtle)]">
                   calt
                 </span>
                 <Switch
@@ -138,7 +138,7 @@ export function ArrowsSection(): JSX.Element {
                 />
               </div>
               <div
-                class="font-mono text-[18px] italic text-[var(--ink)] sm:text-[19px]"
+                class="font-mono text-lg italic text-[var(--ink)] sm:text-xl"
                 style={{ 'font-feature-settings': connOn() ? '"calt" 1' : '"calt" 0' }}
               >
                 <span class={connectionClass()}>all</span>{' '}
@@ -146,13 +146,13 @@ export function ArrowsSection(): JSX.Element {
                 <span class={connectionClass()}>ul</span>tra{' '}
                 su<span class={connectionClass()}>ff</span>ix
               </div>
-              <p class="font-mono text-[12px] font-light leading-[1.65] text-[var(--muted)]">
+              <p class="font-mono text-xs font-light leading-[1.65] text-[var(--muted)]">
                 {t('arrows.specialConnDesc')}
               </p>
             </div>
             <div class="inview-3 specimen-card flex flex-col justify-between gap-4 p-6">
               <div class="flex items-center justify-between gap-3">
-                <span class="font-mono text-[12px] font-semibold text-[var(--subtle)]">
+                <span class="font-mono text-xs font-semibold text-[var(--subtle)]">
                   calt
                 </span>
                 <Switch
@@ -163,7 +163,7 @@ export function ArrowsSection(): JSX.Element {
                 />
               </div>
               <div
-                class="flex flex-wrap items-center gap-3 font-mono text-[20px]"
+                class="flex flex-wrap items-center gap-3 font-mono text-xl"
                 style={{ 'font-feature-settings': gtsOn() ? '"calt" 1' : '"calt" 0' }}
               >
                 <span class="relative inline-block whitespace-pre">
@@ -209,7 +209,7 @@ export function ArrowsSection(): JSX.Element {
                   </span>
                 </span>
               </div>
-              <p class="font-mono text-[12px] font-light leading-[1.65] text-[var(--muted)]">
+              <p class="font-mono text-xs font-light leading-[1.65] text-[var(--muted)]">
                 {t('arrows.specialGtsDesc')}
               </p>
             </div>
@@ -219,10 +219,10 @@ export function ArrowsSection(): JSX.Element {
         {/* Pure static Infinite Arrow Ligatures showcase */}
         <div class="inview-2 space-y-5 pt-2">
           <div class="max-w-[54ch]">
-            <h3 class="font-mono text-[17px] font-bold text-[var(--ink)]">
+            <h3 class="font-mono text-lg font-bold text-[var(--ink)]">
               <TypewriterText text={t('arrows.infiniteTitle')} speed={TYPEWRITER_SPEED.title} caret />
             </h3>
-            <p class="mt-2 text-[14.5px] font-light leading-[1.7] text-[var(--muted)]">
+            <p class="mt-2 text-sm font-light leading-[1.7] text-[var(--muted)]">
               <TypewriterText
                 text={t('arrows.infiniteCopy')}
                 speed={TYPEWRITER_SPEED.copy}

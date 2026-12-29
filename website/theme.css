@@ -279,8 +279,28 @@ pre {
   position: relative;
   display: inline-block;
   white-space: pre;
+  font-size: 15px;
+  line-height: 1.2;
   font-variant-ligatures: none;
   font-feature-settings: 'calt' 0;
+}
+
+@media (min-width: 768px) {
+  .cjk-ruler {
+    font-size: 20px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .cjk-ruler {
+    font-size: 25px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .cjk-ruler {
+    font-size: 30px;
+  }
 }
 
 .cjk-ruler::after {

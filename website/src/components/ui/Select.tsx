@@ -20,7 +20,7 @@ export function Select<T extends string>(props: SelectProps<T>): JSX.Element {
   return (
     <div class={['space-y-1.5', props.class]}>
       {props.label && (
-        <span class="block font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--subtle)]">
+        <span class="block font-mono text-xs font-medium uppercase tracking-[0.06em] text-[var(--subtle)]">
           {props.label}
         </span>
       )}
@@ -35,7 +35,7 @@ export function Select<T extends string>(props: SelectProps<T>): JSX.Element {
       >
         <BraceSelect.Trigger
           aria-label={props.label}
-          class="flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-sm border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 font-mono text-[12.5px] text-[var(--ink)] shadow-[0_1px_2px_rgb(0_0_0/0.06)] outline-none select-none transition-colors hover:(border-[var(--ink)]/30 bg-[var(--surface)]) focus-visible:(border-[var(--accent)] ring-2 ring-[var(--accent-soft)])"
+          class="flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-sm border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 font-mono text-xs text-[var(--ink)] shadow-[0_1px_2px_rgb(0_0_0/0.06)] outline-none select-none transition-colors hover:(border-[var(--ink)]/30 bg-[var(--surface)]) focus-visible:(border-[var(--accent)] ring-2 ring-[var(--accent-soft)])"
         >
           <BraceSelect.Value class="truncate data-[placeholder]:text-[var(--subtle)]" />
           <BraceSelect.Icon class="text-[var(--muted)] transition-transform duration-150 data-[popup-open]:rotate-180">
@@ -57,7 +57,7 @@ export function Select<T extends string>(props: SelectProps<T>): JSX.Element {
                     <BraceSelect.Item
                       value={option.value}
                       disabled={option.disabled}
-                      class="relative flex cursor-pointer items-center justify-between gap-3 rounded-sm px-2.5 py-1.5 font-mono text-[12.5px] text-[var(--muted)] outline-none select-none transition-colors data-[disabled]:(cursor-not-allowed opacity-40) data-[highlighted]:(bg-[var(--surface)] text-[var(--ink)]) data-[selected]:(font-medium text-[var(--ink)])"
+                      class="relative flex cursor-pointer items-center justify-between gap-3 rounded-sm px-2.5 py-1.5 font-mono text-xs text-[var(--muted)] outline-none select-none transition-colors data-[disabled]:(cursor-not-allowed opacity-40) data-[highlighted]:(bg-[var(--surface)] text-[var(--ink)]) data-[selected]:(font-medium text-[var(--ink)])"
                     >
                       <BraceSelect.ItemText>{option.label}</BraceSelect.ItemText>
                       <BraceSelect.ItemIndicator class="flex items-center text-[var(--accent)]">

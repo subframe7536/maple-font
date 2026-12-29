@@ -331,7 +331,7 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
             <PillTab value="terminal">{t('choose.previewTerminal')}</PillTab>
           </PillTabsList>
         </div>
-        <div class="flex shrink-0 items-center gap-2 font-mono text-[11px] text-[var(--muted)]">
+        <div class="flex shrink-0 items-center gap-2 font-mono text-xs text-[var(--muted)]">
           <span>{t('choose.compareDefault')}</span>
           <Switch
             checked={props.compareDefault}
@@ -342,7 +342,7 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
       </div>
 
       {/* Preview typography controls: size & weight sliders */}
-      <div class="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-[var(--border)] bg-[var(--surface)]/75 px-4 py-1.5 font-mono text-[11px] text-[var(--muted)]">
+      <div class="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-[var(--border)] bg-[var(--surface)]/75 px-4 py-1.5 font-mono text-xs text-[var(--muted)]">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
           <div class="flex items-center gap-2">
             <span class="shrink-0">{t('specimen.size')}</span>
@@ -376,7 +376,7 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
           </div>
         </div>
         <Show when={props.compareDefault}>
-          <span class="rounded-full bg-[var(--sage-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--sage)]">
+          <span class="rounded-full bg-[var(--sage-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--sage)]">
             {t('choose.comparingDefaultBadge')}
           </span>
         </Show>
@@ -398,16 +398,16 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
             </pre>
           </div>
           <div class="shrink-0 border-t border-[var(--border)] bg-[var(--surface-elevated)]/65 px-4 pt-3 pb-2.5 sm:px-5">
-            <div class="flex items-center justify-between gap-2 rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-[12.5px]">
+            <div class="flex items-center justify-between gap-2 rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 text-xs">
               <div class="flex min-w-0 items-center gap-2">
                 <span class="shrink-0 font-bold text-[var(--accent)]">›</span>
                 <span class="truncate text-[var(--subtle)]">{sample().agentPromptPlaceholder}</span>
               </div>
-              <span class="shrink-0 rounded-[4px] border border-[var(--border)] px-1.5 py-0.5 text-[10px] text-[var(--subtle)]">
+              <span class="shrink-0 rounded-[4px] border border-[var(--border)] px-1.5 py-0.5 text-xs text-[var(--subtle)]">
                 ↵
               </span>
             </div>
-            <p class="m-0 mt-1.5 truncate px-1 text-[11px] text-[var(--subtle)]">
+            <p class="m-0 mt-1.5 truncate px-1 text-xs text-[var(--subtle)]">
               {sample().agentStatusHint}
             </p>
           </div>
@@ -420,7 +420,7 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
             style={previewTextStyle()}
           />
           <Show when={props.config.selection.cjk === 'none'}>
-            <p class="mt-3 font-mono text-[11px] text-[var(--subtle)]">
+            <p class="mt-3 font-mono text-xs text-[var(--subtle)]">
               {t('choose.cjkOffPreviewNote')}
             </p>
           </Show>
@@ -450,12 +450,12 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--bg)]/70 px-4 py-3 sm:px-5">
           <div class="min-w-0 space-y-0.5">
             <div class="flex items-center gap-2">
-              <span class="truncate font-mono text-[12px] font-semibold text-[var(--ink)]">
+              <span class="truncate font-mono text-xs font-semibold text-[var(--ink)]">
                 {props.archiveName}
               </span>
               <span
                 class={[
-                  'shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.04em]',
+                  'shrink-0 rounded-full px-2 py-0.5 font-mono text-xs font-medium uppercase tracking-[0.04em]',
                   props.channel === 'beta'
                     ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                     : 'bg-[var(--sage-soft)] text-[var(--sage)]',
@@ -464,7 +464,7 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
                 {props.channel === 'beta' ? t('choose.beta') : t('choose.stable')}
               </span>
             </div>
-            <p class="font-mono text-[11px] text-[var(--subtle)]">
+            <p class="font-mono text-xs text-[var(--subtle)]">
               {props.releaseTag}
               {props.sizeLabel ? ` · ${props.sizeLabel}` : ''}
               {' · '}
@@ -476,9 +476,9 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
               href={props.githubUrl}
               target="_blank"
               rel="noreferrer"
-              class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 font-mono text-[11.5px] font-medium text-[var(--ink)] transition-colors hover:(border-[var(--accent)] text-[var(--accent)])"
+              class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 font-mono text-xs font-medium text-[var(--ink)] transition-colors hover:(border-[var(--accent)] text-[var(--accent)])"
             >
-              <span class="i-lucide-download text-[13px]" />
+              <span class="i-lucide-download text-sm" />
               <span>{t('choose.downloadZip')}</span>
             </a>
           </Show>
@@ -830,10 +830,10 @@ export function ChooseView(): JSX.Element {
             <For each={STEPS}>
               {(id, idx) => (
                 <Stepper.Item value={id} class="group flex shrink-0 items-center">
-                  <Stepper.Trigger class="flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-2 py-1 font-mono text-[11.5px] text-[var(--muted)] outline-none transition-colors hover:text-[var(--ink)] focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2) data-[active]:(font-semibold text-[var(--ink)]) data-[status=completed]:text-[var(--ink)]">
-                    <Stepper.Indicator class="flex size-5 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg)] font-mono text-[10px] font-medium tabular-nums text-[var(--muted)] transition-colors duration-200 group-data-[active]:(border-[var(--cta-bg)] bg-[var(--cta-bg)] text-[var(--cta-ink)]) group-data-[status=completed]:(border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)])">
+                  <Stepper.Trigger class="flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-2 py-1 font-mono text-xs text-[var(--muted)] outline-none transition-colors hover:text-[var(--ink)] focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2) data-[active]:(font-semibold text-[var(--ink)]) data-[status=completed]:text-[var(--ink)]">
+                    <Stepper.Indicator class="flex size-5 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg)] font-mono text-xs font-medium tabular-nums text-[var(--muted)] transition-colors duration-200 group-data-[active]:(border-[var(--cta-bg)] bg-[var(--cta-bg)] text-[var(--cta-ink)]) group-data-[status=completed]:(border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)])">
                       {idx() < stepIndex() ? (
-                        <span class="i-lucide-check text-[11px]" />
+                        <span class="i-lucide-check text-xs" />
                       ) : (
                         idx()
                       )}
@@ -848,7 +848,7 @@ export function ChooseView(): JSX.Element {
             </For>
           </Stepper.List>
 
-          <div class="flex items-center gap-3 font-mono text-[11.5px]">
+          <div class="flex items-center gap-3 font-mono text-xs">
             <button
               type="button"
               onClick={resetConfig}
@@ -875,7 +875,7 @@ export function ChooseView(): JSX.Element {
             type="button"
             aria-expanded={mobilePreviewOpen() ? 'true' : 'false'}
             onClick={() => setMobilePreviewOpen((v) => !v)}
-            class="flex w-full cursor-pointer items-center justify-between rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-3 font-mono text-[12px] text-[var(--ink)]"
+            class="flex w-full cursor-pointer items-center justify-between rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-3 font-mono text-xs text-[var(--ink)]"
           >
             <span class="truncate font-semibold">
               {t('choose.preview')} · {exactFamily()}
@@ -943,12 +943,12 @@ export function ChooseView(): JSX.Element {
                       >
                         <div class="min-w-0 space-y-1.5">
                           <div class="flex flex-wrap items-center gap-2">
-                            <h2 class="m-0 font-mono text-[17.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+                            <h2 class="m-0 font-mono text-lg font-bold tracking-[-0.02em] text-[var(--ink)]">
                               {card.family}
                             </h2>
                             <span
                               class={[
-                                'rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em]',
+                                'rounded-full px-2 py-0.5 font-mono text-xs font-semibold uppercase tracking-[0.06em]',
                                 card.primary
                                   ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                                   : 'bg-[var(--sage-soft)] text-[var(--sage)]',
@@ -957,10 +957,10 @@ export function ChooseView(): JSX.Element {
                               {card.badge}
                             </span>
                           </div>
-                          <p class="m-0 font-mono text-[12px] font-light leading-[1.55] text-[var(--muted)]">
+                          <p class="m-0 font-mono text-xs font-light leading-[1.55] text-[var(--muted)]">
                             {card.reason}
                           </p>
-                          <p class="m-0 truncate font-mono text-[11px] tabular-nums text-[var(--subtle)]">
+                          <p class="m-0 truncate font-mono text-xs tabular-nums text-[var(--subtle)]">
                             {card.plan.prebuilt.archiveName} · {card.plan.prebuilt.releaseTag}
                             {card.sizeLabel ? ` · ${card.sizeLabel}` : ''}
                           </p>
@@ -972,10 +972,10 @@ export function ChooseView(): JSX.Element {
                           rel="noreferrer"
                           class={[
                             card.primary ? 'pill-primary' : 'pill-sage',
-                            'h-9 w-full shrink-0 justify-center px-4 text-[12px] sm:w-auto',
+                            'h-9 w-full shrink-0 justify-center px-4 text-xs sm:w-auto',
                           ]}
                         >
-                          <span class="i-lucide-download text-[13.5px]" />
+                          <span class="i-lucide-download text-sm" />
                           <span>{t('choose.downloadZip')}</span>
                         </a>
                       </div>
@@ -986,17 +986,17 @@ export function ChooseView(): JSX.Element {
                     <div class="min-w-0 space-y-2">
                       <div class="flex items-center gap-2.5">
                         <span class="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--surface-elevated)] text-[var(--ink)] ring-1 ring-[var(--border)]">
-                          <span class="i-lucide-sliders-horizontal text-[14px]" />
+                          <span class="i-lucide-sliders-horizontal text-sm" />
                         </span>
-                        <h2 class="m-0 font-mono text-[17.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+                        <h2 class="m-0 font-mono text-lg font-bold tracking-[-0.02em] text-[var(--ink)]">
                           {t('choose.configureBtn')}
                         </h2>
                       </div>
-                      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11.5px] text-[var(--muted)]">
+                      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-[var(--muted)]">
                         <For each={['format', 'style', 'width', 'language', 'icons'] as const}>
                           {(id, index) => (
                             <span class="inline-flex items-center gap-1">
-                              <span class="tabular-nums text-[10px] text-[var(--subtle)]">
+                              <span class="tabular-nums text-xs text-[var(--subtle)]">
                                 {String(index() + 1).padStart(2, '0')}
                               </span>
                               <span>{stepLabel(id)}</span>
@@ -1009,20 +1009,20 @@ export function ChooseView(): JSX.Element {
                     <button
                       type="button"
                       onClick={() => goToStep('format')}
-                      class="pill-secondary h-9 w-full shrink-0 cursor-pointer justify-center px-4 text-[12px] sm:w-auto"
+                      class="pill-secondary h-9 w-full shrink-0 cursor-pointer justify-center px-4 text-xs sm:w-auto"
                     >
                       <span>{t('choose.nextBtn')}</span>
-                      <span class="i-lucide-arrow-right text-[13.5px]" />
+                      <span class="i-lucide-arrow-right text-sm" />
                     </button>
                   </div>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 font-mono text-[12.5px] text-[var(--muted)]">
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 font-mono text-xs text-[var(--muted)]">
                   <a
                     href={playgroundHref()}
                     class="inline-flex items-center gap-1.5 underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:(text-[var(--ink)] decoration-[var(--accent)])"
                   >
-                    <span class="i-lucide-sliders-horizontal text-[13px]" />
+                    <span class="i-lucide-sliders-horizontal text-sm" />
                     <span>{t('choose.advancedPlayground')}</span>
                   </a>
                   <a
@@ -1035,7 +1035,7 @@ export function ChooseView(): JSX.Element {
                       <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
                     </svg>
                     <span>{t('choose.allReleases')}</span>
-                    <span class="i-lucide-arrow-up-right text-[13px]" />
+                    <span class="i-lucide-arrow-up-right text-sm" />
                   </a>
                 </div>
               </div>
@@ -1046,7 +1046,7 @@ export function ChooseView(): JSX.Element {
               <div class="space-y-6">
                 <div class="space-y-2">
                   <h2 class="section-title mt-0">{t('choose.formatQuestion')}</h2>
-                  <p class="text-[14px] font-light leading-[1.7] text-[var(--muted)]">
+                  <p class="text-sm font-light leading-[1.7] text-[var(--muted)]">
                     {t('choose.formatHelp')}
                   </p>
                 </div>
@@ -1126,16 +1126,16 @@ export function ChooseView(): JSX.Element {
                         >
                           <div class="min-w-0 space-y-1">
                             <div class="flex flex-wrap items-center gap-2">
-                              <span class="font-mono text-[14px] font-bold text-[var(--ink)]">
+                              <span class="font-mono text-sm font-bold text-[var(--ink)]">
                                 {formatLabel(opt.fmt, opt.hinted)}
                               </span>
                               <Show when={opt.recommended}>
-                                <span class="rounded-full bg-[var(--sage-soft)] px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[var(--sage)]">
+                                <span class="rounded-full bg-[var(--sage-soft)] px-2 py-0.5 font-mono text-xs font-semibold uppercase text-[var(--sage)]">
                                   {t('choose.recommendedBadge')}
                                 </span>
                               </Show>
                             </div>
-                            <p class="m-0 font-mono text-[11.5px] font-light text-[var(--muted)]">
+                            <p class="m-0 font-mono text-xs font-light text-[var(--muted)]">
                               {opt.desc}
                             </p>
                           </div>
@@ -1163,13 +1163,13 @@ export function ChooseView(): JSX.Element {
                     )
                   }
                 >
-                  <p class="m-0 rounded-md border border-[var(--border)] bg-[var(--surface)]/70 px-3.5 py-2.5 font-mono text-[11.5px] leading-[1.55] text-[var(--muted)]">
+                  <p class="m-0 rounded-md border border-[var(--border)] bg-[var(--surface)]/70 px-3.5 py-2.5 font-mono text-xs leading-[1.55] text-[var(--muted)]">
                     {t('choose.compactWidthNoVariableNote')}
                   </p>
                 </Show>
 
                 <Show when={config().selection.cjk !== 'none' || config().selection.nerdFont !== 'none'}>
-                  <p class="m-0 font-mono text-[11.5px] leading-[1.55] text-[var(--subtle)]">
+                  <p class="m-0 font-mono text-xs leading-[1.55] text-[var(--subtle)]">
                     {t('choose.formatLatinOnlyNote')}
                   </p>
                 </Show>
@@ -1181,7 +1181,7 @@ export function ChooseView(): JSX.Element {
               <div class="space-y-6">
                 <div class="space-y-2">
                   <h2 class="section-title mt-0">{t('choose.styleQuestion')}</h2>
-                  <p class="text-[14px] font-light leading-[1.7] text-[var(--muted)]">
+                  <p class="text-sm font-light leading-[1.7] text-[var(--muted)]">
                     {t('choose.styleHelp')}
                   </p>
                 </div>
@@ -1220,7 +1220,7 @@ export function ChooseView(): JSX.Element {
                           ]}
                         >
                           <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[16px] font-bold text-[var(--ink)]">
+                            <span class="font-mono text-base font-bold text-[var(--ink)]">
                               {opt.title}
                             </span>
                             <span
@@ -1233,13 +1233,13 @@ export function ChooseView(): JSX.Element {
                             />
                           </div>
                           <div
-                            class="space-y-1 rounded-sm bg-[var(--bg)]/80 p-3 font-mono text-[17px] leading-[1.4] text-[var(--ink)]"
+                            class="space-y-1 rounded-sm bg-[var(--bg)]/80 p-3 font-mono text-lg leading-[1.4] text-[var(--ink)]"
                             style={{ 'font-feature-settings': opt.settings }}
                           >
                             <div>@ $ &amp; % Q 0 7</div>
                             <div class="italic text-[var(--accent)]">a g i l r f</div>
                           </div>
-                          <p class="font-mono text-[12px] font-light leading-[1.6] text-[var(--muted)]">
+                          <p class="font-mono text-xs font-light leading-[1.6] text-[var(--muted)]">
                             {opt.desc}
                           </p>
                         </button>
@@ -1248,7 +1248,7 @@ export function ChooseView(): JSX.Element {
                   </For>
                 </div>
 
-                <p class="rounded-md border border-[var(--border)] bg-[var(--surface)]/70 px-4 py-3 font-mono text-[12px] text-[var(--muted)]">
+                <p class="rounded-md border border-[var(--border)] bg-[var(--surface)]/70 px-4 py-3 font-mono text-xs text-[var(--muted)]">
                   {t('choose.normalVsRegularNote')}
                 </p>
 
@@ -1256,12 +1256,12 @@ export function ChooseView(): JSX.Element {
                 <div class="flex flex-wrap items-center justify-between gap-4 rounded-md border border-[var(--border)] bg-[var(--surface)] px-5 py-4">
                   <div class="min-w-0 flex-1 space-y-2">
                     <div class="flex items-baseline gap-2">
-                      <span class="font-mono text-[14px] font-bold text-[var(--ink)]">
+                      <span class="font-mono text-sm font-bold text-[var(--ink)]">
                         {t('choose.ligaturesLabel')}
                       </span>
-                      <span class="font-mono text-[10.5px] text-[var(--subtle)]">calt</span>
+                      <span class="font-mono text-xs text-[var(--subtle)]">calt</span>
                     </div>
-                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[14px]">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-sm">
                       <span
                         class={[
                           'transition-colors',
@@ -1276,7 +1276,7 @@ export function ChooseView(): JSX.Element {
                       >
                         {'=> -> !== ==='}
                       </span>
-                      <span aria-hidden="true" class="text-[11px] text-[var(--subtle)]">
+                      <span aria-hidden="true" class="text-xs text-[var(--subtle)]">
                         /
                       </span>
                       <span
@@ -1309,7 +1309,7 @@ export function ChooseView(): JSX.Element {
               <div class="space-y-6">
                 <div class="space-y-2">
                   <h2 class="section-title mt-0">{t('choose.widthQuestion')}</h2>
-                  <p class="text-[14px] font-light leading-[1.7] text-[var(--muted)]">
+                  <p class="text-sm font-light leading-[1.7] text-[var(--muted)]">
                     {t('choose.widthHelp')}
                   </p>
                 </div>
@@ -1356,22 +1356,22 @@ export function ChooseView(): JSX.Element {
                             <div class="flex items-baseline gap-2.5">
                               <span
                                 class={[
-                                  'font-mono text-[15px] font-bold',
+                                  'font-mono text-base font-bold',
                                   active() ? 'text-[var(--accent)]' : 'text-[var(--ink)]',
                                 ]}
                               >
                                 {label()}
                               </span>
-                              <span class="font-mono text-[11.5px] text-[var(--subtle)]">
+                              <span class="font-mono text-xs text-[var(--subtle)]">
                                 {desc()}
                               </span>
                             </div>
-                            <span class="font-mono text-[11.5px] font-semibold tabular-nums text-[var(--accent)]">
+                            <span class="font-mono text-xs font-semibold tabular-nums text-[var(--accent)]">
                               ~{calcCols(item.emRatio)} cols
                             </span>
                           </div>
                           <div
-                            class="w-full overflow-hidden whitespace-nowrap font-mono text-[13.5px] leading-[1.6] text-[var(--ink)]"
+                            class="w-full overflow-hidden whitespace-nowrap font-mono text-sm leading-[1.6] text-[var(--ink)]"
                             style={{ 'font-family': widthFontFamily(item.id) }}
                           >
                             {WIDTH_SAMPLE_LINE}
@@ -1383,7 +1383,7 @@ export function ChooseView(): JSX.Element {
                 </div>
 
                 <Show when={config().selection.width !== 'default'}>
-                  <p class="m-0 rounded-md border border-[var(--accent)]/35 bg-[var(--accent-soft)]/45 px-4 py-3 font-mono text-[12px] leading-[1.6] text-[var(--ink)]">
+                  <p class="m-0 rounded-md border border-[var(--accent)]/35 bg-[var(--accent-soft)]/45 px-4 py-3 font-mono text-xs leading-[1.6] text-[var(--ink)]">
                     {t('choose.compactWidthLimitsNote')}
                   </p>
                 </Show>
@@ -1395,7 +1395,7 @@ export function ChooseView(): JSX.Element {
               <div class="space-y-6">
                 <div class="space-y-2">
                   <h2 class="section-title mt-0">{t('choose.langQuestion')}</h2>
-                  <p class="text-[14px] font-light leading-[1.7] text-[var(--muted)]">
+                  <p class="text-sm font-light leading-[1.7] text-[var(--muted)]">
                     {t('choose.langHelp')}
                   </p>
                 </div>
@@ -1421,15 +1421,15 @@ export function ChooseView(): JSX.Element {
                           ]}
                         >
                           <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[14px] font-bold text-[var(--ink)]">
+                            <span class="font-mono text-sm font-bold text-[var(--ink)]">
                               {item.id === 'none' ? t('choose.latinOnly') : item.label}
                             </span>
-                            <span class="font-mono text-[10.5px] font-semibold text-[var(--subtle)]">
+                            <span class="font-mono text-xs font-semibold text-[var(--subtle)]">
                               {item.code}
                             </span>
                           </div>
                           <span
-                            class="font-mono text-[13.5px] text-[var(--muted)]"
+                            class="font-mono text-sm text-[var(--muted)]"
                             style={{ 'font-family': font() }}
                           >
                             {item.sample}
@@ -1441,7 +1441,7 @@ export function ChooseView(): JSX.Element {
                 </div>
 
                 <Show when={config().selection.cjk !== 'none'}>
-                  <p class="rounded-md border border-[var(--sage)]/40 bg-[var(--sage-soft)]/50 px-4 py-3 font-mono text-[12px] text-[var(--ink)]">
+                  <p class="rounded-md border border-[var(--sage)]/40 bg-[var(--sage-soft)]/50 px-4 py-3 font-mono text-xs text-[var(--ink)]">
                     {config().selection.width === 'default'
                       ? t('choose.cjkNoteDefaultWidth')
                       : t('choose.cjkNoteCompactWidth')}
@@ -1455,19 +1455,19 @@ export function ChooseView(): JSX.Element {
               <div class="space-y-6">
                 <div class="space-y-2">
                   <h2 class="section-title mt-0">{t('choose.iconsQuestion')}</h2>
-                  <p class="text-[14px] font-light leading-[1.7] text-[var(--muted)]">
+                  <p class="text-sm font-light leading-[1.7] text-[var(--muted)]">
                     {t('choose.iconsHelp')}
                   </p>
                 </div>
 
                 <Show when={config().selection.cjk !== 'none' && config().selection.nerdFont !== 'none'}>
-                  <div class="rounded-md border border-[var(--sage)]/45 bg-[var(--sage-soft)]/55 px-4 py-3 font-mono text-[12px] text-[var(--ink)]">
+                  <div class="rounded-md border border-[var(--sage)]/45 bg-[var(--sage-soft)]/55 px-4 py-3 font-mono text-xs text-[var(--ink)]">
                     {t('choose.cjkIncludesNfNote')}
                   </div>
                 </Show>
 
                 <Show when={config().selection.cjk !== 'none' && config().selection.nerdFont === 'none'}>
-                  <div class="rounded-md border border-[var(--accent)]/40 bg-[var(--accent-soft)]/50 px-4 py-3 font-mono text-[12px] text-[var(--ink)]">
+                  <div class="rounded-md border border-[var(--accent)]/40 bg-[var(--accent-soft)]/50 px-4 py-3 font-mono text-xs text-[var(--ink)]">
                     {t('choose.cjkNoNfNote')}
                   </div>
                 </Show>
@@ -1484,13 +1484,13 @@ export function ChooseView(): JSX.Element {
                         : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]',
                     ]}
                   >
-                    <span class="font-mono text-[15px] font-bold text-[var(--ink)]">
+                    <span class="font-mono text-base font-bold text-[var(--ink)]">
                       {t('choose.iconsOffTitle')}
                     </span>
-                    <div class="rounded-sm bg-[var(--bg)]/80 px-3 py-2.5 font-mono text-[12.5px] text-[var(--ink)]">
+                    <div class="rounded-sm bg-[var(--bg)]/80 px-3 py-2.5 font-mono text-xs text-[var(--ink)]">
                       maple-font / main / index.ts
                     </div>
-                    <p class="font-mono text-[12px] font-light text-[var(--muted)]">
+                    <p class="font-mono text-xs font-light text-[var(--muted)]">
                       {t('choose.iconsOffDesc')}
                     </p>
                   </button>
@@ -1513,16 +1513,16 @@ export function ChooseView(): JSX.Element {
                         : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]',
                     ]}
                   >
-                    <span class="font-mono text-[15px] font-bold text-[var(--ink)]">
+                    <span class="font-mono text-base font-bold text-[var(--ink)]">
                       {t('choose.iconsOnTitle')}
                     </span>
                     <div
-                      class="rounded-sm bg-[var(--bg)]/80 px-3 py-2.5 font-mono text-[12.5px] text-[var(--ink)]"
+                      class="rounded-sm bg-[var(--bg)]/80 px-3 py-2.5 font-mono text-xs text-[var(--ink)]"
                       style={{ 'font-family': '"Maple Preview NF", "Maple Mono VF", monospace' }}
                     >
                       {'\uf07b maple-font  \uea68 main  \ueae9 index.ts'}
                     </div>
-                    <p class="font-mono text-[12px] font-light text-[var(--muted)]">
+                    <p class="font-mono text-xs font-light text-[var(--muted)]">
                       {t('choose.iconsOnDesc')}
                     </p>
                   </button>
@@ -1561,7 +1561,7 @@ export function ChooseView(): JSX.Element {
                                 if (!disabled()) updateSelection({ nerdFont: v.id })
                               }}
                               class={[
-                                'rounded-full border px-3 py-1.5 font-mono text-[11.5px] transition-colors',
+                                'rounded-full border px-3 py-1.5 font-mono text-xs transition-colors',
                                 disabled()
                                   ? 'cursor-not-allowed border-dashed border-[var(--border)] bg-[var(--surface)]/45 text-[var(--subtle)] opacity-55'
                                   : config().selection.nerdFont === v.id
@@ -1576,7 +1576,7 @@ export function ChooseView(): JSX.Element {
                       </For>
                     </div>
                     <Show when={config().selection.width !== 'default'}>
-                      <p class="m-0 font-mono text-[11.5px] text-[var(--muted)]">
+                      <p class="m-0 font-mono text-xs text-[var(--muted)]">
                         {t('choose.compactWidthNoNfVariantNote')}
                       </p>
                     </Show>
@@ -1598,7 +1598,7 @@ export function ChooseView(): JSX.Element {
                         </h2>
                         <span
                           class={[
-                            'rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase',
+                            'rounded-full px-2 py-0.5 font-mono text-xs font-semibold uppercase',
                             plan().prebuilt.channel === 'beta'
                               ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                               : 'bg-[var(--sage-soft)] text-[var(--sage)]',
@@ -1607,7 +1607,7 @@ export function ChooseView(): JSX.Element {
                           {plan().prebuilt.channel === 'beta' ? t('choose.beta') : t('choose.stable')}
                         </span>
                       </div>
-                      <p class="m-0 truncate font-mono text-[11.5px] tabular-nums text-[var(--subtle)]">
+                      <p class="m-0 truncate font-mono text-xs tabular-nums text-[var(--subtle)]">
                         {downloadable() ? `${plan().prebuilt.archiveName} · ` : ''}{plan().prebuilt.releaseTag}
                         {downloadable() && sizeLabel() ? ` · ${sizeLabel()}` : ''}
                       </p>
@@ -1617,41 +1617,41 @@ export function ChooseView(): JSX.Element {
                       href={downloadable() ? plan().prebuilt.githubUrl : playgroundHref()}
                       target={downloadable() ? '_blank' : undefined}
                       rel="noreferrer"
-                      class="pill-primary h-9 shrink-0 justify-center px-4 text-[12px]"
+                      class="pill-primary h-9 shrink-0 justify-center px-4 text-xs"
                     >
-                      <span class={downloadable() ? 'i-lucide-download text-[14px]' : 'i-lucide-sliders-horizontal text-[14px]'} />
+                      <span class={downloadable() ? 'i-lucide-download text-sm' : 'i-lucide-sliders-horizontal text-sm'} />
                       <span>{downloadable() ? t('choose.downloadNow') : t('choose.openInPlayground')}</span>
                     </a>
                   </div>
 
                   {/* Clean key-value spec grid */}
-                  <dl class="m-0 grid grid-cols-2 gap-x-5 gap-y-2 border-t border-[var(--border)] pt-3.5 font-mono text-[11.5px] sm:grid-cols-3">
+                  <dl class="m-0 grid grid-cols-2 gap-x-5 gap-y-2 border-t border-[var(--border)] pt-3.5 font-mono text-xs sm:grid-cols-3">
                     <div class="space-y-0.5">
-                      <dt class="text-[10.5px] text-[var(--subtle)]">{t('choose.stepStyle')}</dt>
+                      <dt class="text-xs text-[var(--subtle)]">{t('choose.stepStyle')}</dt>
                       <dd class="m-0 font-medium text-[var(--ink)]">
                         {config().selection.style === 'normal' ? t('choose.normalStyle') : t('choose.defaultStyle')}
                       </dd>
                     </div>
                     <div class="space-y-0.5">
-                      <dt class="text-[10.5px] text-[var(--subtle)]">{t('choose.stepWidth')}</dt>
+                      <dt class="text-xs text-[var(--subtle)]">{t('choose.stepWidth')}</dt>
                       <dd class="m-0 font-medium text-[var(--ink)]">
                         {config().selection.width === 'default' ? t('specimen.widthDefault') : config().selection.width === 'narrow' ? t('specimen.widthNarrow') : t('specimen.widthSlim')}
                       </dd>
                     </div>
                     <div class="space-y-0.5">
-                      <dt class="text-[10.5px] text-[var(--subtle)]">{t('choose.stepLanguage')}</dt>
+                      <dt class="text-xs text-[var(--subtle)]">{t('choose.stepLanguage')}</dt>
                       <dd class="m-0 font-medium text-[var(--ink)]">
                         {config().selection.cjk === 'none' ? t('choose.latinOnly') : config().selection.cjk.toUpperCase()}
                       </dd>
                     </div>
                     <div class="space-y-0.5">
-                      <dt class="text-[10.5px] text-[var(--subtle)]">{t('choose.stepIcons')}</dt>
+                      <dt class="text-xs text-[var(--subtle)]">{t('choose.stepIcons')}</dt>
                       <dd class="m-0 font-medium text-[var(--ink)]">
                         {config().selection.nerdFont === 'none' ? t('choose.noIcons') : config().selection.nerdFont === 'default' ? 'NF' : `NF ${config().selection.nerdFont}`}
                       </dd>
                     </div>
                     <div class="col-span-2 space-y-0.5 sm:col-span-1">
-                      <dt class="text-[10.5px] text-[var(--subtle)]">{t('playground.format')}</dt>
+                      <dt class="text-xs text-[var(--subtle)]">{t('playground.format')}</dt>
                       <dd class="m-0 font-medium text-[var(--ink)]">
                         {formatLabel(config().build.format, config().build.hinted)}
                       </dd>
@@ -1659,13 +1659,13 @@ export function ChooseView(): JSX.Element {
                   </dl>
 
                   <Show when={!downloadable()}>
-                    <div class="rounded-md border border-[var(--accent)]/40 bg-[var(--accent-soft)]/50 px-3.5 py-2.5 font-mono text-[12px] text-[var(--ink)]">
+                    <div class="rounded-md border border-[var(--accent)]/40 bg-[var(--accent-soft)]/50 px-3.5 py-2.5 font-mono text-xs text-[var(--ink)]">
                       {t('choose.noPrebuiltMatchNote')}
                     </div>
                   </Show>
 
                   <Show when={downloadable() && plan().remainingFeatures.length > 0}>
-                    <div class="rounded-md border border-[var(--accent)]/35 bg-[var(--accent-soft)]/50 px-3.5 py-2.5 font-mono text-[12px] text-[var(--ink)]">
+                    <div class="rounded-md border border-[var(--accent)]/35 bg-[var(--accent-soft)]/50 px-3.5 py-2.5 font-mono text-xs text-[var(--ink)]">
                       {t('choose.extraFeaturesNote').replace('{list}', plan().remainingFeatures.join(', '))}
                     </div>
                   </Show>
@@ -1692,10 +1692,10 @@ export function ChooseView(): JSX.Element {
                     {/* Inline format selector */}
                     <div class="space-y-2.5 rounded-md border border-[var(--border)] bg-[var(--surface)]/80 p-4">
                       <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="font-mono text-[12px] font-semibold text-[var(--ink)]">
+                        <span class="font-mono text-xs font-semibold text-[var(--ink)]">
                           {t('choose.advancedFormatTitle')}
                         </span>
-                        <span class="font-mono text-[10.5px] text-[var(--subtle)]">
+                        <span class="font-mono text-xs text-[var(--subtle)]">
                           {t('choose.staticOptionDesc')}
                         </span>
                       </div>
@@ -1751,7 +1751,7 @@ export function ChooseView(): JSX.Element {
                                   if (!disabled()) updateBuild({ format: opt.fmt, hinted: opt.hinted })
                                 }}
                                 class={[
-                                  'rounded-full border px-3 py-1.5 font-mono text-[11.5px] transition-colors',
+                                  'rounded-full border px-3 py-1.5 font-mono text-xs transition-colors',
                                   disabled()
                                     ? 'cursor-not-allowed border-dashed border-[var(--border)] bg-[var(--surface)]/45 text-[var(--subtle)] opacity-55'
                                     : active()
@@ -1765,7 +1765,7 @@ export function ChooseView(): JSX.Element {
                           }}
                         </For>
                       </div>
-                      <p class="m-0 font-mono text-[11px] leading-[1.55] text-[var(--subtle)]">
+                      <p class="m-0 font-mono text-xs leading-[1.55] text-[var(--subtle)]">
                         {config().selection.width !== 'default'
                           ? t('choose.compactWidthLimitsNote')
                           : t('choose.formatConstraintHint')}
@@ -1775,11 +1775,11 @@ export function ChooseView(): JSX.Element {
                     {/* Secondary Playground CTA row */}
                     <Show when={downloadable()}>
                       <div class="flex flex-col gap-3 rounded-md border border-[var(--border)] bg-[var(--surface)]/65 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-                        <p class="m-0 font-mono text-[12px] text-[var(--muted)]">
+                        <p class="m-0 font-mono text-xs text-[var(--muted)]">
                           {t('choose.playgroundRowDesc')}
                         </p>
-                        <a href={playgroundHref()} class="pill-sage h-8 shrink-0 justify-center px-3.5 text-[11.5px]">
-                          <span class="i-lucide-sliders-horizontal text-[13px]" />
+                        <a href={playgroundHref()} class="pill-sage h-8 shrink-0 justify-center px-3.5 text-xs">
+                          <span class="i-lucide-sliders-horizontal text-sm" />
                           <span>{t('choose.openInPlayground')}</span>
                         </a>
                       </div>
@@ -1791,24 +1791,24 @@ export function ChooseView(): JSX.Element {
                       {(recipe) => (
                         <div class="flex flex-col justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--surface)] p-4 sm:flex-row sm:items-center">
                           <div class="min-w-0 space-y-1">
-                            <div class="flex items-center gap-2 font-mono text-[12px]">
+                            <div class="flex items-center gap-2 font-mono text-xs">
                               <span class="font-semibold text-[var(--ink)]">{recipe.label}</span>
                               <span class="text-[var(--subtle)]">{recipe.platform}</span>
                             </div>
-                            <pre class="m-0 overflow-x-auto font-mono text-[12.5px] text-[var(--ink)]">
+                            <pre class="m-0 overflow-x-auto font-mono text-xs text-[var(--ink)]">
                               <code>{recipe.command}</code>
                             </pre>
                           </div>
                           <button
                             type="button"
                             onClick={() => copyText(recipe.id, recipe.command)}
-                            class="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 self-start rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 font-mono text-[11.5px] text-[var(--ink)] sm:self-center"
+                            class="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 self-start rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 font-mono text-xs text-[var(--ink)] sm:self-center"
                           >
                             <span
                               class={
                                 copiedKey() === recipe.id
-                                  ? 'i-lucide-check text-[13px] text-[var(--sage)]'
-                                  : 'i-lucide-copy text-[13px]'
+                                  ? 'i-lucide-check text-sm text-[var(--sage)]'
+                                  : 'i-lucide-copy text-sm'
                               }
                             />
                             <span>
@@ -1829,20 +1829,20 @@ export function ChooseView(): JSX.Element {
                   <TabsPanel value="manual" class="space-y-3 [[hidden]]:hidden">
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <div class="rounded-md border border-[var(--border)] bg-[var(--surface)] p-4 space-y-1.5">
-                        <h4 class="font-mono text-[13px] font-bold text-[var(--ink)]">macOS</h4>
-                        <p class="font-mono text-[12px] font-light leading-[1.6] text-[var(--muted)]">
+                        <h4 class="font-mono text-sm font-bold text-[var(--ink)]">macOS</h4>
+                        <p class="font-mono text-xs font-light leading-[1.6] text-[var(--muted)]">
                           {t('choose.manualMac')}
                         </p>
                       </div>
                       <div class="rounded-md border border-[var(--border)] bg-[var(--surface)] p-4 space-y-1.5">
-                        <h4 class="font-mono text-[13px] font-bold text-[var(--ink)]">Windows</h4>
-                        <p class="font-mono text-[12px] font-light leading-[1.6] text-[var(--muted)]">
+                        <h4 class="font-mono text-sm font-bold text-[var(--ink)]">Windows</h4>
+                        <p class="font-mono text-xs font-light leading-[1.6] text-[var(--muted)]">
                           {t('choose.manualWin')}
                         </p>
                       </div>
                       <div class="rounded-md border border-[var(--border)] bg-[var(--surface)] p-4 space-y-1.5">
-                        <h4 class="font-mono text-[13px] font-bold text-[var(--ink)]">Linux</h4>
-                        <p class="font-mono text-[12px] font-light leading-[1.6] text-[var(--muted)]">
+                        <h4 class="font-mono text-sm font-bold text-[var(--ink)]">Linux</h4>
+                        <p class="font-mono text-xs font-light leading-[1.6] text-[var(--muted)]">
                           {t('choose.manualLinux')}
                         </p>
                       </div>
@@ -1855,8 +1855,8 @@ export function ChooseView(): JSX.Element {
             </div></div>
             <Show when={step() !== 'welcome'}>
             <div class="mt-6 flex shrink-0 items-center justify-between gap-3 border-t border-[var(--border)] pt-4 lg:mt-4">
-              <Stepper.Previous class="pill-secondary h-9 cursor-pointer px-4 text-[12px] disabled:(cursor-not-allowed opacity-40)">
-                <span class="i-lucide-arrow-left text-[13px]" />
+              <Stepper.Previous class="pill-secondary h-9 cursor-pointer px-4 text-xs disabled:(cursor-not-allowed opacity-40)">
+                <span class="i-lucide-arrow-left text-sm" />
                 <span>{t('choose.prevBtn')}</span>
               </Stepper.Previous>
 
@@ -1865,18 +1865,18 @@ export function ChooseView(): JSX.Element {
                   <button
                     type="button"
                     onClick={() => goToStep('get')}
-                    class="cursor-pointer font-mono text-[12px] text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
+                    class="cursor-pointer font-mono text-xs text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
                   >
                     {t('choose.skipToGet')}
                   </button>
                 </Show>
 
                 <Show when={step() !== 'get'}>
-                  <Stepper.Next class="pill-primary h-9 cursor-pointer px-4 text-[12px]">
+                  <Stepper.Next class="pill-primary h-9 cursor-pointer px-4 text-xs">
                     <span>
                       {step() === 'welcome' ? t('choose.configureBtn') : t('choose.nextBtn')}
                     </span>
-                    <span class="i-lucide-arrow-right text-[13px]" />
+                    <span class="i-lucide-arrow-right text-sm" />
                   </Stepper.Next>
                 </Show>
               </div>

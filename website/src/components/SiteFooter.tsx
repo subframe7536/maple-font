@@ -39,7 +39,7 @@ export function SiteFooter(): JSX.Element {
         <div class="grid grid-cols-1 gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)_minmax(0,0.96fr)]">
           {/* Brand & license */}
           <div class="space-y-3">
-            <p class="font-mono text-[18px] font-bold tracking-[-0.025em] text-[var(--ink)]">
+            <p class="font-mono text-lg font-bold tracking-[-0.025em] text-[var(--ink)]">
               <TypewriterText
                 text="Maple Mono"
                 immediate
@@ -47,7 +47,7 @@ export function SiteFooter(): JSX.Element {
                 speed={28}
               />
             </p>
-            <p class="font-mono text-[12px] font-light italic text-[var(--muted)]">
+            <p class="font-mono text-xs font-light italic text-[var(--muted)]">
               <a
                 href={withBase('/OFL.txt')}
                 target="_blank"
@@ -58,7 +58,7 @@ export function SiteFooter(): JSX.Element {
                 <span>{t('footer.license')}</span>
               </a>
             </p>
-            <div class="flex flex-wrap items-center gap-5 pt-2 font-mono text-[12.5px] font-medium text-[var(--ink)]/82">
+            <div class="flex flex-wrap items-center gap-5 pt-2 font-mono text-xs font-medium text-[var(--ink)]/82">
               <a
                 href={buildPlaygroundPath(locale())}
                 class="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--accent)]"
@@ -114,7 +114,7 @@ export function SiteFooter(): JSX.Element {
           {/* Based on & Inspired by */}
           <div class="space-y-6">
             <div class="space-y-3">
-              <p class="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ink)]/80">
+              <p class="font-mono text-xs font-bold uppercase tracking-[0.12em] text-[var(--ink)]/80">
                 <TypewriterText
                   text={t('footer.basedOn')}
                   mode="chars"
@@ -124,7 +124,7 @@ export function SiteFooter(): JSX.Element {
                   delay={100}
                 />
               </p>
-              <ul class="m-0 flex flex-wrap gap-x-4 gap-y-2 p-0 list-none font-mono text-[12px]">
+              <ul class="m-0 flex flex-wrap gap-x-4 gap-y-2 p-0 list-none font-mono text-xs">
                 <li>
                   <a
                     href={FOOTER_BASED_ON.url}
@@ -151,7 +151,7 @@ export function SiteFooter(): JSX.Element {
             </div>
 
             <div class="space-y-3">
-              <p class="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ink)]/80">
+              <p class="font-mono text-xs font-bold uppercase tracking-[0.12em] text-[var(--ink)]/80">
                 <TypewriterText
                   text={t('footer.inspiredBy')}
                   mode="chars"
@@ -161,7 +161,7 @@ export function SiteFooter(): JSX.Element {
                   delay={160}
                 />
               </p>
-              <ul class="m-0 flex flex-wrap gap-x-4 gap-y-2 p-0 list-none font-mono text-[12px] font-light text-[var(--muted)]">
+              <ul class="m-0 flex flex-wrap gap-x-4 gap-y-2 p-0 list-none font-mono text-xs font-light text-[var(--muted)]">
                 <For each={FOOTER_INSPIRED_BY}>
                   {(item, idx) => (
                     <li>
@@ -194,7 +194,7 @@ export function SiteFooter(): JSX.Element {
 
           {/* Built with */}
           <div class="space-y-3">
-            <p class="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--ink)]/80">
+            <p class="font-mono text-xs font-bold uppercase tracking-[0.12em] text-[var(--ink)]/80">
               <TypewriterText
                 text={t('footer.builtWith')}
                 mode="chars"
@@ -204,7 +204,7 @@ export function SiteFooter(): JSX.Element {
                 delay={180}
               />
             </p>
-            <ul class="m-0 flex flex-wrap gap-x-4 gap-y-2 p-0 list-none font-mono text-[12px] font-light text-[var(--muted)]">
+            <ul class="m-0 flex flex-wrap gap-x-4 gap-y-2 p-0 list-none font-mono text-xs font-light text-[var(--muted)]">
               <For each={FOOTER_BUILT_WITH}>
                 {(item, idx) => (
                   <li>

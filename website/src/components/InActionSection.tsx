@@ -106,12 +106,12 @@ export function InActionSection(): JSX.Element {
           />
 
           <div class="inview-1 flex flex-wrap items-center gap-3">
-            <a href={playgroundHref()} class="pill-sage h-9 px-4 text-[12px]">
+            <a href={playgroundHref()} class="pill-sage h-9 px-4 text-xs">
               <span>{t('inAction.openPlayground')}</span>
-              <span class="i-lucide-arrow-right text-[13px]" />
+              <span class="i-lucide-arrow-right text-sm" />
             </a>
-            <a href={chooseHref()} class="pill-primary h-9 px-4 text-[12px]">
-              <span class="i-lucide-download text-[13px]" />
+            <a href={chooseHref()} class="pill-primary h-9 px-4 text-xs">
+              <span class="i-lucide-download text-sm" />
               <span>{t('inAction.getThisFont')}</span>
             </a>
           </div>
@@ -150,7 +150,7 @@ export function InActionSection(): JSX.Element {
               <span
                 class={[
                   effectiveSurface() === 'dark' ? 'i-lucide-sun' : 'i-lucide-moon',
-                  'text-[14px]',
+                  'text-sm',
                 ]}
               />
             </button>
@@ -159,7 +159,7 @@ export function InActionSection(): JSX.Element {
           {/* Row 2: Live typography controls */}
           <div class="flex flex-wrap items-center gap-x-6 gap-y-2.5 border-b border-[var(--border)] bg-[var(--surface)]/65 px-4 py-2.5 sm:px-6">
             <div class="flex items-center gap-2.5">
-              <span class="font-mono text-[11.5px] font-medium text-[var(--muted)]">
+              <span class="font-mono text-xs font-medium text-[var(--muted)]">
                 {t('specimen.weight')}
               </span>
               <Slider
@@ -171,13 +171,13 @@ export function InActionSection(): JSX.Element {
                 ariaLabel={t('specimen.weight')}
                 class="w-24 sm:w-28"
               />
-              <span class="w-7 font-mono text-[11px] font-semibold tabular-nums text-[var(--ink)]">
+              <span class="w-7 font-mono text-xs font-semibold tabular-nums text-[var(--ink)]">
                 {weight()}
               </span>
             </div>
 
             <div class="flex items-center gap-2.5">
-              <span class="font-mono text-[11.5px] font-medium text-[var(--muted)]">
+              <span class="font-mono text-xs font-medium text-[var(--muted)]">
                 {t('specimen.width')}
               </span>
               <SegmentedControl<FontWidth>
@@ -192,7 +192,7 @@ export function InActionSection(): JSX.Element {
               />
             </div>
 
-            <label class="flex cursor-pointer items-center gap-2 font-mono text-[11.5px] font-medium text-[var(--muted)] select-none">
+            <label class="flex cursor-pointer items-center gap-2 font-mono text-xs font-medium text-[var(--muted)] select-none">
               <Switch
                 checked={ligatures()}
                 onCheckedChange={setLigatures}
@@ -206,7 +206,7 @@ export function InActionSection(): JSX.Element {
               <button
                 type="button"
                 onClick={reset}
-                class="cursor-pointer font-mono text-[11.5px] text-[var(--subtle)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-[var(--ink)]"
+                class="cursor-pointer font-mono text-xs text-[var(--subtle)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-[var(--ink)]"
               >
                 {t('playground.reset')}
               </button>
@@ -219,7 +219,7 @@ export function InActionSection(): JSX.Element {
             class="bg-[var(--surface)] text-[var(--ink)] transition-colors"
           >
             <TabsPanel value="agent" class="overflow-x-auto p-5 sm:p-7 [[hidden]]:hidden">
-              <div class="space-y-4 text-[13.5px] leading-[1.75] sm:text-[14.5px]" style={fontStyle()}>
+              <div class="space-y-4 text-sm leading-[1.75]" style={fontStyle()}>
                 {/* User prompt */}
                 <div class="flex items-start gap-2.5">
                   <span class="shrink-0 font-bold text-[var(--accent)]">&gt;</span>
@@ -241,20 +241,20 @@ export function InActionSection(): JSX.Element {
                           >
                             <span class="flex min-w-0 items-center gap-2">
                               <span
-                                class={['i-lucide-chevron-right shrink-0 text-[12px] text-[var(--subtle)] transition-transform', { 'rotate-90': isOpen() }]}
+                                class={['i-lucide-chevron-right shrink-0 text-xs text-[var(--subtle)] transition-transform', { 'rotate-90': isOpen() }]}
                               />
                               <span class="shrink-0 font-semibold text-[var(--syn-func)]">
                                 {call.tool}
                               </span>
                               <span class="truncate text-[var(--ink)]">{call.target}</span>
                             </span>
-                            <span class="shrink-0 text-[12px] text-[var(--subtle)]">
+                            <span class="shrink-0 text-xs text-[var(--subtle)]">
                               {call.summary}
                             </span>
                           </button>
                           <Show when={isOpen()}>
                             <pre
-                              class="m-0 overflow-x-auto border-t border-[var(--border)] bg-[var(--bg)]/75 px-3 py-2 text-[12.5px] leading-[1.65] text-[var(--muted)] transition-colors"
+                              class="m-0 overflow-x-auto border-t border-[var(--border)] bg-[var(--bg)]/75 px-3 py-2 text-xs leading-[1.65] text-[var(--muted)] transition-colors"
                               style={fontStyle()}
                             >
                               {call.detail}
@@ -280,14 +280,14 @@ export function InActionSection(): JSX.Element {
               <CodeHighlight
                 code={IN_ACTION_EDITOR_CODE}
                 showLineNumbers
-                class="text-[13.5px] leading-[1.78] sm:text-[14.5px]"
+                class="text-sm leading-[1.78]"
                 style={fontStyle()}
               />
             </TabsPanel>
 
             <TabsPanel value="terminal" class="overflow-x-auto p-5 sm:p-7 [[hidden]]:hidden">
               <pre
-                class="m-0 whitespace-pre text-[13px] leading-[1.72] sm:text-[14px]"
+                class="m-0 whitespace-pre text-sm leading-[1.72]"
                 style={fontStyle()}
               >
                 <span class="font-semibold text-[var(--syn-type)]">subf</span>
@@ -324,14 +324,14 @@ export function InActionSection(): JSX.Element {
               <CodeHighlight
                 code={markdownSample()}
                 lang="markdown"
-                class="text-[13.5px] leading-[1.78] sm:text-[14.5px]"
+                class="text-sm leading-[1.78]"
                 style={fontStyle()}
               />
             </TabsPanel>
 
             <TabsPanel value="diff" class="overflow-x-auto py-4 [[hidden]]:hidden">
               <pre
-                class="m-0 whitespace-pre text-[13px] leading-[1.75] sm:text-[14px]"
+                class="m-0 whitespace-pre text-sm leading-[1.75]"
                 style={fontStyle()}
               >
                 <For each={IN_ACTION_DIFF_LINES}>

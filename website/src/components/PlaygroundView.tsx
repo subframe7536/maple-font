@@ -121,15 +121,14 @@ function compareSampleSizing(text: string): { textClass: string; gapClass: strin
   const isWide = /[\u2014\u2026\u2160-\u2188\u2460-\u24ff\u3000-\u303f\uff00-\uffef]/.test(text)
   if (isWide) {
     return len <= 1
-      ? { textClass: 'text-[21px]', gapClass: 'gap-2' }
-      : { textClass: 'text-[17px]', gapClass: 'gap-2' }
+      ? { textClass: 'text-xl', gapClass: 'gap-2' }
+      : { textClass: 'text-lg', gapClass: 'gap-2' }
   }
-  if (len <= 1) return { textClass: 'text-[24px]', gapClass: 'gap-1.5' }
-  if (len === 2) return { textClass: 'text-[20px]', gapClass: 'gap-2' }
-  if (len === 3) return { textClass: 'text-[16.5px]', gapClass: 'gap-2' }
-  if (len === 4) return { textClass: 'text-[14.5px]', gapClass: 'gap-2.5' }
-  if (len === 5) return { textClass: 'text-[13px]', gapClass: 'gap-2.5' }
-  return { textClass: 'text-[12px]', gapClass: 'gap-2' }
+  if (len <= 1) return { textClass: 'text-2xl', gapClass: 'gap-1.5' }
+  if (len === 2) return { textClass: 'text-xl', gapClass: 'gap-2' }
+  if (len === 3) return { textClass: 'text-base', gapClass: 'gap-2' }
+  if (len <= 5) return { textClass: 'text-sm', gapClass: 'gap-2.5' }
+  return { textClass: 'text-xs', gapClass: 'gap-2' }
 }
 
 interface FeaturesPanelProps {
@@ -182,7 +181,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
       props.italicNotice !== null)
 
   const filterChipClass = (active: boolean): JSX.ClassValue => [
-    'shrink-0 cursor-pointer rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors whitespace-nowrap',
+    'shrink-0 cursor-pointer rounded-full border px-2.5 py-1 font-mono text-xs transition-colors whitespace-nowrap',
     active
       ? 'border-[var(--cta-border)] bg-[var(--cta-bg)] font-medium text-[var(--cta-ink)]'
       : 'border-[var(--border)] bg-[var(--bg)]/60 text-[var(--muted)] hover:(border-[var(--border-strong)] text-[var(--ink)])',
@@ -200,7 +199,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
             onInput={(e) => props.setQuery(e.currentTarget.value)}
             placeholder={t('playground.searchPlaceholder')}
             aria-label={t('playground.searchPlaceholder')}
-            class="h-8.5 w-full rounded-sm border border-[var(--border)] bg-[var(--bg)]/80 pl-8.5 pr-8 font-mono text-[12px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--subtle)] focus:(border-[var(--accent)] ring-2 ring-[var(--accent-soft)])"
+            class="h-8.5 w-full rounded-sm border border-[var(--border)] bg-[var(--bg)]/80 pl-8.5 pr-8 font-mono text-xs text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--subtle)] focus:(border-[var(--accent)] ring-2 ring-[var(--accent-soft)])"
           />
           <Show when={props.query}>
             <button
@@ -238,11 +237,11 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
               type="button"
               aria-expanded={categoriesOpen() ? 'true' : 'false'}
               onClick={() => setCategoriesOpen((v) => !v)}
-              class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--border)] px-2.5 py-1 font-mono text-[10.5px] text-[var(--muted)] transition-colors hover:(border-[var(--border-strong)] text-[var(--ink)])"
+              class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--border)] px-2.5 py-1 font-mono text-xs text-[var(--muted)] transition-colors hover:(border-[var(--border-strong)] text-[var(--ink)])"
             >
               <span>{categoryLabel()}</span>
               <span
-                class={['i-lucide-chevron-down text-[11px] transition-transform', { 'rotate-180': categoriesOpen() }]}
+                class={['i-lucide-chevron-down text-xs transition-transform', { 'rotate-180': categoriesOpen() }]}
               />
             </button>
           </div>
@@ -271,7 +270,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
           <Show
             when={filteredGroups().length > 0}
             fallback={
-              <div class="py-12 text-center font-mono text-[12px] text-[var(--subtle)]">
+              <div class="py-12 text-center font-mono text-xs text-[var(--subtle)]">
                 {t('playground.emptyFeatures')}
               </div>
             }
@@ -279,7 +278,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
           <For each={filteredGroups()}>
             {(group) => (
               <div class="space-y-1.5">
-                <h3 class="px-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--subtle)]">
+                <h3 class="px-0.5 font-mono text-xs font-medium uppercase tracking-[0.08em] text-[var(--subtle)]">
                   {t(group.category.labelKey)}
                 </h3>
                 <div class="grid grid-cols-[repeat(auto-fill,minmax(152px,1fr))] gap-2">
@@ -305,7 +304,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                           <div class="flex w-full items-center justify-between gap-1.5">
                             <span
                               class={[
-                                'rounded-xs px-1.5 py-0.5 font-mono text-[10.5px] font-bold leading-none',
+                                'rounded-xs px-1.5 py-0.5 font-mono text-xs font-bold leading-none',
                                 active()
                                   ? 'bg-[var(--cta-bg)] text-[var(--cta-ink)]'
                                   : 'bg-[var(--surface-elevated)] text-[var(--muted)]',
@@ -351,7 +350,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                               {sampleText}
                             </span>
                           </div>
-                          <p class="truncate font-mono text-[10px] leading-[1.25] text-[var(--subtle)]">
+                          <p class="truncate font-mono text-xs leading-[1.25] text-[var(--subtle)]">
                             {featureLabel(feat)}
                           </p>
                         </button>
@@ -372,7 +371,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
           >
             <Show when={showItalicHint()}>
               <div class="pointer-events-auto flex items-center justify-between gap-2 overflow-hidden rounded-sm border border-[var(--accent)]/40 bg-[var(--surface-elevated)]/95 shadow-sm backdrop-blur-sm">
-                <div class="flex w-full items-center justify-between gap-2 bg-[var(--accent-soft)] px-3 py-1.5 font-mono text-[11px] text-[var(--accent)]">
+                <div class="flex w-full items-center justify-between gap-2 bg-[var(--accent-soft)] px-3 py-1.5 font-mono text-xs text-[var(--accent)]">
                   <span class="truncate">{t('playground.italicHint')}</span>
                   <button
                     type="button"
@@ -387,7 +386,7 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
 
             <Show when={props.italicNotice && props.italic}>
               <div class="pointer-events-auto overflow-hidden rounded-sm border border-[var(--sage)]/40 bg-[var(--surface-elevated)]/95 shadow-sm backdrop-blur-sm">
-                <div class="bg-[var(--diff-normal-bg)] px-3 py-1.5 font-mono text-[11px] text-[var(--diff-normal-ink)]">
+                <div class="bg-[var(--diff-normal-bg)] px-3 py-1.5 font-mono text-xs text-[var(--diff-normal-ink)]">
                   {props.italicNotice}
                 </div>
               </div>
@@ -440,7 +439,7 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
       <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-[var(--border)] bg-[var(--surface-elevated)]/80 px-5 py-4">
         <div class="flex w-full flex-wrap items-center gap-x-6 gap-y-3">
           <div class="flex min-w-[180px] max-w-[320px] flex-1 items-center gap-2.5">
-            <span class="shrink-0 font-mono text-[11.5px] text-[var(--muted)]">
+            <span class="shrink-0 font-mono text-xs text-[var(--muted)]">
               {t('specimen.weight')}
             </span>
             <Slider
@@ -452,13 +451,13 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
               ariaLabel={t('specimen.weight')}
               class="min-w-[100px] flex-1"
             />
-            <span class="w-8 shrink-0 font-mono text-[11.5px] font-semibold tabular-nums text-[var(--ink)]">
+            <span class="w-8 shrink-0 font-mono text-xs font-semibold tabular-nums text-[var(--ink)]">
               {props.weight}
             </span>
           </div>
 
           <div class="flex min-w-[180px] max-w-[320px] flex-1 items-center gap-2.5">
-            <span class="shrink-0 font-mono text-[11.5px] text-[var(--muted)]">
+            <span class="shrink-0 font-mono text-xs text-[var(--muted)]">
               {t('playground.size')}
             </span>
             <Slider
@@ -470,13 +469,13 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
               ariaLabel={t('playground.size')}
               class="min-w-[100px] flex-1"
             />
-            <span class="w-9 shrink-0 font-mono text-[11.5px] font-semibold tabular-nums text-[var(--ink)]">
+            <span class="w-9 shrink-0 font-mono text-xs font-semibold tabular-nums text-[var(--ink)]">
               {props.fontSize}px
             </span>
           </div>
 
           <div class="flex min-w-[180px] max-w-[320px] flex-1 items-center gap-2.5">
-            <span class="shrink-0 font-mono text-[11.5px] text-[var(--muted)]">
+            <span class="shrink-0 font-mono text-xs text-[var(--muted)]">
               {t('playground.lineHeight')}
             </span>
             <Slider
@@ -488,7 +487,7 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
               ariaLabel={t('playground.lineHeight')}
               class="min-w-[100px] flex-1"
             />
-            <span class="w-7 shrink-0 font-mono text-[11.5px] font-semibold tabular-nums text-[var(--ink)]">
+            <span class="w-7 shrink-0 font-mono text-xs font-semibold tabular-nums text-[var(--ink)]">
               {props.lineHeight.toFixed(1)}
             </span>
           </div>
@@ -496,7 +495,7 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
 
         <div class="flex flex-wrap items-center gap-x-6 gap-y-2.5">
           <div class="flex items-center gap-2.5">
-            <span class="shrink-0 font-mono text-[11.5px] text-[var(--muted)]">
+            <span class="shrink-0 font-mono text-xs text-[var(--muted)]">
               {t('playground.width')}
             </span>
             <SegmentedControl<FontWidth>
@@ -525,7 +524,7 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
           </div>
 
           <div class="flex items-center gap-2.5">
-            <span class="shrink-0 font-mono text-[11.5px] text-[var(--muted)]">
+            <span class="shrink-0 font-mono text-xs text-[var(--muted)]">
               {t('playground.italic')}
             </span>
             <SegmentedControl<'normal' | 'italic'>
@@ -981,7 +980,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
         <div class="flex min-w-0 flex-wrap items-center gap-3">
           <div class="flex shrink-0 items-center gap-2.5">
             <span class="size-2 shrink-0 rounded-full bg-[var(--accent)]" />
-            <h1 class="m-0 truncate font-mono text-[16px] font-bold tracking-[-0.02em] text-[var(--ink)] sm:text-[18px]">
+            <h1 class="m-0 truncate font-mono text-base font-bold tracking-[-0.02em] text-[var(--ink)] sm:text-lg">
               {t('playground.title')}
             </h1>
           </div>
@@ -1012,9 +1011,9 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
                 const next = sampleMode() === 'localized' ? 'en' : 'localized'
                 setSampleMode(next)
               }}
-              class="pill-secondary h-9 cursor-pointer px-2.5 text-[11px] sm:h-8.5 sm:px-3 sm:text-[11.5px]"
+              class="pill-secondary h-9 cursor-pointer px-2.5 text-xs sm:h-8.5 sm:px-3"
             >
-              <span class="i-lucide-file-code-2 text-[13px]" />
+              <span class="i-lucide-file-code-2 text-sm" />
               <span>
                 {sampleMode() === 'localized'
                   ? t('playground.sampleLangLocal')
@@ -1025,8 +1024,8 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
 
           {/* Mobile features drawer trigger */}
           <DialogRoot>
-            <DialogTrigger class="pill-secondary h-9 cursor-pointer px-2.5 text-[11px] sm:h-8.5 sm:px-3 sm:text-[12px] lg:hidden">
-              <span class="i-lucide-sliders-horizontal text-[13px]" />
+            <DialogTrigger class="pill-secondary h-9 cursor-pointer px-2.5 text-xs sm:h-8.5 sm:px-3 lg:hidden">
+              <span class="i-lucide-sliders-horizontal text-sm" />
               <span>{t('playground.featuresBtn')} ({enabledFeatures().size})</span>
             </DialogTrigger>
             <DialogContent
@@ -1054,13 +1053,13 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
           <button
             type="button"
             onClick={handleShare}
-            class="pill-sage h-9 cursor-pointer px-2.5 text-[11px] sm:h-8.5 sm:px-3.5 sm:text-[12px]"
+            class="pill-sage h-9 cursor-pointer px-2.5 text-xs sm:h-8.5 sm:px-3.5"
           >
             <span
               class={
                 copiedKey() === 'share'
-                  ? 'i-lucide-check text-[13px] text-[var(--sage)]'
-                  : 'i-lucide-link-2 text-[13px]'
+                  ? 'i-lucide-check text-sm text-[var(--sage)]'
+                  : 'i-lucide-link-2 text-sm'
               }
             />
             <span>
@@ -1073,15 +1072,15 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
             onClick={resetAll}
             aria-label={t('playground.reset')}
             title={t('playground.reset')}
-            class="pill-secondary h-9 cursor-pointer px-2.5 text-[11.5px] sm:h-8.5 sm:px-3.5 sm:text-[12px]"
+            class="pill-secondary h-9 cursor-pointer px-2.5 text-xs sm:h-8.5 sm:px-3.5"
           >
-            <span class="i-lucide-rotate-ccw text-[13px]" />
+            <span class="i-lucide-rotate-ccw text-sm" />
             <span class="hidden sm:inline">{t('playground.reset')}</span>
           </button>
 
           <DialogRoot>
-            <DialogTrigger class="pill-primary ml-auto h-9 cursor-pointer px-3 text-[11px] sm:ml-0 sm:h-8.5 sm:px-4 sm:text-[12px]">
-              <span class="i-lucide-cpu text-[13px]" />
+            <DialogTrigger class="pill-primary ml-auto h-9 cursor-pointer px-3 text-xs sm:ml-0 sm:h-8.5 sm:px-4">
+              <span class="i-lucide-cpu text-sm" />
               <span>{t('playground.exportTitle')}</span>
             </DialogTrigger>
             <DialogContent

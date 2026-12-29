@@ -83,7 +83,7 @@ export function LocaleSuggestionBanner(): JSX.Element {
             style={{ 'font-family': LOCALE_FONT_FAMILY[target()] }}
           >
             <div class="flex items-start justify-between gap-3">
-              <p class="m-0 font-mono text-[12.5px] leading-[1.5] text-[var(--ink)]">
+              <p class="m-0 font-mono text-xs leading-[1.5] text-[var(--ink)]">
                 {copy().message}
               </p>
               <button
@@ -100,14 +100,14 @@ export function LocaleSuggestionBanner(): JSX.Element {
                 href={buildLocalePath(target(), location.pathname)}
                 lang={target()}
                 onClick={() => saveLocalePreference(target())}
-                class="pill-primary h-8 flex-1 px-3.5 text-[12px] whitespace-nowrap"
+                class="pill-primary h-8 flex-1 px-3.5 text-xs whitespace-nowrap"
               >
                 {copy().switchLabel}
               </a>
               <button
                 type="button"
                 onClick={handleDismiss}
-                class="pill-secondary h-8 cursor-pointer px-3 text-[12px] whitespace-nowrap"
+                class="pill-secondary h-8 cursor-pointer px-3 text-xs whitespace-nowrap"
               >
                 {copy().stayLabel}
               </button>

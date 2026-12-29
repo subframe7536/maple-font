@@ -26,7 +26,7 @@ function TerminalPane(props: TerminalPaneProps): JSX.Element {
           <span class="size-2.5 rounded-full bg-[var(--border-strong)]" />
           <span class="size-2.5 rounded-full bg-[var(--border-strong)]" />
         </div>
-        <span class="font-mono text-[11px] text-[var(--subtle)]">{props.title}</span>
+        <span class="font-mono text-xs text-[var(--subtle)]">{props.title}</span>
         <Switch
           checked={iconsOn()}
           onCheckedChange={setIconsOn}
@@ -318,18 +318,18 @@ export function IconsSection(): JSX.Element {
         {/* Variant comparison (NF / NF Mono / NF Propo) — real width comparison visible; exact units & full breakdown collapsible */}
         <div class="space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <h3 class="m-0 font-mono text-[17px] font-bold text-[var(--ink)]">
+            <h3 class="m-0 font-mono text-lg font-bold text-[var(--ink)]">
               <TypewriterText text={t('icons.variantsTitle')} speed={TYPEWRITER_SPEED.title} caret />
             </h3>
             <button
               type="button"
               aria-expanded={detailsOpen() ? 'true' : 'false'}
               onClick={() => setDetailsOpen((v) => !v)}
-              class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 font-mono text-[11.5px] text-[var(--muted)] transition-colors hover:(border-[var(--border-strong)] text-[var(--ink)])"
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 font-mono text-xs text-[var(--muted)] transition-colors hover:(border-[var(--border-strong)] text-[var(--ink)])"
             >
               <span>{detailsOpen() ? t('icons.detailsHide') : t('icons.detailsToggle')}</span>
               <span
-                class={['i-lucide-chevron-down text-[13px] transition-transform', { 'rotate-180': detailsOpen() }]}
+                class={['i-lucide-chevron-down text-sm transition-transform', { 'rotate-180': detailsOpen() }]}
               />
             </button>
           </div>
@@ -340,10 +340,10 @@ export function IconsSection(): JSX.Element {
                 <div class={[row.inviewClass, 'space-y-4 p-5 sm:px-7 sm:py-5']}>
                   <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div class="min-w-0 space-y-0.5">
-                      <h4 class={['m-0 font-mono text-[16px] font-bold tracking-[-0.02em]', row.headingClass]}>
+                      <h4 class={['m-0 font-mono text-base font-bold tracking-[-0.02em]', row.headingClass]}>
                         {row.label}
                       </h4>
-                      <p class="m-0 font-mono text-[12px] text-[var(--muted)]">
+                      <p class="m-0 font-mono text-xs text-[var(--muted)]">
                         {detailsOpen() ? descFor(row.id) : shortDescFor(row.id)}
                       </p>
                     </div>
@@ -399,8 +399,8 @@ export function IconsSection(): JSX.Element {
                             </div>
 
                             <figcaption class="space-y-0.5 font-mono leading-[1.35]">
-                              <div class="truncate text-[11.5px] text-[var(--subtle)]">{item.name}</div>
-                              <div class="text-[12px] tabular-nums text-[var(--ink)]">
+                              <div class="truncate text-xs text-[var(--subtle)]">{item.name}</div>
+                              <div class="text-xs tabular-nums text-[var(--ink)]">
                                 {row.advanceUnits(item)} <span class="text-[var(--muted)]">u</span>
                               </div>
                             </figcaption>

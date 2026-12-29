@@ -86,7 +86,7 @@ export function Combobox<T extends ComboboxOption>(props: ComboboxProps<T>): JSX
         <BraceCombobox.Input
           placeholder={props.placeholder}
           aria-label={props.ariaLabel ?? props.placeholder}
-          class="w-full min-w-0 bg-transparent pr-2 font-mono text-[12px] text-[var(--ink)] outline-none placeholder:text-[var(--subtle)]"
+          class="w-full min-w-0 bg-transparent pr-2 font-mono text-xs text-[var(--ink)] outline-none placeholder:text-[var(--subtle)]"
         />
         <BraceCombobox.Trigger
           aria-label={props.ariaLabel ?? props.placeholder}
@@ -112,7 +112,7 @@ export function Combobox<T extends ComboboxOption>(props: ComboboxProps<T>): JSX
             ]}
           >
             <Show when={props.emptyText}>
-              <BraceCombobox.Empty class="px-3 py-2 font-mono text-[12px] text-[var(--subtle)] empty:hidden">
+              <BraceCombobox.Empty class="px-3 py-2 font-mono text-xs text-[var(--subtle)] empty:hidden">
                 {props.emptyText}
               </BraceCombobox.Empty>
             </Show>
@@ -120,7 +120,7 @@ export function Combobox<T extends ComboboxOption>(props: ComboboxProps<T>): JSX
               {(item: T) => (
                 <BraceCombobox.Item
                   value={item}
-                  class="flex cursor-pointer items-center justify-between gap-3 rounded-sm px-2.5 py-1.5 font-mono text-[12px] text-[var(--muted)] outline-none select-none data-[highlighted]:(bg-[var(--surface)] text-[var(--ink)]) data-[selected]:(font-medium text-[var(--ink)])"
+                  class="flex cursor-pointer items-center justify-between gap-3 rounded-sm px-2.5 py-1.5 font-mono text-xs text-[var(--muted)] outline-none select-none data-[highlighted]:(bg-[var(--surface)] text-[var(--ink)]) data-[selected]:(font-medium text-[var(--ink)])"
                 >
                   <span class="min-w-0 truncate" style={item.style}>
                     {item.label}

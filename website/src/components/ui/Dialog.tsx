@@ -40,17 +40,17 @@ export function DialogContent(props: DialogContentProps): JSX.Element {
           <div class="mb-5 flex items-start justify-between gap-4">
             <div class="min-w-0 space-y-1.5">
               <div class="flex flex-wrap items-center gap-2.5">
-                <BraceDialog.Title class="m-0 font-mono text-[16px] font-semibold tracking-[-0.015em] text-[var(--ink)]">
+                <BraceDialog.Title class="m-0 font-mono text-base font-semibold tracking-[-0.015em] text-[var(--ink)]">
                   {props.title}
                 </BraceDialog.Title>
                 {props.badge && (
-                  <span class="rounded-xs bg-[var(--accent-soft)] px-2 py-0.5 font-mono text-[10.5px] font-medium text-[var(--accent)]">
+                  <span class="rounded-xs bg-[var(--accent-soft)] px-2 py-0.5 font-mono text-xs font-medium text-[var(--accent)]">
                     {props.badge}
                   </span>
                 )}
               </div>
               {props.description && (
-                <BraceDialog.Description class="m-0 font-mono text-[12px] font-light leading-[1.6] text-[var(--muted)]">
+                <BraceDialog.Description class="m-0 font-mono text-xs font-light leading-[1.6] text-[var(--muted)]">
                   {props.description}
                 </BraceDialog.Description>
               )}

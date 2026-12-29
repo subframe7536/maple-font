@@ -68,6 +68,7 @@ export default defineConfig({
   theme: {
     borderRadius: {
       xs: 'var(--radius-xs)',
+      inner: 'calc(var(--radius-sm) - 2px)',
       sm: 'var(--radius-sm)',
       md: 'var(--radius-md)',
       lg: 'var(--radius-lg)',
@@ -148,30 +149,30 @@ export default defineConfig({
     {
       'section-shell': 'mx-auto w-full max-w-[1160px] px-5 sm:px-10 lg:px-12',
       'section-eyebrow':
-        'font-mono text-[11px] font-medium tracking-[0.14em] uppercase text-[var(--muted)] flex items-center gap-2',
+        'font-mono text-xs font-medium tracking-[0.14em] uppercase text-[var(--muted)] flex items-center gap-2',
       'section-title':
         'mt-3 font-mono text-[clamp(1.65rem,2.8vw,2.2rem)] font-bold leading-[1.18] tracking-[-0.025em] text-[var(--ink)] [text-wrap:balance]',
-      'section-copy': 'mt-4 max-w-[44ch] text-[15px] leading-[1.72] text-[var(--muted)]',
+      'section-copy': 'mt-4 max-w-[44ch] text-base leading-[1.72] text-[var(--muted)]',
       'editorial-rule': 'border-t border-[var(--border)]',
       'editorial-section': 'editorial-rule py-16 sm:py-24 lg:py-28',
       'pill-primary':
-        'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[var(--cta-border)] bg-[var(--cta-bg)] px-5 font-mono text-[13px] font-semibold text-[var(--cta-ink)] transition-colors hover:opacity-90 focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2)',
+        'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[var(--cta-border)] bg-[var(--cta-bg)] px-5 font-mono text-sm font-semibold text-[var(--cta-ink)] transition-colors hover:opacity-90 focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2)',
       'pill-sage':
-        'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[var(--sage)]/45 bg-[var(--sage-soft)] px-5 font-mono text-[13px] font-medium text-[var(--diff-normal-ink)] transition-colors hover:(border-[var(--sage)]/75 bg-[var(--sage)]/18) focus-visible:(outline-2 outline-[var(--sage)] outline-offset-2)',
+        'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[var(--sage)]/45 bg-[var(--sage-soft)] px-5 font-mono text-sm font-medium text-[var(--diff-normal-ink)] transition-colors hover:(border-[var(--sage)]/75 bg-[var(--sage)]/18) focus-visible:(outline-2 outline-[var(--sage)] outline-offset-2)',
       'pill-secondary':
-        'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg)]/80 px-5 font-mono text-[13px] font-medium text-[var(--ink)] backdrop-blur-[2px] transition-colors hover:(bg-[var(--surface)] border-[var(--ink)]/30) focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2)',
+        'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg)]/80 px-5 font-mono text-sm font-medium text-[var(--ink)] backdrop-blur-[2px] transition-colors hover:(bg-[var(--surface)] border-[var(--ink)]/30) focus-visible:(outline-2 outline-[var(--accent)] outline-offset-2)',
       'specimen-card':
         'rounded-lg border border-[var(--border)] bg-[var(--surface)]/92 shadow-[0_1px_0_rgb(0_0_0/0.02)] backdrop-blur-[2px]',
       'pill-track':
-        'relative isolate inline-flex items-center rounded-sm border border-[var(--pill-track-border)] bg-[var(--pill-track-bg)] p-1',
+        'relative isolate inline-flex items-center rounded-sm border border-[var(--pill-track-border)] bg-[var(--pill-track-bg)] p-0.5',
       'pill-tab':
-        'relative z-10 min-h-7 cursor-pointer whitespace-nowrap rounded-xs px-3.5 py-1 font-mono text-[11.5px] text-[var(--muted)] outline-none focus-visible:(outline-2 outline-[var(--accent)] outline-offset-0) transition-colors hover:text-[var(--ink)] data-[active]:(font-semibold text-[var(--ink)] hover:text-[var(--ink)])',
+        'relative z-10 min-h-6.5 cursor-pointer whitespace-nowrap rounded-inner px-3 py-0.5 font-mono text-xs text-[var(--muted)] outline-none focus-visible:(outline-2 outline-[var(--accent)] outline-offset-0) transition-colors hover:text-[var(--ink)] data-[active]:(font-semibold text-[var(--ink)] hover:text-[var(--ink)])',
       'pill-tab-indicator':
-        'pointer-events-none absolute top-1 left-0 z-0 h-[calc(100%-0.5rem)] w-[var(--active-tab-width)] translate-x-[var(--active-tab-left)] rounded-xs border border-[var(--pill-active-border)] bg-[var(--pill-active-bg)] shadow-[0_1px_2px_rgb(0_0_0/0.08)] [transition-property:transform,width] duration-220 ease-out',
+        'pointer-events-none absolute top-0.5 left-0 z-0 h-[calc(100%-0.25rem)] w-[var(--active-tab-width)] translate-x-[var(--active-tab-left)] rounded-inner border border-[var(--pill-active-border)] bg-[var(--pill-active-bg)] shadow-[0_1px_2px_rgb(0_0_0/0.08)] [transition-property:transform,width] duration-220 ease-out',
       'pill-segment-indicator':
-        'pointer-events-none absolute z-0 rounded-xs border border-[var(--pill-active-border)] bg-[var(--pill-active-bg)] shadow-[0_1px_2px_rgb(0_0_0/0.08)] top-[var(--segmented-control-indicator-top)] left-[var(--segmented-control-indicator-left)] w-[var(--segmented-control-indicator-width)] h-[var(--segmented-control-indicator-height)] [transition-property:top,left,width,height] duration-200 ease-out opacity-0 data-[visible]:opacity-100',
+        'pointer-events-none absolute z-0 rounded-inner border border-[var(--pill-active-border)] bg-[var(--pill-active-bg)] shadow-[0_1px_2px_rgb(0_0_0/0.08)] top-[var(--segmented-control-indicator-top)] left-[var(--segmented-control-indicator-left)] w-[var(--segmented-control-indicator-width)] h-[var(--segmented-control-indicator-height)] [transition-property:top,left,width,height] duration-200 ease-out opacity-0 data-[visible]:opacity-100',
       'pill-segment-item':
-        'relative z-10 min-h-7 cursor-pointer whitespace-nowrap rounded-xs px-3 py-1 text-center font-mono text-[11.5px] text-[var(--muted)] outline-none focus-visible:(outline-2 outline-[var(--accent)] outline-offset-0) transition-colors hover:text-[var(--ink)] data-[checked]:(font-semibold text-[var(--ink)] hover:text-[var(--ink)])',
+        'relative z-10 min-h-6.5 cursor-pointer whitespace-nowrap rounded-inner px-2.5 py-0.5 text-center font-mono text-xs text-[var(--muted)] outline-none focus-visible:(outline-2 outline-[var(--accent)] outline-offset-0) transition-colors hover:text-[var(--ink)] data-[checked]:(font-semibold text-[var(--ink)] hover:text-[var(--ink)])',
       'glyph-cell': 'aspect-square',
       'ligature-container': '[container-type:inline-size]',
       'agent-highlight':

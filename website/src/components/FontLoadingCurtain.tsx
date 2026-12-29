@@ -200,7 +200,7 @@ export function FontLoadingCurtain(): JSX.Element {
                     }}
                   />
                 </div>
-                <span class="font-mono text-[16px] font-medium tracking-[0.04em] tabular-nums text-[var(--muted)] sm:text-[18px]">
+                <span class="font-mono text-base font-medium tracking-[0.04em] tabular-nums text-[var(--muted)] sm:text-lg">
                   {progress()}%
                 </span>
               </div>
