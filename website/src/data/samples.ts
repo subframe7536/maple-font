@@ -833,29 +833,29 @@ export const evaluatePipeline = async (input: string, limit = 0.85) => {
 
   features: `=== Core ===
 calt : => !== === == != <= >= -> <- <=> |> <| <|> // /* */ <!-- --> [TODO]
-zero : 0 00 0xA12 1024 8070 0123456789
+zero : 0 00 0xA12 1024 8070 0123456789 ⁰ ₀
 
 === Character Variants (cv01-cv13, cv61-cv69) ===
-cv01 : @ $ & % Q  => -> <- <-> ==> <== <=> <!-- <!--- <>
-cv02 : a  alpha data map (regular only)
+cv01 : $ % & && &&& @ ~@ Q <=< >=> <!-- <#-- <!----> => <== ==> <=> <==> <=| |=> <-| |-> <- -> <-- --> <-< >-> <-> <=== ===> <--- --->
+cv02 : a  alpha data map
 cv03 : i  init item index
-cv04 : l  list loop label
-cv05 : g  glyph grid arg (regular only)
-cv06 : i  index info if (regular only)
-cv07 : J  JSON Java join (regular only)
-cv08 : r  return run ref (regular only)
-cv09 : 7  70 7536 17 (regular only)
-cv10 : Z z  zero zone size (regular only)
-cv11 : f  fn float for (regular only)
-cv12 : u  use unit null (regular only)
-cv13 : y Y  yield type sync (regular only)
-cv61 : , ; ;;  a, b; c, d;;
-cv62 : ? ?? ?= ??= ?. ?: #?  a ?? b : c
+cv04 : l 1 ¹ ₁  list loop label 1024
+cv05 : g  glyph grid arg
+cv06 : i  index info if
+cv07 : J Ј  JSON Java join
+cv08 : r  return run ref
+cv09 : 7 ⁷ ₇  70 7536 17
+cv10 : Z z  zero zone size
+cv11 : f  fn float for
+cv12 : u  use unit null
+cv13 : Y y у ў  yield type sync
+cv61 : , ; ;; ;;; ;  a, b; c, d;;
+cv62 : ? ?? ??? ¿ ?: :? :?> ?. .? #?
 cv63 : <=  a <= b
 cv64 : <= >=  x <= y >= z
 cv65 : & && &&&  A & B && C
 cv66 : |> <| <|> ||> <|| |||> <|||
-cv67 : | || ||| _|_ |- -| |- ||- |=
+cv67 : | || ||| _|_ |- -| |- ||- |= |== |=== ||=|
 cv68 : ===  a === b
 cv69 : @ ~@  @Log @user
 
@@ -865,32 +865,32 @@ cv32 : f ff  function flow
 cv33 : i j  import json
 cv34 : k  key kind
 cv35 : l  let label
-cv36 : x  export next
-cv37 : y  yield async
+cv36 : x х  export next
+cv37 : y у ў  yield async
 cv38 : g  glyph arg
 cv39 : i  item init
-cv40 : J  JSON Java
+cv40 : J Ј  JSON Java
 cv41 : r  return ref
-cv42 : 7  70 7536
+cv42 : 7 ⁷ ₇  70 7536
 cv43 : Z z  zone size
 cv44 : f ff  for fn
 cv45 : u  use null
-cv46 : l  local list
+cv46 : l 1 ¹ ₁  local list 1024
 cv47 : f ff  flow final
 
-=== CJK Punctuation (enable CJK font: cv95-cv99) ===
-cv95 : Ⅰ Ⅱ Ⅲ Ⅻ  ① ② ③ ⑩  ⓐ ⓑ ⓒ ⓩ
-cv96 : “quotes”  ‘single’
+=== CJK Punctuation (cv95-cv99) ===
+cv95 : Ⅰ-Ⅻ ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩⅪⅫ  ⅰ-ⅻ ⅰⅱⅲⅳⅴⅵⅶⅷⅸⅹⅺⅻ  ①-⑳ ⑴-⒇ ⒈-⒛ ⒜-⒵ Ⓐ-Ⓩ ⓐ-ⓩ ⓪ ⓫-⓴ ⓵-⓾ ⓿ ➊-➓ ㉈-㉏
+cv96 : “ ” ‘ ’  “quotes” ‘single’
 cv97 : …  a…b
 cv98 : —  a—b
-cv99 : ， 。 、 ； ： ！ ？
+cv99 : 、 。 ！ ， ： ； ？
 
 === Stylistic Sets (ss01-ss13) ===
 ss01 : == === != !== =/=
 ss02 : <= >=
-ss03 : [trace] [debug] [info] [warn] [error] [fatal] [todo] [fixme] [note] [hack] [mark] [bug] [review]
+ss03 : [trace] [debug] [info] [warn] [error] [fatal] [todo] [fixme] [note] [hack] [mark] [eror] [warning] [erro] [dbug] [crit] [alert] [success] [tracing] [critical] [bug] [review]
 ss04 : __ #__ __init__
-ss05 : \\\\ \\' \\" \\. \\n \\t
+ss05 : \\\\ \\^ \\$ \\" \\' \\\` \\. \\* \\+ \\( \\) \\[ \\] \\{ \\} \\| \\/ \\? \\??
 ss06 : Cl al cl el il ll tl ul xl all ell ill ull ff tt  (italic only)
 ss07 : >> >>>  a >> b >>> c
 ss08 : <<- >>- <<= >>= -<< ->> =<< =>>

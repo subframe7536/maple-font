@@ -74,8 +74,8 @@ const FEATURE_CATEGORIES: ReadonlyArray<{
   { id: 'core', labelKey: 'playground.catCore' },
   { id: 'cv', labelKey: 'playground.catCv' },
   { id: 'cv-italic', labelKey: 'playground.catItalic' },
-  { id: 'ss', labelKey: 'playground.catSs' },
   { id: 'cv-cn', labelKey: 'playground.catCn' },
+  { id: 'ss', labelKey: 'playground.catSs' },
 ]
 
 function parseFeatureCompareStyles(feat: OpenTypeFeatureDef): {

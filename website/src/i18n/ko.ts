@@ -3,13 +3,6 @@ import type { RawDictionary } from './en'
 export const dict: RawDictionary = {
   fontLoadError: '글꼴을 불러오지 못했습니다',
   fontLoadHint: '네트워크 연결을 확인하고 다시 시도하세요.',
-  cjkPrompt: {
-    title: '한국어 글꼴을 불러올까요?',
-    load: '불러오기',
-    skip: '취소',
-    failed: '한국어 글꼴을 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',
-    retry: '다시 시도',
-  },
   nav: {
     menu: '메뉴',
     language: '언어',

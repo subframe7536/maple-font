@@ -192,7 +192,6 @@ LOCALE_OPT_RE = re.compile(
     r"code:\s*'(zh-CN|zh-TW|ja|ko)'[^}]*?short:\s*'([^']*)'[^}]*?label:\s*'([^']*)'",
     re.DOTALL,
 )
-CJK_PROMPT_BLOCK_RE = re.compile(r"cjkPrompt:\s*\{([^}]*)\}")
 FEATURE_SAMPLE_RE = re.compile(
     r"id:\s*'(cv9\d)'.*?sample:\s*'([^']*)'",
     re.DOTALL,
@@ -344,16 +343,6 @@ def scan_shared_codepoints() -> dict[str, list[int]]:
         for ch in ko_file.read_text(encoding="utf-8"):
             if is_cjk_or_extended(ch) and 0x4E00 <= ord(ch) <= 0x9FFF:
                 buckets["cn"].add(ord(ch))
-
-    # 4b. Consent dialog strings (cjkPrompt) reuse the shared regional subsets
-    # so the dialog renders in Maple Mono before the full locale subset downloads.
-    for i18n_stem, _slug, subdir, _prefix, _family_suffix in LOCALE_SPECS:
-        locale_path = I18N_DIR / f"{i18n_stem}.ts"
-        if not locale_path.exists():
-            continue
-        match = CJK_PROMPT_BLOCK_RE.search(locale_path.read_text(encoding="utf-8"))
-        if match:
-            buckets[subdir].update(collect_codepoints(match.group(1)))
 
     # 5. Any other non-i18n shared source files
     locale_files = {(I18N_DIR / f"{stem}.ts").resolve() for stem, *_ in LOCALE_SPECS}

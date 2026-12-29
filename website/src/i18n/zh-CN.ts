@@ -3,13 +3,6 @@ import type { RawDictionary } from './en'
 export const dict: RawDictionary = {
   fontLoadError: '字体加载失败',
   fontLoadHint: '请检查网络连接后重试。',
-  cjkPrompt: {
-    title: '加载中文字体？',
-    load: '加载',
-    skip: '取消',
-    failed: '中文字体加载失败，请检查网络连接后重试。',
-    retry: '重试',
-  },
   nav: {
     menu: '菜单',
     language: '语言',

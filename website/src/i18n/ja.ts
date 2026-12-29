@@ -3,13 +3,6 @@ import type { RawDictionary } from './en'
 export const dict: RawDictionary = {
   fontLoadError: 'フォントを読み込めませんでした',
   fontLoadHint: 'ネットワーク接続を確認して再試行してください。',
-  cjkPrompt: {
-    title: '日本語フォントを読み込みますか？',
-    load: '読み込む',
-    skip: 'キャンセル',
-    failed: '日本語フォントの読み込みに失敗しました。接続を確認して再試行してください。',
-    retry: '再試行',
-  },
   nav: {
     menu: 'メニュー',
     language: '言語',

@@ -3,13 +3,6 @@ import { OPENTYPE_FEATURES } from '../data/features'
 export const dict = {
   fontLoadError: 'Fonts failed to load',
   fontLoadHint: 'Check your network connection and try again.',
-  cjkPrompt: {
-    title: 'Load CJK Font?',
-    load: 'Load',
-    skip: 'Cancel',
-    failed: 'Failed to load CJK font. Please check your connection and retry.',
-    retry: 'Retry',
-  },
   nav: {
     menu: 'Menu',
     language: 'Language',
