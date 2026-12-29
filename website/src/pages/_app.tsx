@@ -22,7 +22,7 @@ function AppShell(props: { children?: JSX.Element }): JSX.Element {
   return (
     <>
       <FontLoadingCurtain />
-      <div class="maple-page-reveal" data-ready={ready() ? 'true' : 'false'} inert={!ready()}>
+      <div class="maple-page-reveal" data-ready={ready() ? '' : undefined} inert={!ready()}>
         {props.children}
       </div>
       <LocaleSuggestionBanner />

@@ -172,7 +172,7 @@ html[lang='ko'] {
 /* Activate shared + locale Maple Mono CJK chains only on English pages (showcase only)
    or after the user confirms loading the locale CJK subset, avoiding mixed-font text. */
 html[lang='en'],
-html[data-cjk-loaded='true'] {
+html[data-cjk-loaded] {
   --font-cjk-chain: 'Maple Mono CJK CN', 'Maple Mono CJK Subset', 'Maple Mono CJK TC',
     'Maple Mono CJK JP', 'Maple Mono CJK KR';
   --font-cjk-nr-chain: 'Maple Mono CJK CN NR', 'Maple Mono CJK Subset NR', 'Maple Mono CJK TC NR',
@@ -181,7 +181,7 @@ html[data-cjk-loaded='true'] {
     'Maple Mono CJK JP SL', 'Maple Mono CJK KR SL';
 }
 
-html[data-cjk-loaded='true'][lang='zh-TW'] {
+html[data-cjk-loaded][lang='zh-TW'] {
   --font-cjk-chain: 'Maple Mono CJK TC', 'Maple Mono CJK Subset', 'Maple Mono CJK CN',
     'Maple Mono CJK JP', 'Maple Mono CJK KR';
   --font-cjk-nr-chain: 'Maple Mono CJK TC NR', 'Maple Mono CJK Subset NR', 'Maple Mono CJK CN NR',
@@ -190,7 +190,7 @@ html[data-cjk-loaded='true'][lang='zh-TW'] {
     'Maple Mono CJK JP SL', 'Maple Mono CJK KR SL';
 }
 
-html[data-cjk-loaded='true'][lang='ja'] {
+html[data-cjk-loaded][lang='ja'] {
   --font-cjk-chain: 'Maple Mono CJK JP', 'Maple Mono CJK Subset', 'Maple Mono CJK CN',
     'Maple Mono CJK TC', 'Maple Mono CJK KR';
   --font-cjk-nr-chain: 'Maple Mono CJK JP NR', 'Maple Mono CJK Subset NR', 'Maple Mono CJK CN NR',
@@ -199,7 +199,7 @@ html[data-cjk-loaded='true'][lang='ja'] {
     'Maple Mono CJK TC SL', 'Maple Mono CJK KR SL';
 }
 
-html[data-cjk-loaded='true'][lang='ko'] {
+html[data-cjk-loaded][lang='ko'] {
   --font-cjk-chain: 'Maple Mono CJK KR', 'Maple Mono CJK Subset', 'Maple Mono CJK CN',
     'Maple Mono CJK TC', 'Maple Mono CJK JP';
   --font-cjk-nr-chain: 'Maple Mono CJK KR NR', 'Maple Mono CJK Subset NR', 'Maple Mono CJK CN NR',

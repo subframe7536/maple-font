@@ -186,13 +186,13 @@ export default defineConfig({
         'animate-[maple-outline-pulse_1.8s_ease-in-out_infinite] motion-reduce:(animate-none opacity-45)',
       'maple-load-error': '[font-family:system-ui,sans-serif]',
       'maple-page-reveal':
-        'opacity-0 transition-opacity duration-560 ease-[cubic-bezier(0.22,1,0.36,1)] data-[ready=true]:opacity-100 motion-reduce:(opacity-100 transform-none transition-none)',
+        'opacity-0 transition-opacity duration-560 ease-[cubic-bezier(0.22,1,0.36,1)] data-[ready]:opacity-100 motion-reduce:(opacity-100 transform-none transition-none)',
       'hero-metric-line':
-        'origin-left scale-x-0 transition-transform duration-620 ease-[cubic-bezier(0.22,1,0.36,1)] [transition-delay:var(--metric-delay,0ms)] data-[visible=true]:scale-x-100 motion-reduce:(scale-x-100 transition-none)',
+        'origin-left scale-x-0 transition-transform duration-620 ease-[cubic-bezier(0.22,1,0.36,1)] [transition-delay:var(--metric-delay,0ms)] data-[visible]:scale-x-100 motion-reduce:(scale-x-100 transition-none)',
       'hero-metric-label':
-        'opacity-0 transition-opacity duration-420 ease-out [transition-delay:calc(var(--metric-delay,0ms)+300ms)] data-[visible=true]:opacity-100 motion-reduce:(!opacity-100 !transition-none)',
+        'opacity-0 transition-opacity duration-420 ease-out [transition-delay:calc(var(--metric-delay,0ms)+300ms)] data-[visible]:opacity-100 motion-reduce:(!opacity-100 !transition-none)',
       'hero-reveal':
-        'opacity-0 transition-opacity duration-520 ease-[cubic-bezier(0.22,1,0.36,1)] [transition-delay:var(--reveal-delay,0ms)] data-[visible=true]:opacity-100 motion-reduce:(!opacity-100 !transition-none)',
+        'opacity-0 transition-opacity duration-520 ease-[cubic-bezier(0.22,1,0.36,1)] [transition-delay:var(--reveal-delay,0ms)] data-[visible]:opacity-100 motion-reduce:(!opacity-100 !transition-none)',
     },
     [
       /^inview-(\d+)$/,

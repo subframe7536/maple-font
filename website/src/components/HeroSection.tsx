@@ -40,13 +40,13 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
           {/* Ascender (1020) — 0% */}
           <span
             aria-hidden="true"
-            data-visible={fontPhase() === 'done' ? 'true' : 'false'}
+            data-visible={fontPhase() === 'done' ? '' : undefined}
             style={{ '--metric-delay': '0ms' }}
             class="hero-metric-line pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-[var(--accent-line)]/75"
           />
           <span
             aria-hidden="true"
-            data-visible={fontPhase() === 'done' ? 'true' : 'false'}
+            data-visible={fontPhase() === 'done' ? '' : undefined}
             style={{ '--metric-delay': '0ms' }}
             class="hero-metric-label pointer-events-none absolute left-full top-0 hidden -translate-y-1/2 whitespace-nowrap pl-3 font-mono text-[10px] font-medium tracking-[0.04em] text-[var(--accent)]/85 sm:block"
           >
@@ -56,13 +56,13 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
           {/* Cap-height (740) — (1020-740)/1320 = 21.21% */}
           <span
             aria-hidden="true"
-            data-visible={fontPhase() === 'done' ? 'true' : 'false'}
+            data-visible={fontPhase() === 'done' ? '' : undefined}
             style={{ '--metric-delay': '80ms' }}
             class="hero-metric-line pointer-events-none absolute inset-x-0 top-[21.21%] border-t border-dashed border-[var(--accent-line)]"
           />
           <span
             aria-hidden="true"
-            data-visible={fontPhase() === 'done' ? 'true' : 'false'}
+            data-visible={fontPhase() === 'done' ? '' : undefined}
             style={{ '--metric-delay': '80ms' }}
             class="hero-metric-label pointer-events-none absolute left-full top-[21.21%] hidden -translate-y-1/2 whitespace-nowrap pl-3 font-mono text-[10px] font-medium tracking-[0.04em] text-[var(--accent)] sm:block"
           >
@@ -72,13 +72,13 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
           {/* x-height (550) — (1020-550)/1320 = 35.61% */}
           <span
             aria-hidden="true"
-            data-visible={fontPhase() === 'done' ? 'true' : 'false'}
+            data-visible={fontPhase() === 'done' ? '' : undefined}
             style={{ '--metric-delay': '160ms' }}
             class="hero-metric-line pointer-events-none absolute inset-x-0 top-[35.61%] border-t border-dashed border-[var(--accent-line)]/75"
           />
           <span
             aria-hidden="true"
-            data-visible={fontPhase() === 'done' ? 'true' : 'false'}
+            data-visible={fontPhase() === 'done' ? '' : undefined}
             style={{ '--metric-delay': '160ms' }}
             class="hero-metric-label pointer-events-none absolute left-full top-[35.61%] hidden -translate-y-1/2 whitespace-nowrap pl-3 font-mono text-[10px] font-medium tracking-[0.04em] text-[var(--accent)]/85 sm:block"
           >
@@ -88,13 +88,13 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
           {/* Baseline (0) — 1020/1320 = 77.27% */}
           <span
             aria-hidden="true"
-            data-visible={fontPhase() === 'done' ? 'true' : 'false'}
+            data-visible={fontPhase() === 'done' ? '' : undefined}
             style={{ '--metric-delay': '240ms' }}
             class="hero-metric-line pointer-events-none absolute inset-x-0 top-[77.27%] border-t border-dashed border-[var(--accent-line)]"
           />
           <span
             aria-hidden="true"
-            data-visible={fontPhase() === 'done' ? 'true' : 'false'}
+            data-visible={fontPhase() === 'done' ? '' : undefined}
             style={{ '--metric-delay': '240ms' }}
             class="hero-metric-label pointer-events-none absolute left-full top-[77.27%] hidden -translate-y-1/2 whitespace-nowrap pl-3 font-mono text-[10px] font-medium tracking-[0.04em] text-[var(--accent)] sm:block"
           >
@@ -104,13 +104,13 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
           {/* Descender (-300) — 100% */}
           <span
             aria-hidden="true"
-            data-visible={fontPhase() === 'done' ? 'true' : 'false'}
+            data-visible={fontPhase() === 'done' ? '' : undefined}
             style={{ '--metric-delay': '320ms' }}
             class="hero-metric-line pointer-events-none absolute inset-x-0 bottom-0 border-t border-dashed border-[var(--accent-line)]/75"
           />
           <span
             aria-hidden="true"
-            data-visible={fontPhase() === 'done' ? 'true' : 'false'}
+            data-visible={fontPhase() === 'done' ? '' : undefined}
             style={{ '--metric-delay': '320ms' }}
             class="hero-metric-label pointer-events-none absolute left-full bottom-0 hidden translate-y-1/2 whitespace-nowrap pl-3 font-mono text-[10px] font-medium tracking-[0.04em] text-[var(--accent)]/85 sm:block"
           >
@@ -118,7 +118,7 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
           </span>
 
           <h1
-            data-hero-wordmark="true"
+            data-hero-wordmark=""
             class={[
               'whitespace-nowrap font-mono text-[clamp(2.4rem,10.5vw,7.8rem)] font-bold leading-[1.32] tracking-[-0.03em] text-[var(--ink)]',
               fontPhase() === 'done' ? 'opacity-100' : 'opacity-0',
@@ -170,7 +170,7 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
         </p>
 
         <div
-          data-visible={fontPhase() === 'done' ? 'true' : 'false'}
+          data-visible={fontPhase() === 'done' ? '' : undefined}
           style={{ '--reveal-delay': '520ms' }}
           class="hero-reveal mt-9 flex flex-wrap items-center justify-start gap-3.5"
         >

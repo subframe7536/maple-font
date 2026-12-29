@@ -185,7 +185,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
 
         if (prefersReduced) {
           setPhase('done')
-          document.documentElement.dataset.fontsReady = 'true'
+          document.documentElement.dataset.fontsReady = ''
           return
         }
 
@@ -203,7 +203,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
             }
             // Phase 3: slowly fade curtain veil while gliding typed wordmark to hero h1.
             setPhase('flying')
-            document.documentElement.dataset.fontsReady = 'true'
+            document.documentElement.dataset.fontsReady = ''
             flyTimer = window.setTimeout(() => {
               if (!cancelled) {
                 setPhase('done')
@@ -376,7 +376,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
     (loaded) => {
       if (typeof document === 'undefined') return
       if (loaded) {
-        document.documentElement.dataset.cjkLoaded = 'true'
+        document.documentElement.dataset.cjkLoaded = ''
       } else {
         delete document.documentElement.dataset.cjkLoaded
       }
