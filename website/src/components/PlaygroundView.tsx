@@ -304,7 +304,40 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     }
   }
 
+  const isDefaultFeatures = () => {
+    const feats = enabledFeatures()
+    return feats.size === 1 && feats.has('calt')
+  }
+
+  const canReset = createMemo(
+    () =>
+      weight() !== PLAYGROUND_DEFAULT_CONFIG.preview.weight ||
+      fontSize() !== PLAYGROUND_DEFAULT_CONFIG.preview.fontSize ||
+      lineHeight() !== PLAYGROUND_DEFAULT_CONFIG.preview.lineHeight ||
+      fontLineHeight() !== PLAYGROUND_DEFAULT_CONFIG.build.fontLineHeight ||
+      italic() !== PLAYGROUND_DEFAULT_CONFIG.preview.italic ||
+      width() !== PLAYGROUND_DEFAULT_CONFIG.selection.width ||
+      format() !== PLAYGROUND_DEFAULT_CONFIG.build.format ||
+      hinted() !== PLAYGROUND_DEFAULT_CONFIG.build.hinted ||
+      cjk() !== PLAYGROUND_DEFAULT_CONFIG.selection.cjk ||
+      nerdFont() !== PLAYGROUND_DEFAULT_CONFIG.selection.nerdFont ||
+      familyName() !== PLAYGROUND_DEFAULT_CONFIG.build.familyName ||
+      standardZero() ||
+      legacyThinWeight() ||
+      hasCustomWeightMapping() ||
+      localFile() !== null ||
+      !isDefaultFeatures() ||
+      featureQuery() !== '' ||
+      featureFilter() !== 'all' ||
+      buildProgress() !== null ||
+      buildError() !== null ||
+      buildWarnings().length > 0 ||
+      doneSummary() !== null ||
+      Boolean(hydrated() && location.search),
+  )
+
   const resetAll = () => {
+    if (!canReset()) return
     setWeight(400)
     setFontSize(16)
     setLineHeight(1.7)
@@ -580,6 +613,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
               onSelectPreset={handleSelectPreset}
               onShare={handleShare}
               onReset={resetAll}
+              canReset={canReset()}
               shareCopied={copiedKey() === 'share'}
               placeholder={t('playground.customPlaceholder')}
               featureSettings={featureSettings()}
@@ -612,6 +646,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
               onSelectPreset={handleSelectPreset}
               onShare={handleShare}
               onReset={resetAll}
+              canReset={canReset()}
               shareCopied={copiedKey() === 'share'}
               placeholder={t('playground.customPlaceholder')}
               featureSettings={featureSettings()}

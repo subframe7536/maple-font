@@ -101,7 +101,7 @@ export function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
   const filteredGroups = createMemo(() => {
     const q = props.query
     const currentFilter = props.filter
-    const enabled = props.enabledFeatures
+    const enabled = currentFilter === 'active' ? props.enabledFeatures : null
 
     return FEATURE_CATEGORIES.map((category) => {
       if (currentFilter !== 'all' && currentFilter !== 'active' && category.id !== currentFilter) {
@@ -109,7 +109,7 @@ export function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
       }
       const items = OPENTYPE_FEATURES.filter((feat) => {
         if (feat.category !== category.id) return false
-        if (currentFilter === 'active' && !enabled.has(feat.id)) return false
+        if (enabled && !enabled.has(feat.id)) return false
         return matchFeatureQuery(feat, q, featureLabel(feat))
       })
       return { category, items }
@@ -227,14 +227,14 @@ export function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
               </div>
             }
           >
-            <For each={filteredGroups()}>
+            <For each={filteredGroups()} keyed={(group) => group.category.id}>
               {(group) => (
                 <div class="space-y-1.5">
                   <h3 class="px-0.5 font-mono text-xs font-medium uppercase tracking-wider text-subtle">
-                    {t(group.category.labelKey)}
+                    {t(group().category.labelKey)}
                   </h3>
                   <div class="grid grid-cols-[repeat(auto-fill,minmax(152px,1fr))] gap-2">
-                    <For each={group.items}>
+                    <For each={group().items}>
                       {(feat) => {
                         const active = () => props.enabledFeatures.has(feat.id)
                         const styles = parseFeatureCompareStyles(feat)

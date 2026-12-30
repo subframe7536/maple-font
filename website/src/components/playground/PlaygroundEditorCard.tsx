@@ -41,6 +41,7 @@ export interface PlaygroundEditorCardProps {
   onSelectPreset: (preset: PlaygroundTextPresetId) => void
   onShare: () => void
   onReset: () => void
+  canReset: boolean
   shareCopied: boolean
   placeholder?: string
   featureSettings: string
@@ -94,10 +95,16 @@ export function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Elem
 
           <button
             type="button"
+            disabled={!props.canReset}
             onClick={props.onReset}
             title={t('playground.reset')}
             aria-label={t('playground.reset')}
-            class="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-surface/75 px-2 font-mono text-xs text-muted transition-colors hover:(border-border-strong bg-surface text-ink) sm:px-2.5"
+            class={[
+              'inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-border bg-surface/75 px-2 font-mono text-xs transition-colors sm:px-2.5',
+              props.canReset
+                ? 'cursor-pointer text-muted hover:(border-border-strong bg-surface text-ink)'
+                : 'cursor-not-allowed text-subtle opacity-45',
+            ]}
           >
             <span class="i-lucide-rotate-ccw text-sm" />
             <span class="hidden sm:inline">{t('playground.reset')}</span>

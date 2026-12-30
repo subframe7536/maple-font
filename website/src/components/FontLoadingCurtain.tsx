@@ -2,7 +2,12 @@ import type { JSX } from '@solidjs/web'
 import { For, Show, createEffect, createSignal } from 'solid-js'
 
 import { MAPLE_WORDMARK_PATH, MAPLE_WORDMARK_VIEWBOX } from '../data/wordmark-path'
-import { CURTAIN_TYPE_SPEED_MS, useFontStatus } from '../hooks/use-font-ready.tsx'
+import {
+  CURTAIN_TYPE_SPEED_MS,
+  LOCALE_CURTAIN_EXIT_MS,
+  type FontLoadingPhase,
+  useFontStatus,
+} from '../hooks/use-font-ready.tsx'
 import { useI18n } from '../i18n'
 import { TypewriterText } from './TypewriterText'
 
@@ -12,13 +17,24 @@ const CHAR_FLY_DURATION_MS = 620
 const CHAR_FLY_STAGGER_MS = 32
 
 export function FontLoadingCurtain(): JSX.Element {
-  const { phase, progress, retry } = useFontStatus()
+  const { phase, progress, retry, localeCurtain, cjkProgress } = useFontStatus()
   const { t } = useI18n()
   let typedWrapRef: HTMLDivElement | undefined
 
   const [flyDelta, setFlyDelta] = createSignal<{ dx: number; dy: number }>({ dx: 0, dy: 0 })
   const [flyActive, setFlyActive] = createSignal(false)
   const [flyHidden, setFlyHidden] = createSignal(false)
+
+  const isLocaleMode = () => localeCurtain() !== 'idle'
+  const activePhase = (): FontLoadingPhase => {
+    const lc = localeCurtain()
+    if (lc === 'loading') return 'loading'
+    if (lc === 'failed') return 'failed'
+    if (lc === 'exiting') return 'fadingOut'
+    return phase()
+  }
+  const activeProgress = () => (isLocaleMode() ? cjkProgress().percent : progress())
+  const veilFading = () => phase() === 'flying' || localeCurtain() === 'exiting'
 
   createEffect(
     () => phase(),
@@ -114,25 +130,31 @@ export function FontLoadingCurtain(): JSX.Element {
     }
   }
 
-  const showOutline = () => phase() === 'loading' || phase() === 'fadingOut' || phase() === 'failed'
-  const showTyped = () => phase() === 'typing' || phase() === 'flying'
+  const showOutline = () =>
+    activePhase() === 'loading' || activePhase() === 'fadingOut' || activePhase() === 'failed'
+  const showTyped = () => !isLocaleMode() && (phase() === 'typing' || phase() === 'flying')
 
   return (
-    <Show when={phase() !== 'done'}>
+    <Show when={activePhase() !== 'done'}>
       <div
-        aria-hidden={phase() === 'failed' ? 'false' : 'true'}
+        aria-hidden={activePhase() === 'failed' ? 'false' : 'true'}
         class="maple-curtain pointer-events-auto fixed inset-0 z-50"
-        data-phase={phase()}
+        data-phase={activePhase()}
       >
-        {/* Background veil fades out smoothly only after Maple Mono finishes typing */}
+        {/* Background veil fades out smoothly only after Maple Mono finishes typing (or CJK finishes loading) */}
         <div
+          style={
+            isLocaleMode()
+              ? { 'transition-duration': `${LOCALE_CURTAIN_EXIT_MS}ms` }
+              : undefined
+          }
           class={[
             'fixed inset-0 bg-bg transition-opacity duration-[920ms] ease-out',
-            phase() === 'flying' ? 'pointer-events-none opacity-0' : 'opacity-100',
+            veilFading() ? 'pointer-events-none opacity-0' : 'opacity-100',
           ]}
         />
 
-        <Show when={phase() === 'failed'}>
+        <Show when={activePhase() === 'failed'}>
           <div class="maple-load-error fixed inset-0 z-1 flex flex-col items-center justify-center gap-6 px-6 text-center text-ink">
             <div role="alert">
               <div class="flex items-center justify-center gap-2.5 text-xl font-semibold">
@@ -161,7 +183,7 @@ export function FontLoadingCurtain(): JSX.Element {
             <div
               class={[
                 'flex flex-col items-center gap-8 transition-opacity duration-[420ms] ease-out',
-                phase() === 'fadingOut' ? 'opacity-0' : 'opacity-100',
+                activePhase() === 'fadingOut' ? 'opacity-0' : 'opacity-100',
               ]}
             >
               <svg
@@ -194,14 +216,17 @@ export function FontLoadingCurtain(): JSX.Element {
               <div class="flex w-[min(72vw,360px)] flex-col items-center gap-3.5">
                 <div class="h-[3px] w-full overflow-hidden rounded-full bg-border">
                   <div
-                    class="h-full origin-left rounded-full bg-accent"
+                    class={[
+                      'h-full origin-left rounded-full bg-accent',
+                      { 'transition-transform duration-150 ease-out': isLocaleMode() },
+                    ]}
                     style={{
-                      transform: `scaleX(${Math.max(0.015, progress() / 100)})`,
+                      transform: `scaleX(${Math.max(0.015, activeProgress() / 100)})`,
                     }}
                   />
                 </div>
                 <span class="font-mono text-base font-medium tracking-wide tabular-nums text-muted sm:text-lg">
-                  {progress()}%
+                  {activeProgress()}%
                 </span>
               </div>
             </div>

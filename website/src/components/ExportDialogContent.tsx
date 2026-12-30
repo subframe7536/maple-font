@@ -435,8 +435,14 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                   </span>
                   <button
                     type="button"
+                    disabled={!WEIGHT_KEYS.some((key) => props.weightMapping[key] !== DEFAULT_WEIGHT_MAPPING[key])}
                     onClick={props.onResetWeights}
-                    class="cursor-pointer font-mono text-xs text-muted hover:text-ink"
+                    class={[
+                      'font-mono text-xs transition-colors',
+                      WEIGHT_KEYS.some((key) => props.weightMapping[key] !== DEFAULT_WEIGHT_MAPPING[key])
+                        ? 'cursor-pointer text-muted hover:text-ink'
+                        : 'cursor-not-allowed text-subtle opacity-45',
+                    ]}
                   >
                     {t('playground.resetWeights')}
                   </button>

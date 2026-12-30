@@ -6,6 +6,7 @@ import { type CjkLoadProgress, loadCjkFonts, loadSiteFonts } from '../lib/site-f
 
 export type FontLoadingPhase = 'loading' | 'failed' | 'fadingOut' | 'typing' | 'flying' | 'done'
 export type CjkFontPhase = 'idle' | 'loading' | 'loaded' | 'failed'
+export type LocaleCurtainPhase = 'idle' | 'loading' | 'failed' | 'exiting'
 
 interface FontStatusContextValue {
   ready: () => boolean
@@ -15,6 +16,7 @@ interface FontStatusContextValue {
   retry: () => void
   cjkPhase: () => CjkFontPhase
   cjkProgress: () => CjkLoadProgress
+  localeCurtain: () => LocaleCurtainPhase
 }
 
 const FontStatusContext = createContext<FontStatusContextValue>()
@@ -24,6 +26,8 @@ export const CURTAIN_TYPE_SPEED_MS = 72
 const CURTAIN_FADE_OUT_MS = 440
 const CURTAIN_TYPE_TOTAL_MS = 10 * CURTAIN_TYPE_SPEED_MS + 300
 const CURTAIN_FLY_MS = 920
+export const LOCALE_CURTAIN_EXIT_MS = 420
+const LOCALE_CURTAIN_MIN_MS = 260
 
 const ZERO_CJK_PROGRESS: CjkLoadProgress = { loadedBytes: 0, totalBytes: 0, percent: 0 }
 
@@ -35,11 +39,40 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
 
   const [cjkPhase, setCjkPhase] = createSignal<CjkFontPhase>('idle')
   const [cjkProgress, setCjkProgress] = createSignal<CjkLoadProgress>(ZERO_CJK_PROGRESS)
+  const [cjkAttempt, setCjkAttempt] = createSignal(0)
+  const [localeCurtain, setLocaleCurtain] = createSignal<LocaleCurtainPhase>('idle')
   const cachedCjkUrls = new Set<string>()
 
   let cjkAbort: AbortController | null = null
+  let localeExitTimer: number | undefined
+  let hasResolvedInitialLocale = false
+  let lastLocaleUrl: string | null = null
+
+  const clearLocaleExitTimer = () => {
+    if (localeExitTimer !== undefined && typeof window !== 'undefined') {
+      window.clearTimeout(localeExitTimer)
+      localeExitTimer = undefined
+    }
+  }
+
+  const startLocaleCurtainExit = () => {
+    clearLocaleExitTimer()
+    if (typeof window === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setLocaleCurtain('idle')
+      return
+    }
+    setLocaleCurtain('exiting')
+    localeExitTimer = window.setTimeout(() => {
+      localeExitTimer = undefined
+      setLocaleCurtain('idle')
+    }, LOCALE_CURTAIN_EXIT_MS)
+  }
 
   const retry = () => {
+    if (localeCurtain() === 'failed') {
+      setCjkAttempt((value) => value + 1)
+      return
+    }
     if (phase() === 'failed') setAttempt((value) => value + 1)
   }
 
@@ -47,10 +80,13 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
   const settled = createMemo(() => phase() === 'done')
   const localeUrl = createMemo(() => getCjkStylesheetHref(locale()))
   // Memoize boolean so the scroll-lock effect only runs when lock state actually flips.
-  const scrollLocked = createMemo(() => phase() !== 'done')
+  const scrollLocked = createMemo(
+    () => phase() !== 'done' || localeCurtain() === 'loading' || localeCurtain() === 'failed',
+  )
 
   onSettled(() => () => {
     cjkAbort?.abort()
+    clearLocaleExitTimer()
   })
 
   // Lock page scrolling until the curtain + hero wordmark staggered fly animation finishes.
@@ -254,20 +290,56 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
   )
 
   // Stream CJK subsets with real byte-level progress once core fonts are ready.
+  // Every language switch re-shows the loading curtain (briefly for cached/English locales,
+  // or until the CJK subset finishes downloading for uncached locales).
   createEffect(
-    () => ({ isReady: ready(), url: localeUrl() }),
+    () => ({ isReady: ready(), url: localeUrl(), retryTick: cjkAttempt() }),
     ({ isReady, url }) => {
-      if (typeof document === 'undefined' || !isReady || !url) {
+      if (typeof document === 'undefined' || !isReady) {
         return
       }
-      if (cachedCjkUrls.has(url)) {
-        setCjkPhase('loaded')
-        return
+      clearLocaleExitTimer()
+
+      const isSwitch = hasResolvedInitialLocale && url !== lastLocaleUrl
+      hasResolvedInitialLocale = true
+      lastLocaleUrl = url
+
+      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const minMs = prefersReduced ? 0 : LOCALE_CURTAIN_MIN_MS
+
+      if (!url || cachedCjkUrls.has(url)) {
+        setCjkPhase(url ? 'loaded' : 'idle')
+        if (!isSwitch) {
+          setLocaleCurtain('idle')
+          if (!url) setCjkProgress(ZERO_CJK_PROGRESS)
+          return
+        }
+        setLocaleCurtain('loading')
+        setCjkProgress(ZERO_CJK_PROGRESS)
+        const rafId = window.requestAnimationFrame(() => {
+          setCjkProgress({ loadedBytes: 0, totalBytes: 0, percent: 100 })
+        })
+        const timerId = window.setTimeout(() => {
+          startLocaleCurtainExit()
+        }, minMs)
+        return () => {
+          window.cancelAnimationFrame(rafId)
+          window.clearTimeout(timerId)
+          clearLocaleExitTimer()
+        }
       }
+
       cjkAbort?.abort()
       const controller = new AbortController()
       cjkAbort = controller
       let cancelled = false
+      let minTimerId: number | undefined
+      const startTime = performance.now()
+
+      const showCurtain = isSwitch || localeCurtain() === 'loading' || localeCurtain() === 'failed'
+      if (showCurtain) {
+        setLocaleCurtain('loading')
+      }
 
       setCjkPhase('loading')
       setCjkProgress(ZERO_CJK_PROGRESS)
@@ -285,6 +357,16 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
             percent: 100,
           }))
           setCjkPhase('loaded')
+          if (showCurtain) {
+            const remaining = minMs - (performance.now() - startTime)
+            if (remaining > 0) {
+              minTimerId = window.setTimeout(() => {
+                if (!cancelled) startLocaleCurtainExit()
+              }, remaining)
+            } else {
+              startLocaleCurtainExit()
+            }
+          }
         })
         .catch((error) => {
           if (cancelled || (error instanceof DOMException && error.name === 'AbortError')) {
@@ -292,10 +374,17 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
           }
           console.error('CJK font loading failed:', error)
           setCjkPhase('failed')
+          if (showCurtain) {
+            setLocaleCurtain('failed')
+          }
         })
 
       return () => {
         cancelled = true
+        if (minTimerId !== undefined) {
+          window.clearTimeout(minTimerId)
+        }
+        clearLocaleExitTimer()
         controller.abort()
         if (cjkAbort === controller) {
           cjkAbort = null
@@ -327,6 +416,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
         retry,
         cjkPhase,
         cjkProgress,
+        localeCurtain,
       }}
     >
       {props.children}

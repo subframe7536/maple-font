@@ -17,12 +17,14 @@ import {
 } from '../lib/seo'
 
 function AppShell(props: { children?: JSX.Element }): JSX.Element {
-  const { ready } = useFontStatus()
+  const { ready, localeCurtain } = useFontStatus()
+  const interactive = () =>
+    ready() && localeCurtain() !== 'loading' && localeCurtain() !== 'failed'
 
   return (
     <>
       <FontLoadingCurtain />
-      <div class="maple-page-reveal" data-ready={ready()} inert={!ready()}>
+      <div class="maple-page-reveal" data-ready={ready()} inert={!interactive()}>
         {props.children}
       </div>
       <LocaleSuggestionBanner />
