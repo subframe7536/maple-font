@@ -18,6 +18,7 @@ from scripts.config.normalize import (
     normalize_feature_freeze,
     serialize_codepoint_alias,
 )
+from scripts.feature.catalog import LIGATURE_FEATURES, TAG_LIGATURE_FEATURES
 from scripts.font_ops.nerd_font import NerdFontVariant
 
 if TYPE_CHECKING:
@@ -342,11 +343,35 @@ class ResolvedConfig:
     def github_mirror(self) -> str:
         return self.metrics.github_mirror
 
+    def effective_feature_freeze(self) -> dict[str, str]:
+        """Return the normalized freeze states after ligature removal.
+
+        ``--no-liga`` removes every ligature feature and ``--remove-tag-liga``
+        the tag ones, except with ``--apply-fea-file``, which uses the file as
+        it is. A feature the user froze on (``--feat`` or ``feature_freeze``)
+        is kept, so an explicit choice wins over the removal. Sets that only
+        ``--normal`` enables count as removable. GSUB generation, font names
+        and build logs all read this one result.
+
+        Features that only select glyphs made by ``calt`` need no handling:
+        they become no-ops once ``calt`` is empty. Editors that turn ``calt``
+        off in the default font still get the ligatures when the user turns a
+        set on; that runtime behavior is unchanged.
+        """
+        freeze = normalize_feature_freeze(self.feature_freeze, self.enable_ligature)
+        removed: tuple[str, ...] = ()
+        if not self.enable_ligature:
+            removed = LIGATURE_FEATURES
+        elif self.remove_tag_liga and not self.apply_fea_file:
+            removed = TAG_LIGATURE_FEATURES
+        for tag in removed:
+            if freeze.get(tag) != "1" or tag in self.feature.normal_implied:
+                freeze[tag] = "-1"
+        return freeze
+
     @property
     def freeze_config_str(self) -> str:
-        return format_freeze_config(
-            normalize_feature_freeze(self.feature_freeze, self.enable_ligature)
-        )
+        return format_freeze_config(self.effective_feature_freeze())
 
     def get_target_width(self) -> int:
         return WIDTH_MAP.get(self.width, WIDTH_MAP["default"])

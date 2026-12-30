@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import ClassVar
 
+from fontTools.ttLib import newTable
 from ufoLib2 import Font
 
 from scripts.feature import regular
@@ -26,6 +27,7 @@ from scripts.feature.catalog import (
 )
 from scripts.feature.compiler import generate_fea_string
 from scripts.font_ops.fonttools import TTFont
+from scripts.font_ops.names import update_font_names
 from scripts.pipeline.output import base_key
 from scripts.tests.helpers import resolve, scratch
 
@@ -230,6 +232,67 @@ class LigatureFeatureRemovalTest(unittest.TestCase):
             base_key(resolve("--normal", "--no-liga")),
             base_key(resolve("--normal", "--no-liga", "--feat", "ss07")),
         )
+
+    @staticmethod
+    def _unique_id(*args: str) -> str:
+        font = TTFont()
+        font["name"] = newTable("name")
+        font["name"].names = []
+        update_font_names(
+            font,
+            resolve(*args),
+            family_name="Maple Mono",
+            style_name="Regular",
+            full_name="Maple Mono Regular",
+            postscript_name="MapleMono-Regular",
+        )
+        return font["name"].getDebugName(3)
+
+    def _enabled_sets(self, *args: str) -> set[str]:
+        suffix = self._unique_id(*args).split("FL830;", 1)[1]
+        return {
+            item[1:]
+            for item in suffix.split(";")
+            if item.startswith("+") and item[1:] in self.LIGATURE_TAGS
+        }
+
+    def test_name_id_3_follows_the_ligatures_that_are_kept(self) -> None:
+        cases = {
+            ("--normal", "--no-liga"): set(),
+            ("--normal", "--no-liga", "--feat", "ss07"): {"ss07"},
+            ("--normal", "--no-liga", "--feat", "ss08"): {"ss08"},
+            ("--no-liga", "--feat", "ss07"): {"ss07"},
+            ("--normal", "--liga"): {"ss07", "ss08"},
+            ("--liga",): set(),
+        }
+        for flags, enabled in cases.items():
+            with self.subTest(flags=flags):
+                self.assertEqual(self._enabled_sets(*flags), enabled)
+        ids = {
+            self._unique_id("--normal", "--no-liga", *extra)
+            for extra in ((), ("--feat", "ss07"), ("--feat", "ss08"))
+        }
+        self.assertEqual(len(ids), 3)
+
+    def test_name_id_3_matches_the_effective_freeze_with_remove_tag_liga(
+        self,
+    ) -> None:
+        self.assertIn("-ss03;", resolve("--remove-tag-liga").freeze_config_str)
+        self.assertNotIn(
+            "ss03", resolve("--apply-fea-file", "--remove-tag-liga").freeze_config_str
+        )
+        self.assertIn(
+            "+ss03;",
+            resolve("--remove-tag-liga", "--feat", "ss03").freeze_config_str,
+        )
+
+    def test_default_normal_name_keeps_its_enabled_sets(self) -> None:
+        self.assertEqual(
+            resolve("--normal", "--liga").freeze_config_str,
+            "+calt;+cv01;+cv02;+cv33;+cv34;+cv35;+cv36;+cv61;+cv62;+cv69;"
+            "+ss05;+ss06;+ss07;+ss08;",
+        )
+        self.assertEqual(resolve("--liga").freeze_config_str, "+calt;")
 
     def test_remove_tag_liga_removes_ss03_only(self) -> None:
         names, prepared = _prepare("--remove-tag-liga")
