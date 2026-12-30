@@ -194,7 +194,6 @@ export const dict: RawDictionary = {
     title: '与其他字体对比',
     copy: '在真实代码与 Markdown 片段中切换不同等宽字体，直观对比字宽、清晰度与连字效果',
     fontPlaceholder: '选择字体…',
-    fontSearchEmpty: '未找到匹配字体',
     fontLoading: '正在加载 {font}…',
     fontLoadFallback: '已回退',
     systemMissing: '本机未安装',

@@ -1,7 +1,9 @@
 import type { JSX } from '@solidjs/web'
-import { createEffect } from 'solid-js'
+import { createEffect, createSignal, onSettled } from 'solid-js'
 
 import type { Theme } from '../hooks/use-theme.tsx'
+
+const DESKTOP_MEDIA = '(min-width: 640px)'
 
 // Single-width Latin, digits, symbols, math operators, and Greek letters natively in Maple Mono VF.
 const LATIN_POOL = 'MapleMon0123456789@$%&QagilrZzfuy{}[]()<>/=+*?!#~'
@@ -81,11 +83,23 @@ interface InteractiveGlyphBgProps {
 
 export function InteractiveGlyphBg(props: InteractiveGlyphBgProps): JSX.Element {
   let canvasRef: HTMLCanvasElement | undefined
+  const [isDesktop, setIsDesktop] = createSignal(false)
+
+  onSettled(() => {
+    if (typeof window === 'undefined') {
+      return
+    }
+    const mq = window.matchMedia(DESKTOP_MEDIA)
+    const sync = () => setIsDesktop(mq.matches)
+    sync()
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  })
 
   createEffect(
-    () => props.theme,
-    (activeTheme) => {
-      if (typeof window === 'undefined' || !canvasRef) {
+    () => [props.theme, isDesktop()] as const,
+    ([activeTheme, desktop]) => {
+      if (typeof window === 'undefined' || !desktop || !canvasRef) {
         return
       }
       const canvas = canvasRef
@@ -309,7 +323,7 @@ export function InteractiveGlyphBg(props: InteractiveGlyphBgProps): JSX.Element 
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      class="pointer-events-none absolute inset-0 h-full w-full"
+      class="pointer-events-none absolute inset-0 hidden h-full w-full sm:block"
     />
   )
 }

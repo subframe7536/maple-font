@@ -48,7 +48,7 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
 
       <div class="section-shell relative flex flex-col items-start text-left">
         {/* Frosted radial scrim scoped strictly to the hero text block (no backdrop-root wrapper so blur samples InteractiveGlyphBg) */}
-        <div aria-hidden="true" class="hero-scrim pointer-events-none" />
+        <div aria-hidden="true" class="hero-scrim pointer-events-none hidden sm:block" />
 
         <div class="relative z-10 flex flex-col items-start">
           {/* Typographic display wordmark with exact Maple Mono VF metric guides anchored to the real CSS baseline */}

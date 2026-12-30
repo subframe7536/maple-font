@@ -194,7 +194,6 @@ export const dict = {
     title: 'Compare with other fonts',
     copy: 'Switch monospace fonts and real code snippets side by side to inspect clarity, rhythm, and ligatures',
     fontPlaceholder: 'Choose font…',
-    fontSearchEmpty: 'No matching font',
     fontLoading: 'Loading {font}…',
     fontLoadFallback: 'Fallback',
     systemMissing: 'Not installed',

@@ -301,7 +301,11 @@ export function DesignSection(): JSX.Element {
                             return (
                               <button
                                 type="button"
-                                onPointerEnter={() => setSelected({ glyph: glyph(), category: label() })}
+                                onPointerEnter={(e) => {
+                                  if (e.pointerType === 'mouse') {
+                                    setSelected({ glyph: glyph(), category: label() })
+                                  }
+                                }}
                                 onFocus={() => setSelected({ glyph: glyph(), category: label() })}
                                 onClick={() => setSelected({ glyph: glyph(), category: label() })}
                                 aria-label={`${glyph()} ${formatCodepoint(glyph())}`}

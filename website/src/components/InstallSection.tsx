@@ -6,7 +6,7 @@ import { buildChoosePath, useI18n } from '../i18n'
 import { createCopyFeedback } from '../lib/clipboard'
 import { getRecommendedConfig, type UnifiedFontConfig } from '../lib/font-config'
 import { REPO_RELEASES_URL, resolvePrebuiltArchive } from '../lib/release-matrix'
-import { Combobox, type ComboboxOption, GitHubIcon, PillTab, PillTabsList, SampleCardHeader, SectionHeader, TabsPanel, TabsRoot, Tooltip, TooltipContent, TooltipTrigger } from './ui'
+import { GitHubIcon, PillTab, PillTabsList, SampleCardHeader, SectionHeader, Select, type SelectOption, TabsPanel, TabsRoot, Tooltip, TooltipContent, TooltipTrigger } from './ui'
 
 type QuickEdition = 'standard' | 'nf' | 'cjk' | 'normal'
 
@@ -45,7 +45,7 @@ export function InstallSection(): JSX.Element {
     }
   })
 
-  const editionOptions = createMemo<readonly (ComboboxOption & { value: QuickEdition })[]>(() => {
+  const editionOptions = createMemo<readonly SelectOption<QuickEdition>[]>(() => {
     const cjk = effectiveConfig().selection.cjk
     const cjkTag = (cjk === 'none' ? 'cn' : cjk).toUpperCase()
     return [
@@ -55,9 +55,6 @@ export function InstallSection(): JSX.Element {
       { value: 'normal', label: 'Maple Mono Normal' },
     ]
   })
-  const selectedEdition = createMemo(
-    () => editionOptions().find((opt) => opt.value === edition()) ?? editionOptions()[0]!,
-  )
 
   const recipes = createMemo(() => buildPackageRecipes(effectiveConfig()))
   const archive = createMemo(() =>
@@ -109,12 +106,13 @@ export function InstallSection(): JSX.Element {
                 </For>
               </PillTabsList>
             </div>
-            <Combobox
-              items={editionOptions()}
-              value={selectedEdition()}
-              onValueChange={(next) => setEdition(next.value)}
+            <Select
+              options={editionOptions()}
+              value={edition()}
+              onChange={setEdition}
               ariaLabel="Edition"
               size="sm"
+              align="end"
               class="w-full shrink-0 sm:w-48"
             />
           </SampleCardHeader>

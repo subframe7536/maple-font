@@ -20,7 +20,7 @@ import {
   loadRemoteFont,
 } from '../lib/remote-fonts'
 import { CodeHighlight } from './CodeHighlight'
-import { Combobox, SampleCard, SampleCardControls, SampleCardHeader, SectionHeader, SegmentedControl, Select, Slider, Switch, Tooltip, TooltipContent, TooltipTrigger } from './ui'
+import { SampleCard, SampleCardControls, SampleCardHeader, SectionHeader, SegmentedControl, Select, Slider, Switch, Tooltip, TooltipContent, TooltipTrigger } from './ui'
 
 export function FeaturesSection(): JSX.Element {
   const { locale, t } = useI18n()
@@ -246,15 +246,16 @@ export function FeaturesSection(): JSX.Element {
         <SampleCard class="inview-2 w-full">
           <SampleCardHeader>
               <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-none">
-                <Combobox
-                  items={allOptions()}
-                  value={activeFont()}
-                  onValueChange={(next) => {
+                <Select
+                  options={allOptions()}
+                  value={activeFont().value}
+                  onChange={(nextValue) => {
+                    const next = allOptions().find((opt) => opt.value === nextValue)
+                    if (!next) return
                     setSelectedFont(next)
                     ensureFontLoaded(next)
                   }}
                   placeholder={t('features.fontPlaceholder')}
-                  emptyText={t('features.fontSearchEmpty')}
                   class="min-w-[140px] flex-1 sm:w-56 sm:flex-none"
                 />
 

@@ -88,7 +88,7 @@ Defined in `theme.css` and mapped in `uno.config.ts`:
 | --- | --- | --- |
 | `rounded-xs` | 4px | Inline code highlights, tiny tags, small sample frames |
 | `rounded-inner` | 6px (`calc(var(--radius-sm) - 2px)`) | Inner indicator/item inside `p-0.5` `rounded-sm` controls |
-| `rounded-sm` | 8px | Toolbar controls, inputs, `Select`, `Combobox`, `Tabs`, `SegmentedControl` |
+| `rounded-sm` | 8px | Toolbar controls, inputs, `Select`, `Tabs`, `SegmentedControl` |
 | `rounded-md` | 12px | Popovers, nested sub-panels, feature cards |
 | `rounded-lg` | 16px | Top-level cards (`specimen-card`), dialogs, floating banners |
 | `rounded-full` | 9999px | Primary/secondary pill CTAs, status badges, filter chips, `Switch` |
@@ -109,7 +109,7 @@ Defined in `theme.css` and exposed in `uno.config.ts`:
 ## 5. Control Heights & Shape Semantics
 
 - `h-8` (32px) — compact toolbar controls (`Tabs`, `SegmentedControl`, header buttons, “More options”, search input)
-- `h-9` (36px) — standard form controls (`Select`, `Combobox`, inline action buttons)
+- `h-9` (36px) — standard form controls (`Select`, inline action buttons)
 - `h-10` (40px) — prominent page CTAs (`pill-primary`, `pill-accent-alt`, `pill-secondary` default)
 
 Avoid fractional control heights like `h-8.5`.

@@ -194,7 +194,6 @@ export const dict: RawDictionary = {
     title: '다른 글꼴과 비교',
     copy: '실제 코드와 Markdown 스니펫에서 여러 고정폭 글꼴을 바꿔 가며 가독성과 합자를 비교해 보세요',
     fontPlaceholder: '글꼴 선택…',
-    fontSearchEmpty: '일치하는 글꼴 없음',
     fontLoading: '{font} 불러오는 중…',
     fontLoadFallback: '대체 표시',
     systemMissing: '미설치',

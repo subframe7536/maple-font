@@ -1,4 +1,3 @@
-export { Combobox, type ComboboxOption, type ComboboxProps } from './Combobox'
 export { DialogClose, DialogContent, DialogRoot, DialogTrigger, type DialogContentProps } from './Dialog'
 export { GitHubIcon, type GitHubIconProps } from './GitHubIcon'
 export { LigatureTextarea, type LigatureTextareaProps } from './LigatureTextarea'
