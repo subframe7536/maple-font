@@ -138,6 +138,10 @@ In the default font `ss03`, `ss07` to `ss11` are separate features. An editor th
 
 With `--feat ss01,ss09` frozen, `~=` picks up the ss01 shape, while the same features at runtime keep the plain one. `asciitilde_equal.liga.ss09` is a composite of `equal_equal.liga`, and baking the ss01 outline into `equal_equal.liga` also changes every composite that uses it as a component. This also happens on the code before the B1/B2 fix. A fix would decompose such composites before baking.
 
+### B15 (L, Open) Frozen `ss12`/`ss13` Cyrillic `г`, `д`, `п` differ from runtime
+
+When `ss12`/`ss13` are frozen together with all other `ss*`, `cv*` and `zero` features, the Cyrillic `г`, `д` and `п` do not match the same features switched on at runtime. The mismatch exists on the base commit, before the fixes above. Not investigated further and not fixed. Severity is low because it needs every feature frozen at once.
+
 ### Verified as correct
 
 - Name suffixes: `--normal` gives `Normal`, `--no-liga` gives `NL`, `--width narrow|slim` gives `NR|SL`, `--debug` gives `Debug`. Combined names are ordered Normal, NL, width, Debug.
@@ -195,8 +199,9 @@ Frozen vs runtime rasterised comparison over about 1000 strings, both styles. Re
 | --- | --- |
 | `--feat zero`, `ss03`, `ss07` to `ss11`, `ss01,ss11`, `cv67,ss11`, `cv63,cv64`, `ss02,cv64`, `ss01,cv68`, `cv01,cv65`, `cv03,cv06`, `cv33,cv39`, `ss01,zero,cv01,ss07` (also with `--apply-fea-file`), `cv35,cv46`, `--normal` | 0 visual mismatches against runtime (after the B1/B2 fix) |
 | `--feat cv10` and all `cv*` | Regular `z`/`Z` and Italic `Z` differ by 14 to 21 px. Frozen outlines are overlap-removed single contours of the composite `z.cv10`, so this is an overlap removal artefact |
-| `--feat cv35` (Italic) | `ff`, `tt` differ, see B10 |
-| all `ss*` (Regular) | `~=` differs by 30 px, see B14 |
+| `--feat cv35` (Italic) | 0 visual mismatches after the B10 fix |
+| all `ss*` (Regular) | `~=` shows a 30 px difference in the default composite renderer. It comes from XOR rendering of overlapping components in the composite. The real difference was outline rounding, fixed with B14 |
+| all `ss*`, `cv*` and `zero` (Cyrillic `ss12`/`ss13`) | `г`, `д`, `п` differ from runtime, see B15 |
 | `--feat` with all features | union of the above |
 
 `config.json` freeze states: `disable` removes the feature's rules and its tag from GSUB (toggling it at runtime does nothing); `enable` in `config.json` freezes the feature like `--feat`; `--feat cv01` and `--normal` override a `disable` in `config.json`; `"ligature": false` shapes identically to `--no-liga` (0 differences over the corpus).
