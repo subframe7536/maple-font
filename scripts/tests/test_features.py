@@ -18,6 +18,7 @@ from scripts.feature.apply.source import (
 )
 from scripts.feature.ast.nodes import Line
 from scripts.feature.calt import get_calt
+from scripts.feature.calt.italic import get_lookup as get_italic_lookup
 from scripts.feature.catalog import (
     NORMAL_ENABLED_FEATURES,
     get_freeze_moving_rules,
@@ -222,6 +223,19 @@ class LigatureFeatureRemovalTest(unittest.TestCase):
         _, prepared = _prepare("--remove-tag-liga", "--feat", "ss03")
         self.assertIn(".calt0", prepared.source)
         self.assertIn("tag_todo.liga", prepared.source)
+
+
+class ItalicCaltRemovalTest(unittest.TestCase):
+    def test_italic_calt_removal_keeps_ff_and_tt(self) -> None:
+        source = generate_fea_string(is_italic=True, remove_italic_calt=True)
+        self.assertIn("# italic ff", source)
+        self.assertIn("# italic tt", source)
+        self.assertNotIn("# italic al", source)
+        self.assertNotIn("# italic ll", source)
+
+    def test_full_italic_lookup_is_unchanged(self) -> None:
+        self.assertEqual(len(get_italic_lookup()), 15)
+        self.assertEqual(len(get_italic_lookup(only_ff_tt=True)), 2)
 
 
 class FrozenLigatureCompositeTest(unittest.TestCase):

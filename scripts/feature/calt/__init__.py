@@ -48,7 +48,9 @@ def get_calt(
     if enable_tag:
         lookup.append(tag.get_lookup(cls_var))
 
-    if is_italic and not is_normal and not remove_italic_calt:
-        lookup.append(italic.get_lookup())
+    if is_italic and not is_normal:
+        # Removing the italic ligatures keeps the ff and tt strokes: they do not
+        # depend on the `l` shape that a frozen cv35 replaces.
+        lookup.append(italic.get_lookup(only_ff_tt=remove_italic_calt))
 
     return Feature("calt", lookup, "7.0")

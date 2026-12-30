@@ -2,8 +2,14 @@ from scripts.feature.ast.builders import subst_liga
 from scripts.feature.ast.glyphs import cls
 
 
-def get_lookup():
-    return [
+def get_lookup(*, only_ff_tt: bool = False):
+    """Italic connected-stroke ligatures.
+
+    ``only_ff_tt`` keeps the ``ff`` and ``tt`` rules only. A frozen cv35 or cv46
+    replaces the connected ``l`` ligatures with plain letters, but runtime
+    cv35 leaves the ``ff`` and ``tt`` strokes untouched.
+    """
+    rules = [
         subst_liga("Cl", desc="italic Cl", ign_suffix="l"),
         subst_liga("al", desc="italic al", ign_suffix="l"),
         subst_liga("cl", desc="italic cl", ign_suffix="l"),
@@ -34,3 +40,6 @@ def get_lookup():
             ign_suffix="l",
         ),
     ]
+    if only_ff_tt:
+        return rules[8:10]
+    return rules

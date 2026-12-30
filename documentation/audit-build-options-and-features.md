@@ -100,7 +100,9 @@ The checked-in `.fea` file replaces the generated source, so `--remove-tag-liga`
 
 In the default font `ss03`, `ss07` to `ss11` are separate features. An editor that disables ligatures by turning `calt` off still gets these ligatures when the user turns the set on (verified: `[todo]` with `{calt: off, ss03: on}` forms `tag_todo.liga`).
 
-### B10 (L) `--feat cv35` removes all Italic `calt`, including `ff`/`tt`
+### B10 (L, Fixed) `--feat cv35` removes all Italic `calt`, including `ff`/`tt`
+
+**Fixed** in `scripts/feature/calt/__init__.py` and `italic.py`: `remove_italic_calt` now keeps the `ff` and `tt` rules and drops only the connected `l` ligatures. Frozen `cv35` matches runtime `cv35` over the whole Italic corpus. The text below describes the behaviour before the fix.
 
 `generate_fea_string(remove_italic_calt=...)` is true when `cv35` is enabled and `cv46` is not. That removes the whole Italic `calt` lookup, so frozen `cv35` loses the `ff` and `tt` strokes that a runtime `cv35` keeps (rasterised difference 68 px for `ff`, 24 px for `tt`). The connected `l` ligatures are replaced by plain letters in both cases, so those match. `--normal` removes Italic `calt` on purpose.
 
