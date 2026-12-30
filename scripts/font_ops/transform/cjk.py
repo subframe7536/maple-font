@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from functools import cache
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
@@ -91,12 +92,15 @@ def _has_unsafe_cjk_component(glyph: Glyph) -> bool:
     return False
 
 
-def decompose_glyf_composite(glyf: Any, glyph_name: str) -> Glyph:
+def decompose_glyf_composite(
+    glyf: Any, glyph_name: str, *, round_coordinates: bool = True
+) -> Glyph:
     coords, end_pts, flags = glyf[glyph_name].getCoordinates(glyf)
     decomposed = Glyph()
     decomposed.numberOfContours = len(end_pts)
     decomposed.coordinates = coords.copy()
-    decomposed.coordinates.toInt()
+    if round_coordinates:
+        decomposed.coordinates.toInt()
     decomposed.endPtsOfContours = list(end_pts)
     decomposed.flags = bytearray(flags)
     decomposed.program = ttProgram.Program()
@@ -114,47 +118,51 @@ def _decompose_mismatched_cjk_composites(
     punctuation_factor: tuple[float, float],
     punctuation_glyphs: set[str],
     special_names: set[str],
-) -> set[str]:
+) -> None:
     metrics = hmtx.metrics
 
+    @cache
     def glyph_transform(name: str) -> tuple[tuple[float, float], float, int | None]:
         if name not in metrics:
             return (1.0, 1.0), 0.0, None
         width, _ = metrics[name]
         if width not in (0, match_width):
             return (1.0, 1.0), 0.0, width
-        scale = punctuation_factor if name in punctuation_glyphs else scale_factor
-        if width == 0:
-            return scale, 0.0, 0
         target_w = (
             glyph_target_widths.get(name, default_target_width)
             if glyph_target_widths
             else default_target_width
         )
+        if name in special_names:
+            return (
+                (target_w / match_width, 1.0),
+                _special_cjk_translate_x(name, target_w)
+                if width == match_width
+                else 0.0,
+                width,
+            )
+        scale = punctuation_factor if name in punctuation_glyphs else scale_factor
+        if width == 0:
+            return scale, 0.0, 0
         return scale, (target_w - round(width * scale[0])) / 2, width
 
     def needs_decomposition(glyph_name: str) -> bool:
         glyph = glyf[glyph_name]
-        if _has_unsafe_cjk_component(glyph):
+        target_scale, target_delta, width = glyph_transform(glyph_name)
+        selected = width in (0, match_width)
+        if selected and (
+            glyph_name in special_names or _has_unsafe_cjk_component(glyph)
+        ):
             return True
-        target_scale, target_delta, _ = glyph_transform(glyph_name)
-        stack = [comp.glyphName for comp in glyph.components]
-        visited: set[str] = {glyph_name}
-        while stack:
-            base_name = stack.pop()
-            if base_name in visited or base_name not in glyf:
-                continue
-            visited.add(base_name)
-            if base_name in special_names:
-                return True
-            base_scale, base_delta, base_width = glyph_transform(base_name)
-            if base_scale != target_scale:
+        # Each child is isolated from incompatible descendants before any outlines
+        # change, so its own transform describes the entire subtree.
+        for component in glyph.components:
+            base = component.glyphName
+            base_scale, base_delta, base_width = glyph_transform(base)
+            if (selected and base in special_names) or base_scale != target_scale:
                 return True
             if base_width == match_width and base_delta != target_delta:
                 return True
-            base_glyph = glyf[base_name]
-            if base_glyph.isComposite():
-                stack.extend(comp.glyphName for comp in base_glyph.components)
         return False
 
     decomposed_glyphs: dict[str, Glyph] = {}
@@ -164,17 +172,13 @@ def _decompose_mismatched_cjk_composites(
         glyph = glyf[glyph_name]
         if not glyph.isComposite():
             continue
-        width, _ = hmtx[glyph_name]
-        if width not in (0, match_width):
-            continue
-        if glyph_name not in special_names and not needs_decomposition(glyph_name):
+        if not needs_decomposition(glyph_name):
             continue
         decomposed_glyphs[glyph_name] = decompose_glyf_composite(glyf, glyph_name)
 
     for glyph_name, decomposed in decomposed_glyphs.items():
         decomposed.recalcBounds(glyf)
         glyf[glyph_name] = decomposed
-    return set(decomposed_glyphs)
 
 
 def build_cjk_transform_config(
@@ -242,6 +246,10 @@ def change_glyph_width_or_scale(
     glyph_target_widths: Mapping[str, int] | None = None,
 ):
     """Adjusts the width or scales CJK glyphs based on the specified parameters."""
+    if "gvar" in font:
+        raise ValueError(
+            "instantiate the variable font before applying CJK width transforms"
+        )
     if _try_native_change_glyph_width_or_scale(
         font,
         match_width,
@@ -286,19 +294,17 @@ def change_glyph_width_or_scale(
         or has_special_quote_translation
     ):
         _reject_non_identity_transform_on_composite_hinted_font(font)
-        modified_glyphs.update(
-            _decompose_mismatched_cjk_composites(
-                glyf=glyf,
-                hmtx=hmtx,
-                glyph_order=glyph_order,
-                match_width=match_width,
-                default_target_width=target_width,
-                glyph_target_widths=glyph_target_widths,
-                scale_factor=scale_factor,
-                punctuation_factor=resolved_punctuation_factor,
-                punctuation_glyphs=punctuation_glyphs,
-                special_names=special_name_set,
-            )
+        _decompose_mismatched_cjk_composites(
+            glyf=glyf,
+            hmtx=hmtx,
+            glyph_order=glyph_order,
+            match_width=match_width,
+            default_target_width=target_width,
+            glyph_target_widths=glyph_target_widths,
+            scale_factor=scale_factor,
+            punctuation_factor=resolved_punctuation_factor,
+            punctuation_glyphs=punctuation_glyphs,
+            special_names=special_name_set,
         )
     shifted_glyphs = {
         name
@@ -316,6 +322,7 @@ def change_glyph_width_or_scale(
             if glyph_target_widths
             else target_width
         )
+        width, lsb = hmtx_metrics[glyph_name]
         if glyph_name in special_name_set:
             if _change_special_cjk_glyph(
                 glyf,
@@ -333,7 +340,6 @@ def change_glyph_width_or_scale(
             resolved_punctuation_factor if is_punctuation else scale_factor
         )
         glyph = glyf[glyph_name]
-        width, lsb = hmtx_metrics[glyph_name]
         if width == 0:
             if active_scale_factor != (1.0, 1.0):
                 _scale_zero_width_cjk_glyph(

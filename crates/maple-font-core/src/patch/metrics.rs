@@ -8,8 +8,8 @@ pub fn calculate_line_height_metrics(factor: f64, metric: (f64, f64)) -> (i16, i
     let (ascender, descender) = metric;
     let total_height = ascender - descender;
     let ascender_ratio = ascender / total_height;
-    let target_total_height = (factor * total_height).round();
-    let target_ascender = (target_total_height * ascender_ratio).round();
+    let target_total_height = (factor * total_height).round_ties_even();
+    let target_ascender = (target_total_height * ascender_ratio).round_ties_even();
     let target_descender = target_ascender - target_total_height;
     (target_ascender as i16, target_descender as i16)
 }
@@ -48,7 +48,7 @@ pub fn adjust_line_height(
         os2.s_typo_ascender = new_ascender;
         os2.s_typo_descender = new_descender;
         os2.us_win_ascent = new_ascender.max(0) as u16;
-        os2.us_win_descent = (-new_descender).max(0) as u16;
+        os2.us_win_descent = new_descender.min(0).unsigned_abs();
     }
     Ok(())
 }

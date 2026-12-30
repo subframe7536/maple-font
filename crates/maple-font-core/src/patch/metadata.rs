@@ -1,7 +1,8 @@
 use fontoxide_ttlib::Font;
-use fontoxide_ttlib::tables::{Head, Os2};
+use fontoxide_ttlib::tables::{Fvar, Head, Os2};
 
 use crate::PatchError;
+use crate::patch::weights::detect_static_weight_key;
 
 const ITALIC_BIT: u16 = 0;
 const BOLD_BIT: u16 = 5;
@@ -17,12 +18,16 @@ fn set_bit(value: u16, bit: u16, enabled: bool) -> u16 {
 
 /// Mirror `scripts/pipeline/format/ttf.py` legacy Thin/ExtraLight weight class mapping.
 pub fn apply_legacy_thin_weight_class(font: &mut Font) -> Result<(), PatchError> {
+    if font.has::<Fvar>() {
+        return Ok(());
+    }
+    let weight = match detect_static_weight_key(font)?.as_deref() {
+        Some("thin") => 250,
+        Some("extralight") => 275,
+        _ => return Ok(()),
+    };
     if let Some(os2) = font.get::<Os2>()? {
-        match os2.us_weight_class {
-            100 => os2.us_weight_class = 250,
-            200 => os2.us_weight_class = 275,
-            _ => {}
-        }
+        os2.us_weight_class = weight;
     }
     Ok(())
 }

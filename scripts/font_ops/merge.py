@@ -8,13 +8,14 @@ from typing import TYPE_CHECKING, Any, cast
 from fontTools.fontBuilder import buildCmapSubTable
 
 from scripts.font_ops.fonttools import TTFont, load_font, remove_overlaps
+from scripts.font_ops.opentype import needs_full_cmap
 from scripts.font_ops.transform.cjk import decompose_glyf_composite
 from scripts.font_ops.transform.glyph import clear_glyph_program
 from scripts.utils.logging import logger
 from scripts.utils.native import load_native_module
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping, Sequence
+    from collections.abc import Iterable, Mapping
 
     from scripts.font_ops.fonttools import MetricsTable
 
@@ -157,10 +158,7 @@ def merge_cmap_entries(
         )
 
     tables = base_font["cmap"].tables
-    if any(codepoint > 0xFFFF for codepoint in entries) and not any(
-        table.isUnicode() and _supports_codepoint(table.format, 0x10000)
-        for table in tables
-    ):
+    if needs_full_cmap(base_font, entries):
         # The new full cmap takes precedence, so retain fallback-only BMP mappings.
         full_cmap = base_cmap.copy()
         for table in tables:
@@ -187,31 +185,11 @@ def merge_cmap_entries(
             codepoint: glyph_name
             for codepoint, glyph_name in entries.items()
             if _supports_codepoint(table.format, codepoint)
+            and (table.format != 0 or base_font.getGlyphID(glyph_name) <= 0xFF)
         }
         table.cmap.update(supported_entries)
         merged_codepoints.update(supported_entries)
     return merged_codepoints
-
-
-_OVERLAP_SIMPLE_FLAG = 0x40
-_OVERLAP_COMPOUND_FLAG = 0x0400
-
-
-def has_any_overlap_flag(font: TTFont, glyph_names: Sequence[str]) -> bool:
-    """Return True if any requested ``glyf`` glyph carries an overlap flag."""
-    if "glyf" not in font:
-        return False
-    glyf = font["glyf"]
-    for name in glyph_names:
-        if name not in glyf:
-            continue
-        glyph = glyf[name]
-        if glyph.isComposite():
-            if any(c.flags & _OVERLAP_COMPOUND_FLAG for c in glyph.components):
-                return True
-        elif getattr(glyph, "flags", None) and (glyph.flags[0] & _OVERLAP_SIMPLE_FLAG):
-            return True
-    return False
 
 
 def _try_native_merge_ttfonts(
@@ -307,6 +285,12 @@ def _merge_ttfonts_python(
     try:
         base_font = load_font(base_font_path)
         extra_font = load_font(extra_font_path)
+        for role, font in (("base", base_font), ("extra", extra_font)):
+            if "fvar" in font or "gvar" in font:
+                raise ValueError(
+                    f"merge_ttfonts requires static inputs; {role} is variable. "
+                    "Use merge_vf or merge_masters_into_vf, or instantiate a static font first."
+                )
         if "head" in base_font and "head" in extra_font:
             base_upem = base_font.table("head").unitsPerEm
             extra_upem = extra_font.table("head").unitsPerEm
@@ -323,29 +307,38 @@ def _merge_ttfonts_python(
         base_hmtx = cast("MetricsTable | None", base_font.get("hmtx", None))
         extra_hmtx = cast("MetricsTable | None", extra_font.get("hmtx", None))
         glyphs_to_add, rename_map = resolve_glyph_additions(base_font, extra_font)
+        if glyphs_to_add and "vmtx" in base_font:
+            raise ValueError(
+                "cannot add glyphs to a base font with vmtx: vertical metrics are not merged"
+            )
         reverse_rename = {target: source for source, target in rename_map.items()}
         source_glyphs = [reverse_rename.get(name, name) for name in glyphs_to_add]
 
-        if (
-            remove_extra_overlaps
-            and source_glyphs
-            and has_any_overlap_flag(extra_font, source_glyphs)
-        ):
+        if remove_extra_overlaps and source_glyphs:
             remove_overlaps(extra_font, source_glyphs)
 
         strip_foreign_hints = not compatible_hint_programs(base_font, extra_font)
         check_component_references(base_font, extra_font, source_glyphs, decompose=True)
+        updated_glyph_order = base_glyph_order + glyphs_to_add
+        updated_glyph_names = set(updated_glyph_order)
         for dest_name, source_name in zip(glyphs_to_add, source_glyphs, strict=True):
             glyph = extra_glyf.glyphs[source_name]
             if strip_foreign_hints:
                 clear_glyph_program(glyph)
+            if glyph.isComposite():
+                for component in glyph.components:
+                    target_name = rename_map.get(
+                        component.glyphName, component.glyphName
+                    )
+                    if target_name not in updated_glyph_names:
+                        raise ValueError(f"missing component for {source_name}")
+                    component.glyphName = target_name
             base_glyf.glyphs[dest_name] = glyph
             if base_hmtx and extra_hmtx and source_name in extra_hmtx.metrics:
                 base_hmtx.metrics[dest_name] = extra_hmtx.metrics[source_name]
             elif base_hmtx:
                 base_hmtx.metrics[dest_name] = (0, 0)
 
-        updated_glyph_order = base_glyph_order + glyphs_to_add
         base_font.setGlyphOrder(updated_glyph_order)
         base_font["maxp"].numGlyphs = len(updated_glyph_order)
 
@@ -364,7 +357,8 @@ def _merge_ttfonts_python(
         if "OS/2" in base_font:
             os2 = base_font.table("OS/2")
             os2.recalcUnicodeRanges(base_font)
-            os2.recalcCodePageRanges(base_font)
+            if os2.version >= 1:
+                os2.recalcCodePageRanges(base_font)
         return base_font
     except Exception:
         if base_font is not None:

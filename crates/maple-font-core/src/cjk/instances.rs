@@ -1,13 +1,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use fontoxide_pens::{Transform, TransformPen};
 use fontoxide_ttlib::cff::charstring::T2CharString;
 use fontoxide_ttlib::pens::T2CharStringPen;
 use fontoxide_ttlib::scale_upem::scale_upem;
-use fontoxide_ttlib::tables::glyf::{ComponentPlacement, Number};
+use fontoxide_ttlib::tables::glyf::{ComponentPlacement, Glyph, Number};
 use fontoxide_ttlib::tables::{Cff, Cff2, Cmap, Glyf, Head, Hhea, Hmtx, Os2};
 use fontoxide_ttlib::{Font, GlyphOrder, GlyphSet, ReadOptions, Tag, WriteOptions};
 use fontoxide_varlib::instancer::{
@@ -116,6 +116,56 @@ pub fn instantiate_variable_font_batch(
         .collect()
 }
 
+// Atomic writes replace the final directory entry. Resolve links in the parent
+// path, including before '..', but leave the output filename itself intact.
+fn output_destination(path: &Path) -> std::io::Result<PathBuf> {
+    let absolute = std::path::absolute(path)?;
+    let name = absolute.file_name().ok_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "expected an output filename",
+        )
+    })?;
+    let mut parent = PathBuf::new();
+    for component in absolute.parent().unwrap().components() {
+        match component {
+            Component::ParentDir => {
+                parent.pop();
+            }
+            Component::Normal(part) => {
+                parent.push(part);
+                match fs::canonicalize(&parent) {
+                    Ok(real) => parent = real,
+                    // The writer creates missing directories after validation.
+                    Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(err) => return Err(err),
+                }
+            }
+            other => parent.push(other),
+        }
+    }
+    Ok(parent.join(name))
+}
+
+fn validate_output_paths(paths: &[PathBuf]) -> Result<(), PatchError> {
+    let mut seen = BTreeSet::new();
+    for path in paths {
+        let destination = output_destination(path).map_err(|err| {
+            PatchError::InvalidConfig(format!(
+                "cannot resolve output path {}: {err}",
+                path.display()
+            ))
+        })?;
+        if !seen.insert(destination) {
+            return Err(PatchError::InvalidConfig(format!(
+                "duplicate output path: {}",
+                path.display()
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// Read `input_path` once, instantiate every spec in parallel via `rayon`,
 /// and write each output atomically to disk from Rust.
 pub fn instantiate_variable_font_batch_to_files(
@@ -133,6 +183,7 @@ pub fn instantiate_variable_font_batch_to_files(
     if specs.is_empty() {
         return Ok(());
     }
+    validate_output_paths(output_paths)?;
     let raw = fs::read(input_path).map_err(|e| {
         PatchError::InvalidConfig(format!("failed to read {}: {e}", input_path.display()))
     })?;
@@ -167,6 +218,7 @@ pub fn instantiate_cff2_masters_to_glyf_files(
     if master_axes.is_empty() {
         return Ok(());
     }
+    validate_output_paths(output_paths)?;
     let raw = fs::read(input_path).map_err(|e| {
         PatchError::InvalidConfig(format!("failed to read {}: {e}", input_path.display()))
     })?;
@@ -228,6 +280,14 @@ fn instantiate_from_arc(data: Arc<[u8]>, spec: &InstanceSpec) -> Result<Vec<u8>,
 
     varlib_instantiate(&mut font, &limits, &options)
         .map_err(|e| PatchError::InvalidConfig(format!("instancer failed: {e}")))?;
+
+    if spec.transform.is_some()
+        && (font.contains(Tag::new(b"fvar")) || font.contains(Tag::new(b"gvar")))
+    {
+        return Err(PatchError::InvalidConfig(
+            "source master transforms require a fully instantiated static font".into(),
+        ));
+    }
 
     if let Some(target_upem) = spec.target_upem {
         let current_upem = font.get::<Head>()?.map(|h| h.units_per_em);
@@ -344,6 +404,48 @@ fn apply_source_master_transform(
     let Some(glyf) = font.get::<Glyf>()? else {
         return Ok(());
     };
+    // Snapshot unsafe components before transforming their children. A matrix
+    // would otherwise scale the global shift, and a zero-width child would
+    // miss the parent scale. Keep simple translations as composites.
+    if transform.x_shift != 0
+        || transform.y_shift != 0
+        || transform.x_scale != 1.0
+        || transform.y_scale != 1.0
+    {
+        let mut flattened = Vec::new();
+        for (&gid, glyph) in &glyf.glyphs {
+            let selected = target_gids.contains(&gid);
+            if glyph.components.iter().any(|comp| {
+                selected != target_gids.contains(&comp.glyph)
+                    || (selected
+                        && (comp.transform.is_some()
+                            || !matches!(comp.placement, ComponentPlacement::Offset { .. })))
+            }) {
+                let (mut coordinates, end_pts_of_contours, flags) =
+                    glyf.coordinates(gid, order, false)?;
+                if !selected {
+                    // Selected coordinates are rounded after the full transform.
+                    for (x, y) in &mut coordinates {
+                        *x = (*x + 0.5).floor();
+                        *y = (*y + 0.5).floor();
+                    }
+                }
+                let mut outline = Glyph {
+                    number_of_contours: end_pts_of_contours.len() as i64,
+                    coordinates,
+                    end_pts_of_contours,
+                    flags,
+                    ..Glyph::default()
+                };
+                crate::cjk::clear_glyph_program(&mut outline);
+                flattened.push((gid, outline));
+            }
+        }
+        for (gid, outline) in flattened {
+            glyf.glyphs.insert(gid, outline);
+            glyf.recalc_glyph_bounds(gid, order)?;
+        }
+    }
     let mut composites = Vec::new();
     for &gid in &target_gids {
         let Some(glyph) = glyf.glyphs.get_mut(&gid) else {
@@ -352,12 +454,12 @@ fn apply_source_master_transform(
         if glyph.is_composite() {
             composites.push(gid);
             for comp in &mut glyph.components {
-                // Referenced outlines already include the global translation.
                 if let ComponentPlacement::Offset { x, y } = &mut comp.placement {
                     *x = Number::Int((x.value() * transform.x_scale).round_ties_even() as i64);
                     *y = Number::Int((y.value() * transform.y_scale).round_ties_even() as i64);
                 }
             }
+            crate::cjk::clear_glyph_program(glyph);
             glyph.data = None;
         } else if glyph.number_of_contours > 0 {
             for (x, y) in &mut glyph.coordinates {
@@ -368,10 +470,12 @@ fn apply_source_master_transform(
             crate::cjk::clear_glyph_program(glyph);
             glyph.data = None;
         }
-        let _ = glyf.recalc_glyph_bounds(gid, order);
+        if !glyph.is_composite() {
+            glyf.recalc_glyph_bounds(gid, order)?;
+        }
     }
     for &gid in &composites {
-        let _ = glyf.recalc_glyph_bounds(gid, order);
+        glyf.recalc_glyph_bounds(gid, order)?;
     }
     let mut updated_lsbs = Vec::new();
     for &gid in &target_gids {
@@ -416,9 +520,8 @@ fn transform_cff_source_glyphs(
             let name = order.name(gid);
             let mut t2_pen = T2CharStringPen::new(None, None, 0.5, is_cff2)?;
             let mut tp = TransformPen::new(&mut t2_pen, affine);
-            if glyph_set.draw(&name, &mut tp).is_ok() {
-                rebuilt.push((name.into_owned(), t2_pen.get_char_string(true)?));
-            }
+            glyph_set.draw(&name, &mut tp)?;
+            rebuilt.push((name.into_owned(), t2_pen.get_char_string(true)?));
         }
     }
 
@@ -482,16 +585,11 @@ fn recalculate_font(font: &mut Font, target_advance_width: u16) -> Result<(), Pa
     }
 
     let unicodes: BTreeSet<u32> = collect_unicode_cmap(font)?.into_keys().collect();
-    let widths: Vec<u16> = font
-        .get::<Hmtx>()?
-        .map(|h| h.metrics.values().map(|&(w, _)| w).collect())
-        .unwrap_or_default();
     if let Some(os2) = font.get::<Os2>()? {
-        if !widths.is_empty() {
-            os2.recalc_avg_char_width(widths);
-        }
         os2.recalc_unicode_ranges(&unicodes, false)?;
-        os2.recalc_code_page_ranges(&unicodes, false)?;
+        if os2.version >= 1 {
+            os2.recalc_code_page_ranges(&unicodes, false)?;
+        }
         os2.x_avg_char_width = (target_advance_width / 2) as i16;
     }
     Ok(())

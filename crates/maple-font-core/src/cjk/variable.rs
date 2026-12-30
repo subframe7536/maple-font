@@ -1,16 +1,20 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 
-use fontoxide_ttlib::tables::glyf::{Glyph, Number};
+use fontoxide_ttlib::ot::types::VarStore;
+use fontoxide_ttlib::tables::glyf::{ComponentPlacement, Glyph, Number};
 use fontoxide_ttlib::tables::tuple_variation::{Delta, TupleVariation};
-use fontoxide_ttlib::tables::{Avar, Cmap, Fvar, Glyf, Gvar, Head, Hhea, Hmtx, Maxp, Os2};
-use fontoxide_ttlib::{Font, ReadOptions, Tag, WriteOptions};
+use fontoxide_ttlib::tables::{
+    Avar, Cmap, Fvar, Glyf, Gvar, Head, Hhea, Hmtx, Hvar, Maxp, Os2, Vmtx, Vvar,
+};
+use fontoxide_ttlib::{Font, GlyphOrder, ReadOptions, Tag, WriteOptions};
 
 use crate::PatchError;
 use crate::cjk::merge::{
-    CMAP_PREFERENCES, MergeFileResult, MergeResult, allocate_disambiguated_name,
-    compatible_hint_programs, merge_cmap_entries, resolve_glyph_additions,
+    MergeFileResult, MergeResult, allocate_disambiguated_name, compatible_hint_programs,
+    merge_cmap_entries, resolve_glyph_additions,
 };
 use crate::cjk::write_bytes_atomic;
 
@@ -108,6 +112,91 @@ fn align_cjk_weight_axis(base: &mut Font, extra: &mut Font) -> Result<(), PatchE
     Ok(())
 }
 
+fn append_variable_glyph(
+    base: &mut Font,
+    gid: u32,
+    glyph: Glyph,
+    metric: (u16, i16),
+    variations: Vec<TupleVariation>,
+) -> Result<(), PatchError> {
+    // Decode gvar against the original glyph order. All new GIDs follow the
+    // original range, so no linear search through earlier tuples is needed.
+    base.require::<Gvar>()?.variations.push((gid, variations));
+    base.require::<Glyf>()?.glyphs.insert(gid, glyph);
+    base.require::<Hmtx>()?.set(gid, metric);
+    Ok(())
+}
+
+// An appended GID can alias the last mapped delta. Until metric maps are
+// rebuilt across fonts, only discard tables whose entire delta store is zero.
+fn check_metric_variations(font: &mut Font, role: &str) -> Result<(), PatchError> {
+    let check = |tag: &str, store: Option<&VarStore>| -> Result<(), PatchError> {
+        let store = store.filter(|s| s.format == 1).ok_or_else(|| {
+            PatchError::InvalidConfig(format!("{role} has an unsupported {tag} variation store"))
+        })?;
+        if store
+            .var_data
+            .iter()
+            .flatten()
+            .any(|data| data.item.iter().flatten().any(|&delta| delta != 0))
+        {
+            return Err(PatchError::InvalidConfig(format!(
+                "cannot merge new glyphs: {role} contains nonzero {tag} deltas"
+            )));
+        }
+        Ok(())
+    };
+    let horizontal = font.has::<Hvar>();
+    let vertical = font.has::<Vvar>();
+    if !horizontal && !vertical {
+        return Ok(());
+    }
+    if let Some(table) = font.get::<Hvar>()? {
+        check("HVAR", table.var_store.as_deref())?;
+    }
+    if let Some(table) = font.get::<Vvar>()? {
+        check("VVAR", table.var_store.as_deref())?;
+    }
+    // HarfBuzz prefers the metric table over gvar phantoms even when the
+    // metric deltas are zero. Dropping it would expose a masked advance.
+    if let Some(gvar) = font.get::<Gvar>()? {
+        for (_, tuples) in &gvar.variations {
+            for tuple in tuples {
+                let [.., left, right, top, bottom] = tuple.coordinates.as_slice() else {
+                    return Err(PatchError::InvalidConfig(format!(
+                        "{role} is missing gvar phantom points"
+                    )));
+                };
+                let xy = |point: &Option<Delta>| match *point {
+                    Some(Delta::Point(x, y)) => (x.value(), y.value()),
+                    _ => (0., 0.),
+                };
+                let tag = if horizontal && xy(left).0 != xy(right).0 {
+                    "HVAR"
+                } else if vertical && xy(top).1 != xy(bottom).1 {
+                    "VVAR"
+                } else {
+                    continue;
+                };
+                return Err(PatchError::InvalidConfig(format!(
+                    "cannot merge new glyphs: {role} {tag} masks a nonzero gvar advance"
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn check_base_merge_metrics(base: &mut Font) -> Result<(), PatchError> {
+    check_metric_variations(base, "base font")?;
+    if base.has::<Vmtx>() {
+        return Err(PatchError::InvalidConfig(
+            "cannot add glyphs to a base font with vmtx: vertical metrics are not merged".into(),
+        ));
+    }
+    Ok(())
+}
+
 fn merge_vf_in_memory(
     base: &mut Font,
     extra: &mut Font,
@@ -120,8 +209,13 @@ fn merge_vf_in_memory(
 
     let base_order = base.glyph_order()?;
     let extra_order = extra.glyph_order()?;
-    let (mut glyphs_to_add, mut rename_map) =
+    let (mut glyphs_to_add, mut rename_map, cmaps) =
         resolve_glyph_additions(base, extra, &base_order, &extra_order)?;
+    if glyphs_to_add.is_empty() {
+        return Ok((glyphs_to_add, 0));
+    }
+    check_base_merge_metrics(base)?;
+    check_metric_variations(extra, "extra font")?;
     let reverse_rename: BTreeMap<String, String> = rename_map
         .iter()
         .map(|(src, dst)| (dst.clone(), src.clone()))
@@ -183,18 +277,18 @@ fn merge_vf_in_memory(
         .collect();
 
     let strip_foreign_hints = !compatible_hint_programs(base, extra)?;
-    let mut entries: Vec<(u32, Glyph, (u16, i16), Vec<TupleVariation>)> =
-        Vec::with_capacity(glyphs_to_add.len());
+    // Decode against the original glyf table. Gvar::get scans its vector for
+    // every lookup, so index the variations once before transferring glyphs.
+    let mut variations: BTreeMap<_, _> = std::mem::take(&mut extra.require::<Gvar>()?.variations)
+        .into_iter()
+        .collect();
 
     for (dest_name, source_name) in glyphs_to_add.iter().zip(source_names.iter()) {
         let dest_gid = updated_name_to_gid[dest_name];
         let Some(src_gid) = extra_order.id(source_name) else {
             continue;
         };
-        let Some(mut glyph) = extra
-            .get::<Glyf>()?
-            .and_then(|g| g.glyphs.get(&src_gid).cloned())
-        else {
+        let Some(mut glyph) = extra.get::<Glyf>()?.and_then(|g| g.glyphs.remove(&src_gid)) else {
             continue;
         };
         glyph.data = None;
@@ -208,32 +302,21 @@ fn merge_vf_in_memory(
                     .get(comp_name.as_ref())
                     .map(String::as_str)
                     .unwrap_or(comp_name.as_ref());
-                if let Some(&new_gid) = updated_name_to_gid.get(target_name) {
-                    comp.glyph = new_gid;
-                }
+                comp.glyph = updated_name_to_gid
+                    .get(target_name)
+                    .copied()
+                    .ok_or_else(|| {
+                        PatchError::InvalidConfig(format!("missing component for {source_name}"))
+                    })?;
             }
         }
         let metric = extra
             .get::<Hmtx>()?
             .and_then(|h| h.get(src_gid))
             .unwrap_or((0, 0));
-        let vars = extra
-            .get::<Gvar>()?
-            .and_then(|gv| gv.get(src_gid).map(|v| v.to_vec()))
-            .unwrap_or_default();
-        entries.push((dest_gid, glyph, metric, vars));
-    }
+        let vars = variations.remove(&src_gid).unwrap_or_default();
 
-    for (dest_gid, glyph, metric, vars) in entries {
-        if let Some(base_glyf) = base.get::<Glyf>()? {
-            base_glyf.glyphs.insert(dest_gid, glyph);
-        }
-        if let Some(base_hmtx) = base.get::<Hmtx>()? {
-            base_hmtx.set(dest_gid, metric);
-        }
-        if let Some(base_gvar) = base.get::<Gvar>()? {
-            base_gvar.set(dest_gid, vars);
-        }
+        append_variable_glyph(base, dest_gid, glyph, metric, vars)?;
     }
 
     let glyph_count = updated_order_names.len() as u32;
@@ -244,7 +327,7 @@ fn merge_vf_in_memory(
 
     let added_codepoints = merge_cmap_entries(
         base,
-        extra,
+        cmaps,
         &extra_order,
         &updated_name_to_gid,
         &glyphs_to_add,
@@ -269,16 +352,8 @@ pub fn merge_masters_into_vf(
     let mut read_opts = ReadOptions::default();
     read_opts.recalc_timestamp = false;
     let mut base = Font::read(base_bytes.to_vec(), read_opts.clone())?;
-    let mut min_master = Font::read(min_bytes.to_vec(), read_opts.clone())?;
-    let mut regular_master = Font::read(regular_bytes.to_vec(), read_opts.clone())?;
-    let mut max_master = Font::read(max_bytes.to_vec(), read_opts)?;
-    let (added_glyphs, added_codepoints) = merge_masters_into_vf_in_memory(
-        &mut base,
-        &mut min_master,
-        &mut regular_master,
-        &mut max_master,
-        axis_tag,
-    )?;
+    let (added_glyphs, added_codepoints) =
+        merge_master_inputs(&mut base, [min_bytes, regular_bytes, max_bytes], axis_tag)?;
     let bytes = base.write(&WriteOptions::default())?;
     Ok(MergeResult {
         bytes,
@@ -302,35 +377,18 @@ pub fn merge_masters_into_vf_files(
     let base_bytes = fs::read(base_path).map_err(|e| {
         PatchError::InvalidConfig(format!("failed to read {}: {e}", base_path.display()))
     })?;
-    let min_bytes = fs::read(min_path).map_err(|e| {
-        PatchError::InvalidConfig(format!("failed to read {}: {e}", min_path.display()))
-    })?;
-    let reg_bytes = if regular_path == min_path {
-        min_bytes.clone()
-    } else {
-        fs::read(regular_path).map_err(|e| {
-            PatchError::InvalidConfig(format!("failed to read {}: {e}", regular_path.display()))
-        })?
-    };
-    let max_bytes = if max_path == min_path {
-        min_bytes.clone()
-    } else if max_path == regular_path {
-        reg_bytes.clone()
-    } else {
-        fs::read(max_path).map_err(|e| {
-            PatchError::InvalidConfig(format!("failed to read {}: {e}", max_path.display()))
-        })?
-    };
-
-    let mut base = Font::read(base_bytes, read_opts.clone())?;
-    let mut min_master = Font::read(min_bytes, read_opts.clone())?;
-    let mut regular_master = Font::read(reg_bytes, read_opts.clone())?;
-    let mut max_master = Font::read(max_bytes, read_opts)?;
-    let (added_glyphs, added_codepoints) = merge_masters_into_vf_in_memory(
+    let mut inputs = BTreeMap::new();
+    for path in [min_path, regular_path, max_path] {
+        if let std::collections::btree_map::Entry::Vacant(entry) = inputs.entry(path) {
+            entry.insert(fs::read(path).map_err(|e| {
+                PatchError::InvalidConfig(format!("failed to read {}: {e}", path.display()))
+            })?);
+        }
+    }
+    let mut base = Font::read(base_bytes, read_opts)?;
+    let (added_glyphs, added_codepoints) = merge_master_inputs(
         &mut base,
-        &mut min_master,
-        &mut regular_master,
-        &mut max_master,
+        [min_path, regular_path, max_path].map(|p| inputs[p].as_slice()),
         axis_tag,
     )?;
     let bytes = base.write(&WriteOptions::default())?;
@@ -347,43 +405,137 @@ pub fn merge_masters_into_vf_files(
     })
 }
 
-fn merge_masters_into_vf_in_memory(
+// SCALED_COMPONENT_OFFSET and UNSCALED_COMPONENT_OFFSET change how the
+// transform is applied to XY placement. gvar cannot vary these flags.
+const OFFSET_SCALING_FLAGS: i64 = 0x0800 | 0x1000;
+
+struct Endpoint {
+    label: &'static str,
+    order: Arc<GlyphOrder>,
+    metrics: BTreeMap<u32, (u16, i16)>,
+    font: Font,
+}
+
+impl Endpoint {
+    fn coordinates(
+        &mut self,
+        name: &str,
+        regular: &Glyph,
+        regular_order: &GlyphOrder,
+    ) -> Result<Vec<(f64, f64)>, PatchError> {
+        let missing =
+            || PatchError::InvalidConfig(format!("{} master missing glyph {name}", self.label));
+        let gid = self.order.id(name).ok_or_else(missing)?;
+        let glyf = self.font.require::<Glyf>()?;
+        let g = glyf.glyphs.get(&gid).ok_or_else(missing)?;
+        if g.number_of_contours != regular.number_of_contours
+            || g.end_pts_of_contours != regular.end_pts_of_contours
+            || !g
+                .flags
+                .iter()
+                .map(|f| f & 1)
+                .eq(regular.flags.iter().map(|f| f & 1))
+            || g.components.len() != regular.components.len()
+            || g.components.iter().zip(&regular.components).any(|(a, b)| {
+                self.order.name(a.glyph) != regular_order.name(b.glyph)
+                    || a.transform != b.transform
+                    || (a.flags ^ b.flags) & OFFSET_SCALING_FLAGS != 0
+                    || !matches!(
+                        (&a.placement, &b.placement),
+                        (
+                            ComponentPlacement::Offset { .. },
+                            ComponentPlacement::Offset { .. }
+                        )
+                    ) && a.placement != b.placement
+            })
+        {
+            return Err(PatchError::InvalidConfig(format!(
+                "{} master has incompatible topology for {name}",
+                self.label
+            )));
+        }
+        Ok(glyf
+            .coordinates_and_controls(gid, &self.order, &self.metrics, None)?
+            .0)
+    }
+}
+
+fn merge_master_inputs(
     base: &mut Font,
-    min_master: &mut Font,
-    regular_master: &mut Font,
-    max_master: &mut Font,
+    [min, regular, max]: [&[u8]; 3],
     axis_tag: &str,
 ) -> Result<(Vec<String>, usize), PatchError> {
+    let read = |bytes: &[u8]| {
+        Font::read(
+            bytes,
+            ReadOptions {
+                recalc_timestamp: false,
+                ..Default::default()
+            },
+        )
+    };
+    let regular_master = &mut read(regular)?;
     require_table::<Glyf>(base, "Base font", "glyf")?;
     require_table::<Hmtx>(base, "Base font", "hmtx")?;
     require_table::<Gvar>(base, "Base font", "gvar")?;
     require_table::<Cmap>(base, "Base font", "cmap")?;
     require_table::<Maxp>(base, "Base font", "maxp")?;
 
-    let base_upem = base.get::<Head>()?.map(|h| h.units_per_em);
-    for (label, master) in [
-        ("Min master", &mut *min_master),
-        ("Regular master", &mut *regular_master),
-        ("Max master", &mut *max_master),
-    ] {
-        let upem = master.get::<Head>()?.map(|h| h.units_per_em);
-        if let (Some(b), Some(m)) = (base_upem, upem)
-            && b != m
-        {
+    let upem = base.require::<Head>()?.units_per_em;
+    let validate = |font: &mut Font, label: &str| -> Result<(), PatchError> {
+        require_table::<Glyf>(font, label, "glyf")?;
+        require_table::<Hmtx>(font, label, "hmtx")?;
+        if font.require::<Head>()?.units_per_em != upem {
             return Err(PatchError::InvalidConfig(format!(
-                "{label} unitsPerEm mismatch: base={b}, master={m}"
+                "{label} master unitsPerEm mismatch"
             )));
         }
+        Ok(())
+    };
+    validate(regular_master, "Regular")?;
+    require_table::<Cmap>(regular_master, "Regular", "cmap")?;
+    // Static icons often use the same font for all three masters.
+    let mut endpoints = Vec::new();
+    let min_is_regular = min == regular;
+    let max_is_regular = max == regular;
+    for (label, bytes, shared) in [
+        ("Min", min, min_is_regular),
+        ("Max", max, max_is_regular || max == min),
+    ] {
+        if shared {
+            continue;
+        }
+        let mut font = read(bytes)?;
+        validate(&mut font, label)?;
+        endpoints.push(Endpoint {
+            label,
+            order: font.glyph_order()?,
+            metrics: std::mem::take(&mut font.require::<Hmtx>()?.metrics),
+            font,
+        });
     }
-
     let strip_foreign_hints = !compatible_hint_programs(base, regular_master)?;
     let base_order = base.glyph_order()?;
     let reg_order = regular_master.glyph_order()?;
-    let min_order = min_master.glyph_order()?;
-    let max_order = max_master.glyph_order()?;
 
-    let (mut glyphs_to_add, mut rename_map) =
+    let (mut glyphs_to_add, mut rename_map, cmaps) =
         resolve_glyph_additions(base, regular_master, &base_order, &reg_order)?;
+    if glyphs_to_add.is_empty() {
+        return Ok((glyphs_to_add, 0));
+    }
+    check_base_merge_metrics(base)?;
+    for (label, master) in std::iter::once(("Regular", &mut *regular_master)).chain(
+        endpoints
+            .iter_mut()
+            .map(|endpoint| (endpoint.label, &mut endpoint.font)),
+    ) {
+        if master.has::<Fvar>() || master.has::<Gvar>() {
+            return Err(PatchError::InvalidConfig(format!(
+                "{label} master must be static; instantiate it or use merge_vf"
+            )));
+        }
+        check_metric_variations(master, label)?;
+    }
     let reverse_rename: BTreeMap<String, String> = rename_map
         .iter()
         .map(|(src, dst)| (dst.clone(), src.clone()))
@@ -442,33 +594,49 @@ fn merge_masters_into_vf_in_memory(
         .map(|(i, n)| (n.clone(), i as u32))
         .collect();
 
-    let reg_h_metrics = regular_master
-        .get::<Hmtx>()?
-        .map(|h| h.metrics.clone())
-        .unwrap_or_default();
-    let min_h_metrics = min_master
-        .get::<Hmtx>()?
-        .map(|h| h.metrics.clone())
-        .unwrap_or_default();
-    let max_h_metrics = max_master
-        .get::<Hmtx>()?
-        .map(|h| h.metrics.clone())
-        .unwrap_or_default();
+    let reg_h_metrics = std::mem::take(&mut regular_master.require::<Hmtx>()?.metrics);
+    let mut pending_vars = Vec::with_capacity(glyphs_to_add.len());
 
-    let mut entries: Vec<(u32, Glyph, (u16, i16), Vec<TupleVariation>)> =
-        Vec::with_capacity(glyphs_to_add.len());
-
+    // Compute all master deltas while regular_master.glyf still contains every component.
     for (dest_name, source_name) in glyphs_to_add.iter().zip(source_names.iter()) {
         let dest_gid = updated_name_to_gid[dest_name];
         let Some(reg_gid) = reg_order.id(source_name) else {
             continue;
         };
-        let Some(mut glyph) = regular_master
-            .get::<Glyf>()?
-            .and_then(|g| g.glyphs.get(&reg_gid).cloned())
-        else {
-            continue;
+        let glyf = regular_master.require::<Glyf>()?;
+        let vars = if endpoints.is_empty() {
+            Vec::new()
+        } else {
+            let regular_coords = glyf
+                .coordinates_and_controls(reg_gid, &reg_order, &reg_h_metrics, None)?
+                .0;
+            let glyph = glyf.glyphs.get(&reg_gid).ok_or_else(|| {
+                PatchError::InvalidConfig(format!("missing Regular glyph {source_name}"))
+            })?;
+            let coords = endpoints
+                .iter_mut()
+                .map(|master| master.coordinates(source_name, glyph, &reg_order))
+                .collect::<Result<Vec<_>, _>>()?;
+            let min_coords = if min_is_regular {
+                &regular_coords
+            } else {
+                &coords[0]
+            };
+            let max_coords = if max_is_regular {
+                &regular_coords
+            } else {
+                &coords[coords.len() - 1]
+            };
+            build_weight_variations(&regular_coords, min_coords, max_coords, dest_name, axis_tag)?
         };
+        pending_vars.push((dest_gid, reg_gid, source_name, vars));
+    }
+
+    for (dest_gid, reg_gid, source_name, vars) in pending_vars {
+        let glyf = regular_master.require::<Glyf>()?;
+        let mut glyph = glyf.glyphs.remove(&reg_gid).ok_or_else(|| {
+            PatchError::InvalidConfig(format!("missing Regular glyph {source_name}"))
+        })?;
         glyph.data = None;
         if strip_foreign_hints {
             crate::cjk::clear_glyph_program(&mut glyph);
@@ -480,49 +648,17 @@ fn merge_masters_into_vf_in_memory(
                     .get(comp_name.as_ref())
                     .map(String::as_str)
                     .unwrap_or(comp_name.as_ref());
-                if let Some(&new_gid) = updated_name_to_gid.get(target_name) {
-                    comp.glyph = new_gid;
-                }
+                comp.glyph = updated_name_to_gid
+                    .get(target_name)
+                    .copied()
+                    .ok_or_else(|| {
+                        PatchError::InvalidConfig(format!("missing component for {source_name}"))
+                    })?;
             }
         }
         let metric = reg_h_metrics.get(&reg_gid).copied().unwrap_or((0, 0));
 
-        let min_gid = min_order.id(source_name).unwrap_or(reg_gid);
-        let max_gid = max_order.id(source_name).unwrap_or(reg_gid);
-        let reg_coords = regular_master
-            .get::<Glyf>()?
-            .map(|g| g.coordinates_and_controls(reg_gid, &reg_order, &reg_h_metrics, None))
-            .transpose()?
-            .map(|(c, _)| c)
-            .unwrap_or_default();
-        let min_coords = min_master
-            .get::<Glyf>()?
-            .map(|g| g.coordinates_and_controls(min_gid, &min_order, &min_h_metrics, None))
-            .transpose()?
-            .map(|(c, _)| c)
-            .unwrap_or_default();
-        let max_coords = max_master
-            .get::<Glyf>()?
-            .map(|g| g.coordinates_and_controls(max_gid, &max_order, &max_h_metrics, None))
-            .transpose()?
-            .map(|(c, _)| c)
-            .unwrap_or_default();
-
-        let vars =
-            build_weight_variations(&reg_coords, &min_coords, &max_coords, dest_name, axis_tag)?;
-        entries.push((dest_gid, glyph, metric, vars));
-    }
-
-    for (dest_gid, glyph, metric, vars) in entries {
-        if let Some(base_glyf) = base.get::<Glyf>()? {
-            base_glyf.glyphs.insert(dest_gid, glyph);
-        }
-        if let Some(base_hmtx) = base.get::<Hmtx>()? {
-            base_hmtx.set(dest_gid, metric);
-        }
-        if let Some(base_gvar) = base.get::<Gvar>()? {
-            base_gvar.set(dest_gid, vars);
-        }
+        append_variable_glyph(base, dest_gid, glyph, metric, vars)?;
     }
 
     let glyph_count = updated_order_names.len() as u32;
@@ -533,12 +669,15 @@ fn merge_masters_into_vf_in_memory(
 
     let added_codepoints = merge_cmap_entries(
         base,
-        regular_master,
+        cmaps,
         &reg_order,
         &updated_name_to_gid,
         &glyphs_to_add,
         &rename_map,
     )?;
+    if added_codepoints != 0 {
+        recalculate_os2_ranges(base)?;
+    }
     base.remove(Tag::new(b"HVAR"));
     base.remove(Tag::new(b"VVAR"));
 
@@ -560,49 +699,28 @@ fn build_weight_variations(
             max_coords.len()
         )));
     }
-    let min_delta: Vec<Option<Delta>> = default_coords
-        .iter()
-        .zip(min_coords.iter())
-        .map(|(&(fx, fy), &(tx, ty))| {
-            Some(Delta::Point(
-                Number::Int((tx - fx + 0.5).floor() as i64),
-                Number::Int((ty - fy + 0.5).floor() as i64),
-            ))
-        })
-        .collect();
-    let max_delta: Vec<Option<Delta>> = default_coords
-        .iter()
-        .zip(max_coords.iter())
-        .map(|(&(fx, fy), &(tx, ty))| {
-            Some(Delta::Point(
-                Number::Int((tx - fx + 0.5).floor() as i64),
-                Number::Int((ty - fy + 0.5).floor() as i64),
-            ))
-        })
-        .collect();
-
-    let has_nonzero = |deltas: &[Option<Delta>]| {
-        deltas.iter().flatten().any(|d| match d {
-            Delta::Point(x, y) => x.value() != 0.0 || y.value() != 0.0,
-            Delta::Value(v) => v.value() != 0.0,
-        })
-    };
-
     let mut variations = Vec::new();
-    if has_nonzero(&min_delta) {
-        let mut axes = BTreeMap::new();
-        axes.insert(axis_tag.to_string(), MIN_WEIGHT_SUPPORT);
+    for (coords, support) in [
+        (min_coords, MIN_WEIGHT_SUPPORT),
+        (max_coords, MAX_WEIGHT_SUPPORT),
+    ] {
+        // coordinates_and_controls returns coordinates rounded to integer units.
+        if coords == default_coords {
+            continue;
+        }
+        let coordinates = default_coords
+            .iter()
+            .zip(coords)
+            .map(|(&(fx, fy), &(tx, ty))| {
+                Some(Delta::Point(
+                    Number::Int((tx - fx) as i64),
+                    Number::Int((ty - fy) as i64),
+                ))
+            })
+            .collect();
         variations.push(TupleVariation {
-            axes,
-            coordinates: min_delta,
-        });
-    }
-    if has_nonzero(&max_delta) {
-        let mut axes = BTreeMap::new();
-        axes.insert(axis_tag.to_string(), MAX_WEIGHT_SUPPORT);
-        variations.push(TupleVariation {
-            axes,
-            coordinates: max_delta,
+            axes: BTreeMap::from([(axis_tag.to_owned(), support)]),
+            coordinates,
         });
     }
     Ok(variations)
@@ -699,10 +817,6 @@ fn recalculate_font_metrics(font: &mut Font) -> Result<(), PatchError> {
         }
     }
     if font.has::<Os2>() {
-        let unicodes: BTreeSet<u32> = font
-            .get_best_cmap(&CMAP_PREFERENCES)?
-            .map(|m| m.keys().copied().collect())
-            .unwrap_or_default();
         let widths: Vec<u16> = font
             .get::<Hmtx>()?
             .map(|h| h.metrics.values().map(|&(w, _)| w).collect())
@@ -711,9 +825,27 @@ fn recalculate_font_metrics(font: &mut Font) -> Result<(), PatchError> {
             if !widths.is_empty() {
                 os2.recalc_avg_char_width(widths);
             }
-            let _ = os2.recalc_unicode_ranges(&unicodes, false)?;
-            let _ = os2.recalc_code_page_ranges(&unicodes, false)?;
         }
+        recalculate_os2_ranges(font)?;
+    }
+    Ok(())
+}
+
+fn recalculate_os2_ranges(font: &mut Font) -> Result<(), PatchError> {
+    if !font.has::<Os2>() {
+        return Ok(());
+    }
+    let unicodes = font
+        .require::<Cmap>()?
+        .tables
+        .iter()
+        .filter(|t| t.is_unicode() && !t.is_symbol() && t.format != 14)
+        .flat_map(|t| t.cmap.keys().copied())
+        .collect();
+    let os2 = font.require::<Os2>()?;
+    os2.recalc_unicode_ranges(&unicodes, false)?;
+    if os2.version >= 1 {
+        os2.recalc_code_page_ranges(&unicodes, false)?;
     }
     Ok(())
 }

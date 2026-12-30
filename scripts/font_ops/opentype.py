@@ -35,6 +35,34 @@ def remove_target_glyph(font: TTFont, glyph_name_suffix: str) -> None:
     )
 
 
+_CMAP_FORMAT_LIMITS = {
+    0: 0xFF,
+    2: 0xFFFF,
+    4: 0xFFFF,
+    6: 0xFFFF,
+    10: 0x10FFFF,
+    12: 0x10FFFF,
+    13: 0x10FFFF,
+}
+
+
+def needs_full_cmap(font: TTFont, entries: dict[int, str]) -> bool:
+    """Format 0 limits both codepoints and glyph IDs to one byte."""
+    capacity = max(
+        (
+            _CMAP_FORMAT_LIMITS.get(getattr(t, "format", -1), -1)
+            for t in font["cmap"].tables
+            if getattr(t, "isUnicode", lambda: False)()
+            and not getattr(t, "isSymbol", lambda: True)()
+        ),
+        default=-1,
+    )
+    return any(
+        cp > capacity or (capacity == 0xFF and font.getGlyphID(name) > 0xFF)
+        for cp, name in entries.items()
+    )
+
+
 def alias_codepoints(
     font: TTFont,
     code_mapping: dict[int, int] | None = None,
@@ -52,9 +80,7 @@ def alias_codepoints(
         return
 
     tables = font["cmap"].tables
-    if any(cp > 0xFFFF for cp in dst_glyphs) and not any(
-        t.isUnicode() and not t.isSymbol() and t.format in (10, 12, 13) for t in tables
-    ):
+    if needs_full_cmap(font, dst_glyphs):
         tables.append(buildCmapSubTable(dict(best_cmap), 12, 3, 10))
 
     for table in tables:
@@ -63,7 +89,17 @@ def alias_codepoints(
         if table.format in (2, 4, 6):
             supported = {cp: g for cp, g in dst_glyphs.items() if cp <= 0xFFFF}
         elif table.format == 0:
-            supported = {cp: g for cp, g in dst_glyphs.items() if cp <= 0xFF}
+            supported = {
+                cp: g
+                for cp, g in dst_glyphs.items()
+                if cp <= 0xFF and font.getGlyphID(g) <= 0xFF
+            }
         else:
             supported = dst_glyphs
         table.cmap.update(supported)
+
+    if "OS/2" in font:
+        os2 = font.table("OS/2")
+        os2.recalcUnicodeRanges(font)
+        if os2.version >= 1:
+            os2.recalcCodePageRanges(font)

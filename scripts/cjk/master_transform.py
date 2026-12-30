@@ -10,6 +10,8 @@ from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.pens.transformPen import TransformPen
 
 from scripts.cjk.outlines import as_fonttools_glyph_mapping
+from scripts.font_ops.transform.cjk import decompose_glyf_composite
+from scripts.font_ops.transform.glyph import clear_glyph_program
 from scripts.font_ops.variable import get_unicode_cmap
 
 if TYPE_CHECKING:
@@ -38,12 +40,20 @@ def transform_glyph(
         return
     glyf = font["glyf"]
     glyph = glyf[glyph_name]
+    is_identity = (
+        transform.x_scale,
+        transform.y_scale,
+        transform.x_shift,
+        transform.y_shift,
+    ) == (1, 1, 0, 0)
     if glyph.isComposite():
         for component in glyph.components:
             # The referenced outline already includes the global translation.
             if hasattr(component, "x") and hasattr(component, "y"):
                 component.x = round(component.x * transform.x_scale)
                 component.y = round(component.y * transform.y_scale)
+        if not is_identity:
+            clear_glyph_program(glyph)
     elif getattr(glyph, "numberOfContours", 0) > 0:
         coordinates = glyph.coordinates
         if coordinates is None:
@@ -52,6 +62,8 @@ def transform_glyph(
         coordinates.scale((transform.x_scale, transform.y_scale))
         coordinates.translate((transform.x_shift, transform.y_shift))
         coordinates.toInt()
+        if not is_identity:
+            clear_glyph_program(glyph)
     glyph.recalcBounds(glyf)
 
 
@@ -104,6 +116,10 @@ def width_target_glyphs(
 
 def apply_source_master_transform(font: TTFont, config: CJKBuildConfig) -> None:
     """Apply configured outline transform to a freshly instantiated source master."""
+    if "fvar" in font or "gvar" in font:
+        raise ValueError(
+            "source master transforms require a fully instantiated static font"
+        )
     target_glyphs, zero_width_glyphs = width_target_glyphs(font)
     transform_glyphs = {
         glyph_name
@@ -122,6 +138,28 @@ def apply_source_master_transform(font: TTFont, config: CJKBuildConfig) -> None:
                 )
     else:
         glyf = font["glyf"]
+        t = config.transform
+        if (t.x_scale, t.y_scale, t.x_shift, t.y_shift) != (1, 1, 0, 0):
+            # Snapshot before the child geometry changes, as in the native path.
+            flattened = {}
+            for name in font.getGlyphOrder():
+                glyph = glyf[name]
+                selected = name in transform_glyphs
+                if glyph.isComposite() and any(
+                    selected != (comp.glyphName in transform_glyphs)
+                    or (
+                        selected
+                        and (hasattr(comp, "transform") or not hasattr(comp, "x"))
+                    )
+                    for comp in glyph.components
+                ):
+                    # Selected coordinates are rounded after the full transform.
+                    flattened[name] = decompose_glyf_composite(
+                        glyf, name, round_coordinates=not selected
+                    )
+            for name, glyph in flattened.items():
+                glyph.recalcBounds(glyf)
+                glyf[name] = glyph
         composites: list[str] = []
         for glyph_name in transform_glyphs:
             if glyf[glyph_name].isComposite():

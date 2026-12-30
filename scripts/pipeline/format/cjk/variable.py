@@ -20,7 +20,6 @@ from scripts.font_ops.names import (
 )
 from scripts.font_ops.transform.glyph import reduce_glyph_side_bearings
 from scripts.font_ops.variable import (
-    drop_font_tables,
     freeze_variable_gsub_features,
     merge_masters_into_vf,
     merge_masters_into_vf_from_paths,
@@ -239,13 +238,13 @@ def _apply_cjk_variable_features(
                 cn_feat_font["name"] = deepcopy(merged_font["name"])
             addOpenTypeFeaturesFromString(cn_feat_font, fea_source)
             if "GSUB" in cn_feat_font:
-                _merge_gsub_table(merged_font, cn_feat_font)
-                if "name" in cn_feat_font:
-                    merged_font["name"] = cn_feat_font["name"]
                 if freeze_tags:
                     freeze_variable_gsub_features(
                         merged_font, cn_feat_font, freeze_tags
                     )
+                _merge_gsub_table(merged_font, cn_feat_font)
+                if "name" in cn_feat_font:
+                    merged_font["name"] = cn_feat_font["name"]
         finally:
             cn_feat_font.close()
 
@@ -434,7 +433,6 @@ def _postprocess_cjk_variable_font(
             panose = merged_font.table("OS/2").panose
             panose.bProportion = 0
             panose.bSpacing = 0
-    drop_font_tables(merged_font, ("HVAR", "VVAR"))
 
 
 def _update_cjk_variable_names(

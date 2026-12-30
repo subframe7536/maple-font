@@ -306,21 +306,9 @@ def install_glyf_tables(
 ) -> None:
     """Install converted quadratic glyphs into fonts."""
     glyf_tables = [build_glyf_table(glyph_order) for _ in fonts]
-    for glyph_name in glyph_order:
-        glyphs = converted_glyphs[glyph_name]
-        for glyph, table in zip(glyphs, glyf_tables, strict=False):
-            glyf = cast("GlyfTable", table)
-            glyf.glyphs[glyph_name] = glyph
-            if getattr(glyph, "numberOfContours", 0) > 0:
-                glyph.recalcBounds(glyf)
-            else:
-                glyph.xMin = glyph.yMin = glyph.xMax = glyph.yMax = 0
-
-    for font, table in zip(fonts, glyf_tables, strict=False):
-        font["glyf"] = table
-        font["loca"] = newTable("loca")
-        drop_font_tables(font, ("CFF ", "CFF2", "VORG", "VVAR", "vhea", "vmtx"))
-        update_maxp_for_glyf(font)
+    add_converted_glyphs_to_glyf_tables(glyf_tables, converted_glyphs)
+    _recalc_converted_bounds(glyf_tables)
+    install_existing_glyf_tables(fonts, glyf_tables)
 
 
 def install_existing_glyf_tables(
@@ -329,6 +317,7 @@ def install_existing_glyf_tables(
 ) -> None:
     """Install already-built glyf tables into fonts."""
     for font, glyf in zip(fonts, glyf_tables, strict=False):
+        font.sfntVersion = "\x00\x01\x00\x00"
         font["glyf"] = glyf
         font["loca"] = newTable("loca")
         drop_font_tables(font, ("CFF ", "CFF2", "VORG", "VVAR", "vhea", "vmtx"))
@@ -349,6 +338,7 @@ def _try_native_convert_cff_fonts_to_glyf(fonts: Sequence[TTFont]) -> bool:
     converted_buffers = native.convert_cff_fonts_to_glyf(buffers)
     for font, out_bytes in zip(fonts, converted_buffers, strict=True):
         with TTFont(BytesIO(out_bytes), recalcTimestamp=False) as converted:
+            font.sfntVersion = converted.sfntVersion
             font.setGlyphOrder(converted.getGlyphOrder())
             font["glyf"] = converted["glyf"]
             font["loca"] = converted["loca"]
@@ -409,7 +399,13 @@ def add_converted_glyphs_to_glyf_tables(
     for glyph_name, glyphs in converted_glyphs.items():
         for glyph, glyf in zip(glyphs, glyf_tables, strict=False):
             glyf.glyphs[glyph_name] = glyph
-            if getattr(glyph, "numberOfContours", 0) > 0:
+
+
+def _recalc_converted_bounds(glyf_tables: Sequence[Any]) -> None:
+    # A seac composite can precede its components, even across worker chunks.
+    for glyf in glyf_tables:
+        for glyph in glyf.glyphs.values():
+            if getattr(glyph, "numberOfContours", 0) != 0:
                 glyph.recalcBounds(glyf)
             else:
                 glyph.xMin = glyph.yMin = glyph.xMax = glyph.yMax = 0
@@ -439,6 +435,7 @@ def convert_cff_master_files_to_glyf_tables_parallel(
     for future in futures:
         add_converted_glyphs_to_glyf_tables(glyf_tables, future.result())
 
+    _recalc_converted_bounds(glyf_tables)
     return cast("tuple[Any, Any, Any]", tuple(glyf_tables))
 
 

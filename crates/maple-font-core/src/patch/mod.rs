@@ -1,8 +1,8 @@
 use fontoxide_ttlib::tables::{Cff, Cff2, Fvar, Glyf, Gsub, Head, Hhea, Name, Os2};
 use fontoxide_ttlib::{Font, ReadOptions, TableType, WriteOptions};
 
+use crate::PatchError;
 use crate::config::{FontInfo, NameInfo, OutlineFormat, PatchConfig, PatchResult, VerticalMetrics};
-use crate::{PatchError, set_fixed_timestamp};
 
 pub mod cmap;
 pub mod feature;
@@ -13,7 +13,7 @@ pub mod weights;
 
 /// Inspect a compiled SFNT/WOFF font and return metadata for UI previews.
 pub fn inspect_font(bytes: &[u8]) -> Result<FontInfo, PatchError> {
-    let mut font = Font::read(bytes.to_vec(), ReadOptions::default())?;
+    let mut font = Font::read(bytes, ReadOptions::default())?;
     let outline_format = detect_outline_format(&font);
     let is_variable = font.has::<Fvar>();
     let glyph_count = font.glyph_count()?;
@@ -44,11 +44,10 @@ pub fn inspect_font(bytes: &[u8]) -> Result<FontInfo, PatchError> {
     {
         for rec in &feature_list.feature_record {
             let tag = rec.feature_tag.to_string();
-            if !features.contains(&tag) {
-                features.push(tag);
-            }
+            features.push(tag);
         }
-        features.sort();
+        features.sort_unstable();
+        features.dedup();
     }
 
     Ok(FontInfo {
@@ -68,15 +67,23 @@ pub fn inspect_font(bytes: &[u8]) -> Result<FontInfo, PatchError> {
 /// Apply binary patches (feature freeze, line height, renaming, codepoint aliases,
 /// weight class metadata) to a compiled TTF/OTF/variable font.
 pub fn patch_font(bytes: &[u8], config: &PatchConfig) -> Result<PatchResult, PatchError> {
-    if let Some(ts) = config.timestamp {
-        set_fixed_timestamp(ts);
-    }
-
     let mut read_opts = ReadOptions::default();
-    if config.timestamp.is_some() {
+    if config.timestamp.is_some() || cfg!(all(target_arch = "wasm32", target_os = "unknown")) {
         read_opts.recalc_timestamp = false;
     }
-    let mut font = Font::read(bytes.to_vec(), read_opts)?;
+    let mut font = Font::read(bytes, read_opts)?;
+    if let Some(ts) = config.timestamp {
+        // OpenType LONGDATETIME counts seconds since 1904.
+        let seconds = ts.floor() + 2_082_844_800.0;
+        if !(0.0..i64::MAX as f64).contains(&seconds) {
+            return Err(PatchError::InvalidConfig(
+                "timestamp outside OpenType range".into(),
+            ));
+        }
+        if let Some(head) = font.get::<Head>()? {
+            head.modified = seconds as u64;
+        }
+    }
     let mut warnings = Vec::new();
 
     if config.standard_zero {
@@ -87,7 +94,7 @@ pub fn patch_font(bytes: &[u8], config: &PatchConfig) -> Result<PatchResult, Pat
         feature::freeze_features(&mut font, config, &mut warnings)?;
     }
 
-    if (config.line_height - 1.0).abs() > f64::EPSILON {
+    if config.line_height != 1.0 {
         let base_metric = match &config.base_vertical_metrics {
             Some(m) => (m.ascender as f64, m.descender as f64),
             None => {
@@ -104,7 +111,9 @@ pub fn patch_font(bytes: &[u8], config: &PatchConfig) -> Result<PatchResult, Pat
         let aliases = config
             .parsed_codepoint_aliases()
             .map_err(PatchError::InvalidConfig)?;
-        cmap::alias_codepoints(&mut font, &aliases)?;
+        if !cmap::try_alias_codepoints(&mut font, &aliases)? {
+            warnings.push("Skipped codepoint aliases: no supported Unicode cmap".into());
+        }
     }
 
     if !config.weight_mapping.is_empty() {
