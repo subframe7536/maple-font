@@ -14,7 +14,8 @@ use crate::PatchError;
 use crate::config::{FreezeStatus, OutlineFormat, PatchConfig};
 use crate::patch::detect_outline_format;
 
-const DEFAULT_LIVE_GSUB_FEATURES: &[&str] = &["calt", "ccmp", "clig", "liga", "locl", "rclt", "rlig"];
+const DEFAULT_LIVE_GSUB_FEATURES: &[&str] =
+    &["calt", "ccmp", "clig", "liga", "locl", "rclt", "rlig"];
 
 /// Swap `zero` and `zero.zero` outlines, metrics, and `gvar` deltas (if present).
 pub fn swap_standard_zero(font: &mut Font, warnings: &mut Vec<String>) -> Result<(), PatchError> {
