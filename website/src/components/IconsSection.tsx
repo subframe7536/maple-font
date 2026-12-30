@@ -335,15 +335,15 @@ export function IconsSection(): JSX.Element {
 
         {/* Variant comparison (NF / NF Mono / NF Propo) — real width comparison visible; exact units & full breakdown collapsible */}
         <div class="space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <h3 class="m-0 font-mono text-lg font-bold text-ink">
+          <div class="flex items-center justify-between gap-3">
+            <h3 class="m-0 min-w-0 font-mono text-lg font-bold text-ink">
               <TypewriterText text={t('icons.variantsTitle')} speed={TYPEWRITER_SPEED.title} caret />
             </h3>
             <button
               type="button"
               aria-expanded={detailsOpen() ? 'true' : 'false'}
               onClick={() => setDetailsOpen((v) => !v)}
-              class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 font-mono text-xs text-muted transition-colors hover:(border-border-strong text-ink)"
+              class="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-border bg-surface px-2.5 py-1 font-mono text-xs text-muted transition-colors hover:(border-border-strong text-ink) sm:(gap-1.5 px-3 py-1.5)"
             >
               <span>{detailsOpen() ? t('icons.detailsHide') : t('icons.detailsToggle')}</span>
               <span

@@ -138,8 +138,8 @@ export const dict = {
     nfDefaultShort: 'Full-width icons on monospace grid',
     nfMonoShort: 'Strict 1-cell fixed width',
     nfPropoShort: 'Natural proportional icon width',
-    detailsToggle: 'Unit metrics, compatibility & full icon breakdown',
-    detailsHide: 'Hide unit metrics & icon breakdown',
+    detailsToggle: 'Show details',
+    detailsHide: 'Hide details',
   },
   cjk: {
     eyebrow: '05 / Multilingual',

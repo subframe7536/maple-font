@@ -138,8 +138,8 @@ export const dict: RawDictionary = {
     nfDefaultShort: '保持等宽网格，图标完整舒展',
     nfMonoShort: '严格单格等宽，绝不溢出',
     nfPropoShort: '按图标自然比例占宽',
-    detailsToggle: '展开精确单位、兼容性与完整图标细节',
-    detailsHide: '收起精确单位与图标细节',
+    detailsToggle: '展开细节',
+    detailsHide: '收起细节',
   },
   cjk: {
     eyebrow: '05 / 多语言',

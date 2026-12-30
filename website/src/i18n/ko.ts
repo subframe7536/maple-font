@@ -138,8 +138,8 @@ export const dict: RawDictionary = {
     nfDefaultShort: '고정폭 그리드 위에서 아이콘을 자연스럽게 표시',
     nfMonoShort: '엄격한 1셀 고정폭',
     nfPropoShort: '아이콘 고유 비율 폭',
-    detailsToggle: '정확한 단위·호환성 및 전체 아이콘 세부 보기',
-    detailsHide: '단위 및 아이콘 세부 숨기기',
+    detailsToggle: '세부 보기',
+    detailsHide: '세부 숨기기',
   },
   cjk: {
     eyebrow: '05 / 다국어',

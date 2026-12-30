@@ -256,7 +256,6 @@ export function FeaturesSection(): JSX.Element {
                   placeholder={t('features.fontPlaceholder')}
                   emptyText={t('features.fontSearchEmpty')}
                   class="min-w-[140px] flex-1 sm:w-56 sm:flex-none"
-                  popupClass="min-w-60"
                 />
 
               <button
@@ -280,12 +279,13 @@ export function FeaturesSection(): JSX.Element {
               />
               </div>
 
-              <div class="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-start sm:gap-3">
+              <div class="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:justify-start sm:gap-3">
                 <SegmentedControl<CompareMode>
                   ariaLabel="Comparison mode"
                   value={mode()}
                   onValueChange={setMode}
-                  class="min-w-0 flex-1 sm:flex-none"
+                  layout="auto"
+                  class="w-full sm:w-auto"
                   options={[
                     { value: 'split', label: t('features.modeSplit') },
                     { value: 'side', label: t('features.modeSide') },

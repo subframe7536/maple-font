@@ -528,19 +528,34 @@ html.theme-transitioning .specimen-card {
   z-index: 9999;
 }
 
+.section-eyebrow {
+  --eyebrow-dot-size: 0.25rem;
+  --eyebrow-gap: 0.5rem;
+  gap: var(--eyebrow-gap);
+  margin-left: calc(-1 * (var(--eyebrow-dot-size) + var(--eyebrow-gap)));
+}
+
 .section-eyebrow::before {
   content: '';
   flex-shrink: 0;
-  width: 0.1875rem;
-  height: 0.1875rem;
+  width: var(--eyebrow-dot-size);
+  height: var(--eyebrow-dot-size);
   border-radius: 9999px;
   background-color: var(--eyebrow-dot-color, var(--accent));
 }
 
+.section-eyebrow-num {
+  margin-right: -0.1em;
+}
+
+.section-eyebrow-sep {
+  letter-spacing: 0;
+}
+
 @media (min-width: 640px) {
-  .section-eyebrow::before {
-    width: 0.375rem;
-    height: 0.375rem;
+  .section-eyebrow {
+    --eyebrow-dot-size: 0.375rem;
+    --eyebrow-gap: 0.5rem;
   }
 }
 
@@ -550,7 +565,7 @@ html.theme-transitioning .specimen-card {
 
 /* Optical left-edge alignment for Latin eyebrows above wide CJK headings */
 :is(html[lang='zh-CN'], html[lang='zh-TW'], html[lang='ja'], html[lang='ko']) .section-eyebrow {
-  margin-left: 0.4em;
+  margin-left: calc(0.4em - var(--eyebrow-dot-size) - var(--eyebrow-gap));
 }
 
 :is(html[lang='zh-CN'], html[lang='zh-TW'], html[lang='ja'], html[lang='ko']) .playground-title {

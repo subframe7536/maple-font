@@ -29,6 +29,7 @@ export interface ChooseLivePreviewProps {
   githubUrl: string
   downloadable: boolean
   showInlineDownload: boolean
+  inDialog?: boolean
 }
 
 function nfFileIcon(line: string): string {
@@ -252,9 +253,17 @@ export function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
     <TabsRoot
       value={props.mode}
       onValueChange={(val) => props.onSelectMode(val as PreviewMode)}
-      class="specimen-card flex min-h-0 h-full flex-col overflow-hidden"
+      class={[
+        'flex min-h-0 flex-1 flex-col overflow-hidden',
+        props.inDialog ? 'border-t border-border bg-surface-elevated' : 'specimen-card h-full',
+      ]}
     >
-      <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-elevated/85 px-3 py-2.5 sm:px-4">
+      <div
+        class={[
+          'flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2.5 sm:px-4',
+          props.inDialog ? 'bg-surface-elevated px-4 sm:px-6' : 'bg-surface-elevated/85',
+        ]}
+      >
         <div class="no-scrollbar min-w-0 max-w-full overflow-x-auto">
           <PillTabsList>
             <PillTab value="agent">{t('choose.previewAgent')}</PillTab>

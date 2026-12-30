@@ -29,10 +29,10 @@ const REGION_MAPLE_FONT: Record<CjkRegion, string> = {
 }
 
 const SYSTEM_FALLBACK_FONT: Record<CjkRegion, string> = {
-  cn: 'ui-monospace, Menlo, Consolas, "PingFang SC", "Microsoft YaHei", sans-serif',
-  tc: 'ui-monospace, Menlo, Consolas, "PingFang TC", "Microsoft JhengHei", sans-serif',
-  jp: 'ui-monospace, Menlo, Consolas, "Hiragino Sans", "Yu Gothic", sans-serif',
-  kr: 'ui-monospace, Menlo, Consolas, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif',
+  cn: '"Maple Mono VF", "PingFang SC", "Microsoft YaHei", ui-monospace, monospace',
+  tc: '"Maple Mono VF", "PingFang TC", "Microsoft JhengHei", ui-monospace, monospace',
+  jp: '"Maple Mono VF", "Hiragino Sans", "Yu Gothic", ui-monospace, monospace',
+  kr: '"Maple Mono VF", "Apple SD Gothic Neo", "Malgun Gothic", ui-monospace, monospace',
 }
 
 const UNIFIED_SCENES: Record<CjkSceneId, readonly UnifiedLine[]> = {

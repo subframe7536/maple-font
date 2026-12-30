@@ -35,7 +35,7 @@ import {
   resolveExactFamilyName,
 } from '../../lib/release-matrix'
 import { AppConfigCard } from '../AppConfigCard'
-import { GitHubIcon, PillTab, PillTabsList, Switch, TabsPanel, TabsRoot, Tooltip, TooltipContent, TooltipTrigger } from '../ui'
+import { DialogContent, DialogRoot, GitHubIcon, PillTab, PillTabsList, Switch, TabsPanel, TabsRoot, Tooltip, TooltipContent, TooltipTrigger } from '../ui'
 import { ChooseLivePreview } from './ChooseLivePreview'
 import {
   type ChooseStepId,
@@ -481,46 +481,50 @@ export function ChooseView(): JSX.Element {
           ref={mobileScrollEl}
           class="-mx-5 min-h-0 flex-1 overflow-y-auto px-5 pb-5 sm:(-mx-6 px-6) lg:(mx-0 grid grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] items-stretch gap-8 overflow-hidden px-0 pb-0)"
         >
-          {/* Mobile collapsible preview (scrolls with step content so bottom navigator stays pinned) */}
+          {/* Mobile preview dialog trigger */}
           <div class="mb-5 lg:hidden">
             <button
               type="button"
-              aria-expanded={mobilePreviewOpen() ? 'true' : 'false'}
-              onClick={() => setMobilePreviewOpen((v) => !v)}
-              class="flex w-full cursor-pointer items-center justify-between rounded-md border border-border bg-surface px-4 py-3 font-mono text-xs text-ink"
+              onClick={() => setMobilePreviewOpen(true)}
+              class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-md border border-border bg-surface px-4 py-3 font-mono text-xs text-ink transition-colors hover:border-border-strong"
             >
               <span class="truncate font-semibold">
                 {t('choose.preview')} · {exactFamily()}
               </span>
-              <span
-                class={['i-lucide-chevron-down shrink-0 transition-transform', { 'rotate-180': mobilePreviewOpen() }]}
-              />
+              <span class="i-lucide-eye shrink-0 text-sm text-muted" />
             </button>
-            <Show when={mobilePreviewOpen()}>
-              <div class="mt-3">
-                <ChooseLivePreview
-                  mode={previewMode()}
-                  onSelectMode={handleSelectPreviewMode}
-                  config={config()}
-                  previewFontFamily={previewFontFamily()}
-                  featureSettings={featureSettings()}
-                  fontSizePx={previewFontSize()}
-                  onFontSizeChange={setPreviewFontSize}
-                  fontWeight={previewWeight()}
-                  onFontWeightChange={setPreviewWeight}
-                  compareDefault={compareDefault()}
-                  onCompareDefaultChange={setCompareDefault}
-                  archiveName={plan().prebuilt.archiveName}
-                  channel={plan().prebuilt.channel}
-                  releaseTag={plan().prebuilt.releaseTag}
-                  sizeLabel={sizeLabel()}
-                  formatLabel={formatLabel(config().build.format, config().build.hinted)}
-                  githubUrl={plan().prebuilt.githubUrl}
-                  downloadable={downloadable()}
-                  showInlineDownload={downloadable() && step() !== 'welcome' && step() !== 'get'}
-                />
-              </div>
-            </Show>
+            <DialogRoot open={mobilePreviewOpen()} onOpenChange={setMobilePreviewOpen}>
+              <DialogContent
+                title={`${t('choose.preview')} · ${exactFamily()}`}
+                size="export"
+                class="dialog-max-h flex flex-col overflow-hidden"
+              >
+                <div class="-mx-4 -mb-4 flex min-h-0 flex-1 flex-col overflow-hidden sm:-mx-6 sm:-mb-6">
+                  <ChooseLivePreview
+                    mode={previewMode()}
+                    onSelectMode={handleSelectPreviewMode}
+                    config={config()}
+                    previewFontFamily={previewFontFamily()}
+                    featureSettings={featureSettings()}
+                    fontSizePx={previewFontSize()}
+                    onFontSizeChange={setPreviewFontSize}
+                    fontWeight={previewWeight()}
+                    onFontWeightChange={setPreviewWeight}
+                    compareDefault={compareDefault()}
+                    onCompareDefaultChange={setCompareDefault}
+                    archiveName={plan().prebuilt.archiveName}
+                    channel={plan().prebuilt.channel}
+                    releaseTag={plan().prebuilt.releaseTag}
+                    sizeLabel={sizeLabel()}
+                    formatLabel={formatLabel(config().build.format, config().build.hinted)}
+                    githubUrl={plan().prebuilt.githubUrl}
+                    downloadable={downloadable()}
+                    showInlineDownload={downloadable() && step() !== 'welcome' && step() !== 'get'}
+                    inDialog
+                  />
+                </div>
+              </DialogContent>
+            </DialogRoot>
           </div>
 
           {/* Left: conversational step panel */}
@@ -801,7 +805,12 @@ export function ChooseView(): JSX.Element {
                             ]}
                           >
                             <div class="flex items-center justify-between gap-2">
-                              <span class="font-mono text-base font-bold text-ink">
+                              <span
+                                class={[
+                                  'font-mono text-base font-bold text-ink',
+                                  { 'pr-8': opt.id === 'normal' },
+                                ]}
+                              >
                                 {opt.title}
                               </span>
                               <span
@@ -829,7 +838,7 @@ export function ChooseView(): JSX.Element {
                               <TooltipTrigger
                                 type="button"
                                 aria-label={t('choose.normalVsRegularNote')}
-                                class="absolute top-4.5 right-11 inline-flex size-5 cursor-help items-center justify-center rounded-full text-subtle transition-colors hover:(bg-surface-elevated text-ink)"
+                                class="absolute top-5 right-11 inline-flex size-6 cursor-help items-center justify-center rounded-full text-subtle transition-colors hover:(bg-surface-elevated text-ink)"
                               >
                                 <span class="i-lucide-help-circle text-sm" />
                               </TooltipTrigger>
@@ -915,7 +924,7 @@ export function ChooseView(): JSX.Element {
 
                 <div
                   ref={setWidthBoxEl}
-                  class="divide-y divide-border border-y border-border"
+                  class="flex flex-col gap-3"
                 >
                   <For each={WIDTH_ITEMS}>
                     {(item) => {
@@ -938,39 +947,37 @@ export function ChooseView(): JSX.Element {
                           aria-pressed={active() ? 'true' : 'false'}
                           onClick={() => updateSelection({ width: item.id })}
                           class={[
-                            'relative flex w-full cursor-pointer flex-col gap-2 py-4 pl-4 pr-2 text-left transition-colors sm:py-5 sm:pl-5',
+                            'flex w-full cursor-pointer flex-col gap-2.5 rounded-md border p-4 text-left transition-colors sm:p-5',
                             active()
-                              ? 'bg-accent/6'
-                              : 'bg-transparent hover:bg-surface/65',
+                              ? 'border-accent bg-accent/8'
+                              : 'border-border bg-surface hover:border-border-strong',
                           ]}
                         >
-                          <span
-                            aria-hidden="true"
-                            class={[
-                              'absolute inset-y-0 left-0 w-[3px] transition-colors',
-                              active() ? 'bg-accent' : 'bg-transparent',
-                            ]}
-                          />
-                          <div class="flex flex-wrap items-baseline justify-between gap-2">
-                            <div class="flex items-baseline gap-2.5">
-                              <span
-                                class={[
-                                  'font-mono text-base font-bold',
-                                  active() ? 'text-accent-ink' : 'text-ink',
-                                ]}
-                              >
+                          <div class="flex items-center justify-between gap-2">
+                            <div class="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                              <span class="font-mono text-base font-bold text-ink">
                                 {label()}
                               </span>
-                              <span class="font-mono text-xs text-subtle">
+                              <span class="font-mono text-xs font-light text-muted">
                                 {desc()}
                               </span>
                             </div>
-                            <span class="font-mono text-xs font-semibold tabular-nums text-accent-ink">
-                              ~{calcCols(item.emRatio)} cols
-                            </span>
+                            <div class="flex shrink-0 items-center gap-2.5">
+                              <span class="font-mono text-xs font-semibold tabular-nums text-accent-ink">
+                                ~{calcCols(item.emRatio)} cols
+                              </span>
+                              <span
+                                class={[
+                                  'size-4 shrink-0 rounded-full border',
+                                  active()
+                                    ? 'border-accent bg-accent'
+                                    : 'border-border-strong',
+                                ]}
+                              />
+                            </div>
                           </div>
                           <div
-                            class="w-full overflow-hidden whitespace-nowrap font-mono text-sm leading-relaxed text-ink"
+                            class="w-full overflow-hidden whitespace-nowrap rounded-sm bg-bg/80 px-3 py-2 font-mono text-sm leading-relaxed text-ink"
                             style={{ '--ff': widthFontFamily(item.id) }}
                           >
                             {WIDTH_SAMPLE_LINE}

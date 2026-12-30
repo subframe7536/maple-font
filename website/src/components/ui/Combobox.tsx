@@ -106,6 +106,7 @@ export function Combobox<T extends ComboboxOption>(props: ComboboxProps<T>): JSX
         >
           <BraceCombobox.Popup
             ref={(el) => setPopupEl(el)}
+            style={{ 'min-width': 'var(--anchor-width)' }}
             class={[
               'min-w-$anchor-width origin-top overscroll-contain data-[side=top]:origin-bottom rounded-md border border-border-strong bg-surface-elevated p-1 text-ink shadow-pop [transition-property:opacity,transform] duration-160 ease-out data-[starting-style]:(scale-[0.96] opacity-0) data-[side=bottom]:data-[starting-style]:-translate-y-1.5 data-[side=top]:data-[starting-style]:translate-y-1.5 data-[ending-style]:(scale-[0.96] opacity-0) data-[side=bottom]:data-[ending-style]:-translate-y-1.5 data-[side=top]:data-[ending-style]:translate-y-1.5',
               props.popupClass,

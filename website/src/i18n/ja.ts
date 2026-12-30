@@ -138,8 +138,8 @@ export const dict: RawDictionary = {
     nfDefaultShort: '等幅グリッド上でアイコンを自然に表示',
     nfMonoShort: '厳密な 1 セル固定幅',
     nfPropoShort: 'アイコン固有の比率幅',
-    detailsToggle: '正確な単位・互換性とアイコン詳細を表示',
-    detailsHide: '単位とアイコン詳細を隠す',
+    detailsToggle: '詳細を表示',
+    detailsHide: '詳細を隠す',
   },
   cjk: {
     eyebrow: '05 / 多言語',

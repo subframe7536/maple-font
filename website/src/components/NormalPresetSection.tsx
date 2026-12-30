@@ -194,7 +194,7 @@ export function NormalPresetSection(): JSX.Element {
                   <h3 class="m-0 font-mono text-xs font-medium uppercase tracking-wider text-subtle">
                     {t(group.labelKey)}
                   </h3>
-                  <div class="grid grid-cols-2 gap-x-5 gap-y-3.5 sm:grid-cols-3">
+                  <div class="grid grid-cols-3 gap-x-3 gap-y-3.5 sm:gap-x-5">
                     <For each={group.items}>
                       {(item) => (
                         <Tooltip>

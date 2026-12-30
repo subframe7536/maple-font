@@ -199,7 +199,7 @@ export default defineConfig({
     {
       'section-shell': 'mx-auto w-full max-w-[1160px] px-5 sm:px-10 lg:px-12',
       'section-eyebrow':
-        'font-mono text-xs font-medium tracking-widest uppercase text-muted flex items-center gap-1 sm:gap-2',
+        'font-mono text-xs font-medium tracking-widest uppercase text-muted flex items-center',
       'section-title':
         'mt-3 font-mono text-[clamp(1.65rem,2.8vw,2.2rem)] font-bold leading-tight tracking-tight text-ink [text-wrap:balance]',
       'section-copy': 'mt-3 max-w-[60ch] text-base leading-relaxed text-muted',

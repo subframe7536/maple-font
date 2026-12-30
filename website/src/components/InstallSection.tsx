@@ -116,7 +116,6 @@ export function InstallSection(): JSX.Element {
               ariaLabel="Edition"
               size="sm"
               class="w-full shrink-0 sm:w-48"
-              popupClass="min-w-48"
             />
           </SampleCardHeader>
 
