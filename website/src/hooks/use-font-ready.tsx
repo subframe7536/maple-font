@@ -14,7 +14,6 @@ interface FontStatusContextValue {
   phase: () => FontLoadingPhase
   progress: () => number
   retry: () => void
-  skipIntro: () => void
   cjkPhase: () => CjkFontPhase
   cjkProgress: () => CjkLoadProgress
   localeCurtain: () => LocaleCurtainPhase
@@ -65,40 +64,8 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
 
   let cjkAbort: AbortController | null = null
   let localeExitTimer: number | undefined
-  let introFadeTimer: number | undefined
-  let introTypeTimer: number | undefined
-  let introFlyTimer: number | undefined
   let hasResolvedInitialLocale = false
   let lastLocaleUrl: string | null = null
-
-  const clearIntroTimers = () => {
-    if (typeof window === 'undefined') return
-    if (introFadeTimer !== undefined) {
-      window.clearTimeout(introFadeTimer)
-      introFadeTimer = undefined
-    }
-    if (introTypeTimer !== undefined) {
-      window.clearTimeout(introTypeTimer)
-      introTypeTimer = undefined
-    }
-    if (introFlyTimer !== undefined) {
-      window.clearTimeout(introFlyTimer)
-      introFlyTimer = undefined
-    }
-  }
-
-  const skipIntro = () => {
-    const current = phase()
-    if (current !== 'fadingOut' && current !== 'typing' && current !== 'flying') {
-      return
-    }
-    clearIntroTimers()
-    markIntroSeen()
-    if (typeof document !== 'undefined') {
-      document.documentElement.dataset.fontsReady = ''
-    }
-    setPhase('done')
-  }
 
   const clearLocaleExitTimer = () => {
     if (localeExitTimer !== undefined && typeof window !== 'undefined') {
@@ -139,7 +106,6 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
   onSettled(() => () => {
     cjkAbort?.abort()
     clearLocaleExitTimer()
-    clearIntroTimers()
   })
 
   // Lock page scrolling until the curtain + hero wordmark staggered fly animation finishes.
@@ -164,18 +130,9 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
         body.style.paddingRight = `${scrollbarWidth}px`
       }
 
-      const preventScroll = (ev: Event) => {
-        const current = phase()
-        if (localeCurtain() === 'idle' && (current === 'fadingOut' || current === 'typing' || current === 'flying')) {
-          skipIntro()
-          return
-        }
-        ev.preventDefault()
-      }
+      const preventScroll = (ev: Event) => ev.preventDefault()
       const preventScrollKeys = (ev: KeyboardEvent) => {
-        const isScrollOrSkipKey =
-          ev.key === 'Escape' ||
-          ev.key === 'Enter' ||
+        if (
           ev.key === 'ArrowUp' ||
           ev.key === 'ArrowDown' ||
           ev.key === 'PageUp' ||
@@ -183,15 +140,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
           ev.key === 'Home' ||
           ev.key === 'End' ||
           (ev.key === ' ' && !(ev.target instanceof HTMLButtonElement))
-        if (!isScrollOrSkipKey) {
-          return
-        }
-        const current = phase()
-        if (localeCurtain() === 'idle' && (current === 'fadingOut' || current === 'typing' || current === 'flying')) {
-          skipIntro()
-          return
-        }
-        if (ev.key !== 'Escape' && ev.key !== 'Enter') {
+        ) {
           ev.preventDefault()
         }
       }
@@ -235,6 +184,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
       let allLoaded = false
       let cancelled = false
       let startedExit = false
+      let introTimer: number | undefined
       let rafId = 0
       let lastFrameTime = performance.now()
       const startTime = lastFrameTime
@@ -258,23 +208,20 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
 
         // Phase 1: fade hollow outline out to opacity 0.
         setPhase('fadingOut')
-        introFadeTimer = window.setTimeout(() => {
-          introFadeTimer = undefined
+        introTimer = window.setTimeout(() => {
           if (cancelled) {
             return
           }
           // Phase 2: typewriter-reveal solid Maple Mono using the loaded VF font.
           setPhase('typing')
-          introTypeTimer = window.setTimeout(() => {
-            introTypeTimer = undefined
+          introTimer = window.setTimeout(() => {
             if (cancelled) {
               return
             }
             // Phase 3: slowly fade curtain veil while gliding typed wordmark to hero h1.
             setPhase('flying')
             document.documentElement.dataset.fontsReady = ''
-            introFlyTimer = window.setTimeout(() => {
-              introFlyTimer = undefined
+            introTimer = window.setTimeout(() => {
               if (!cancelled) {
                 markIntroSeen()
                 setPhase('done')
@@ -347,7 +294,7 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
           window.cancelAnimationFrame(rafId)
         }
         window.clearTimeout(timeoutTimer)
-        clearIntroTimers()
+        window.clearTimeout(introTimer)
       }
     },
   )
@@ -477,7 +424,6 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
         phase,
         progress,
         retry,
-        skipIntro,
         cjkPhase,
         cjkProgress,
         localeCurtain,

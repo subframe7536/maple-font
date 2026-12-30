@@ -28,7 +28,6 @@ export const dict: RawDictionary = {
       '为代码、终端与 AI 对话设计的圆角等宽字体。支持手写斜体、智能连字与中英文 2:1 对齐。',
     learnMore: '了解详情',
     tryItNow: '在线试用',
-    skipIntro: '跳过',
     badgeAsc: 'ascender: 1020',
     badgeCap: 'cap-height: 740',
     badgeX: 'x-height: 550',

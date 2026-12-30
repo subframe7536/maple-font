@@ -28,7 +28,6 @@ export const dict: RawDictionary = {
       '코드, 터미널, AI 대화를 위해 설계된 둥근 고정폭 글꼴입니다. 손글씨 이탤릭, 스마트 합자, 정확한 2:1 한중일 정렬을 제공합니다.',
     learnMore: '자세히 보기',
     tryItNow: '온라인 체험',
-    skipIntro: '건너뛰기',
     badgeAsc: 'ascender: 1020',
     badgeCap: 'cap-height: 740',
     badgeX: 'x-height: 550',

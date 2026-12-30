@@ -28,7 +28,6 @@ export const dict: RawDictionary = {
       'コード・ターミナル・AI 対話のために設計された丸みのある等幅フォント。筆記体イタリック、スマートリガチャ、厳密な 2:1 CJK 整列を備えています。',
     learnMore: '詳しく見る',
     tryItNow: 'オンラインで試す',
-    skipIntro: 'スキップ',
     badgeAsc: 'ascender: 1020',
     badgeCap: 'cap-height: 740',
     badgeX: 'x-height: 550',

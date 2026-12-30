@@ -28,7 +28,6 @@ export const dict = {
       'A rounded monospace font for code, terminals, and AI conversations. With expressive italics, smart ligatures, and strict 2:1 CJK alignment.',
     learnMore: 'Learn More',
     tryItNow: 'Try online',
-    skipIntro: 'Skip',
     badgeAsc: 'ascender: 1020',
     badgeCap: 'cap-height: 740',
     badgeX: 'x-height: 550',
