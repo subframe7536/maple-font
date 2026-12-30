@@ -20,6 +20,12 @@ NORMAL_ENABLED_FEATURES = (
     "ss08",
 )
 
+# Stylistic sets that build ligatures on their own. Disabling ligatures removes
+# them unless the feature is frozen on. `calt` is not consulted at runtime by
+# editors that only toggle the set, so a calt-only removal would leave them in.
+LIGATURE_FEATURES = ("ss03", "ss07", "ss08", "ss09", "ss10", "ss11")
+TAG_LIGATURE_FEATURES = ("ss03",)
+
 CJK_FEATURES: tuple[FeatureWithDocs, ...] = (
     cv95.cv95_feat_cn,
     cv96.cv96_feat_cn,

@@ -11,7 +11,11 @@ from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.feaLib.parser import Parser
 
 from scripts.config.normalize import normalize_feature_freeze
-from scripts.feature.catalog import get_freeze_moving_rules
+from scripts.feature.catalog import (
+    LIGATURE_FEATURES,
+    TAG_LIGATURE_FEATURES,
+    get_freeze_moving_rules,
+)
 from scripts.feature.compiler import generate_fea_string
 from scripts.font_ops.fonttools import TTFont
 from scripts.utils.logging import logger
@@ -250,6 +254,31 @@ def _disable_calt(
     return definitions
 
 
+def _remove_unfrozen_ligature_features(
+    freeze_config: dict[str, str], config: ResolvedConfig
+) -> None:
+    """Drop ligature stylistic sets that the build options remove.
+
+    ``--no-liga`` removes every ligature feature and ``--remove-tag-liga`` the
+    tag ones. A feature the user froze on (``--feat`` or ``feature_freeze``) is
+    kept and applied, so an explicit choice wins over the removal.
+    Features that only select glyphs made by ``calt`` need no handling: they
+    become no-ops once ``calt`` is empty.
+
+    Editors that turn ``calt`` off in the default font still get these
+    ligatures when the user turns the sets on. That runtime behavior is left
+    unchanged, since the sets are separate opt-in features.
+    """
+    removed: tuple[str, ...] = ()
+    if not config.enable_ligature:
+        removed = LIGATURE_FEATURES
+    elif config.remove_tag_liga:
+        removed = TAG_LIGATURE_FEATURES
+    for tag in removed:
+        if freeze_config.get(tag) != "1":
+            freeze_config[tag] = "-1"
+
+
 def _rewrite_frozen_feature(
     blocks: dict[str, list[fea_ast.FeatureBlock]],
     calt_blocks: list[fea_ast.FeatureBlock],
@@ -273,7 +302,11 @@ def _rewrite_frozen_feature(
                     )
                 )
                 block.statements = _non_rule_statements(block.statements)
-        elif status == "1" and enable_calt and tag in moving_rules:
+        elif (
+            status == "1"
+            and (enable_calt or tag in LIGATURE_FEATURES)
+            and tag in moving_rules
+        ):
             moving: list[Any] = [
                 statement for block in matching_blocks for statement in block.statements
             ]
@@ -409,6 +442,7 @@ def prepare_feature_source(
         config.feature_freeze,
         config.enable_ligature,
     )
+    _remove_unfrozen_ligature_features(freeze_config, config)
     try:
         aliases = {}
         if glyph_aliases:

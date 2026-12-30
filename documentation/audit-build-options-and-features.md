@@ -82,15 +82,21 @@ The checked-in `.fea` file replaces the generated source, so `--remove-tag-liga`
 
 `--feat zero,foo` keeps `foo` in `feature.feat` and ignores it. `--feat ZERO`, `--feat Ss01`, `--feat calt` and `--feat cv95` (CN-only tag) are accepted without warning. `config.json` `feature_freeze` accepts unknown keys such as `zzz`, and they are written into the freeze summary (`+calt;+zzz;`). Only the JSON schema in the editor would catch this.
 
-### B7 (L) `--no-liga` still ships ligature lookups
+### B7 (L, Fixed) `--no-liga` still ships ligature lookups
+
+**Fixed** in `scripts/feature/apply/source.py`: `--no-liga` (or `"ligature": false`) removes the `ss03`, `ss07` to `ss11` rules and tags unless that feature is frozen on through `--feat` or `feature_freeze`. A frozen set is kept and applied. The text below describes the behaviour before the fix.
 
 `--no-liga` removes `calt` contents, but `ss03`, `ss07`, `ss08`, `ss09`, `ss10` and `ss11` keep their own feature blocks, so enabling them at runtime still creates ligatures in an `NL` font (`[info]`, `>>>`, `a>>=b`, `a~=b`, `a=~b`, `a/=b` verified). `--feat ss07` together with `--no-liga` is accepted and has no frozen effect. Features that depend on calt ligature glyphs (`ss01`, `ss02`, `ss04`, `ss05`, `ss06`, `cv63`, `cv64`, `cv66`, `cv68`) become no-ops, which is expected.
 
-### B8 (L) `--remove-tag-liga` does not remove the `ss03` tag ligatures
+### B8 (L, Fixed) `--remove-tag-liga` does not remove the `ss03` tag ligatures
+
+**Fixed** together with B7: `--remove-tag-liga` removes `ss03` unless it is frozen on. The text below describes the behaviour before the fix.
 
 `ss03` ("any case in tags") still produces `tag_todo.liga` for `[todo]` in a `--remove-tag-liga` font.
 
-### B9 (L) Moving-rule features do not follow `calt` at runtime
+### B9 (L, Won't fix) Moving-rule features do not follow `calt` at runtime
+
+**Decision**: kept as is. The sets are separate opt-in features, so a user who turns one on asked for its ligatures. Removing them in the build is covered by B7 and B8. Making them depend on `calt` at runtime would need rule changes in every set and would change the default font. The text below describes the behaviour.
 
 In the default font `ss03`, `ss07` to `ss11` are separate features. An editor that disables ligatures by turning `calt` off still gets these ligatures when the user turns the set on (verified: `[todo]` with `{calt: off, ss03: on}` forms `tag_todo.liga`).
 

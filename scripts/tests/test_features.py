@@ -175,6 +175,55 @@ class FrozenSubstitutionPrecedenceTest(unittest.TestCase):
         )
 
 
+def _feature_tags(source: str, names: tuple[str, ...]) -> set[str]:
+    font = _compile_feature_source(source, names)
+    try:
+        return {r.FeatureTag for r in font["GSUB"].table.FeatureList.FeatureRecord}
+    finally:
+        font.close()
+
+
+def _calt_rule_count(source: str, names: tuple[str, ...]) -> int:
+    font = _compile_feature_source(source, names)
+    try:
+        gsub = font["GSUB"].table
+        calt = next(
+            r.Feature for r in gsub.FeatureList.FeatureRecord if r.FeatureTag == "calt"
+        )
+        return len(calt.LookupListIndex)
+    finally:
+        font.close()
+
+
+class LigatureFeatureRemovalTest(unittest.TestCase):
+    LIGATURE_TAGS = ("ss03", "ss07", "ss08", "ss09", "ss10", "ss11")
+
+    def test_no_liga_removes_every_unfrozen_ligature_set(self) -> None:
+        names, prepared = _prepare("--no-liga")
+        tags = _feature_tags(prepared.source, names)
+        for tag in self.LIGATURE_TAGS:
+            self.assertNotIn(tag, tags)
+
+    def test_no_liga_keeps_and_applies_a_frozen_set(self) -> None:
+        names, prepared = _prepare("--no-liga", "--feat", "ss07")
+        tags = _feature_tags(prepared.source, names)
+        self.assertNotIn("ss08", tags)
+        self.assertNotIn("ss09", tags)
+        self.assertGreater(_calt_rule_count(prepared.source, names), 0)
+        self.assertIn("relax_greater_greater.liga.calt0", prepared.source)
+
+    def test_remove_tag_liga_removes_ss03_only(self) -> None:
+        names, prepared = _prepare("--remove-tag-liga")
+        tags = _feature_tags(prepared.source, names)
+        self.assertNotIn("ss03", tags)
+        self.assertIn("ss07", tags)
+
+    def test_remove_tag_liga_keeps_and_applies_a_frozen_ss03(self) -> None:
+        _, prepared = _prepare("--remove-tag-liga", "--feat", "ss03")
+        self.assertIn(".calt0", prepared.source)
+        self.assertIn("tag_todo.liga", prepared.source)
+
+
 class FrozenLigatureCompositeTest(unittest.TestCase):
     def test_ligature_composites_do_not_follow_a_baked_component(self) -> None:
         font = Font()
