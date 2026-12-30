@@ -86,6 +86,7 @@ function renderHeaderHtml(): string {
       flex-direction: column;
       justify-content: center;
       gap: 54px;
+      font-feature-settings: 'calt' 1, 'ss07' 1;
     }
 
     .query-row {
