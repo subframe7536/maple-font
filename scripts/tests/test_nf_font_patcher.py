@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import unittest
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 from scripts.cjk.presets import build_preset_config, get_preset
 from scripts.config.base import (
@@ -16,8 +17,11 @@ from scripts.pipeline.format.nerd_font import requires_font_patcher
 from scripts.pipeline.format.nerd_font.source import (
     asset_inputs,
     build_nf_by_prebuild_nerd_font,
+    cached_nf_base_path,
+    ensure_cached_nf_base,
 )
 from scripts.pipeline.format.nerd_font.variable import NerdFontVariable
+from scripts.tests.helpers import scratch
 
 
 def _make_cfg(
@@ -89,6 +93,60 @@ class TestNonDefaultWidthUsesFontPatcher(unittest.TestCase):
         )
         self.assertEqual(cjk_default.deps(), ("variable",))
         self.assertEqual(cjk_narrow.deps(), ("variable", "nf"))
+
+    def test_cached_nf_base_path_varies_by_width(self) -> None:
+        narrow = cached_nf_base_path(_make_cfg(width="narrow"))
+        slim = cached_nf_base_path(_make_cfg(width="slim"))
+        self.assertNotEqual(narrow, slim)
+        self.assertIn("-w550-", narrow.name)
+        self.assertIn("-w500-", slim.name)
+
+    def test_ensure_cached_nf_base_runs_patcher_once(self) -> None:
+        cfg = _make_cfg(width="slim")
+        with scratch() as tmp:
+            cache_dir = Path(tmp) / "nf-base"
+            source_font = Path(tmp) / "MapleMonoNormalSL-Regular.ttf"
+            source_font.write_bytes(b"seed")
+            fake_font = MagicMock()
+
+            def fake_save(_font: object, target: Path) -> None:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(b"cached-nf-base")
+
+            with (
+                patch(
+                    "scripts.pipeline.format.nerd_font.source.NF_BASE_CACHE",
+                    cache_dir,
+                ),
+                patch(
+                    "scripts.pipeline.format.nerd_font.source.build_nf_by_font_patcher",
+                    return_value=fake_font,
+                ) as patcher,
+                patch(
+                    "scripts.pipeline.format.nerd_font.source.parse_codes_from_json",
+                    return_value=[0xE0A0],
+                ),
+                patch(
+                    "scripts.pipeline.format.nerd_font.source.subset_to_codepoints",
+                    return_value=fake_font,
+                ) as subset,
+                patch(
+                    "scripts.pipeline.format.nerd_font.source.save_font_atomic",
+                    side_effect=fake_save,
+                ),
+                patch(
+                    "scripts.pipeline.format.nerd_font.source.is_fresh",
+                    return_value=True,
+                ),
+            ):
+                first = ensure_cached_nf_base(source_font, cfg)
+                second = ensure_cached_nf_base(source_font, cfg)
+
+            self.assertEqual(first, second)
+            self.assertTrue(first.is_file())
+            self.assertEqual(patcher.call_count, 1)
+            self.assertEqual(subset.call_count, 1)
+            fake_font.close.assert_called_once()
 
 
 if __name__ == "__main__":
