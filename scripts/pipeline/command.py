@@ -46,11 +46,11 @@ def print_config(cfg: ResolvedConfig) -> None:
     print(text if is_ci() else f"resolved_config: {text}")
 
 
-def run_command(
-    run: Callable[[ResolvedConfig], None],
+def run_command[T](
+    run: Callable[[ResolvedConfig], T],
     args: list[str] | None = None,
     version: str | None = None,
-) -> None:
+) -> T | None:
     """Parse CLI options, resolve config and call the build function."""
     version = version or version_tag()
     options = parse_args(args, version=version)
@@ -60,8 +60,8 @@ def run_command(
             cfg = BuildConfigResolver(version_tag=version).resolve(options)
             if options.dry:
                 print_config(cfg)
-            else:
-                run(cfg)
+                return None
+            return run(cfg)
         except BuildDependencyError as error:
             logger.error("Build failed: %s", error)
             raise SystemExit(1) from error

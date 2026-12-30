@@ -33,8 +33,8 @@ if TYPE_CHECKING:
 GOOGLEFONTS_STAGING = TEMP / "googlefonts"
 
 
-def run_build(cfg: ResolvedConfig) -> None:
-    """Build every output the config asks for."""
+def run_build(cfg: ResolvedConfig) -> dict[str, list[Path]]:
+    """Return the files built or validated for each requested output directory."""
     started = announce_build(cfg)
     if not cfg.cache and not cfg.googlefonts:
         clear_build_outputs()
@@ -68,11 +68,14 @@ def run_build(cfg: ResolvedConfig) -> None:
     if cfg.qa:
         run_googlefonts_qa(cfg)
     announce_finish(cfg, started)
+    return {output.dirname(): output.files(layout[output.name]) for output in wanted}
 
 
-def main(args: list[str] | None = None, version: str | None = None) -> None:
+def main(
+    args: list[str] | None = None, version: str | None = None
+) -> dict[str, list[Path]] | None:
     """CLI entry point used by ``build.py`` and release tasks."""
-    run_command(run_build, args, version)
+    return run_command(run_build, args, version)
 
 
 def clear_build_outputs() -> None:

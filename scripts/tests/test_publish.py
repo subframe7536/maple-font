@@ -20,6 +20,19 @@ from scripts.utils.files import archive_fonts
 
 
 class PublishMatrixTest(unittest.TestCase):
+    def test_rejects_skipped_or_partial_builds_before_touching_archives(self) -> None:
+        with scratch() as tmp, patch.object(publish_module, "build_main") as build:
+            old = Path(tmp, "old.zip")
+            old.write_bytes(b"previous")
+            for flag in ("--dry", "-d", "--dr", "--debug", "--least-styles"):
+                with (
+                    self.subTest(flag=flag),
+                    self.assertRaisesRegex(ValueError, "Release builds"),
+                ):
+                    build_release_task("bundle-default-default", flag, Path(tmp))
+                self.assertEqual(old.read_bytes(), b"previous")
+            build.assert_not_called()
+
     def test_matrix_and_build_steps_cover_expected_archives(self) -> None:
         matrix = release_matrix()
         self.assertEqual(len(matrix["task"]), 12)
@@ -93,16 +106,21 @@ class PublishMatrixTest(unittest.TestCase):
                 steps = release_build_steps(task)
                 step_index = 0
 
-                def fake_build_main(_args: list[str]) -> None:
+                def fake_build_main(_args: list[str]) -> dict[str, list[Path]]:
                     nonlocal step_index
+                    outputs = {}
                     cfg = Path("fonts/build-config.json")
                     cfg.parent.mkdir(parents=True, exist_ok=True)
                     cfg.write_text("{}", encoding="utf-8")
                     for spec in steps[step_index].archives:
                         target_dir = Path("fonts") / spec.directory
                         target_dir.mkdir(parents=True, exist_ok=True)
-                        (target_dir / "MapleMono-Regular.ttf").write_bytes(b"ttf")
+                        font = target_dir / "MapleMono-Regular.ttf"
+                        font.write_bytes(b"ttf")
+                        (target_dir / "Stale.ttf").write_bytes(b"old")
+                        outputs[spec.directory] = [font]
                     step_index += 1
+                    return outputs
 
                 with (
                     patch.object(
@@ -131,6 +149,7 @@ class PublishMatrixTest(unittest.TestCase):
                     task.family_name,
                     "",
                     "fonts/build-config.json",
+                    files=[Path("fonts/NF/MapleMono-Regular.ttf")],
                     compute_hash=True,
                 )
                 with (
@@ -138,6 +157,7 @@ class PublishMatrixTest(unittest.TestCase):
                     ZipFile(ref_dir / f"{ref_name}.zip") as ref_zip,
                 ):
                     self.assertEqual(direct_zip.namelist(), ref_zip.namelist())
+                    self.assertNotIn("Stale.ttf", direct_zip.namelist())
             finally:
                 os.chdir(previous)
 

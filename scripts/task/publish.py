@@ -7,7 +7,9 @@ import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from scripts.config.cli.args import parse_args
 from scripts.pipeline.main import main as build_main
+from scripts.pipeline.paths import require_files
 from scripts.task.base import Task
 from scripts.task.matrix import (
     ReleaseBuildStep,
@@ -34,22 +36,26 @@ BUILD_ARCHIVE_DIR = Path("fonts/archive")
 def archive_release_step(
     task: ReleaseTask,
     step: ReleaseBuildStep,
+    outputs: dict[str, list[Path]],
     target_dir: Path = BUILD_ARCHIVE_DIR,
 ) -> list[str]:
     target_dir.mkdir(parents=True, exist_ok=True)
     produced: list[str] = []
     for archive in step.archives:
         source_dir = BUILD_ARCHIVE_DIR.parent / archive.directory
-        if not source_dir.is_dir():
+        files = outputs.get(archive.directory)
+        if not files:
             raise FileNotFoundError(
-                f"Release task {task.id} output directory is missing: {source_dir}"
+                f"Release task {task.id} did not produce {source_dir}"
             )
+        require_files(files, task.id)
         _, zip_name = archive_fonts(
             source_dir,
             str(target_dir),
             task.family_name,
             archive.suffix,
             str(BUILD_ARCHIVE_DIR.parent / "build-config.json"),
+            files=files,
             compute_hash=False,
         )
         produced.append(f"{zip_name}.zip")
@@ -62,14 +68,23 @@ def build_release_task(
     output_dir: Path = RELEASE_TASK_DIR,
 ) -> None:
     task = resolve_release_task(task_id)
+    steps = release_build_steps(task, tuple(shlex.split(build_args)))
+    for step in steps:
+        options = parse_args(list(step.args))
+        if options.dry or options.debug or options.least_styles:
+            raise ValueError(
+                "Release builds do not support --dry, --debug or --least-styles"
+            )
     shutil.rmtree(output_dir, ignore_errors=True)
     output_dir.mkdir(parents=True)
     produced: list[str] = []
     try:
-        for build_step in release_build_steps(task, tuple(shlex.split(build_args))):
-            build_main(list(build_step.args))
+        for build_step in steps:
+            outputs = build_main(list(build_step.args))
+            if not outputs:
+                raise ValueError(f"Release task {task.id} produced no outputs")
             produced.extend(
-                archive_release_step(task, build_step, target_dir=output_dir)
+                archive_release_step(task, build_step, outputs, target_dir=output_dir)
             )
         expected = set(task.archive_names())
         actual_files = {path.name for path in output_dir.glob("*.zip")}
