@@ -274,6 +274,24 @@ def require_bool(value: Any, field: str) -> bool:
     return value
 
 
+def require_scale_factor(value: Any, field: str) -> tuple[float, float]:
+    """Parse a config.json scale factor, reporting bad input as ``ValueError``."""
+    if isinstance(value, list) and (
+        len(value) != 2
+        or not all(
+            isinstance(item, (int, float)) and not isinstance(item, bool)
+            for item in value
+        )
+    ):
+        raise ValueError(f"{field} must be a number or an array of two numbers")
+    try:
+        return parse_scale_factor(value)
+    except (TypeError, ValueError, argparse.ArgumentTypeError) as error:
+        raise ValueError(
+            f"{field} must be a number or an array of two numbers"
+        ) from error
+
+
 def require_string_list(value: Any, field: str) -> list[str]:
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
         raise ValueError(f"{field} must be an array of strings")

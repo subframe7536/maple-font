@@ -3,7 +3,9 @@ import io
 import json
 import unittest
 from collections.abc import Mapping
+from functools import partial
 from pathlib import Path
+from unittest.mock import patch
 
 from scripts.config.cli.args import build_parser, parse_args
 from scripts.config.resolver import BuildConfigResolver
@@ -220,6 +222,28 @@ class ValidationErrorTest(unittest.TestCase):
             with self.subTest(args=args):
                 output = self.assert_friendly_error(*args)
                 self.assertIn("Invalid configuration:", output)
+                self.assertNotIn("Traceback", output)
+
+    def test_malformed_config_json_scale_factors_exit_without_a_traceback(
+        self,
+    ) -> None:
+        for field, value in (
+            ("scale_factor", [1]),
+            ("scale_factor", [1, None]),
+            ("scale_factor", [1, 2, 3]),
+            ("scale_factor", "abc"),
+            ("scale_punctuation_factor", [1]),
+        ):
+            with self.subTest(field=field, value=value), scratch() as tmp:
+                Path(tmp, "config.json").write_text(
+                    json.dumps({"cjk": {"locales": ["cn"], field: value}})
+                )
+                with patch(
+                    "scripts.pipeline.command.BuildConfigResolver",
+                    partial(BuildConfigResolver, tmp),
+                ):
+                    output = self.assert_friendly_error("--dry")
+                self.assertIn(f"cjk.{field} must be", output)
                 self.assertNotIn("Traceback", output)
 
     def test_dry_run_reports_invalid_values_too(self) -> None:
