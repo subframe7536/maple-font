@@ -1,10 +1,11 @@
 import type { JSX } from '@solidjs/web'
-import { For, createSignal } from 'solid-js'
+import { For } from 'solid-js'
 
 import { NORMAL_PRESET_FEATURES } from '../data/features'
 import { NORMAL_PRESET_LINES } from '../data/showcase'
 import { buildChoosePath, buildPlaygroundPath, useI18n } from '../i18n'
 import { withBase } from '../lib/base-path'
+import { createCopyFeedback } from '../lib/clipboard'
 import { SectionHeader, Tooltip, TooltipContent, TooltipTrigger } from './ui'
 
 const NORMAL_SETTINGS = `"calt" 1, ${NORMAL_PRESET_FEATURES.map((id) => `"${id}" 1`).join(', ')}`
@@ -140,19 +141,14 @@ function PresetDiffCode(props: { variant: 'default' | 'normal'; featureSettings:
 
 export function NormalPresetSection(): JSX.Element {
   const { locale, t } = useI18n()
-  const [copiedPrompt, setCopiedPrompt] = createSignal(false)
+  const { copiedKey, copy } = createCopyFeedback(1800)
+  const copiedPrompt = () => copiedKey() === 'prompt'
 
-  const handleCopyPrompt = async () => {
+  const handleCopyPrompt = () => {
     const origin = typeof window === 'undefined' ? '' : window.location.origin
     const url = `${origin}${withBase('/custom.md')}`
     const prompt = t('preset.aiPromptTemplate').replace('{url}', url)
-    try {
-      await navigator.clipboard.writeText(prompt)
-      setCopiedPrompt(true)
-      window.setTimeout(() => setCopiedPrompt(false), 1800)
-    } catch {
-      // Clipboard API may be unavailable on non-secure origins.
-    }
+    void copy('prompt', prompt)
   }
 
   return (
@@ -191,7 +187,7 @@ export function NormalPresetSection(): JSX.Element {
             </a>
           </div>
 
-          <div class="inview-2 mt-8 space-y-8 border-t border-border pt-6">
+          <div class="inview-2 mt-8 space-y-8">
             <For each={PRESET_FEATURE_GROUPS}>
               {(group) => (
                 <div class="space-y-3">
@@ -243,7 +239,7 @@ export function NormalPresetSection(): JSX.Element {
 
         {/* Vertical stacked comparison cards with exact Default vs Normal OpenType settings */}
         <div class="flex flex-col gap-5">
-          <div class="inview-1 rounded-lg border border-border bg-surface/80 p-6 sm:p-7">
+          <div class="inview-1 rounded-lg border border-border bg-surface/80 p-4 sm:p-7">
             <div class="mb-4 flex items-center justify-between gap-2 border-b border-border/70 pb-3">
               <span class="font-mono text-sm font-semibold text-ink">
                 {t('preset.defaultLabel')}
@@ -255,7 +251,7 @@ export function NormalPresetSection(): JSX.Element {
             <PresetDiffCode variant="default" featureSettings='"calt" 1' />
           </div>
 
-          <div class="inview-2 rounded-lg border border-border bg-surface/80 p-6 sm:p-7">
+          <div class="inview-2 rounded-lg border border-border bg-surface/80 p-4 sm:p-7">
             <div class="mb-4 flex items-center justify-between gap-2 border-b border-border/70 pb-3">
               <span class="font-mono text-sm font-semibold text-ink">
                 {t('preset.normalLabel')}

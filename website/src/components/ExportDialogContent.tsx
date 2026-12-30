@@ -162,7 +162,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
 
   return (
     <TabsRoot value={activeTab()} onValueChange={setActiveTab} class="w-full space-y-4">
-      <div class="overflow-x-auto pb-0.5">
+      <div class="no-scrollbar min-w-0 overflow-x-auto">
         <PillTabsList>
           <PillTab value="processor">{t('playground.tabProcessor')}</PillTab>
           <PillTab value="apps">{t('choose.tabApps')}</PillTab>

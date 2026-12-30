@@ -17,9 +17,9 @@ export default definePage(() => {
   const { theme, toggleTheme } = useSiteTheme()
 
   return (
-    <div class="min-h-screen bg-bg text-ink">
+    <div class="fixed inset-0 flex flex-col overflow-hidden bg-bg text-ink">
       <SiteHeader theme={theme()} toggleTheme={toggleTheme} isSubpage />
-      <main>
+      <main class="min-h-0 flex-1 overflow-hidden">
         <ChooseView />
       </main>
     </div>

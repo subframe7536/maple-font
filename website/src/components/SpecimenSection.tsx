@@ -36,7 +36,7 @@ const SPECIMEN_FONT_BY_WIDTH: Record<FontWidth, string> = {
 export function SpecimenSection(): JSX.Element {
   const { locale, t } = useI18n()
   const [weight, setWeight] = createSignal(400)
-  const [fontSize, setFontSize] = createSignal(28)
+  const [fontSize, setFontSize] = createSignal(20)
   const [width, setWidth] = createSignal<FontWidth>('default')
   const [italic, setItalic] = createSignal(false)
   const [ligatures, setLigatures] = createSignal(true)
@@ -44,14 +44,14 @@ export function SpecimenSection(): JSX.Element {
   const [text, setText] = createSignal(defaultText)
   const hasCustomizations = () =>
     weight() !== 400
-    || fontSize() !== 28
+    || fontSize() !== 20
     || width() !== 'default'
     || italic()
     || !ligatures()
     || text() !== defaultText()
   const reset = () => {
     setWeight(400)
-    setFontSize(28)
+    setFontSize(20)
     setWidth('default')
     setItalic(false)
     setLigatures(true)
@@ -83,7 +83,7 @@ export function SpecimenSection(): JSX.Element {
   return (
     <section id="variable" class="editorial-section">
       <div class="section-shell space-y-8">
-        <div class="flex flex-wrap items-end justify-between gap-6">
+        <div class="flex flex-wrap items-end justify-between gap-4 sm:gap-6">
           <SectionHeader
             eyebrow={t('specimen.eyebrow')}
             title={t('specimen.title')}
@@ -125,45 +125,49 @@ export function SpecimenSection(): JSX.Element {
             </div>
           </SampleCardHeader>
 
-          <SampleCardControls>
-            <div class="flex items-center gap-2.5">
+          <SampleCardControls layout="responsive-grid">
+            <div class="contents sm:flex sm:items-center sm:gap-2.5">
               <span class="font-medium text-muted">
                 {t('specimen.weight')}
               </span>
-              <Slider
-                min={100}
-                max={800}
-                step={10}
-                value={weight()}
-                onValueChange={setWeight}
-                tone="accent"
-                ariaLabel={t('specimen.weight')}
-                class="w-24 sm:w-28"
-              />
-              <span class="w-8 font-semibold tabular-nums text-ink">
-                {weight()}
-              </span>
+              <div class="flex min-w-0 items-center gap-2.5">
+                <Slider
+                  min={100}
+                  max={800}
+                  step={10}
+                  value={weight()}
+                  onValueChange={setWeight}
+                  tone="accent"
+                  ariaLabel={t('specimen.weight')}
+                  class="min-w-0 flex-1 sm:w-28 sm:flex-none"
+                />
+                <span class="w-9 shrink-0 text-right font-semibold tabular-nums text-ink sm:w-8 sm:text-left">
+                  {weight()}
+                </span>
+              </div>
             </div>
 
-            <div class="flex items-center gap-2.5">
+            <div class="contents sm:flex sm:items-center sm:gap-2.5">
               <span class="font-medium text-muted">
                 {t('specimen.size')}
               </span>
-              <Slider
-                min={16}
-                max={64}
-                step={1}
-                value={fontSize()}
-                onValueChange={setFontSize}
-                ariaLabel={t('specimen.size')}
-                class="w-24 sm:w-28"
-              />
-              <span class="w-9 font-semibold tabular-nums text-ink">
-                {fontSize()}px
-              </span>
+              <div class="flex min-w-0 items-center gap-2.5">
+                <Slider
+                  min={16}
+                  max={64}
+                  step={1}
+                  value={fontSize()}
+                  onValueChange={setFontSize}
+                  ariaLabel={t('specimen.size')}
+                  class="min-w-0 flex-1 sm:w-28 sm:flex-none"
+                />
+                <span class="w-9 shrink-0 text-right font-semibold tabular-nums text-ink sm:text-left">
+                  {fontSize()}px
+                </span>
+              </div>
             </div>
 
-            <div class="flex items-center gap-2.5">
+            <div class="contents sm:flex sm:items-center sm:gap-2.5">
               <span class="font-medium text-muted">
                 {t('specimen.width')}
               </span>
@@ -171,6 +175,7 @@ export function SpecimenSection(): JSX.Element {
                 ariaLabel={t('specimen.width')}
                 value={width()}
                 onValueChange={setWidth}
+                class="w-full sm:w-auto"
                 options={WIDTH_SAMPLES.map((item) => ({
                   value: item.id,
                   label: t(item.labelKey),
@@ -179,36 +184,38 @@ export function SpecimenSection(): JSX.Element {
               />
             </div>
 
-            <label class="flex cursor-pointer items-center gap-2 font-medium text-muted select-none">
-              <Switch
-                checked={italic()}
-                onCheckedChange={setItalic}
-                surface="surface"
-              />
-              <span>{t('specimen.italic')}</span>
-            </label>
+            <div class="col-span-2 flex flex-wrap items-center gap-x-5 gap-y-2 pt-0.5 sm:contents">
+              <label class="flex cursor-pointer items-center gap-2 font-medium text-muted select-none">
+                <Switch
+                  checked={italic()}
+                  onCheckedChange={setItalic}
+                  surface="surface"
+                />
+                <span>{t('specimen.italic')}</span>
+              </label>
 
-            <label class="flex cursor-pointer items-center gap-2 font-medium text-muted select-none">
-              <Switch
-                checked={ligatures()}
-                onCheckedChange={setLigatures}
-                surface="surface"
-              />
-              <span>{t('specimen.ligatures')}</span>
-            </label>
+              <label class="flex cursor-pointer items-center gap-2 font-medium text-muted select-none">
+                <Switch
+                  checked={ligatures()}
+                  onCheckedChange={setLigatures}
+                  surface="surface"
+                />
+                <span>{t('specimen.ligatures')}</span>
+              </label>
 
-            <Show when={hasCustomizations()}>
-              <button
-                type="button"
-                onClick={reset}
-                class="ml-auto cursor-pointer font-mono text-xs text-subtle underline decoration-border-strong underline-offset-4 transition-colors hover:text-ink"
-              >
-                {t('playground.reset')}
-              </button>
-            </Show>
+              <Show when={hasCustomizations()}>
+                <button
+                  type="button"
+                  onClick={reset}
+                  class="ml-auto cursor-pointer font-mono text-xs text-subtle underline decoration-border-strong underline-offset-4 transition-colors hover:text-ink"
+                >
+                  {t('playground.reset')}
+                </button>
+              </Show>
+            </div>
           </SampleCardControls>
 
-          <SampleCardStage class="overflow-hidden">
+          <SampleCardStage class="overflow-hidden p-4 sm:p-6">
             <LigatureTextarea
               mode="auto"
               rows={1}

@@ -355,7 +355,7 @@ export function IconsSection(): JSX.Element {
           <div class="specimen-card divide-y divide-border overflow-hidden">
             <For each={VARIANT_ROWS}>
               {(row) => (
-                <div class={[row.inviewClass, 'space-y-4 p-5 sm:px-7 sm:py-5']}>
+                <div class={[row.inviewClass, 'space-y-4 p-4 sm:px-7 sm:py-5']}>
                   <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div class="min-w-0 space-y-0.5">
                       <h4 class={['m-0 font-mono text-base font-bold tracking-tight', row.headingClass]}>
@@ -379,7 +379,7 @@ export function IconsSection(): JSX.Element {
                   </div>
 
                   <Show when={detailsOpen()}>
-                    <div class="grid grid-cols-3 gap-x-4 gap-y-6 border-t border-border pt-5 [--nf-px:clamp(54px,11vw,76px)] md:gap-x-5 lg:grid-cols-6 lg:[--nf-px:62px]">
+                    <div class="grid grid-cols-3 gap-x-4 gap-y-6 border-t border-border pt-5 [--nf-px:clamp(48px,11vw,76px)] md:gap-x-5 lg:grid-cols-6 lg:[--nf-px:62px]">
                       <For each={NERD_FONT_ICON_SAMPLES}>
                         {(item) => (
                           <figure class="m-0 space-y-2">

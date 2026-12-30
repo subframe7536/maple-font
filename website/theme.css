@@ -254,6 +254,7 @@ html {
 
 body {
   min-height: 100vh;
+  min-height: 100dvh;
   background-color: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans) !important;
@@ -527,20 +528,20 @@ html.theme-transitioning .specimen-card {
   z-index: 9999;
 }
 
-.section-eyebrow {
-  position: relative;
-}
-
 .section-eyebrow::before {
   content: '';
-  position: absolute;
-  top: 50%;
-  left: -1.3em;
-  width: 0.375rem;
-  height: 0.375rem;
+  flex-shrink: 0;
+  width: 0.1875rem;
+  height: 0.1875rem;
   border-radius: 9999px;
-  transform: translateY(-50%);
   background-color: var(--eyebrow-dot-color, var(--accent));
+}
+
+@media (min-width: 640px) {
+  .section-eyebrow::before {
+    width: 0.375rem;
+    height: 0.375rem;
+  }
 }
 
 .section-eyebrow[data-dot-tone='accent-alt'] {
@@ -559,6 +560,14 @@ html.theme-transitioning .specimen-card {
 /* Prevent Japanese headings from breaking mid-word (e.g. 体/験, イン/ストール) */
 html[lang='ja'] .section-title {
   word-break: auto-phrase;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

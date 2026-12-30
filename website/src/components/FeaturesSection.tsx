@@ -3,315 +3,24 @@ import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-j
 
 import { FEATURE_PREVIEW_TABS } from '../data/samples'
 import { buildPlaygroundPath, useI18n } from '../i18n'
+import {
+  BUILTIN_COMPARE_OPTIONS,
+  type CompareMode,
+  DEFAULT_COMPARE_OPTION,
+  DEFAULT_CUSTOM_CODE,
+  type FontCompareOption,
+  MAPLE_FONT_FAMILY,
+  MAPLE_X_HEIGHT,
+} from './features/compare-fonts'
+import { SplitCompareStage } from './features/SplitCompareStage'
 import { isLocalFontAvailable } from '../lib/glyph-coverage'
 import {
-  type RemoteFontSpec,
   type RemoteFontStatus,
   getRemoteFontStatus,
   loadRemoteFont,
 } from '../lib/remote-fonts'
 import { CodeHighlight } from './CodeHighlight'
 import { Combobox, SampleCard, SampleCardControls, SampleCardHeader, SectionHeader, SegmentedControl, Select, Slider, Switch, Tooltip, TooltipContent, TooltipTrigger } from './ui'
-
-type CompareMode = 'split' | 'side' | 'toggle'
-
-interface FontCompareOption {
-  value: string
-  label: string
-  family: string
-  features?: string
-  /** Approximate x-height / em ratio for optional Match x-height comparison. */
-  xHeightRatio: number
-  /** Local system font family name probed via canvas metric fingerprinting. */
-  probeName?: string
-  remote?: RemoteFontSpec
-  isLocalUpload?: boolean
-}
-
-const MAPLE_FONT_FAMILY =
-  '"Maple Mono VF", "Maple Mono CJK CN", "Maple Mono CJK TC", "Maple Mono CJK JP", "Maple Mono CJK KR", "Maple Mono CJK Subset", monospace'
-const MAPLE_X_HEIGHT = 0.55
-
-const DEFAULT_CUSTOM_CODE = `// Paste or type your own code to compare fairly
-export const compare = (a: string, b: string) => {
-  return a !== b ? \`\${a} => \${b}\` : "identical (0xA12)";
-};`
-
-function fontsourceSpec(
-  id: string,
-  familyName: string,
-  pkg: string,
-  variant: 'italic' | 'medium',
-): RemoteFontSpec {
-  const base = `https://cdn.jsdelivr.net/npm/@fontsource/${pkg}@latest`
-  if (variant === 'italic') {
-    return {
-      id,
-      familyName,
-      stylesheets: [`${base}/400.css`, `${base}/400-italic.css`],
-      descriptors: [`400 14px "${familyName}"`, `italic 400 14px "${familyName}"`],
-    }
-  }
-  return {
-    id,
-    familyName,
-    stylesheets: [`${base}/400.css`, `${base}/500.css`],
-    descriptors: [`400 14px "${familyName}"`, `500 14px "${familyName}"`],
-  }
-}
-
-const DEFAULT_COMPARE_OPTION: FontCompareOption = {
-  value: 'jetbrains',
-  label: 'JetBrains Mono',
-  family: '"JetBrains Mono", ui-monospace, monospace',
-  features: '"calt" 1',
-  xHeightRatio: 0.55,
-  remote: fontsourceSpec('jetbrains', 'JetBrains Mono', 'jetbrains-mono', 'italic'),
-}
-
-const BUILTIN_COMPARE_OPTIONS: readonly FontCompareOption[] = [
-  DEFAULT_COMPARE_OPTION,
-  {
-    value: 'fira',
-    label: 'Fira Code',
-    family: '"Fira Code", ui-monospace, monospace',
-    features: '"calt" 1',
-    xHeightRatio: 0.53,
-    remote: fontsourceSpec('fira', 'Fira Code', 'fira-code', 'medium'),
-  },
-  {
-    value: 'cascadia',
-    label: 'Cascadia Code',
-    family: '"Cascadia Code", ui-monospace, monospace',
-    features: '"calt" 1',
-    xHeightRatio: 0.53,
-    remote: fontsourceSpec('cascadia', 'Cascadia Code', 'cascadia-code', 'italic'),
-  },
-  {
-    value: 'geist',
-    label: 'Geist Mono',
-    family: '"Geist Mono", ui-monospace, monospace',
-    xHeightRatio: 0.54,
-    remote: fontsourceSpec('geist', 'Geist Mono', 'geist-mono', 'medium'),
-  },
-  {
-    value: 'commit',
-    label: 'Commit Mono',
-    family: '"Commit Mono", ui-monospace, monospace',
-    features: '"calt" 1',
-    xHeightRatio: 0.52,
-    remote: fontsourceSpec('commit', 'Commit Mono', 'commit-mono', 'italic'),
-  },
-  {
-    value: 'monaspace',
-    label: 'Monaspace Neon',
-    family: '"Monaspace Neon", ui-monospace, monospace',
-    features: '"calt" 1',
-    xHeightRatio: 0.53,
-    remote: fontsourceSpec('monaspace', 'Monaspace Neon', 'monaspace-neon', 'italic'),
-  },
-  {
-    value: 'iosevka',
-    label: 'Iosevka',
-    family: '"Iosevka", ui-monospace, monospace',
-    features: '"calt" 1',
-    xHeightRatio: 0.52,
-    remote: fontsourceSpec('iosevka', 'Iosevka', 'iosevka', 'italic'),
-  },
-  {
-    value: 'victor',
-    label: 'Victor Mono',
-    family: '"Victor Mono", ui-monospace, monospace',
-    features: '"calt" 1',
-    xHeightRatio: 0.52,
-    remote: fontsourceSpec('victor', 'Victor Mono', 'victor-mono', 'italic'),
-  },
-  {
-    value: 'hack',
-    label: 'Hack',
-    family: '"Hack", ui-monospace, monospace',
-    xHeightRatio: 0.547,
-    remote: {
-      id: 'hack',
-      familyName: 'Hack',
-      stylesheets: ['https://cdn.jsdelivr.net/npm/hack-font@3/build/web/hack.css'],
-      descriptors: ['400 14px "Hack"', 'italic 400 14px "Hack"'],
-    },
-  },
-  {
-    value: 'source-code',
-    label: 'Source Code Pro',
-    family: '"Source Code Pro", ui-monospace, monospace',
-    xHeightRatio: 0.486,
-    remote: fontsourceSpec('source-code', 'Source Code Pro', 'source-code-pro', 'italic'),
-  },
-  {
-    value: 'ibm-plex',
-    label: 'IBM Plex Mono',
-    family: '"IBM Plex Mono", ui-monospace, monospace',
-    xHeightRatio: 0.516,
-    remote: fontsourceSpec('ibm-plex', 'IBM Plex Mono', 'ibm-plex-mono', 'italic'),
-  },
-  {
-    value: 'ubuntu',
-    label: 'Ubuntu Mono',
-    family: '"Ubuntu Mono", ui-monospace, monospace',
-    xHeightRatio: 0.51,
-    remote: fontsourceSpec('ubuntu', 'Ubuntu Mono', 'ubuntu-mono', 'italic'),
-  },
-  {
-    value: 'sf-mono',
-    label: 'SF Mono / Menlo',
-    family: '"SF Mono", Menlo, ui-monospace, monospace',
-    xHeightRatio: 0.547,
-    probeName: 'SF Mono',
-  },
-  {
-    value: 'consolas',
-    label: 'Consolas',
-    family: 'Consolas, ui-monospace, monospace',
-    xHeightRatio: 0.494,
-    probeName: 'Consolas',
-  },
-  {
-    value: 'courier',
-    label: 'Courier New',
-    family: '"Courier New", ui-monospace, monospace',
-    xHeightRatio: 0.423,
-    probeName: 'Courier New',
-  },
-]
-
-interface SplitCompareStageProps {
-  split: number
-  onSplitChange: (next: number) => void
-  code: string
-  lang: 'code' | 'markdown'
-  baseSizePx: number
-  rightSizePx: number
-  rightLabel: string
-  mapleStyle: JSX.CSSProperties
-  rightStyle: JSX.CSSProperties
-  isRightLoading: boolean
-  isRightFallback: boolean
-  systemFontMissing: boolean
-  fallbackLabel: string
-  missingLabel: string
-}
-
-function SplitCompareStage(props: SplitCompareStageProps): JSX.Element {
-  const [dragging, setDragging] = createSignal(false)
-  let stageRef: HTMLDivElement | undefined
-
-  const updateSplitFromClientX = (stage: HTMLElement, clientX: number) => {
-    const rect = stage.getBoundingClientRect()
-    if (rect.width <= 0) return
-    const next = ((clientX - rect.left) / rect.width) * 100
-    props.onSplitChange(Math.max(4, Math.min(96, next)))
-  }
-
-  const onPointerDown = (ev: PointerEvent) => {
-    if (!stageRef) return
-    setDragging(true)
-    stageRef.setPointerCapture(ev.pointerId)
-    updateSplitFromClientX(stageRef, ev.clientX)
-  }
-
-  const onPointerMove = (ev: PointerEvent) => {
-    if (!dragging() || !stageRef) return
-    updateSplitFromClientX(stageRef, ev.clientX)
-  }
-
-  const onPointerUp = (ev: PointerEvent) => {
-    if (!stageRef) return
-    if (stageRef.hasPointerCapture(ev.pointerId)) {
-      stageRef.releasePointerCapture(ev.pointerId)
-    }
-    setDragging(false)
-  }
-
-  const onKeyDown = (ev: KeyboardEvent) => {
-    const step = ev.shiftKey ? 10 : 2
-    if (ev.key === 'ArrowLeft') {
-      ev.preventDefault()
-      props.onSplitChange(Math.max(4, props.split - step))
-    } else if (ev.key === 'ArrowRight') {
-      ev.preventDefault()
-      props.onSplitChange(Math.min(96, props.split + step))
-    }
-  }
-
-  return (
-    <div class="flex h-[420px] flex-col sm:h-[460px]">
-      <div class="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-border bg-surface/70 px-5 font-mono text-xs">
-        <span class="truncate font-semibold text-accent-ink">
-          Maple Mono · {props.baseSizePx}px
-        </span>
-        <span class="inline-flex shrink-0 items-center gap-1.5 font-medium text-muted">
-          <Show when={props.isRightLoading}>
-            <span class="i-lucide-loader-circle block text-xs animate-spin text-accent-ink" />
-          </Show>
-          <span>{props.rightLabel} · {props.rightSizePx}px</span>
-          <Show when={props.isRightFallback}>
-            <span class="text-xs text-accent-ink">
-              · {props.systemFontMissing ? props.missingLabel : props.fallbackLabel}
-            </span>
-          </Show>
-        </span>
-      </div>
-
-      <div
-        ref={stageRef}
-        class="relative min-h-0 flex-1 cursor-ew-resize overflow-hidden select-none"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-      >
-        <div class="absolute inset-0 overflow-hidden bg-surface-elevated/65 p-5 sm:p-6">
-          <div class={props.isRightLoading ? 'opacity-0' : 'opacity-100 transition-opacity'}>
-            <CodeHighlight
-              code={props.code}
-              lang={props.lang}
-              showLineNumbers
-              class="leading-relaxed"
-              style={props.rightStyle}
-            />
-          </div>
-        </div>
-
-        <div
-          class="pointer-events-none absolute inset-0 overflow-hidden bg-surface p-5 sm:p-6"
-          style={{ 'clip-path': `inset(0 ${100 - props.split}% 0 0)` }}
-        >
-          <CodeHighlight
-            code={props.code}
-            lang={props.lang}
-            showLineNumbers
-            class="leading-relaxed"
-            style={props.mapleStyle}
-          />
-        </div>
-
-        <div
-          role="slider"
-          tabindex={0}
-          aria-label={`Compare Maple Mono and ${props.rightLabel}`}
-          aria-valuemin={4}
-          aria-valuemax={96}
-          aria-valuenow={Math.round(props.split)}
-          onKeyDown={onKeyDown}
-          class="absolute inset-y-0 z-20 flex w-0.5 -translate-x-1/2 items-center justify-center bg-accent outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          style={{ left: `${props.split}%` }}
-        >
-          <div class="flex size-9 items-center justify-center rounded-full border border-accent bg-surface-elevated text-accent-ink shadow-pop">
-            <span class="i-lucide-move-horizontal block text-base" />
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
 
 export function FeaturesSection(): JSX.Element {
   const { locale, t } = useI18n()
@@ -546,7 +255,7 @@ export function FeaturesSection(): JSX.Element {
                   }}
                   placeholder={t('features.fontPlaceholder')}
                   emptyText={t('features.fontSearchEmpty')}
-                  class="flex-1 sm:w-56 sm:flex-none"
+                  class="min-w-[140px] flex-1 sm:w-56 sm:flex-none"
                   popupClass="min-w-60"
                 />
 
@@ -571,11 +280,12 @@ export function FeaturesSection(): JSX.Element {
               />
               </div>
 
-              <div class="flex flex-wrap items-center gap-3">
+              <div class="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-start sm:gap-3">
                 <SegmentedControl<CompareMode>
                   ariaLabel="Comparison mode"
                   value={mode()}
                   onValueChange={setMode}
+                  class="min-w-0 flex-1 sm:flex-none"
                   options={[
                     { value: 'split', label: t('features.modeSplit') },
                     { value: 'side', label: t('features.modeSide') },
@@ -588,7 +298,7 @@ export function FeaturesSection(): JSX.Element {
                   aria-expanded={optionsOpen() ? 'true' : 'false'}
                   onClick={() => setOptionsOpen((v) => !v)}
                   class={[
-                    'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border px-2.5 font-mono text-xs transition-colors',
+                    'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm border px-2.5 font-mono text-xs transition-colors',
                     optionsOpen() || weight() !== 400 || matchXHeight() || !ligatures() || wordWrap() || activeTab() !== 'markdown'
                       ? 'border-accent/60 bg-accent/7 text-ink'
                       : 'border-border bg-surface text-muted hover:text-ink',

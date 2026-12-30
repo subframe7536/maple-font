@@ -96,7 +96,7 @@ export function DesignSection(): JSX.Element {
         />
 
         {/* Distinction (live Maple Mono VF text + exact font-unit SVG highlight halos) */}
-        <div class="inview-1 space-y-6 border-t border-border pt-8 sm:pt-10">
+        <div class="inview-1 space-y-6">
           <div class="max-w-[58ch]">
             <h3 class="font-mono text-base font-bold tracking-tight text-ink sm:text-lg">
               <TypewriterText
@@ -172,7 +172,7 @@ export function DesignSection(): JSX.Element {
         </div>
 
         {/* Glyph Explorer (merged from 02b; keeps #glyphs anchor) */}
-        <div id="glyphs" class="inview-2 space-y-6 border-t border-border pt-8 sm:pt-10">
+        <div id="glyphs" class="inview-2 space-y-6">
           <div class="flex flex-wrap items-end justify-between gap-4">
             <div class="max-w-[54ch] space-y-1.5">
               <h3 class="font-mono text-base font-bold tracking-tight text-ink sm:text-lg">
@@ -192,7 +192,7 @@ export function DesignSection(): JSX.Element {
 
           <div class="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]">
             {/* Giant live glyph inspector */}
-            <div class="specimen-card flex flex-col justify-between gap-6 p-6 sm:p-8">
+            <div class="specimen-card flex flex-col justify-between gap-6 p-4 sm:p-8">
               <div class="flex items-center justify-between gap-3 font-mono text-xs">
                 <span class="rounded-full bg-accent-soft px-2.5 py-0.5 font-medium text-accent-ink">
                   {selected().category}
@@ -276,8 +276,8 @@ export function DesignSection(): JSX.Element {
 
             {/* Right: tabbed dense glyph specimen grid (Latin default) */}
             <TabsRoot defaultValue="latin" class="specimen-card flex flex-col overflow-hidden">
-              <SampleCardHeader>
-                <div class="min-w-0 overflow-x-auto">
+              <SampleCardHeader class="px-3 sm:px-6">
+                <div class="no-scrollbar min-w-0 flex-1 overflow-x-auto">
                   <PillTabsList>
                     <For each={GLYPH_GROUPS}>
                       {(group) => <PillTab value={group.id}>{group.label}</PillTab>}
@@ -292,7 +292,7 @@ export function DesignSection(): JSX.Element {
                   return (
                     <TabsPanel
                       value={group.id}
-                      class="h-[360px] overflow-y-auto p-5 sm:h-[400px] sm:p-6 [[hidden]]:hidden"
+                      class="h-[360px] overflow-y-auto p-3.5 sm:h-[400px] sm:p-6 [[hidden]]:hidden"
                     >
                       <div class="grid grid-cols-7 gap-1.5 sm:grid-cols-9 md:grid-cols-10">
                         <For each={group.chars} keyed={false}>

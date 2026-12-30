@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { Show, createEffect, createSignal } from 'solid-js'
+import { For, Show, createEffect, createSignal } from 'solid-js'
 
 import { MAPLE_WORDMARK_PATH, MAPLE_WORDMARK_VIEWBOX } from '../data/wordmark-path'
 import { CURTAIN_TYPE_SPEED_MS, useFontStatus } from '../hooks/use-font-ready.tsx'
@@ -234,14 +234,16 @@ export function FontLoadingCurtain(): JSX.Element {
                   />
                 }
               >
-                {WORDMARK_CHARS.map((char, index) => (
-                  <span
-                    class="inline-block whitespace-pre will-change-transform"
-                    style={charStyle(index)}
-                  >
-                    {char}
-                  </span>
-                ))}
+                <For each={WORDMARK_CHARS} keyed={false}>
+                  {(char, index) => (
+                    <span
+                      class="inline-block whitespace-pre will-change-transform"
+                      style={charStyle(index)}
+                    >
+                      {char()}
+                    </span>
+                  )}
+                </For>
               </Show>
             </div>
           </div>

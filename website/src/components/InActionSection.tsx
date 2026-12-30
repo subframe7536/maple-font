@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { For, Show, createMemo, createSignal } from 'solid-js'
 
-import { cjkFontFamily, type FontWidth, widthFontFamily } from '../data/features'
+import { CJK_REGION_BY_LOCALE, cjkFontFamily, type FontWidth, widthFontFamily } from '../data/features'
 import {
   CJK_MIXED_SCENES,
   IN_ACTION_AGENT_TOOL_CALLS,
@@ -16,11 +16,38 @@ import { buildHrefWithConfig, localeToDefaultCjk } from '../lib/font-config'
 import { CodeHighlight } from './CodeHighlight'
 import { PillTab, PillTabsList, SampleCardControls, SampleCardHeader, SectionHeader, SegmentedControl, Slider, Switch, TabsPanel, TabsRoot } from './ui'
 
-const CJK_REGION_BY_LOCALE: Record<string, 'CN' | 'TC' | 'JP' | 'KR'> = {
-  'zh-CN': 'CN',
-  'zh-TW': 'TC',
-  ja: 'JP',
-  ko: 'KR',
+interface SurfaceToggleButtonProps {
+  label: string
+  inverted: boolean
+  effectiveSurface: 'light' | 'dark'
+  onToggle: () => void
+  class?: string
+}
+
+function SurfaceToggleButton(props: SurfaceToggleButtonProps): JSX.Element {
+  return (
+    <button
+      type="button"
+      aria-label={props.label}
+      aria-pressed={props.inverted ? 'true' : 'false'}
+      title={props.label}
+      onClick={props.onToggle}
+      class={[
+        'size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors focus-visible:(outline-2 outline-accent outline-offset-2)',
+        props.inverted
+          ? 'border-accent/50 bg-accent-soft text-accent-ink'
+          : 'border-border-strong bg-surface text-muted hover:(border-ink/30 text-ink)',
+        props.class,
+      ]}
+    >
+      <span
+        class={[
+          props.effectiveSurface === 'dark' ? 'i-lucide-sun' : 'i-lucide-moon',
+          'text-sm',
+        ]}
+      />
+    </button>
+  )
 }
 
 export function InActionSection(): JSX.Element {
@@ -101,7 +128,7 @@ export function InActionSection(): JSX.Element {
   return (
     <section id="in-action" class="editorial-section">
       <div class="section-shell space-y-8">
-        <div class="flex flex-wrap items-end justify-between gap-6">
+        <div class="flex flex-wrap items-end justify-between gap-4 sm:gap-6">
           <SectionHeader
             eyebrow={t('inAction.eyebrow')}
             title={t('inAction.title')}
@@ -125,8 +152,8 @@ export function InActionSection(): JSX.Element {
           class="inview-2 specimen-card overflow-hidden"
         >
           {/* Row 1: Scene tabs + preview surface theme toggle */}
-          <SampleCardHeader>
-            <div class="min-w-0 overflow-x-auto">
+          <SampleCardHeader class="flex-nowrap gap-2 px-3 py-2.5 sm:gap-3 sm:px-6">
+            <div class="no-scrollbar min-w-0 flex-1 overflow-x-auto">
               <PillTabsList>
                 <PillTab value="agent">{t('inAction.sceneAgent')}</PillTab>
                 <PillTab value="editor">{t('inAction.sceneEditor')}</PillTab>
@@ -136,50 +163,39 @@ export function InActionSection(): JSX.Element {
               </PillTabsList>
             </div>
 
-            <button
-              type="button"
-              aria-label={t('inAction.toggleSurface')}
-              aria-pressed={localInvert() ? 'true' : 'false'}
-              title={t('inAction.toggleSurface')}
-              onClick={() => setLocalInvert((v) => !v)}
-              class={[
-                'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors focus-visible:(outline-2 outline-accent outline-offset-2)',
-                localInvert()
-                  ? 'border-accent/50 bg-accent-soft text-accent-ink'
-                  : 'border-border-strong bg-surface text-muted hover:(border-ink/30 text-ink)',
-              ]}
-            >
-              <span
-                class={[
-                  effectiveSurface() === 'dark' ? 'i-lucide-sun' : 'i-lucide-moon',
-                  'text-sm',
-                ]}
-              />
-            </button>
+            <SurfaceToggleButton
+              label={t('inAction.toggleSurface')}
+              inverted={localInvert()}
+              effectiveSurface={effectiveSurface()}
+              onToggle={() => setLocalInvert((v) => !v)}
+              class="hidden sm:inline-flex"
+            />
           </SampleCardHeader>
 
           {/* Row 2: Live typography controls */}
-          <SampleCardControls>
-            <div class="flex items-center gap-2.5">
+          <SampleCardControls layout="responsive-grid">
+            <div class="contents sm:flex sm:items-center sm:gap-2.5">
               <span class="font-medium text-muted">
                 {t('specimen.weight')}
               </span>
-              <Slider
-                min={200}
-                max={700}
-                step={50}
-                value={weight()}
-                onValueChange={setWeight}
-                tone="accent"
-                ariaLabel={t('specimen.weight')}
-                class="w-24 sm:w-28"
-              />
-              <span class="w-7 font-semibold tabular-nums text-ink">
-                {weight()}
-              </span>
+              <div class="flex min-w-0 items-center gap-2.5">
+                <Slider
+                  min={200}
+                  max={700}
+                  step={50}
+                  value={weight()}
+                  onValueChange={setWeight}
+                  tone="accent"
+                  ariaLabel={t('specimen.weight')}
+                  class="min-w-0 flex-1 sm:w-28 sm:flex-none"
+                />
+                <span class="w-8 shrink-0 text-right font-semibold tabular-nums text-ink sm:w-7 sm:text-left">
+                  {weight()}
+                </span>
+              </div>
             </div>
 
-            <div class="flex items-center gap-2.5">
+            <div class="contents sm:flex sm:items-center sm:gap-2.5">
               <span class="font-medium text-muted">
                 {t('specimen.width')}
               </span>
@@ -187,6 +203,7 @@ export function InActionSection(): JSX.Element {
                 ariaLabel={t('specimen.width')}
                 value={width()}
                 onValueChange={setWidth}
+                class="w-full sm:w-auto"
                 options={[
                   {
                     value: 'default',
@@ -207,25 +224,37 @@ export function InActionSection(): JSX.Element {
               />
             </div>
 
-            <label class="flex cursor-pointer items-center gap-2 font-medium text-muted select-none">
-              <Switch
-                checked={ligatures()}
-                onCheckedChange={setLigatures}
-                ariaLabel={t('specimen.ligatures')}
-                surface="surface"
-              />
-              <span>{t('specimen.ligatures')}</span>
-            </label>
+            <div class="col-span-2 flex items-center justify-between gap-3 pt-0.5 sm:contents">
+              <label class="flex cursor-pointer items-center gap-2 font-medium text-muted select-none">
+                <Switch
+                  checked={ligatures()}
+                  onCheckedChange={setLigatures}
+                  ariaLabel={t('specimen.ligatures')}
+                  surface="surface"
+                />
+                <span>{t('specimen.ligatures')}</span>
+              </label>
 
-            <Show when={hasCustomizations()}>
-              <button
-                type="button"
-                onClick={reset}
-                class="ml-auto cursor-pointer font-mono text-xs text-subtle underline decoration-border-strong underline-offset-4 transition-colors hover:text-ink"
-              >
-                {t('playground.reset')}
-              </button>
-            </Show>
+              <div class="flex shrink-0 items-center gap-3 sm:contents">
+                <Show when={hasCustomizations()}>
+                  <button
+                    type="button"
+                    onClick={reset}
+                    class="cursor-pointer font-mono text-xs text-subtle underline decoration-border-strong underline-offset-4 transition-colors hover:text-ink sm:ml-auto"
+                  >
+                    {t('playground.reset')}
+                  </button>
+                </Show>
+
+                <SurfaceToggleButton
+                  label={t('inAction.toggleSurface')}
+                  inverted={localInvert()}
+                  effectiveSurface={effectiveSurface()}
+                  onToggle={() => setLocalInvert((v) => !v)}
+                  class="inline-flex sm:hidden"
+                />
+              </div>
+            </div>
           </SampleCardControls>
 
           {/* Real-font rendered surface (scopes all light/dark CSS tokens independently) */}
@@ -233,7 +262,7 @@ export function InActionSection(): JSX.Element {
             data-surface={effectiveSurface()}
             class="bg-surface text-ink transition-colors"
           >
-            <TabsPanel value="agent" class="overflow-x-auto p-5 sm:p-6 [[hidden]]:hidden">
+            <TabsPanel value="agent" class="overflow-x-auto p-4 sm:p-6 [[hidden]]:hidden">
               <div class="space-y-4 text-sm leading-relaxed" style={fontStyle()}>
                 {/* User prompt */}
                 <div class="flex items-start gap-2.5">
@@ -291,7 +320,7 @@ export function InActionSection(): JSX.Element {
               </div>
             </TabsPanel>
 
-            <TabsPanel value="editor" class="overflow-x-auto p-5 sm:p-6 [[hidden]]:hidden">
+            <TabsPanel value="editor" class="overflow-x-auto p-4 sm:p-6 [[hidden]]:hidden">
               <CodeHighlight
                 code={editorSample()}
                 showLineNumbers
@@ -300,7 +329,7 @@ export function InActionSection(): JSX.Element {
               />
             </TabsPanel>
 
-            <TabsPanel value="terminal" class="overflow-x-auto p-5 sm:p-6 [[hidden]]:hidden">
+            <TabsPanel value="terminal" class="overflow-x-auto p-4 sm:p-6 [[hidden]]:hidden">
               <pre
                 class="m-0 whitespace-pre text-sm leading-relaxed"
                 style={fontStyle()}
@@ -335,7 +364,7 @@ export function InActionSection(): JSX.Element {
               </pre>
             </TabsPanel>
 
-            <TabsPanel value="markdown" class="overflow-x-auto p-5 sm:p-6 [[hidden]]:hidden">
+            <TabsPanel value="markdown" class="overflow-x-auto p-4 sm:p-6 [[hidden]]:hidden">
               <CodeHighlight
                 code={markdownSample()}
                 lang="markdown"

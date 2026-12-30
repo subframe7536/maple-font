@@ -101,7 +101,7 @@ export function ArrowsSection(): JSX.Element {
             <TypewriterText text={t('arrows.specialTitle')} speed={TYPEWRITER_SPEED.title} caret />
           </h3>
           <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
-            <div class="inview-1 specimen-card flex flex-col justify-between gap-4 p-6">
+            <div class="inview-1 specimen-card flex flex-col justify-between gap-4 p-4 sm:p-6">
               <div class="flex items-center justify-between gap-3">
                 <Tooltip>
                   <TooltipTrigger
@@ -129,7 +129,7 @@ export function ArrowsSection(): JSX.Element {
                 <span>[WARN]</span>
               </div>
             </div>
-            <div class="inview-2 specimen-card flex flex-col justify-between gap-4 p-6">
+            <div class="inview-2 specimen-card flex flex-col justify-between gap-4 p-4 sm:p-6">
               <div class="flex items-center justify-between gap-3">
                 <Tooltip>
                   <TooltipTrigger
@@ -158,7 +158,7 @@ export function ArrowsSection(): JSX.Element {
                 su<span class={connectionClass()}>ff</span>ix
               </div>
             </div>
-            <div class="inview-3 specimen-card flex flex-col justify-between gap-4 p-6">
+            <div class="inview-3 specimen-card flex flex-col justify-between gap-4 p-4 sm:p-6">
               <div class="flex items-center justify-between gap-3">
                 <Tooltip>
                   <TooltipTrigger
@@ -236,13 +236,13 @@ export function ArrowsSection(): JSX.Element {
           </h3>
 
           <div
-            class="overflow-hidden rounded-lg border border-border bg-surface/80 px-6 py-7 sm:px-9 sm:py-8"
+            class="overflow-hidden rounded-lg border border-border bg-surface/80 px-4 py-5 sm:px-9 sm:py-8"
             style={{
               'font-feature-settings': '"calt" 1, "ss08" 1',
               'font-variant-ligatures': 'contextual',
             }}
           >
-            <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-4 font-mono text-[clamp(1.15rem,1.9vw,1.55rem)] leading-snug">
+            <div class="flex flex-wrap items-baseline justify-center gap-x-4 gap-y-3 font-mono text-[clamp(1rem,1.9vw,1.55rem)] leading-snug sm:justify-between sm:gap-x-5 sm:gap-y-4">
               <For each={INFINITE_ARROW_TOKENS}>
                 {(arrow) => (
                   <span class={['whitespace-nowrap', ARROW_TONE_CLASS[arrow.tone ?? 'ink']]}>

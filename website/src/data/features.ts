@@ -1,6 +1,21 @@
 export type FontWidth = 'default' | 'narrow' | 'slim'
 export type FontFormat = 'ttf' | 'otf' | 'woff2'
 export type CjkLocale = 'none' | 'cn' | 'tc' | 'jp' | 'kr'
+export type CjkRegionCode = 'CN' | 'TC' | 'JP' | 'KR'
+
+export const CJK_REGION_BY_KEY: Record<Exclude<CjkLocale, 'none'>, CjkRegionCode> = {
+  cn: 'CN',
+  tc: 'TC',
+  jp: 'JP',
+  kr: 'KR',
+}
+
+export const CJK_REGION_BY_LOCALE: Record<string, CjkRegionCode> = {
+  'zh-CN': 'CN',
+  'zh-TW': 'TC',
+  ja: 'JP',
+  ko: 'KR',
+}
 
 export interface OpenTypeFeatureDef {
   id: string

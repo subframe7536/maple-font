@@ -7,6 +7,7 @@ import {
   buildVerificationText,
 } from '../data/install-recipes'
 import { useI18n } from '../i18n'
+import { createCopyFeedback } from '../lib/clipboard'
 import type { UnifiedFontConfig } from '../lib/font-config'
 import { resolveExactFamilyName } from '../lib/release-matrix'
 import { widthFontFamily } from '../data/features'
@@ -27,7 +28,7 @@ const CJK_PREVIEW_FALLBACK: Record<string, string> = {
 export function AppConfigCard(props: AppConfigCardProps): JSX.Element {
   const { t } = useI18n()
   const [activeApp, setActiveApp] = createSignal<AppConfigTarget>('vscode')
-  const [copiedKey, setCopiedKey] = createSignal<string | null>(null)
+  const { copiedKey, copy } = createCopyFeedback(1600)
 
   const snippets = createMemo(() => buildAppConfigSnippets(props.config))
   const verifyText = createMemo(() => buildVerificationText(props.config))
@@ -52,18 +53,6 @@ export function AppConfigCard(props: AppConfigCardProps): JSX.Element {
         : ''
     return cjk ? `${nf}${cjk}, ${base}` : `${nf}${base}`
   })
-
-  const copy = async (key: string, value: string) => {
-    try {
-      await navigator.clipboard.writeText(value)
-      setCopiedKey(key)
-      window.setTimeout(() => {
-        setCopiedKey((curr) => (curr === key ? null : curr))
-      }, 1600)
-    } catch {
-      // Ignore clipboard failures.
-    }
-  }
 
   return (
     <div class={['space-y-6', props.class]}>
@@ -97,8 +86,8 @@ export function AppConfigCard(props: AppConfigCardProps): JSX.Element {
         onValueChange={(val) => setActiveApp(val as AppConfigTarget)}
         class="space-y-3"
       >
-        <div class="max-w-full overflow-x-auto pb-0.5">
-          <PillTabsList class="flex-wrap">
+        <div class="no-scrollbar min-w-0 max-w-full overflow-x-auto">
+          <PillTabsList>
             <For each={snippets()}>
               {(snippet) => <PillTab value={snippet.id} class="px-2.5">{snippet.label}</PillTab>}
             </For>

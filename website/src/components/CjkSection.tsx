@@ -7,7 +7,7 @@ import {
   type CjkSceneId,
 } from '../data/samples'
 import { useI18n } from '../i18n'
-import { PillTab, PillTabsList, SampleCard, SampleCardHeader, SampleCardStage, SectionHeader, SegmentedControl, TabsRoot } from './ui'
+import { PillTab, PillTabsList, SampleCard, SampleCardHeader, SampleCardStage, SectionHeader, Switch, TabsRoot } from './ui'
 
 interface UnifiedLine {
   region: CjkRegion
@@ -105,8 +105,8 @@ export function CjkSection(): JSX.Element {
 
         {/* Real mixed-layout comparison scenes (all 4 CJK regions combined in one box) */}
         <SampleCard class="inview-2">
-          <SampleCardHeader>
-            <div class="max-w-full overflow-x-auto pb-0.5">
+          <SampleCardHeader class="px-3 sm:px-6">
+            <div class="no-scrollbar min-w-0 max-w-full overflow-x-auto">
               <TabsRoot
                 value={scene()}
                 onValueChange={(v) => setScene(v as CjkSceneId)}
@@ -120,15 +120,14 @@ export function CjkSection(): JSX.Element {
               </TabsRoot>
             </div>
 
-            <SegmentedControl<'maple' | 'fallback'>
-              ariaLabel="Compare CJK font"
-              value={useFallback() ? 'fallback' : 'maple'}
-              onValueChange={(v) => setUseFallback(v === 'fallback')}
-              options={[
-                { value: 'maple', label: 'Maple Mono CJK' },
-                { value: 'fallback', label: t('cjk.systemFallback') },
-              ]}
-            />
+            <label class="flex shrink-0 cursor-pointer items-center gap-2 font-mono text-xs font-medium text-muted select-none">
+              <Switch
+                checked={useFallback()}
+                onCheckedChange={setUseFallback}
+                ariaLabel={t('cjk.systemFallback')}
+              />
+              <span>{t('cjk.systemFallback')}</span>
+            </label>
           </SampleCardHeader>
 
           <SampleCardStage class="overflow-x-auto">
