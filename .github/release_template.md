@@ -4,10 +4,14 @@
 
 ## Download
 
-Recommended packages:
+You can use [Interactive Guide](https://font.subf.dev/choose) choose desired packages.
 
-- [Maple Mono NF, unhinted](https://<url>/MapleMono-NF-unhinted.zip)
-- [Maple Mono NF CN, unhinted](https://<url>/MapleMono-NF-CN-unhinted.zip)
+### Note
+
+- Default width publishes the full release matrix. Narrow (NR) and Slim (SL) publish the common compact matrix.
+- Static output is the default and has no `Static` suffix. Variable archives use the `-VF` suffix.
+- NFMono, NFPropo, NF variable, and CJK hinted/variable packages are published only for the default width.
+- The complete machine-readable matrix is available in [`release-manifest.json`](https://<url>/release-manifest.json).
 
 ### Default width
 
@@ -65,9 +69,3 @@ Compact release: common base packages and unhinted NF-CJK packages.
 
 </details>
 
-### Note
-
-- Default width publishes the full release matrix. Narrow (NR) and Slim (SL) publish the common compact matrix.
-- Static output is the default and has no `Static` suffix. Variable archives use the `-VF` suffix.
-- NFMono, NFPropo, NF variable, and CJK hinted/variable packages are published only for the default width.
-- The complete machine-readable matrix is available in [`release-manifest.json`](https://<url>/release-manifest.json).
