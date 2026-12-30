@@ -127,16 +127,7 @@ class FeaTask(Task):
         logger.info("Synchronized feature schema: path=%s", schema_path)
         logger.info("Synchronized feature configuration: path=config.json")
 
-        script_path = Path("scripts") / "in_browser.py"
-        in_browser_script = script_path.read_text(encoding="utf-8")
         rules = get_freeze_moving_rules()
-        rule_arr_text = "[" + ", ".join([f'"{item}"' for item in rules]) + "]"
-        patched = re.sub(
-            r"MOVING_RULES = .*",
-            f"MOVING_RULES = {rule_arr_text}",
-            in_browser_script,
-        )
-        script_path.write_text(patched, encoding="utf-8", newline="\n")
         metadata_path = output_dir / "metadata.json"
         write_json(
             metadata_path,
@@ -149,4 +140,3 @@ class FeaTask(Task):
             atomic=True,
         )
         logger.info("Synchronized feature metadata: path=%s", metadata_path)
-        logger.info("Synchronized browser feature rules: path=%s", script_path)

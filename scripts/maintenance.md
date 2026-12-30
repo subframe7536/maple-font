@@ -61,7 +61,6 @@ Feature generation updates these tracked outputs:
 - `sources/MapleMono-*.ufo/features.fea` (when `--output` is the default `sources/features`, written without the banner; also written by `uv run task.py designspace` from the same generator)
 - `documentation/opentype-features.md`
 - `sources/schema.json` and the feature-freeze section in `config.json`
-- The moving-rule list in legacy `scripts/in_browser.py` (no longer used by `website/`)
 
 When deliberately adopting a new Nerd Font upstream release, build a base TTF first and run `uv run task.py nf`. The task checks the upstream release, updates `nerd_font.version` in `config.json`, downloads the matching patcher, and writes the three tracked NF base fonts under `sources/`. Use `uv run task.py nf --no-update` when the configured version is already correct and only the local NF outputs need rebuilding.
 

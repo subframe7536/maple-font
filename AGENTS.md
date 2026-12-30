@@ -111,7 +111,7 @@ Ruff auto-fixes are limited to its default safe fixes. ty reports type diagnosti
 
 ## Generated Outputs
 
-`uv run task.py fea` can update `sources/features/` (including `metadata.json`), `sources/MapleMono-*.ufo/features.fea`, `sources/schema.json`, `config.json`, `documentation/opentype-features.md`, and legacy `scripts/in_browser.py` (no longer used by `website/`). Keep these outputs synchronized when the feature source changes.
+`uv run task.py fea` can update `sources/features/` (including `metadata.json`), `sources/MapleMono-*.ufo/features.fea`, `sources/schema.json`, `config.json`, and `documentation/opentype-features.md`. Keep these outputs synchronized when the feature source changes.
 
 `website/src/wasm/` is generated locally by `pnpm run build:wasm` (gitignored) and bundled into `website/dist/client/` during deployment. `.github/workflows/native-wheels.yml` replaces assets in place under the fixed `build-font-wheel` GitHub release tag (rolling `manifest.json`, never marked as latest).
 
