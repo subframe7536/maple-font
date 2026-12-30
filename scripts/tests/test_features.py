@@ -3,10 +3,15 @@ import json
 import plistlib
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from typing import ClassVar
 
+from ufoLib2 import Font
+
 from scripts.feature import regular
+from scripts.feature.apply.fonts import apply_ufo_substitutions
 from scripts.feature.apply.source import (
+    FeatureSubstitution,
     PreparedFeatureSource,
     _compile_feature_source,
     prepare_feature_source,
@@ -168,6 +173,51 @@ class FrozenSubstitutionPrecedenceTest(unittest.TestCase):
             "ss01,cv68",
             {"equal_equal_equal.liga": "equal_equal_equal.liga.cv68"},
         )
+
+
+class FrozenLigatureCompositeTest(unittest.TestCase):
+    def test_ligature_composites_do_not_follow_a_baked_component(self) -> None:
+        font = Font()
+        for name, unicodes in (
+            ("equal_equal.liga", []),
+            ("equal_equal.liga.ss01", []),
+            ("asciitilde_equal.liga.ss09", []),
+            ("aacute", [0xE1]),
+            ("a", [0x61]),
+            ("a.cv01", []),
+        ):
+            font.newGlyph(name).unicodes = unicodes
+        for name, size in (
+            ("equal_equal.liga", 10),
+            ("equal_equal.liga.ss01", 20),
+            ("a", 10),
+            ("a.cv01", 20),
+        ):
+            pen = font[name].getPen()
+            pen.moveTo((0, 0))
+            pen.lineTo((size, 0))
+            pen.lineTo((size, size))
+            pen.closePath()
+        font["asciitilde_equal.liga.ss09"].getPen().addComponent(
+            "equal_equal.liga", (1, 0, 0, 1, 0, 0)
+        )
+        font["aacute"].getPen().addComponent("a", (1, 0, 0, 1, 0, 0))
+        designspace = SimpleNamespace(sources=[SimpleNamespace(font=font)])
+        apply_ufo_substitutions(
+            designspace,  # ty: ignore[invalid-argument-type]
+            (
+                FeatureSubstitution(
+                    "ss01", "equal_equal.liga", "equal_equal.liga.ss01"
+                ),
+                FeatureSubstitution("cv01", "a", "a.cv01"),
+            ),
+        )
+        self.assertEqual(font["equal_equal.liga"].getBounds(font), (0, 0, 20, 20))
+        tilde = font["asciitilde_equal.liga.ss09"]
+        self.assertEqual(tilde.components, [])
+        self.assertEqual(tilde.getBounds(font), (0, 0, 10, 10))
+        # Encoded composites keep following the frozen base glyph.
+        self.assertEqual([c.baseGlyph for c in font["aacute"].components], ["a"])
 
 
 class AstLayeringTest(unittest.TestCase):

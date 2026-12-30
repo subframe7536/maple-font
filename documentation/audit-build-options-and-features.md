@@ -110,7 +110,9 @@ In the default font `ss03`, `ss07` to `ss11` are separate features. An editor th
 
 `--ttf-only --format otf` yields `['ttf']` (the deprecated flag overrides an explicit `--format`). `--cn --cn-scale-factor 1.1 --cjk-scale-factor 1.2` yields `(1.1, 1.1)` (alias applied last, as documented in code).
 
-### B14 (M, open) Frozen `--feat ss01,ss09` changes the shape of `~=`
+### B14 (M, Fixed) Frozen `--feat ss01,ss09` changes the shape of `~=`
+
+**Fixed** in `scripts/feature/apply/fonts.py`: before baking, unencoded `.liga` composites that use a baked source glyph as a component have those components decomposed, so they keep the unbaked outline. The text below describes the behaviour before the fix.
 
 With `--feat ss01,ss09` frozen, `~=` picks up the ss01 shape, while the same features at runtime keep the plain one. `asciitilde_equal.liga.ss09` is a composite of `equal_equal.liga`, and baking the ss01 outline into `equal_equal.liga` also changes every composite that uses it as a component. This also happens on the code before the B1/B2 fix. A fix would decompose such composites before baking.
 
