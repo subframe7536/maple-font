@@ -20,6 +20,12 @@ from scripts.utils.files import archive_fonts
 
 
 class PublishMatrixTest(unittest.TestCase):
+    def test_matrix_prioritizes_full_builds(self) -> None:
+        tasks = [resolve_release_task(name) for name in release_matrix()["task"]]
+        self.assertEqual(
+            [task.width.full_release for task in tasks], [True] * 4 + [False] * 8
+        )
+
     def test_rejects_skipped_or_partial_builds_before_touching_archives(self) -> None:
         with scratch() as tmp, patch.object(publish_module, "build_main") as build:
             old = Path(tmp, "old.zip")
