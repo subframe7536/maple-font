@@ -298,9 +298,8 @@ def apply_cjk_width_transform(
     common_options: CJKCommonBuildOptions,
     glyph_target_widths: Mapping[str, int] | None = None,
     *,
-    finalize_metadata: bool = True,
     skip_cjk_transform: bool = False,
-) -> bool:
+) -> None:
     width_name = font_config.get_width_name()
     match_width = 2 * font_config.glyph_width
     target_width = (
@@ -319,7 +318,6 @@ def apply_cjk_width_transform(
         and scale_punctuation_factor != (scale_factor or (1.0, 1.0))
     )
 
-    is_nf_propo = font_config.get_nf_variant().suffix == "Propo"
     latin_glyphs = (
         frozenset(
             glyph_name
@@ -367,10 +365,6 @@ def apply_cjk_width_transform(
             target_glyphs=latin_glyphs,
         )
 
-    if finalize_metadata:
-        _finalize_cjk_width_metadata(font, font_config, is_nf_propo=is_nf_propo)
-    return is_nf_propo
-
 
 def verify_cjk_widths(
     font: TTFont,
@@ -399,6 +393,7 @@ def postprocess_cjk_extended_static_font(
     style_compact: str,
     locale_suffix: str | None = None,
     *,
+    is_nf_propo: bool,
     skip_cjk_transform: bool = False,
 ) -> str:
     logger.debug(
@@ -440,12 +435,11 @@ def postprocess_cjk_extended_static_font(
         entry.build_config.narrowed_glyph_width_config,
         substitutions=substitutions,
     )
-    skip_verify = apply_cjk_width_transform(
+    apply_cjk_width_transform(
         font,
         font_config,
         entry.common_options,
         glyph_target_widths=expected_custom_widths or None,
-        finalize_metadata=False,
         skip_cjk_transform=skip_cjk_transform,
     )
     apply_cjk_meta_table(font, *resolve_cjk_meta_params(entry))
@@ -461,14 +455,14 @@ def postprocess_cjk_extended_static_font(
     _finalize_cjk_width_metadata(
         font,
         font_config,
-        is_nf_propo=skip_verify,
+        is_nf_propo=is_nf_propo,
         refresh_advance_width_max=True,
     )
     verify_cjk_widths(
         font,
         font_config,
         postscript_name,
-        skip_verify,
+        is_nf_propo,
         entry.common_options.narrow,
         expected_custom_widths=expected_custom_widths or None,
     )

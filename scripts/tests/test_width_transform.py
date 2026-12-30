@@ -27,10 +27,14 @@ from scripts.font_ops.transform.glyph import (
     scale_ufo_width,
     smart_change_width,
 )
-from scripts.pipeline.format.cjk.postprocess import apply_cjk_metrics
+from scripts.pipeline.format.cjk.postprocess import (
+    _finalize_cjk_width_metadata,
+    apply_cjk_metrics,
+)
 from scripts.pipeline.format.cjk.variable import _postprocess_cjk_variable_font
+from scripts.pipeline.selection import cjk_outputs
 from scripts.tests.cjk_fixture import write_tiny_cjk_vf
-from scripts.tests.helpers import scratch
+from scripts.tests.helpers import resolve, scratch
 
 
 def _rect_glyph(x0: int, y0: int, x1: int, y1: int) -> Glyph:
@@ -250,6 +254,21 @@ class TestScaleUfoWidth(unittest.TestCase):
 
 
 class TestAvgCharWidthAndCjk(unittest.TestCase):
+    def test_nf_propo_does_not_change_plain_cjk_pitch(self) -> None:
+        cfg = resolve("--cjk", "cn", "--nf-propo", "--cjk-both")
+        nf, plain = cjk_outputs(cfg)
+        for output, fixed in ((nf, False), (plain, True)):
+            with _build_test_ttfont(
+                {".notdef": Glyph()}, {".notdef": (600, 0)}
+            ) as font:
+                font.table("post").isFixedPitch = True
+                font.table("OS/2").panose.bProportion = 9
+                _finalize_cjk_width_metadata(font, cfg, is_nf_propo=output.is_nf_propo)
+                self.assertEqual(font.table("post").isFixedPitch, fixed)
+                self.assertEqual(
+                    font.table("OS/2").panose.bProportion, 9 if fixed else 0
+                )
+
     def test_change_glyph_width_or_scale_updates_cjk_width(self) -> None:
         font = _build_test_ttfont(
             {

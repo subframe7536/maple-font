@@ -49,6 +49,10 @@ class CJKOutput(Output):
         self.cache: BuildCache | None = None
         self.memo: CJKDigestMemo | None = None
 
+    @property
+    def is_nf_propo(self) -> bool:
+        return self.nf and self.cfg.get_nf_suffix() == "Propo"
+
     def prefix(self) -> str:
         """File name prefix shared by every font of this output."""
         cfg = self.cfg

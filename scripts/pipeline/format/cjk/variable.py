@@ -306,7 +306,7 @@ def _profile_jobs(
             is_italic=is_italic,
             locale_suffix=out.locale,
             merge_nerd_font=out.nf and not reuse_nf_variable,
-            is_proportional=out.nf and nf_variant.suffix == "Propo",
+            is_proportional=out.is_nf_propo,
         )
         for is_italic, core_path, cjk_path in zip(
             (False, True), core_paths, base_variable_paths, strict=True
