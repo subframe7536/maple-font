@@ -47,6 +47,8 @@ class FeatureBuildConfig:
     standard_zero: bool = False
     legacy_thin_weight_class: bool = False
     feat: list[str] = field(default_factory=list)
+    # Features enabled only by `--normal`, not by `--feat` or config.json.
+    normal_implied: list[str] = field(default_factory=list)
     hinted: bool = True
     liga: bool = True
     infinite_arrow: bool = True

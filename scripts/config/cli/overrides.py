@@ -96,7 +96,9 @@ def apply_feature_cli(config: ResolvedConfig, args: argparse.Namespace) -> None:
     if args.normal:
         config.feature.normal = True
         for feature in NORMAL_ENABLED_FEATURES:
-            config.feature_freeze[feature] = "enable"
+            if config.feature_freeze[feature] != "enable":
+                config.feature_freeze[feature] = "enable"
+                config.feature.normal_implied.append(feature)
     if args.standard_zero is not None:
         config.feature.standard_zero = bool(args.standard_zero)
     if args.legacy_thin_weight_class is not None:
@@ -108,6 +110,8 @@ def apply_feature_cli(config: ResolvedConfig, args: argparse.Namespace) -> None:
         for feature in normalized_feat:
             if feature in config.feature_freeze:
                 config.feature_freeze[feature] = "enable"
+            if feature in config.feature.normal_implied:
+                config.feature.normal_implied.remove(feature)
     if args.hinted is not None:
         config.feature.hinted = bool(args.hinted)
     if args.liga is not None:

@@ -26,6 +26,7 @@ from scripts.feature.catalog import (
 )
 from scripts.feature.compiler import generate_fea_string
 from scripts.font_ops.fonttools import TTFont
+from scripts.pipeline.output import base_key
 from scripts.tests.helpers import resolve, scratch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -212,6 +213,23 @@ class LigatureFeatureRemovalTest(unittest.TestCase):
         self.assertNotIn("ss09", tags)
         self.assertGreater(_calt_rule_count(prepared.source, names), 0)
         self.assertIn("relax_greater_greater.liga.calt0", prepared.source)
+
+    def test_normal_no_liga_removes_the_sets_normal_enables(self) -> None:
+        names, prepared = _prepare("--normal", "--no-liga")
+        tags = _feature_tags(prepared.source, names)
+        for tag in self.LIGATURE_TAGS:
+            self.assertNotIn(tag, tags)
+        self.assertNotIn("relax_greater_greater.liga.calt0", prepared.source)
+
+    def test_normal_no_liga_keeps_an_explicit_set(self) -> None:
+        _, prepared = _prepare("--normal", "--no-liga", "--feat", "ss07")
+        self.assertIn("relax_greater_greater.liga.calt0", prepared.source)
+
+    def test_explicit_normal_set_changes_the_build_cache_key(self) -> None:
+        self.assertNotEqual(
+            base_key(resolve("--normal", "--no-liga")),
+            base_key(resolve("--normal", "--no-liga", "--feat", "ss07")),
+        )
 
     def test_remove_tag_liga_removes_ss03_only(self) -> None:
         names, prepared = _prepare("--remove-tag-liga")

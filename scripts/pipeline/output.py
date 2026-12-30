@@ -115,6 +115,7 @@ def base_key(cfg: ResolvedConfig) -> dict[str, Any]:
             cfg.feature_freeze, cfg.enable_ligature
         ),
         "normal": cfg.feature.normal,
+        "normal_implied": sorted(cfg.feature.normal_implied),
         "legacy_thin": cfg.legacy_thin_weight_class,
         "glyph_width": cfg.glyph_width,
         "version_str": cfg.version_str,

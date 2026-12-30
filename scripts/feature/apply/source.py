@@ -261,7 +261,8 @@ def _remove_unfrozen_ligature_features(
 
     ``--no-liga`` removes every ligature feature and ``--remove-tag-liga`` the
     tag ones. A feature the user froze on (``--feat`` or ``feature_freeze``) is
-    kept and applied, so an explicit choice wins over the removal.
+    kept and applied, so an explicit choice wins over the removal. Sets that
+    only ``--normal`` enables count as removable.
     Features that only select glyphs made by ``calt`` need no handling: they
     become no-ops once ``calt`` is empty.
 
@@ -275,7 +276,9 @@ def _remove_unfrozen_ligature_features(
     elif config.remove_tag_liga:
         removed = TAG_LIGATURE_FEATURES
     for tag in removed:
-        if freeze_config.get(tag) != "1":
+        # ``--normal`` enables some sets implicitly; only an explicit choice
+        # may override the removal.
+        if freeze_config.get(tag) != "1" or tag in config.feature.normal_implied:
             freeze_config[tag] = "-1"
 
 

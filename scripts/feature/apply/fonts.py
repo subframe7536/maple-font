@@ -363,6 +363,7 @@ def _get_or_compile_feature_entry(
         config.remove_tag_liga,
         config.enable_ligature,
         freeze_key,
+        tuple(sorted(config.feature.normal_implied)),
         alias_key,
         max_name_id,
         high_names,
