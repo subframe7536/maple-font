@@ -977,3 +977,4 @@ fn freeze_preserves_glyph_ids_needed_by_later_live_gsub() {
             if blocked { 600 } else { 700 }
         );
     }
+}
