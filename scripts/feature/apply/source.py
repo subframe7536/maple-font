@@ -260,7 +260,8 @@ def _remove_unfrozen_ligature_features(
     """Drop ligature stylistic sets that the build options remove.
 
     ``--no-liga`` removes every ligature feature and ``--remove-tag-liga`` the
-    tag ones. A feature the user froze on (``--feat`` or ``feature_freeze``) is
+    tag ones, except with ``--apply-fea-file``, which uses the file as it is.
+    A feature the user froze on (``--feat`` or ``feature_freeze``) is
     kept and applied, so an explicit choice wins over the removal. Sets that
     only ``--normal`` enables count as removable.
     Features that only select glyphs made by ``calt`` need no handling: they
@@ -273,7 +274,7 @@ def _remove_unfrozen_ligature_features(
     removed: tuple[str, ...] = ()
     if not config.enable_ligature:
         removed = LIGATURE_FEATURES
-    elif config.remove_tag_liga:
+    elif config.remove_tag_liga and not config.apply_fea_file:
         removed = TAG_LIGATURE_FEATURES
     for tag in removed:
         # ``--normal`` enables some sets implicitly; only an explicit choice

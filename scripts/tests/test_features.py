@@ -237,6 +237,31 @@ class LigatureFeatureRemovalTest(unittest.TestCase):
         self.assertNotIn("ss03", tags)
         self.assertIn("ss07", tags)
 
+    def _prepare_fea_file(self, *args: str) -> tuple[tuple[str, ...], str]:
+        names = _regular_glyph_names()
+        with scratch() as issue_dir:
+            prepared = prepare_feature_source(
+                resolve("--apply-fea-file", *args),
+                glyph_names=names,
+                issue_fea_dir=issue_dir,
+                is_italic=False,
+                is_cn=False,
+                fea_path=str(ROOT / "sources" / "features" / "regular.fea"),
+            )
+        return names, prepared.source
+
+    def test_apply_fea_file_keeps_ss03_with_or_without_remove_tag_liga(self) -> None:
+        for flags in ((), ("--remove-tag-liga",)):
+            with self.subTest(flags=flags):
+                names, source = self._prepare_fea_file(*flags)
+                self.assertIn("ss03", _feature_tags(source, names))
+
+    def test_apply_fea_file_no_liga_still_removes_the_sets(self) -> None:
+        names, source = self._prepare_fea_file("--no-liga")
+        tags = _feature_tags(source, names)
+        for tag in self.LIGATURE_TAGS:
+            self.assertNotIn(tag, tags)
+
     def test_remove_tag_liga_keeps_and_applies_a_frozen_ss03(self) -> None:
         _, prepared = _prepare("--remove-tag-liga", "--feat", "ss03")
         self.assertIn(".calt0", prepared.source)
