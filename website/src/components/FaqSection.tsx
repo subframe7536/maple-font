@@ -2,7 +2,7 @@ import { Accordion } from 'brace-ui/accordion'
 import type { JSX } from '@solidjs/web'
 import { For, Show, createMemo } from 'solid-js'
 
-import { buildChoosePath, buildPlaygroundPath, useI18n } from '../i18n'
+import { buildDownloadPath, buildPlaygroundPath, useI18n } from '../i18n'
 import { SectionHeader } from './ui'
 
 const GITHUB_BUILD_DOCS_URL =
@@ -47,7 +47,7 @@ export function FaqSection(): JSX.Element {
       id: 'q2',
       q: t('faq.items.2.q') ?? '',
       a: t('faq.items.2.a') ?? '',
-      linkHref: buildChoosePath(locale()),
+      linkHref: buildDownloadPath(locale()),
       linkLabel: t('faq.chooseLinkLabel'),
     },
     { id: 'q3', q: t('faq.items.3.q') ?? '', a: t('faq.items.3.a') ?? '' },
@@ -86,7 +86,7 @@ export function FaqSection(): JSX.Element {
   return (
     <section id="faq" class="editorial-section">
       <script type="application/ld+json" innerHTML={faqJsonLd()} />
-      <div class="section-shell space-y-10">
+      <div class="section-shell space-y-8">
         <SectionHeader
           eyebrow={t('faq.eyebrow')}
           title={t('faq.title')}
@@ -98,7 +98,7 @@ export function FaqSection(): JSX.Element {
         >
           <For each={items()}>
             {(item) => (
-              <Accordion.Item value={item.id} class="px-6">
+              <Accordion.Item value={item.id} class="card-px">
                 <Accordion.Header class="m-0">
                   <Accordion.Trigger class="group flex w-full cursor-pointer items-center justify-between gap-4 rounded-xs py-5 text-left font-mono text-sm font-medium text-ink outline-none select-none transition-colors hover:text-accent-ink focus-visible:(outline-2 outline-accent outline-offset-2)">
                     <span>{item.q}</span>

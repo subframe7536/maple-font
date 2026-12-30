@@ -80,7 +80,7 @@ export function CjkSection(): JSX.Element {
         />
 
         {/* Classic 24-cell multi-language 2:1 alignment overview */}
-        <div class="inview-1 specimen-card overflow-x-auto p-4 sm:p-7 lg:p-8">
+        <div class="inview-1 specimen-card card-px overflow-x-auto py-5 sm:py-7">
           <div class="space-y-1.5 font-mono sm:space-y-2">
             <For each={CJK_ALIGNMENT_ROWS}>
               {(row) => (
@@ -105,8 +105,9 @@ export function CjkSection(): JSX.Element {
 
         {/* Real mixed-layout comparison scenes (all 4 CJK regions combined in one box) */}
         <SampleCard class="inview-2">
-          <SampleCardHeader class="px-3 sm:px-6">
-            <div class="no-scrollbar min-w-0 max-w-full overflow-x-auto">
+          <SampleCardHeader>
+            {/* Optical alignment: align first tab text with the card text rail */}
+            <div class="no-scrollbar -ml-[6px] min-w-0 max-w-full overflow-x-auto sm:-ml-[15px]">
               <TabsRoot
                 value={scene()}
                 onValueChange={(v) => setScene(v as CjkSceneId)}

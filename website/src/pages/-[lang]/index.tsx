@@ -6,7 +6,6 @@ import { ArrowsSection } from '../../components/ArrowsSection'
 import { CjkSection } from '../../components/CjkSection'
 import { DesignSection } from '../../components/DesignSection'
 import { FaqSection } from '../../components/FaqSection'
-import { FeaturesSection } from '../../components/FeaturesSection'
 import { HeroSection } from '../../components/HeroSection'
 import { IconsSection } from '../../components/IconsSection'
 import { InActionSection } from '../../components/InActionSection'
@@ -51,7 +50,7 @@ export default definePage(() => {
         <HeroSection theme={theme()} />
         {/* 01. In Action */}
         <InActionSection />
-        {/* 02. Design (anatomy, distinction & glyph explorer) */}
+        {/* 02. Design & Compare (anatomy, distinction, glyph explorer & comparison) */}
         <DesignSection />
         {/* 03. Weight & Width */}
         <SpecimenSection />
@@ -63,11 +62,9 @@ export default definePage(() => {
         <IconsSection />
         {/* 07. Customize */}
         <NormalPresetSection />
-        {/* 08. Compare */}
-        <FeaturesSection />
-        {/* 09. FAQ */}
+        {/* 08. FAQ */}
         <FaqSection />
-        {/* 10. Get Font */}
+        {/* 09. Get Font */}
         <InstallSection />
       </main>
       <SiteFooter />

@@ -118,8 +118,8 @@ export function TypographyControlsContent(props: TypographyControlsProps): JSX.E
             value={props.italic ? 'italic' : 'normal'}
             onValueChange={(val) => props.setItalic(val === 'italic')}
             options={[
-              { value: 'normal', label: 'Regular', class: 'not-italic' },
-              { value: 'italic', label: 'Italic', class: 'italic' },
+              { value: 'normal', label: t('playground.styleRegular'), class: 'not-italic' },
+              { value: 'italic', label: t('playground.styleItalic'), class: 'italic' },
             ]}
             class="w-36"
           />

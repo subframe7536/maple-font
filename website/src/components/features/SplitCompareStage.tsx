@@ -94,7 +94,7 @@ export function SplitCompareStage(props: SplitCompareStageProps): JSX.Element {
 
   return (
     <div class="flex h-[420px] flex-col sm:h-[460px]">
-      <div class="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-border bg-surface/70 px-5 font-mono text-xs">
+      <div class="card-px flex h-10 shrink-0 items-center justify-between gap-3 border-b border-border bg-surface/70 font-mono text-xs">
         <span class="truncate font-semibold text-accent-ink">
           Maple Mono · {props.baseSizePx}px
         </span>
@@ -119,7 +119,7 @@ export function SplitCompareStage(props: SplitCompareStageProps): JSX.Element {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        <div class="absolute inset-0 overflow-hidden bg-surface-elevated/65 p-5 sm:p-6">
+        <div class="card-px card-py absolute inset-0 overflow-hidden bg-surface-elevated/65">
           <div class={props.isRightLoading ? 'opacity-0' : 'opacity-100 transition-opacity'}>
             <CodeHighlight
               code={props.code}
@@ -132,7 +132,7 @@ export function SplitCompareStage(props: SplitCompareStageProps): JSX.Element {
         </div>
 
         <div
-          class="pointer-events-none absolute inset-0 overflow-hidden bg-surface p-5 sm:p-6"
+          class="card-px card-py pointer-events-none absolute inset-0 overflow-hidden bg-surface"
           style={{ 'clip-path': `inset(0 ${100 - props.split}% 0 0)` }}
         >
           <CodeHighlight

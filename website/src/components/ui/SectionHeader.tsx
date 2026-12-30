@@ -9,6 +9,7 @@ export interface SectionHeaderProps {
   copy?: string
   dotTone?: 'accent' | 'accent-alt'
   as?: 'h1' | 'h2'
+  inset?: boolean
   class?: string
   copyClass?: string
 }
@@ -24,7 +25,7 @@ export function SectionHeader(props: SectionHeaderProps): JSX.Element {
   })
 
   return (
-    <div class={props.class}>
+    <div class={[props.inset !== false && 'text-rail', props.class]}>
       <p
         class="section-eyebrow"
         data-dot-tone={props.dotTone === 'accent-alt' ? 'accent-alt' : undefined}

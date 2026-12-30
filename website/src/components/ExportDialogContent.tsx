@@ -46,14 +46,6 @@ const WEIGHT_KEYS = [
   'extrabold',
 ] as const
 
-const CJK_OPTIONS: readonly SelectOption<CjkLocale>[] = [
-  { value: 'none', label: 'None' },
-  { value: 'cn', label: 'CN (SC)' },
-  { value: 'tc', label: 'TC' },
-  { value: 'jp', label: 'JP' },
-  { value: 'kr', label: 'KR' },
-]
-
 export interface ExportDialogContentProps {
   width: FontWidth
   format: ExportFontFormat
@@ -126,12 +118,20 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
     }
   })
 
+  const cjkOptions = createMemo<readonly SelectOption<CjkLocale>[]>(() => [
+    { value: 'none', label: t('playground.optNone') },
+    { value: 'cn', label: t('playground.optCjkCn') },
+    { value: 'tc', label: t('playground.optCjkTc') },
+    { value: 'jp', label: t('playground.optCjkJp') },
+    { value: 'kr', label: t('playground.optCjkKr') },
+  ])
+
   const formatOptions = createMemo<readonly SelectOption<ExportFontFormat>[]>(() => {
     const cjk = props.cjk
     const nf = props.nerdFont
     const width = props.width
     return [
-      { value: 'variable', label: 'Variable (VF)', disabled: !isFormatAllowed('variable', cjk, nf, width) },
+      { value: 'variable', label: t('playground.optVariable'), disabled: !isFormatAllowed('variable', cjk, nf, width) },
       { value: 'ttf', label: 'TTF', disabled: !isFormatAllowed('ttf', cjk, nf, width) },
       { value: 'otf', label: 'OTF', disabled: !isFormatAllowed('otf', cjk, nf, width) },
       { value: 'woff2', label: 'WOFF2', disabled: !isFormatAllowed('woff2', cjk, nf, width) },
@@ -142,10 +142,10 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
     const cjk = props.cjk
     const width = props.width
     return [
-      { value: 'default', label: 'NF (Default)', disabled: !isNerdFontAllowed('default', cjk, width) },
+      { value: 'default', label: t('playground.optNfDefault'), disabled: !isNerdFontAllowed('default', cjk, width) },
       { value: 'mono', label: 'NFMono', disabled: !isNerdFontAllowed('mono', cjk, width) },
       { value: 'propo', label: 'NFPropo', disabled: !isNerdFontAllowed('propo', cjk, width) },
-      { value: 'none', label: 'None' },
+      { value: 'none', label: t('playground.optNone') },
     ]
   })
 
@@ -207,9 +207,16 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
           <div class="space-y-2.5 rounded-md border border-accent/40 bg-accent/6 px-4 py-3">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="min-w-0 space-y-0.5">
-                <p class="m-0 font-mono text-xs font-semibold text-ink">
-                  {t('playground.appConfigMatchTitle')}
-                </p>
+                <div class="flex items-center gap-2">
+                  <p class="m-0 font-mono text-xs font-semibold text-ink">
+                    {t('playground.appConfigMatchTitle')}
+                  </p>
+                  <Show when={props.acquisitionPlan.prebuilt.channel === 'beta'}>
+                    <span class="rounded-full bg-accent-soft px-1.5 py-0.5 font-mono text-xs font-semibold uppercase text-accent-ink">
+                      {t('choose.beta')}
+                    </span>
+                  </Show>
+                </div>
                 <p class="m-0 truncate font-mono text-xs tabular-nums text-muted">
                   {props.acquisitionPlan.prebuilt.archiveName} · {props.acquisitionPlan.prebuilt.releaseTag}
                   {prebuiltSize() ? ` · ${prebuiltSize()}` : ''}
@@ -267,7 +274,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
           <Select
             label={t('playground.cjk')}
             value={props.cjk}
-            options={CJK_OPTIONS}
+            options={cjkOptions()}
             onChange={props.onCjkChange}
           />
           <Select

@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web'
 
 import { useFontStatus } from '../hooks/use-font-ready.tsx'
 import type { Theme } from '../hooks/use-theme.tsx'
-import { buildPlaygroundPath, useI18n } from '../i18n'
+import { buildDownloadPath, buildPlaygroundPath, useI18n } from '../i18n'
 import { InteractiveGlyphBg } from './InteractiveGlyphBg'
 import { TypewriterText, TYPEWRITER_SPEED } from './TypewriterText'
 
@@ -49,7 +49,7 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
         {/* Frosted radial scrim scoped strictly to the hero text block (no backdrop-root wrapper so blur samples InteractiveGlyphBg) */}
         <div aria-hidden="true" class="hero-scrim pointer-events-none hidden sm:block" />
 
-        <div class="relative z-10 flex flex-col items-start">
+        <div class="text-rail relative z-10 flex flex-col items-start">
           {/* Typographic display wordmark with exact Maple Mono VF metric guides anchored to the real CSS baseline */}
           <h1
             data-hero-wordmark
@@ -142,9 +142,9 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
           style={{ '--reveal-delay': '180ms' }}
           class="hero-reveal mt-9 flex flex-wrap items-center justify-start gap-3.5"
         >
-          <a href="#in-action" class="pill-primary">
-            <span>{t('hero.learnMore')}</span>
-            <span class="i-lucide-arrow-down text-sm" />
+          <a href={buildDownloadPath(locale())} class="pill-primary">
+            <span class="i-lucide-download text-sm" />
+            <span>{t('nav.getFont')}</span>
           </a>
           <a href={buildPlaygroundPath(locale())} class="pill-accent-alt">
             <span>{t('hero.tryItNow')}</span>

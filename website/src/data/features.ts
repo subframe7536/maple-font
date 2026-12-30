@@ -32,6 +32,21 @@ export interface OpenTypeFeatureDef {
 
 export const QUICK_FEATURE_IDS = ['calt', 'zero', 'cv01', 'cv02', 'ss01', 'ss08'] as const
 
+export const COMMON_FEATURE_IDS = [
+  'calt',
+  'zero',
+  'cv01',
+  'cv02',
+  'cv03',
+  'cv04',
+  'cv33',
+  'cv35',
+  'cv41',
+  'cv45',
+  'ss01',
+  'ss05',
+] as const
+
 // Exact NORMAL_ENABLED_FEATURES from scripts/feature/catalog.py
 export const NORMAL_PRESET_FEATURES = [
   'cv01',

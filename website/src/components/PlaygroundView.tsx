@@ -139,7 +139,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
   const [buildWarnings, setBuildWarnings] = createSignal<readonly string[]>([])
   const [doneSummary, setDoneSummary] = createSignal<string | null>(null)
   const [featureQuery, setFeatureQuery] = createSignal('')
-  const [featureFilter, setFeatureFilter] = createSignal<FeatureFilter>('all')
+  const [featureFilter, setFeatureFilter] = createSignal<FeatureFilter>('common')
   const [italicNotice, setItalicNotice] = createSignal<string | null>(null)
 
   let noticeTimer: number | undefined
@@ -200,7 +200,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
   const handleSelectPreset = (next: PlaygroundTextPresetId) => {
     setTextPreset(next)
     if (next === 'custom') {
-      setCode(t('playground.customPlaceholder'))
+      setCode('')
     } else if (next === 'markdown') {
       setCode(defaultSampleForLocale(locale()))
     } else {
@@ -328,7 +328,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
       localFile() !== null ||
       !isDefaultFeatures() ||
       featureQuery() !== '' ||
-      featureFilter() !== 'all' ||
+      featureFilter() !== 'common' ||
       buildProgress() !== null ||
       buildError() !== null ||
       buildWarnings().length > 0 ||
@@ -357,7 +357,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     setLocalFile(null)
     setEnabledFeatures(new Set(['calt']))
     setFeatureQuery('')
-    setFeatureFilter('all')
+    setFeatureFilter('common')
     setBuildProgress(null)
     setBuildError(null)
     setBuildWarnings([])
@@ -530,7 +530,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
         <button
           type="button"
           onClick={() => setExportOpen(true)}
-          class="pill-primary hidden h-8 shrink-0 cursor-pointer px-4 text-xs lg:inline-flex"
+          class="hidden h-8 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-accent-alt bg-accent-alt px-4 font-mono text-xs font-semibold text-cta-ink transition-colors hover:opacity-90 focus-visible:(outline-2 outline-accent-alt outline-offset-2) lg:inline-flex"
         >
           <span class="i-lucide-hammer text-sm" />
           <span>{t('playground.buildShortBtn')}</span>
@@ -747,7 +747,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
         <button
           type="button"
           onClick={() => setExportOpen(true)}
-          class="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-sm py-1.5 font-mono text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-soft active:bg-accent-soft"
+          class="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-sm py-1.5 font-mono text-xs font-semibold text-accent-alt transition-colors hover:bg-accent-alt-soft active:bg-accent-alt-soft"
         >
           <span class="i-lucide-hammer text-base" />
           <span class="truncate">{t('playground.buildShortBtn')}</span>

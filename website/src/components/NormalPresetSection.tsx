@@ -153,11 +153,12 @@ export function NormalPresetSection(): JSX.Element {
 
   return (
     <section id="presets" class="editorial-section">
-      <div class="section-shell grid grid-cols-1 items-start gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16">
-        <div>
+      <div class="section-shell grid grid-cols-1 items-start gap-10 sm:gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16">
+        <div class="text-rail">
           <SectionHeader
             eyebrow={t('preset.eyebrow')}
             title={t('preset.title')}
+            inset={false}
           />
 
           <p class="inview-1 mt-4 font-mono text-xs leading-relaxed text-muted">
@@ -238,8 +239,8 @@ export function NormalPresetSection(): JSX.Element {
         </div>
 
         {/* Vertical stacked comparison cards with exact Default vs Normal OpenType settings */}
-        <div class="flex flex-col gap-5">
-          <div class="inview-1 rounded-lg border border-border bg-surface/80 p-4 sm:p-7">
+        <div class="flex flex-col gap-5 sm:gap-6">
+          <div class="inview-1 card-px card-py rounded-lg border border-border bg-surface/80">
             <div class="mb-4 flex items-center justify-between gap-2 border-b border-border/70 pb-3">
               <span class="font-mono text-sm font-semibold text-ink">
                 {t('preset.defaultLabel')}
@@ -251,7 +252,7 @@ export function NormalPresetSection(): JSX.Element {
             <PresetDiffCode variant="default" featureSettings='"calt" 1' />
           </div>
 
-          <div class="inview-2 rounded-lg border border-border bg-surface/80 p-4 sm:p-7">
+          <div class="inview-2 card-px card-py rounded-lg border border-border bg-surface/80">
             <div class="mb-4 flex items-center justify-between gap-2 border-b border-border/70 pb-3">
               <span class="font-mono text-sm font-semibold text-ink">
                 {t('preset.normalLabel')}

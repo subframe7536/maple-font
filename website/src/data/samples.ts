@@ -694,6 +694,7 @@ const status = ready('maple') ? 'smooth' : 'retry';
 | 超窄 | 500u | 密集终端与宽表日志 |
 
 \`\`\`ts
+// 校验输入并输出对齐状态
 const ready = (name: string) => name !== '' && name.length >= 2;
 const status = ready('maple') ? 'smooth' : 'retry';
 \`\`\``,
@@ -723,6 +724,7 @@ const status = ready('maple') ? 'smooth' : 'retry';
 | 超窄 | 500u | 密集終端與寬表日誌 |
 
 \`\`\`ts
+// 驗證輸入並輸出對齊狀態
 const ready = (name: string) => name !== '' && name.length >= 2;
 const status = ready('maple') ? 'smooth' : 'retry';
 \`\`\``,
@@ -752,6 +754,7 @@ const status = ready('maple') ? 'smooth' : 'retry';
 | 極細 | 500u | 端末とワイドログ |
 
 \`\`\`ts
+// 入力を検証して整列状態を出力
 const ready = (name: string) => name !== '' && name.length >= 2;
 const status = ready('maple') ? 'smooth' : 'retry';
 \`\`\``,
@@ -781,6 +784,7 @@ const status = ready('maple') ? 'smooth' : 'retry';
 | 슬림 | 500u | 터미널과 넓은 로그 |
 
 \`\`\`ts
+// 입력을 검증하고 정렬 상태를 출력
 const ready = (name: string) => name !== '' && name.length >= 2;
 const status = ready('maple') ? 'smooth' : 'retry';
 \`\`\``,

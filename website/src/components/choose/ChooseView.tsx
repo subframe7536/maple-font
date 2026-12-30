@@ -10,8 +10,7 @@ import {
   toFontFeatureSettings,
   widthFontFamily,
 } from '../../data/features'
-import { buildPackageRecipes } from '../../data/install-recipes'
-import { buildPlaygroundPath, useI18n } from '../../i18n'
+import { buildDownloadPath, buildPlaygroundPath, useI18n } from '../../i18n'
 import { resolveAcquisitionPlan } from '../../lib/acquisition'
 import { createCopyFeedback } from '../../lib/clipboard'
 import {
@@ -31,15 +30,14 @@ import {
   isHintedAllowed,
   isNerdFontAllowed,
   normalizeArchiveSelection,
-  REPO_RELEASES_URL,
   resolveExactFamilyName,
 } from '../../lib/release-matrix'
-import { AppConfigCard } from '../AppConfigCard'
-import { DialogContent, DialogRoot, GitHubIcon, PillTab, PillTabsList, Switch, TabsPanel, TabsRoot, Tooltip, TooltipContent, TooltipTrigger } from '../ui'
+import { DialogContent, DialogRoot, Switch, Tooltip, TooltipContent, TooltipTrigger } from '../ui'
 import { ChooseLivePreview } from './ChooseLivePreview'
+import { ChooseReceiptCard } from './ChooseReceiptCard'
+import { SponsorCard } from './DownloadView'
 import {
   type ChooseStepId,
-  type GetTab,
   LANGUAGE_ITEMS,
   type PreviewMode,
   STEPS,
@@ -64,7 +62,7 @@ function StepNavigator(props: StepNavigatorProps): JSX.Element {
       </Stepper.Previous>
 
       <div class="flex items-center gap-2.5">
-        <Show when={props.step !== 'get' && props.step !== 'welcome'}>
+        <Show when={props.step !== 'get'}>
           <button
             type="button"
             onClick={props.onSkipToGet}
@@ -85,57 +83,24 @@ function StepNavigator(props: StepNavigatorProps): JSX.Element {
   )
 }
 
-const SPONSOR_LINKS = [
-  {
-    id: 'coffee',
-    href: 'https://www.buymeacoffee.com/subframe753',
-    icon: 'i-lucide-coffee',
-    label: 'Buy Me a Coffee',
-  },
-  {
-    id: 'wise',
-    href: 'https://wise.com/pay/me/hwcn8yv',
-    icon: 'i-lucide-send',
-    label: 'Wise',
-  },
-  {
-    id: 'afdian',
-    href: 'https://afdian.com/a/subframe7536',
-    icon: 'i-lucide-zap',
-    label: null,
-  },
-] as const
-
-function SponsorCard(): JSX.Element {
-  const { t } = useI18n()
+function RadioCheck(props: { active: boolean }): JSX.Element {
   return (
-    <div class="specimen-card space-y-3 border-border bg-surface/75 p-4.5 sm:p-5">
-      <div class="space-y-1">
-        <p class="m-0 flex items-center gap-2 font-mono text-sm font-semibold text-ink">
-          <span aria-hidden="true" class="i-lucide-heart shrink-0 text-sm text-accent-ink" />
-          <span>{t('choose.sponsorTitle')}</span>
-        </p>
-        <p class="m-0 font-mono text-xs font-light leading-relaxed text-muted">
-          {t('choose.sponsorDesc')}
-        </p>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <For each={SPONSOR_LINKS}>
-          {(item) => (
-            <a
-              href={item.href}
-              target="_blank"
-              rel="noreferrer"
-              class="pill-secondary h-8 px-3.5 text-xs"
-            >
-              <span aria-hidden="true" class={[item.icon, 'text-sm text-accent-ink']} />
-              <span>{item.label ?? t('choose.sponsorAfdian')}</span>
-              <span aria-hidden="true" class="i-lucide-arrow-up-right text-xs text-subtle" />
-            </a>
-          )}
-        </For>
-      </div>
-    </div>
+    <span
+      aria-hidden="true"
+      class={[
+        'inline-flex size-4 shrink-0 items-center justify-center rounded-full border text-cta-ink transition-[background-color,border-color] duration-150',
+        props.active
+          ? 'border-accent-alt bg-accent-alt'
+          : 'border-border-strong bg-transparent',
+      ]}
+    >
+      <span
+        class={[
+          'i-lucide-check text-[10px] leading-none transition-[opacity,transform] duration-150',
+          props.active ? 'scale-100 opacity-100' : 'scale-75 opacity-0',
+        ]}
+      />
+    </span>
   )
 }
 
@@ -148,55 +113,61 @@ export function ChooseView(): JSX.Element {
   })
   const navigate = useNavigate()
   const query = createMemo(() => fontConfigQuery(hydrated() ? location.search : ''))
+  const explicitStep = createMemo<ChooseStepId | null>(() => {
+    if (!hydrated()) return null
+    const raw = new URLSearchParams(location.search).get('step') as ChooseStepId | null
+    return raw && STEPS.includes(raw) ? raw : null
+  })
   const urlStep = createMemo<ChooseStepId>(() => {
-    if (!query()) return 'welcome'
-    const step = new URLSearchParams(location.search).get('step') as ChooseStepId
-    return STEPS.includes(step) ? step : 'get'
+    const exp = explicitStep()
+    if (exp) return exp
+    return query() ? 'get' : 'format'
   })
   const [step, setStep] = createSignal<ChooseStepId>(() => urlStep())
   const [direction, setDirection] = createSignal<'none' | 'forward' | 'backward'>('none')
   const [config, setConfig] = createSignal<UnifiedFontConfig>(() =>
     query() ? parseFontConfigFromParams(new URLSearchParams(query()), getRecommendedConfig('en')) : getRecommendedConfig(locale()),
   )
-  const [previewMode, setPreviewMode] = createSignal<PreviewMode>('agent')
+  const [previewMode, setPreviewMode] = createSignal<PreviewMode>('code')
   const [previewLockedByUser, setPreviewLockedByUser] = createSignal(false)
-  const [previewFontSize, setPreviewFontSize] = createSignal(12)
-  const [previewWeight, setPreviewWeight] = createSignal(400)
+  const [previewFontSize, setPreviewFontSize] = createSignal(() => config().preview.fontSize)
+  const [previewWeight, setPreviewWeight] = createSignal(() => config().preview.weight)
   const [compareDefault, setCompareDefault] = createSignal(false)
   const [mobilePreviewOpen, setMobilePreviewOpen] = createSignal(false)
-  const [getTab, setGetTab] = createSignal<GetTab>('download')
   const { copiedKey, copy: copyText } = createCopyFeedback(1600)
   const [widthMeasurePx, setWidthMeasurePx] = createSignal(420)
   const [widthBoxEl, setWidthBoxEl] = createSignal<HTMLDivElement | undefined>()
-  let stepBody: HTMLDivElement | undefined
+  const [stepBodyEl, setStepBodyEl] = createSignal<HTMLDivElement | undefined>()
   let mobileScrollEl: HTMLDivElement | undefined
 
-  onSettled(() => {
-    const body = stepBody
-    const frame = body?.parentElement
-    if (!body || !frame || typeof ResizeObserver === 'undefined') return
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let height = body.offsetHeight
-    let animation: Animation | undefined
-    const observer = new ResizeObserver(() => {
-      const next = body.offsetHeight
-      if (!next || next === height) return
-      const from = animation?.playState === 'running' ? frame.getBoundingClientRect().height : height
-      animation?.cancel()
-      height = next
-      if (!reduced.matches && from) {
-        animation = frame.animate(
-          [{ height: `${from}px`, overflow: 'clip' }, { height: `${next}px`, overflow: 'clip' }],
-          { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-        )
+  createEffect(
+    () => stepBodyEl(),
+    (body) => {
+      const frame = body?.parentElement
+      if (!body || !frame || typeof ResizeObserver === 'undefined') return
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+      let height = body.offsetHeight
+      let animation: Animation | undefined
+      const observer = new ResizeObserver(() => {
+        const next = body.offsetHeight
+        if (!next || next === height) return
+        const from = animation?.playState === 'running' ? frame.getBoundingClientRect().height : height
+        animation?.cancel()
+        height = next
+        if (!reduced.matches && from) {
+          animation = frame.animate(
+            [{ height: `${from}px`, overflow: 'clip' }, { height: `${next}px`, overflow: 'clip' }],
+            { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+          )
+        }
+      })
+      observer.observe(body)
+      return () => {
+        observer.disconnect()
+        animation?.cancel()
       }
-    })
-    observer.observe(body)
-    return () => {
-      observer.disconnect()
-      animation?.cancel()
-    }
-  })
+    },
+  )
 
 
 
@@ -257,69 +228,23 @@ export function ChooseView(): JSX.Element {
     if (!previewLockedByUser()) {
       if (next === 'language') setPreviewMode('markdown')
       else if (next === 'icons') setPreviewMode('terminal')
-      else if (next === 'welcome') setPreviewMode('agent')
       else setPreviewMode('code')
     }
+  }
+
+  const handlePreviewFontSizeChange = (val: number) => {
+    setPreviewFontSize(val)
+    editConfig((prev) => ({ ...prev, preview: { ...prev.preview, fontSize: val } }))
+  }
+
+  const handlePreviewWeightChange = (val: number) => {
+    setPreviewWeight(val)
+    editConfig((prev) => ({ ...prev, preview: { ...prev.preview, weight: val } }))
   }
 
   const stepIndex = createMemo(() => STEPS.indexOf(step()))
   const plan = createMemo(() => resolveAcquisitionPlan(config()))
   const downloadable = createMemo(() => plan().mode === 'prebuilt' || plan().mode === 'app-config')
-  const recipes = createMemo(() => downloadable() ? buildPackageRecipes(config()).filter((recipe) => recipe.exactSupport) : [])
-  const welcomeCards = createMemo(() => {
-    const base = getRecommendedConfig(locale())
-    const fullConfig: UnifiedFontConfig = {
-      ...base,
-      selection: { ...base.selection, nerdFont: 'default' },
-      build: { ...base.build, format: 'ttf', hinted: false },
-    }
-    const latinConfig: UnifiedFontConfig = {
-      ...base,
-      selection: { ...base.selection, cjk: 'none', nerdFont: 'none' },
-      build: { ...base.build, format: 'ttf', hinted: false },
-    }
-    const fullPlan = resolveAcquisitionPlan(fullConfig)
-    const latinPlan = resolveAcquisitionPlan(latinConfig)
-    let fullReason = t('choose.recReasonNf')
-    if (base.selection.cjk === 'cn') fullReason = t('choose.recReasonCn')
-    else if (base.selection.cjk === 'tc') fullReason = t('choose.recReasonTc')
-    else if (base.selection.cjk === 'jp') fullReason = t('choose.recReasonJp')
-    else if (base.selection.cjk === 'kr') fullReason = t('choose.recReasonKr')
-    return [
-      {
-        id: 'full' as const,
-        primary: true,
-        badge: t('choose.recommendedBadge'),
-        family: resolveExactFamilyName({
-          baseFamily: 'Maple Mono',
-          style: 'default',
-          ligature: true,
-          width: 'default',
-          nerdFont: 'default',
-          cjk: base.selection.cjk,
-        }),
-        reason: fullReason,
-        plan: fullPlan,
-        sizeLabel: fullPlan.prebuilt.sizeBytes ? formatFileSize(fullPlan.prebuilt.sizeBytes) : null,
-      },
-      {
-        id: 'latin' as const,
-        primary: false,
-        badge: t('choose.latinBadge'),
-        family: resolveExactFamilyName({
-          baseFamily: 'Maple Mono',
-          style: 'default',
-          ligature: true,
-          width: 'default',
-          nerdFont: 'none',
-          cjk: 'none',
-        }),
-        reason: t('choose.recReasonLatin'),
-        plan: latinPlan,
-        sizeLabel: latinPlan.prebuilt.sizeBytes ? formatFileSize(latinPlan.prebuilt.sizeBytes) : null,
-      },
-    ]
-  })
   const effectiveFeatures = createMemo(() => buildEffectiveFeatureSet(config()))
   const featureSettings = createMemo(() => toFontFeatureSettings(effectiveFeatures()))
   const exactFamily = createMemo(() =>
@@ -382,16 +307,23 @@ export function ChooseView(): JSX.Element {
   const updateBuild = (partial: Partial<UnifiedFontConfig['build']>) => {
     editConfig((prev) => {
       const nextBuild = { ...prev.build, ...partial }
-      const preserveNoNfWithCjk = prev.selection.cjk !== 'none' && prev.selection.nerdFont === 'none'
+      // OTF and WOFF2 are only published for Latin-only, icon-free archives; selecting them
+      // explicitly clears incompatible CJK/icon defaults so step 1 is never dead-locked.
+      const nextSel =
+        partial.format === 'otf' || partial.format === 'woff2'
+          ? { ...prev.selection, cjk: 'none' as const, nerdFont: 'none' as const }
+          : prev.selection
+      const preserveNoNfWithCjk = nextSel.cjk !== 'none' && nextSel.nerdFont === 'none'
       const normalized = normalizeArchiveSelection({
-        width: prev.selection.width,
+        width: nextSel.width,
         format: nextBuild.format,
         hinted: nextBuild.hinted,
-        cjk: prev.selection.cjk,
-        nerdFont: preserveNoNfWithCjk ? 'default' : prev.selection.nerdFont,
+        cjk: nextSel.cjk,
+        nerdFont: preserveNoNfWithCjk ? 'default' : nextSel.nerdFont,
       })
       return {
         ...prev,
+        selection: nextSel,
         build: {
           ...nextBuild,
           format: normalized.format,
@@ -411,9 +343,10 @@ export function ChooseView(): JSX.Element {
 
   const resetConfig = () => {
     setConfig(getRecommendedConfig(locale()))
-    if (location.search) rememberChoice(null, 'welcome')
+    if (location.search) rememberChoice(null, 'format')
     setPreviewLockedByUser(false)
-    goToStep('welcome', false)
+    setDirection('none')
+    setStep('format')
   }
 
   const calcCols = (emRatio: number, fontSizePx = 13) =>
@@ -421,10 +354,47 @@ export function ChooseView(): JSX.Element {
 
   const sizeLabel = createMemo(() => formatFileSize(plan().prebuilt.sizeBytes))
 
+  const languageLabel = (cjk: UnifiedFontConfig['selection']['cjk']) => {
+    if (cjk === 'cn') return t('choose.summaryCjkCn')
+    if (cjk === 'tc') return t('choose.summaryCjkTc')
+    if (cjk === 'jp') return t('choose.summaryCjkJp')
+    if (cjk === 'kr') return t('choose.summaryCjkKr')
+    return t('choose.latinOnly')
+  }
+
+  const iconsLabel = (nf: UnifiedFontConfig['selection']['nerdFont']) => {
+    if (nf === 'none') return t('choose.noIcons')
+    if (nf === 'default') return t('choose.summaryNfDefault')
+    return nf === 'mono' ? 'NF Mono' : 'NF Propo'
+  }
+
+  const receiptProps = createMemo(() => ({
+    config: config(),
+    familyName: exactFamily(),
+    previewFontFamily: previewFontFamily(),
+    featureSettings: featureSettings(),
+    styleLabel:
+      config().selection.style === 'normal' ? t('choose.normalStyle') : t('choose.defaultStyle'),
+    widthLabel:
+      config().selection.width === 'default'
+        ? t('specimen.widthDefault')
+        : config().selection.width === 'narrow'
+          ? t('specimen.widthNarrow')
+          : t('specimen.widthSlim'),
+    widthUnits: WIDTH_ITEMS.find((item) => item.id === config().selection.width)?.units ?? 600,
+    ligatureLabel: config().selection.ligature
+      ? t('choose.summaryLigatureOn')
+      : t('choose.summaryLigatureOff'),
+    languageLabel: languageLabel(config().selection.cjk),
+    iconsLabel: iconsLabel(config().selection.nerdFont),
+    formatLabel: formatLabel(config().build.format, config().build.hinted),
+    sizeLabel: sizeLabel(),
+    releaseTag: plan().prebuilt.releaseTag,
+    downloadable: downloadable(),
+  }))
+
   const stepLabel = (id: ChooseStepId) => {
     switch (id) {
-      case 'welcome':
-        return t('choose.stepWelcome')
       case 'format':
         return t('choose.stepFormat')
       case 'style':
@@ -453,7 +423,7 @@ export function ChooseView(): JSX.Element {
   }
 
   return (
-    <section class="flex h-full min-h-0 w-full flex-col overflow-hidden px-5 pt-4 pb-0 sm:px-6 lg:(px-7 py-4)">
+    <section class="flex h-full min-h-0 w-full flex-col overflow-hidden px-5 pt-4 pb-0 sm:px-6 lg:(px-8 py-4) xl:px-10">
       <Stepper.Root
         value={step()}
         onValueChange={(value) => {
@@ -462,40 +432,47 @@ export function ChooseView(): JSX.Element {
             goToStep(next)
           }
         }}
-        class="flex min-h-0 w-full flex-1 flex-col gap-3 lg:gap-4"
+        class="flex min-h-0 w-full flex-1 flex-col gap-4 lg:gap-6"
       >
         {/* Stepper bar */}
         <div class="flex shrink-0 items-center justify-between gap-2 border-b border-border pb-3 lg:gap-4">
-          <Stepper.List
-            aria-label={t('choose.stepsAria')}
-            class="no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto lg:flex-none lg:gap-0.5"
-          >
-            <For each={STEPS}>
-              {(id, idx) => (
-                <Stepper.Item value={id} class="group flex shrink-0 items-center">
-                  <Stepper.Trigger
-                    aria-label={stepLabel(id)}
-                    title={stepLabel(id)}
-                    class="flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-0.5 py-1 font-mono text-xs text-muted outline-none transition-colors group-first:pl-0 hover:text-ink focus-visible:(outline-2 outline-accent outline-offset-2) data-[active]:(font-semibold text-ink) data-[status=completed]:text-ink lg:(gap-1.5 px-1.5)"
-                  >
-                    <Stepper.Indicator class="flex size-5 shrink-0 items-center justify-center rounded-full border border-border-strong bg-bg font-mono text-xs font-medium leading-none tabular-nums text-muted transition-colors duration-200 group-data-[active]:(border-cta-bg bg-cta-bg text-cta-ink) group-data-[status=completed]:(border-accent/50 bg-accent-soft text-accent-ink)">
-                      {idx() < stepIndex() ? (
-                        <span class="i-lucide-check text-xs" />
-                      ) : (
-                        idx()
-                      )}
-                    </Stepper.Indicator>
-                    <Stepper.Title class="hidden whitespace-nowrap group-data-[active]:inline lg:inline">
-                      {stepLabel(id)}
-                    </Stepper.Title>
-                  </Stepper.Trigger>
-                  <Show when={idx() < STEPS.length - 1}>
-                    <Stepper.Separator class="h-[1px] w-1.5 shrink-0 bg-border transition-colors duration-250 data-[status=completed]:bg-accent/60 sm:w-2.5 lg:(mx-0.5 w-3.5)" />
-                  </Show>
-                </Stepper.Item>
-              )}
-            </For>
-          </Stepper.List>
+          <div class="flex min-w-0 flex-1 items-center gap-2 lg:gap-3">
+            <a href={buildDownloadPath(locale())} aria-label={t('choose.backToOverview')} title={t('choose.backToOverview')} class="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border bg-surface px-2 font-mono text-xs text-muted transition-colors hover:(border-border-strong text-ink) sm:px-2.5">
+              <span class="i-lucide-arrow-left text-xs" />
+              <span class="hidden sm:inline">{t('choose.backToOverview')}</span>
+            </a>
+            <span aria-hidden="true" class="hidden h-4 w-px shrink-0 bg-border sm:block" />
+            <Stepper.List
+              aria-label={t('choose.stepsAria')}
+              class="no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto lg:flex-none lg:gap-0.5"
+            >
+              <For each={STEPS}>
+                {(id, idx) => (
+                  <Stepper.Item value={id} class="group flex shrink-0 items-center">
+                    <Stepper.Trigger
+                      aria-label={stepLabel(id)}
+                      title={stepLabel(id)}
+                      class="flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-0.5 py-1 font-mono text-xs text-muted outline-none transition-colors group-first:pl-0 hover:text-ink focus-visible:(outline-2 outline-accent outline-offset-2) data-[active]:(font-semibold text-ink) data-[status=completed]:text-ink lg:(gap-1.5 px-1.5)"
+                    >
+                      <Stepper.Indicator class="flex size-5 shrink-0 items-center justify-center rounded-full border border-border-strong bg-bg font-mono text-xs font-medium leading-none tabular-nums text-muted transition-colors duration-200 group-data-[active]:(border-ink bg-ink text-bg) group-data-[status=completed]:(border-accent-alt/50 bg-accent-alt-soft text-accent-alt)">
+                        {idx() < stepIndex() ? (
+                          <span class="i-lucide-check text-xs" />
+                        ) : (
+                          idx() + 1
+                        )}
+                      </Stepper.Indicator>
+                      <Stepper.Title class="hidden whitespace-nowrap group-data-[active]:inline lg:inline">
+                        {stepLabel(id)}
+                      </Stepper.Title>
+                    </Stepper.Trigger>
+                    <Show when={idx() < STEPS.length - 1}>
+                      <Stepper.Separator class="h-[1px] w-1.5 shrink-0 bg-border transition-colors duration-250 data-[status=completed]:bg-accent-alt/50 sm:w-2.5 lg:(mx-0.5 w-3.5)" />
+                    </Show>
+                  </Stepper.Item>
+                )}
+              </For>
+            </Stepper.List>
+          </div>
 
           <div class="flex shrink-0 items-center gap-1 font-mono text-xs lg:gap-3">
             <button
@@ -533,7 +510,7 @@ export function ChooseView(): JSX.Element {
         <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div
           ref={mobileScrollEl}
-          class="-mx-5 min-h-0 flex-1 overflow-y-auto px-5 pb-5 sm:(-mx-6 px-6) lg:(mx-0 grid grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] items-stretch gap-8 overflow-hidden px-0 pb-0)"
+          class="-mx-5 min-h-0 flex-1 overflow-y-auto px-5 pb-5 sm:(-mx-6 px-6) lg:(mx-0 grid grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] items-stretch gap-6 overflow-hidden px-0 pb-0) xl:gap-8"
         >
           {/* Mobile preview dialog trigger */}
           <div class="mb-5 lg:hidden">
@@ -561,9 +538,9 @@ export function ChooseView(): JSX.Element {
                     previewFontFamily={previewFontFamily()}
                     featureSettings={featureSettings()}
                     fontSizePx={previewFontSize()}
-                    onFontSizeChange={setPreviewFontSize}
+                    onFontSizeChange={handlePreviewFontSizeChange}
                     fontWeight={previewWeight()}
-                    onFontWeightChange={setPreviewWeight}
+                    onFontWeightChange={handlePreviewWeightChange}
                     compareDefault={compareDefault()}
                     onCompareDefaultChange={setCompareDefault}
                     archiveName={plan().prebuilt.archiveName}
@@ -573,7 +550,7 @@ export function ChooseView(): JSX.Element {
                     formatLabel={formatLabel(config().build.format, config().build.hinted)}
                     githubUrl={plan().prebuilt.githubUrl}
                     downloadable={downloadable()}
-                    showInlineDownload={downloadable() && step() !== 'welcome' && step() !== 'get'}
+                    showInlineDownload={downloadable() && step() !== 'get'}
                     inDialog
                   />
                 </div>
@@ -582,120 +559,12 @@ export function ChooseView(): JSX.Element {
           </div>
 
           {/* Left: conversational step panel */}
-          <div class="flex min-w-0 flex-col lg:min-h-0">
-            <div class="-ml-5 min-h-0 flex-1 pl-5 lg:overflow-y-auto lg:pr-2"><div ref={stepBody} class="flow-root">
-            {/* Step 0: Welcome */}
-            <Stepper.Content value="welcome" data-dir={direction()} class="choose-step-panel outline-none">
-              <div class="space-y-6">
-                <div class="space-y-3">
-                  <p class="section-eyebrow">
-                    <span>{t('choose.eyebrow')}</span>
-                  </p>
-                  <h1 class="section-title mt-0 text-[clamp(2rem,3.6vw,2.7rem)]">
-                    {t('choose.welcomeTitle')}
-                  </h1>
-                </div>
-
-                {/* Three vertically stacked cards: full recommended, lightweight Latin, and custom stepper */}
-                <div class="flex flex-col gap-3">
-                  <For each={welcomeCards()}>
-                    {(card) => (
-                      <div
-                        class={[
-                          'specimen-card flex flex-col gap-3.5 p-4.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5',
-                          card.primary
-                            ? 'border-accent/45 bg-surface-elevated'
-                            : 'border-border bg-surface/90',
-                        ]}
-                      >
-                        <div class="min-w-0 space-y-1.5">
-                          <div class="flex flex-wrap items-center gap-2">
-                            <h2 class="m-0 font-mono text-lg font-bold tracking-tight text-ink">
-                              {card.family}
-                            </h2>
-                            <span
-                              class={[
-                                'rounded-full px-2 py-0.5 font-mono text-xs font-semibold uppercase tracking-wider',
-                                card.primary
-                                  ? 'bg-accent-soft text-accent-ink'
-                                  : 'bg-accent-alt-soft text-accent-alt',
-                              ]}
-                            >
-                              {card.badge}
-                            </span>
-                          </div>
-                          <p class="m-0 font-mono text-xs font-light leading-normal text-muted">
-                            {card.reason}
-                          </p>
-                          <p class="m-0 truncate font-mono text-xs tabular-nums text-subtle">
-                            {card.plan.prebuilt.archiveName} · {card.plan.prebuilt.releaseTag}
-                            {card.sizeLabel ? ` · ${card.sizeLabel}` : ''}
-                          </p>
-                        </div>
-
-                        <a
-                          href={card.plan.prebuilt.githubUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          class={[
-                            card.primary ? 'pill-primary' : 'pill-accent-alt',
-                            'h-9 w-full shrink-0 justify-center px-4 text-xs sm:w-auto',
-                          ]}
-                        >
-                          <span class="i-lucide-download text-sm" />
-                          <span>{t('choose.downloadZip')}</span>
-                        </a>
-                      </div>
-                    )}
-                  </For>
-
-                  <div class="specimen-card flex flex-col gap-3.5 border-border bg-surface/90 p-4.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
-                    <div class="min-w-0 flex items-center gap-2">
-                      <h2 class="m-0 font-mono text-lg font-bold tracking-tight text-ink">
-                        {t('choose.configureBtn')}
-                      </h2>
-                      <span class="i-lucide-sliders-horizontal shrink-0 text-sm text-muted" />
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => goToStep('format')}
-                      class="pill-secondary h-9 w-full shrink-0 cursor-pointer justify-center px-4 text-xs sm:w-auto"
-                    >
-                      <span>{t('choose.nextBtn')}</span>
-                      <span class="i-lucide-arrow-right text-sm" />
-                    </button>
-                  </div>
-                </div>
-
-                <div class="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 font-mono text-xs text-muted">
-                  <a
-                    href={playgroundHref()}
-                    class="inline-flex items-center gap-1.5 underline decoration-border-strong underline-offset-4 transition-colors hover:(text-ink decoration-accent)"
-                  >
-                    <span class="i-lucide-sliders-horizontal text-sm" />
-                    <span>{t('choose.advancedPlayground')}</span>
-                  </a>
-                  <a
-                    href={REPO_RELEASES_URL}
-                    target="_blank"
-                    rel="noreferrer"
-                    class="inline-flex items-center gap-1.5 underline decoration-border-strong underline-offset-4 transition-colors hover:(text-ink decoration-accent)"
-                  >
-                    <GitHubIcon class="text-sm" />
-                    <span>{t('choose.allReleases')}</span>
-                    <span class="i-lucide-arrow-up-right text-sm" />
-                  </a>
-                </div>
-
-                <SponsorCard />
-              </div>
-            </Stepper.Content>
-
+          <div class="flex min-w-0 flex-col lg:(min-h-0 px-4) xl:px-8">
+            <div class={['-ml-5 flex min-h-0 flex-1 flex-col pl-5 lg:overflow-y-auto', step() === 'get' ? 'lg:pr-0' : 'lg:pr-2']}><div ref={setStepBodyEl} class="my-auto flow-root w-full py-2">
             {/* Step 1: Format (vertically stacked options) */}
             <Stepper.Content value="format" data-dir={direction()} class="choose-step-panel outline-none">
               <div class="space-y-5">
-                <h2 class="section-title mt-0">{t('choose.formatQuestion')}</h2>
+                <h2 class="section-title mt-0 pl-[21px]">{t('choose.formatQuestion')}</h2>
 
                 <div class="flex flex-col gap-2.5">
                   <For
@@ -736,19 +605,21 @@ export function ChooseView(): JSX.Element {
                   >
                     {(opt) => {
                       const disabled = () =>
-                        opt.fmt === 'ttf' && opt.hinted
-                          ? !isHintedAllowed(
-                              config().selection.cjk,
-                              config().selection.nerdFont,
-                              'ttf',
-                              config().selection.width,
-                            )
-                          : !isFormatAllowed(
-                              opt.fmt,
-                              config().selection.cjk,
-                              config().selection.nerdFont,
-                              config().selection.width,
-                            )
+                        opt.fmt === 'otf' || opt.fmt === 'woff2'
+                          ? false
+                          : opt.fmt === 'ttf' && opt.hinted
+                            ? !isHintedAllowed(
+                                config().selection.cjk,
+                                config().selection.nerdFont,
+                                'ttf',
+                                config().selection.width,
+                              )
+                            : !isFormatAllowed(
+                                opt.fmt,
+                                config().selection.cjk,
+                                config().selection.nerdFont,
+                                config().selection.width,
+                              )
                       const disabledReason = () => {
                         if (opt.fmt === 'variable') return t('choose.compactWidthNoVariableNote')
                         if (opt.fmt === 'otf' || opt.fmt === 'woff2') return t('choose.formatLatinOnlyNote')
@@ -767,11 +638,11 @@ export function ChooseView(): JSX.Element {
                             if (!disabled()) updateBuild({ format: opt.fmt, hinted: opt.hinted })
                           }}
                           class={[
-                            'flex w-full items-center justify-between gap-4 rounded-md border px-4 py-3.5 text-left transition-colors',
+                            'flex w-full items-center justify-between gap-4 rounded-md border px-5 py-3.5 text-left transition-colors',
                             disabled()
                               ? 'cursor-not-allowed border-dashed border-border bg-surface/45 opacity-55'
                               : active()
-                                ? 'cursor-pointer border-accent bg-accent/8'
+                                ? 'cursor-pointer border-accent-alt bg-accent-alt-soft'
                                 : 'cursor-pointer border-border bg-surface hover:border-border-strong',
                           ]}
                         >
@@ -790,14 +661,7 @@ export function ChooseView(): JSX.Element {
                               {opt.desc}
                             </p>
                           </div>
-                          <span
-                            class={[
-                              'size-4 shrink-0 rounded-full border',
-                              active()
-                                ? 'border-accent bg-accent'
-                                : 'border-border-strong',
-                            ]}
-                          />
+                          <RadioCheck active={active()} />
                         </button>
                       )
                       return (
@@ -824,7 +688,7 @@ export function ChooseView(): JSX.Element {
             {/* Step 2: Style (includes ligatures toggle; no format picker) */}
             <Stepper.Content value="style" data-dir={direction()} class="choose-step-panel outline-none">
               <div class="space-y-5">
-                <h2 class="section-title mt-0">{t('choose.styleQuestion')}</h2>
+                <h2 class="section-title mt-0 pl-[21px]">{t('choose.styleQuestion')}</h2>
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <For
@@ -856,7 +720,7 @@ export function ChooseView(): JSX.Element {
                             class={[
                               'flex h-full w-full cursor-pointer flex-col gap-3 rounded-md border p-5 text-left transition-colors',
                               active()
-                                ? 'border-accent bg-accent/8'
+                                ? 'border-accent-alt bg-accent-alt-soft'
                                 : 'border-border bg-surface hover:border-border-strong',
                             ]}
                           >
@@ -869,17 +733,10 @@ export function ChooseView(): JSX.Element {
                               >
                                 {opt.title}
                               </span>
-                              <span
-                                class={[
-                                  'size-4 shrink-0 rounded-full border',
-                                  active()
-                                    ? 'border-accent bg-accent'
-                                    : 'border-border-strong',
-                                ]}
-                              />
+                              <RadioCheck active={active()} />
                             </div>
                             <div
-                              class="space-y-1 rounded-sm bg-bg/80 p-3 font-mono text-lg leading-snug text-ink"
+                              class="-mx-3 space-y-1 rounded-sm bg-bg/80 p-3 font-mono text-lg leading-snug text-ink"
                               style={{ 'font-feature-settings': opt.settings }}
                             >
                               <div>@ $ &amp; % Q 0 7</div>
@@ -938,7 +795,7 @@ export function ChooseView(): JSX.Element {
                         class={[
                           'rounded-xs px-1.5 py-0.5 transition-colors',
                           config().selection.ligature
-                            ? 'bg-accent-soft font-semibold text-accent-ink'
+                            ? 'bg-accent-alt-soft font-semibold text-accent-alt'
                             : 'text-subtle',
                         ]}
                         style={{
@@ -962,7 +819,7 @@ export function ChooseView(): JSX.Element {
             {/* Step 3: Width */}
             <Stepper.Content value="width" data-dir={direction()} class="choose-step-panel outline-none">
               <div class="space-y-5">
-                <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 px-[21px]">
                   <h2 class="section-title mt-0">{t('choose.widthQuestion')}</h2>
                   <Show when={config().selection.width !== 'default'}>
                     <Tooltip>
@@ -1003,9 +860,9 @@ export function ChooseView(): JSX.Element {
                           aria-pressed={active() ? 'true' : 'false'}
                           onClick={() => updateSelection({ width: item.id })}
                           class={[
-                            'flex w-full cursor-pointer flex-col gap-2.5 rounded-md border p-4 text-left transition-colors sm:p-5',
+                            'flex w-full cursor-pointer flex-col gap-2.5 rounded-md border p-5 text-left transition-colors',
                             active()
-                              ? 'border-accent bg-accent/8'
+                              ? 'border-accent-alt bg-accent-alt-soft'
                               : 'border-border bg-surface hover:border-border-strong',
                           ]}
                         >
@@ -1022,18 +879,11 @@ export function ChooseView(): JSX.Element {
                               <span class="font-mono text-xs font-semibold tabular-nums text-accent-ink">
                                 ~{calcCols(item.emRatio)} cols
                               </span>
-                              <span
-                                class={[
-                                  'size-4 shrink-0 rounded-full border',
-                                  active()
-                                    ? 'border-accent bg-accent'
-                                    : 'border-border-strong',
-                                ]}
-                              />
+                              <RadioCheck active={active()} />
                             </div>
                           </div>
                           <div
-                            class="w-full overflow-hidden whitespace-nowrap rounded-sm bg-bg/80 px-3 py-2 font-mono text-sm leading-relaxed text-ink"
+                            class="-mx-3 overflow-hidden whitespace-nowrap rounded-sm bg-bg/80 px-3 py-2 font-mono text-sm leading-relaxed text-ink"
                             style={{ '--ff': widthFontFamily(item.id) }}
                           >
                             {WIDTH_SAMPLE_LINE}
@@ -1049,7 +899,7 @@ export function ChooseView(): JSX.Element {
             {/* Step 4: Languages */}
             <Stepper.Content value="language" data-dir={direction()} class="choose-step-panel outline-none">
               <div class="space-y-5">
-                <h2 class="section-title mt-0">{t('choose.langQuestion')}</h2>
+                <h2 class="section-title mt-0 pl-[21px]">{t('choose.langQuestion')}</h2>
 
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <For each={LANGUAGE_ITEMS}>
@@ -1065,9 +915,9 @@ export function ChooseView(): JSX.Element {
                           aria-pressed={active() ? 'true' : 'false'}
                           onClick={() => updateSelection({ cjk: item.id })}
                           class={[
-                            'flex cursor-pointer flex-col gap-2 rounded-md border p-4 text-left transition-colors',
+                            'flex cursor-pointer flex-col gap-2 rounded-md border px-5 py-4 text-left transition-colors',
                             active()
-                              ? 'border-accent bg-accent/8'
+                              ? 'border-accent-alt bg-accent-alt-soft'
                               : 'border-border bg-surface hover:border-border-strong',
                           ]}
                         >
@@ -1096,7 +946,7 @@ export function ChooseView(): JSX.Element {
             {/* Step 5: Icons */}
             <Stepper.Content value="icons" data-dir={direction()} class="choose-step-panel outline-none">
               <div class="space-y-5">
-                <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 px-[21px]">
                   <h2 class="section-title mt-0">{t('choose.iconsQuestion')}</h2>
                   <Show when={config().selection.cjk !== 'none' && config().selection.nerdFont !== 'none'}>
                     <span class="rounded-full bg-accent-alt-soft px-2.5 py-0.5 font-mono text-xs font-medium text-accent-alt">
@@ -1105,7 +955,7 @@ export function ChooseView(): JSX.Element {
                   </Show>
                 </div>
 
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                   <div class="relative">
                     <button
                       type="button"
@@ -1114,7 +964,7 @@ export function ChooseView(): JSX.Element {
                       class={[
                         'flex h-full w-full cursor-pointer flex-col gap-3 rounded-md border p-5 text-left transition-colors',
                         config().selection.nerdFont === 'none'
-                          ? 'border-accent bg-accent/8'
+                          ? 'border-accent-alt bg-accent-alt-soft'
                           : config().selection.cjk !== 'none'
                             ? 'border-dashed border-border-strong bg-surface/65 hover:border-ink/35'
                             : 'border-border bg-surface hover:border-border-strong',
@@ -1137,7 +987,7 @@ export function ChooseView(): JSX.Element {
                           </Tooltip>
                         </Show>
                       </div>
-                      <div class="overflow-x-auto whitespace-nowrap rounded-sm bg-bg/80 px-3 py-2.5 font-mono text-xs text-ink">
+                      <div class="-mx-3 overflow-x-auto whitespace-nowrap rounded-sm bg-bg/80 px-3 py-2.5 font-mono text-xs text-ink">
                         maple-font / main / index.ts
                       </div>
                       <p class="font-mono text-xs font-light text-muted">
@@ -1160,7 +1010,7 @@ export function ChooseView(): JSX.Element {
                     class={[
                       'flex cursor-pointer flex-col gap-3 rounded-md border p-5 text-left transition-colors',
                       config().selection.nerdFont !== 'none'
-                        ? 'border-accent bg-accent/8'
+                        ? 'border-accent-alt bg-accent-alt-soft'
                         : 'border-border bg-surface hover:border-border-strong',
                     ]}
                   >
@@ -1168,7 +1018,7 @@ export function ChooseView(): JSX.Element {
                       {t('choose.iconsOnTitle')}
                     </span>
                     <div
-                      class="overflow-x-auto whitespace-nowrap rounded-sm bg-bg/80 px-3 py-2.5 font-mono text-xs text-ink"
+                      class="-mx-3 overflow-x-auto whitespace-nowrap rounded-sm bg-bg/80 px-3 py-2.5 font-mono text-xs text-ink"
                       style={{ '--ff': '"Maple Preview NF", "Maple Mono VF", monospace' }}
                     >
                       {'\uf07b maple-font  \uea68 main  \ueae9 index.ts'}
@@ -1215,7 +1065,7 @@ export function ChooseView(): JSX.Element {
                               disabled()
                                 ? 'cursor-not-allowed border-dashed border-border bg-surface/45 text-subtle opacity-55'
                                 : config().selection.nerdFont === v.id
-                                  ? 'cursor-pointer border-accent bg-accent-soft font-semibold text-accent-ink'
+                                  ? 'cursor-pointer border-accent-alt bg-accent-alt-soft font-semibold text-accent-alt'
                                   : 'cursor-pointer border-border bg-surface text-muted hover:text-ink',
                             ]}
                           >
@@ -1246,37 +1096,33 @@ export function ChooseView(): JSX.Element {
 
             {/* Step 6: Get It */}
             <Stepper.Content value="get" data-dir={direction()} class="choose-step-panel outline-none">
-              <div class="space-y-5">
-                {/* Summary card */}
-                <div class="specimen-card space-y-4 p-5">
-                  <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div class="min-w-0 space-y-1">
+              <div class="space-y-7 pb-4 sm:space-y-8">
+                <SponsorCard />
+
+                {/* Summary card (consistent across all breakpoints; full receipt shown right on desktop, below on mobile) */}
+                <div class="specimen-card space-y-4 p-5 sm:p-6">
+                  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="min-w-0 space-y-1.5">
                       <div class="flex flex-wrap items-center gap-2">
                         <h2 class="m-0 font-mono text-[clamp(1.3rem,2.4vw,1.7rem)] font-bold tracking-tight text-ink">
                           {exactFamily()}
                         </h2>
                         <span
                           class={[
-                            'rounded-full px-2 py-0.5 font-mono text-xs font-semibold uppercase',
+                            'rounded-full border px-2 py-0.5 font-mono text-xs font-semibold uppercase',
                             plan().prebuilt.channel === 'beta'
-                              ? 'bg-accent-soft text-accent-ink'
-                              : 'bg-accent-alt-soft text-accent-alt',
+                              ? 'border-border-strong bg-surface-elevated text-muted'
+                              : 'border-accent-alt/35 bg-accent-alt-soft text-accent-alt',
                           ]}
                         >
                           {plan().prebuilt.channel === 'beta' ? t('choose.beta') : t('choose.stable')}
                         </span>
                       </div>
-                      <p class="m-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-xs tabular-nums text-subtle">
-                        <Show when={downloadable()}>
-                          <span class="break-all">{plan().prebuilt.archiveName}</span>
-                          <span aria-hidden="true">·</span>
-                        </Show>
-                        <span>{plan().prebuilt.releaseTag}</span>
-                        <Show when={downloadable() && sizeLabel()}>
-                          <span aria-hidden="true">·</span>
-                          <span>{sizeLabel()}</span>
-                        </Show>
-                      </p>
+                      <Show when={downloadable()}>
+                        <p class="m-0 break-all font-mono text-xs text-subtle">
+                          {plan().prebuilt.archiveName}
+                        </p>
+                      </Show>
                     </div>
 
                     <a
@@ -1289,40 +1135,6 @@ export function ChooseView(): JSX.Element {
                       <span>{downloadable() ? t('choose.downloadNow') : t('choose.openInPlayground')}</span>
                     </a>
                   </div>
-
-                  {/* Clean key-value spec grid */}
-                  <dl class="m-0 grid grid-cols-2 gap-x-5 gap-y-2 border-t border-border pt-3.5 font-mono text-xs sm:grid-cols-3">
-                    <div class="space-y-0.5">
-                      <dt class="text-xs text-subtle">{t('choose.stepStyle')}</dt>
-                      <dd class="m-0 font-medium text-ink">
-                        {config().selection.style === 'normal' ? t('choose.normalStyle') : t('choose.defaultStyle')}
-                      </dd>
-                    </div>
-                    <div class="space-y-0.5">
-                      <dt class="text-xs text-subtle">{t('choose.stepWidth')}</dt>
-                      <dd class="m-0 font-medium text-ink">
-                        {config().selection.width === 'default' ? t('specimen.widthDefault') : config().selection.width === 'narrow' ? t('specimen.widthNarrow') : t('specimen.widthSlim')}
-                      </dd>
-                    </div>
-                    <div class="space-y-0.5">
-                      <dt class="text-xs text-subtle">{t('choose.stepLanguage')}</dt>
-                      <dd class="m-0 font-medium text-ink">
-                        {config().selection.cjk === 'none' ? t('choose.latinOnly') : config().selection.cjk.toUpperCase()}
-                      </dd>
-                    </div>
-                    <div class="space-y-0.5">
-                      <dt class="text-xs text-subtle">{t('choose.stepIcons')}</dt>
-                      <dd class="m-0 font-medium text-ink">
-                        {config().selection.nerdFont === 'none' ? t('choose.noIcons') : config().selection.nerdFont === 'default' ? 'NF' : `NF ${config().selection.nerdFont}`}
-                      </dd>
-                    </div>
-                    <div class="col-span-2 space-y-0.5 sm:col-span-1">
-                      <dt class="text-xs text-subtle">{t('playground.format')}</dt>
-                      <dd class="m-0 font-medium text-ink">
-                        {formatLabel(config().build.format, config().build.hinted)}
-                      </dd>
-                    </div>
-                  </dl>
 
                   <Show when={!downloadable()}>
                     <div class="rounded-md border border-accent/40 bg-accent/7 px-3.5 py-2.5 font-mono text-xs text-ink">
@@ -1337,250 +1149,67 @@ export function ChooseView(): JSX.Element {
                   </Show>
                 </div>
 
-                {/* Delivery tabs */}
-                <TabsRoot
-                  value={getTab() === 'package' && !recipes().length ? 'download' : getTab()}
-                  onValueChange={(v) => setGetTab(v as GetTab)}
-                  class="space-y-4"
-                >
-                  <div class="no-scrollbar min-w-0 max-w-full overflow-x-auto">
-                    <PillTabsList>
-                      <PillTab value="download">{t('choose.tabDownload')}</PillTab>
-                      <Show when={recipes().length > 0}>
-                        <PillTab value="package">{t('choose.tabPackage')}</PillTab>
-                      </Show>
-                      <PillTab value="apps">{t('choose.tabApps')}</PillTab>
-                      <PillTab value="manual">{t('choose.tabManual')}</PillTab>
-                    </PillTabsList>
-                  </div>
-
-                  <TabsPanel value="download" class="space-y-4 [[hidden]]:hidden">
-                    {/* Inline format selector */}
-                    <div class="space-y-2.5 rounded-md border border-border bg-surface/80 p-4">
-                      <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="font-mono text-xs font-semibold text-ink">
-                          {t('choose.advancedFormatTitle')}
-                        </span>
-                        <Tooltip>
-                          <TooltipTrigger
-                            type="button"
-                            aria-label={t('choose.formatConstraintHint')}
-                            class="inline-flex cursor-help items-center gap-1 font-mono text-xs text-subtle hover:text-ink"
-                          >
-                            <span class="i-lucide-help-circle text-sm" />
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            {config().selection.width !== 'default'
-                              ? t('choose.compactWidthLimitsNote')
-                              : t('choose.formatConstraintHint')}
-                          </TooltipContent>
-                        </Tooltip>
-                      </div>
-                      <div class="flex flex-wrap gap-2">
-                        <For
-                          each={
-                            (
-                              [
-                                { fmt: 'ttf', hinted: false },
-                                { fmt: 'ttf', hinted: true },
-                                { fmt: 'variable', hinted: false },
-                                { fmt: 'otf', hinted: false },
-                                { fmt: 'woff2', hinted: false },
-                              ] as const
-                            ).filter(
-                              (opt) =>
-                                opt.fmt === 'ttf' ||
-                                opt.fmt === 'variable' ||
-                                isFormatAllowed(
-                                  opt.fmt,
-                                  config().selection.cjk,
-                                  config().selection.nerdFont,
-                                  config().selection.width,
-                                ),
-                            )
-                          }
-                        >
-                          {(opt) => {
-                            const disabled = () =>
-                              opt.fmt === 'ttf' && opt.hinted
-                                ? !isHintedAllowed(
-                                    config().selection.cjk,
-                                    config().selection.nerdFont,
-                                    'ttf',
-                                    config().selection.width,
-                                  )
-                                : !isFormatAllowed(
-                                    opt.fmt,
-                                    config().selection.cjk,
-                                    config().selection.nerdFont,
-                                    config().selection.width,
-                                  )
-                            const active = () =>
-                              !disabled() &&
-                              config().build.format === opt.fmt &&
-                              (opt.fmt !== 'ttf' || config().build.hinted === opt.hinted)
-                            return (
-                              <button
-                                type="button"
-                                disabled={disabled()}
-                                aria-pressed={active() ? 'true' : 'false'}
-                                onClick={() => {
-                                  if (!disabled()) updateBuild({ format: opt.fmt, hinted: opt.hinted })
-                                }}
-                                class={[
-                                  'rounded-full border px-3 py-1.5 font-mono text-xs transition-colors',
-                                  disabled()
-                                    ? 'cursor-not-allowed border-dashed border-border bg-surface/45 text-subtle opacity-55'
-                                    : active()
-                                      ? 'cursor-pointer border-accent bg-accent-soft font-semibold text-accent-ink'
-                                      : 'cursor-pointer border-border bg-bg text-muted hover:text-ink',
-                                ]}
-                              >
-                                {formatLabel(opt.fmt, opt.hinted)}
-                              </button>
-                            )
-                          }}
-                        </For>
-                      </div>
-                    </div>
-
-                    {/* Secondary Playground CTA row */}
-                    <Show when={downloadable()}>
-                      <div class="flex flex-col gap-3 rounded-md border border-border bg-surface/65 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-                        <p class="m-0 font-mono text-xs text-muted">
-                          {t('choose.playgroundRowDesc')}
-                        </p>
-                        <a href={playgroundHref()} class="pill-accent-alt h-8 shrink-0 justify-center px-3.5 text-xs">
-                          <span class="i-lucide-sliders-horizontal text-sm" />
-                          <span>{t('choose.openInPlayground')}</span>
-                        </a>
-                      </div>
-                    </Show>
-                  </TabsPanel>
-
-                  <TabsPanel value="package" class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 [[hidden]]:hidden">
-                    <For each={recipes()}>
-                      {(recipe) => (
-                        <div class="flex flex-col justify-between gap-2.5 rounded-md border border-border bg-surface p-3.5">
-                          <div class="min-w-0 space-y-1.5">
-                            <div class="flex items-center justify-between gap-2 font-mono text-xs">
-                              <span class="flex items-baseline gap-2">
-                                <span class="font-semibold text-ink">{recipe.label}</span>
-                                <span class="text-subtle">{recipe.platform}</span>
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => copyText(recipe.id, recipe.command)}
-                                class="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border-strong bg-surface-elevated px-2.5 font-mono text-xs text-ink"
-                              >
-                                <span
-                                  class={
-                                    copiedKey() === recipe.id
-                                      ? 'i-lucide-check text-xs text-accent-alt'
-                                      : 'i-lucide-copy text-xs'
-                                  }
-                                />
-                                <span>
-                                  {copiedKey() === recipe.id
-                                    ? t('install.copiedBtn')
-                                    : t('install.copyBtn')}
-                                </span>
-                              </button>
-                            </div>
-                            <pre class="m-0 overflow-x-auto font-mono text-xs text-ink">
-                              <code>{recipe.command}</code>
-                            </pre>
-                          </div>
-                        </div>
-                      )}
-                    </For>
-                  </TabsPanel>
-
-                  <TabsPanel value="apps" class="[[hidden]]:hidden">
-                    <AppConfigCard config={config()} />
-                  </TabsPanel>
-
-                  <TabsPanel value="manual" class="space-y-3 [[hidden]]:hidden">
-                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <div class="rounded-md border border-border bg-surface p-4 space-y-1.5">
-                        <h4 class="font-mono text-sm font-bold text-ink">macOS</h4>
-                        <p class="font-mono text-xs font-light leading-relaxed text-muted">
-                          {t('choose.manualMac')}
-                        </p>
-                      </div>
-                      <div class="rounded-md border border-border bg-surface p-4 space-y-1.5">
-                        <h4 class="font-mono text-sm font-bold text-ink">Windows</h4>
-                        <p class="font-mono text-xs font-light leading-relaxed text-muted">
-                          {t('choose.manualWin')}
-                        </p>
-                      </div>
-                      <div class="rounded-md border border-border bg-surface p-4 space-y-1.5">
-                        <h4 class="font-mono text-sm font-bold text-ink">Linux</h4>
-                        <p class="font-mono text-xs font-light leading-relaxed text-muted">
-                          {t('choose.manualLinux')}
-                        </p>
-                      </div>
-                    </div>
-                  </TabsPanel>
-                </TabsRoot>
-
-                <SponsorCard />
+                {/* Mobile/tablet receipt card (desktop renders it in the right column) */}
+                <div class="lg:hidden">
+                  <ChooseReceiptCard {...receiptProps()} />
+                </div>
               </div>
             </Stepper.Content>
 
             </div></div>
             {/* Desktop step navigator */}
-            <Show when={step() !== 'welcome'}>
-              <div class="mt-4 hidden shrink-0 items-center justify-between gap-3 border-t border-border pt-4 lg:flex">
-                <StepNavigator
-                  step={step()}
-                  prevLabel={t('choose.prevBtn')}
-                  skipLabel={t('choose.skipToGet')}
-                  nextLabel={step() === 'welcome' ? t('choose.configureBtn') : t('choose.nextBtn')}
-                  onSkipToGet={() => goToStep('get')}
-                />
-              </div>
-            </Show>
+            <div class="mt-4 hidden shrink-0 items-center justify-between gap-3 border-t border-border pt-4 lg:flex">
+              <StepNavigator
+                step={step()}
+                prevLabel={t('choose.prevBtn')}
+                skipLabel={t('choose.skipToGet')}
+                nextLabel={t('choose.nextBtn')}
+                onSkipToGet={() => goToStep('get')}
+              />
+            </div>
           </div>
 
-          {/* Right: full-height live preview on desktop */}
+          {/* Right: full-height live preview on steps 1–5; specimen receipt card on step 6 */}
           <div class="hidden lg:flex lg:min-h-0 lg:flex-col">
-            <ChooseLivePreview
-              mode={previewMode()}
-              onSelectMode={handleSelectPreviewMode}
-              config={config()}
-              previewFontFamily={previewFontFamily()}
-              featureSettings={featureSettings()}
-              fontSizePx={previewFontSize()}
-              onFontSizeChange={setPreviewFontSize}
-              fontWeight={previewWeight()}
-              onFontWeightChange={setPreviewWeight}
-              compareDefault={compareDefault()}
-              onCompareDefaultChange={setCompareDefault}
-              archiveName={plan().prebuilt.archiveName}
-              channel={plan().prebuilt.channel}
-              releaseTag={plan().prebuilt.releaseTag}
-              sizeLabel={sizeLabel()}
-              formatLabel={formatLabel(config().build.format, config().build.hinted)}
-              githubUrl={plan().prebuilt.githubUrl}
-              downloadable={downloadable()}
-              showInlineDownload={downloadable() && step() !== 'welcome' && step() !== 'get'}
-            />
+            <Show
+              when={step() !== 'get'}
+              fallback={<ChooseReceiptCard {...receiptProps()} />}
+            >
+              <ChooseLivePreview
+                mode={previewMode()}
+                onSelectMode={handleSelectPreviewMode}
+                config={config()}
+                previewFontFamily={previewFontFamily()}
+                featureSettings={featureSettings()}
+                fontSizePx={previewFontSize()}
+                onFontSizeChange={handlePreviewFontSizeChange}
+                fontWeight={previewWeight()}
+                onFontWeightChange={handlePreviewWeightChange}
+                compareDefault={compareDefault()}
+                onCompareDefaultChange={setCompareDefault}
+                archiveName={plan().prebuilt.archiveName}
+                channel={plan().prebuilt.channel}
+                releaseTag={plan().prebuilt.releaseTag}
+                sizeLabel={sizeLabel()}
+                formatLabel={formatLabel(config().build.format, config().build.hinted)}
+                githubUrl={plan().prebuilt.githubUrl}
+                downloadable={downloadable()}
+                showInlineDownload={downloadable()}
+              />
+            </Show>
           </div>
         </div>
 
         {/* Mobile fixed bottom navigator (outside scroll body) */}
-        <Show when={step() !== 'welcome'}>
-          <div class="-mx-5 flex shrink-0 items-center justify-between gap-3 border-t border-border bg-bg/95 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:(-mx-6 px-6) lg:hidden">
-            <StepNavigator
-              step={step()}
-              prevLabel={t('choose.prevBtn')}
-              skipLabel={t('choose.skipToGet')}
-              nextLabel={step() === 'welcome' ? t('choose.configureBtn') : t('choose.nextBtn')}
-              onSkipToGet={() => goToStep('get')}
-            />
-          </div>
-        </Show>
+        <div class="-mx-5 flex shrink-0 items-center justify-between gap-3 border-t border-border bg-bg/95 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:(-mx-6 px-6) lg:hidden">
+          <StepNavigator
+            step={step()}
+            prevLabel={t('choose.prevBtn')}
+            skipLabel={t('choose.skipToGet')}
+            nextLabel={t('choose.nextBtn')}
+            onSkipToGet={() => goToStep('get')}
+          />
+        </div>
         </div>
       </Stepper.Root>
     </section>

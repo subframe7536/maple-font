@@ -135,7 +135,7 @@ export const WIDTH_COMPARE_VARIANTS = [
 ] as const
 
 export const HEADER_LIGATURES: readonly ArrowToken[] = [
-  { text: '<==', tone: 'accent' },
+  { text: '<==' },
   { text: '++' },
   { text: '##' },
   { text: '<<' },
@@ -146,17 +146,17 @@ export const HEADER_LIGATURES: readonly ArrowToken[] = [
   { text: '//' },
   { text: '||' },
   { text: '>>' },
-  { text: '=>', tone: 'accent-alt' },
+  { text: '=>' },
   { text: '~~' },
-  { text: '-->', tone: 'accent' },
+  { text: '-->' },
 ]
 
 export const HEADER_TAGS: readonly string[] = [
-  'Variable',
-  'Ligature',
   'NF',
   'CN',
   'TC',
   'JP',
   'KR',
+  'Variable',
+  'Ligature',
 ]

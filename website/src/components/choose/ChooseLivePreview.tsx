@@ -260,11 +260,12 @@ export function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
     >
       <div
         class={[
-          'flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2.5 sm:px-4',
-          props.inDialog ? 'bg-surface-elevated px-4 sm:px-6' : 'bg-surface-elevated/85',
+          'card-px flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border py-2.5',
+          props.inDialog ? 'bg-surface-elevated' : 'bg-surface-elevated/85',
         ]}
       >
-        <div class="no-scrollbar min-w-0 max-w-full overflow-x-auto">
+        {/* Optical alignment: pull pill track left (3px border/pad + 12px tab px = 15px) so label aligns with controls and text */}
+        <div class="no-scrollbar -ml-[6px] min-w-0 max-w-full overflow-x-auto sm:-ml-[15px]">
           <PillTabsList>
             <PillTab value="agent">{t('choose.previewAgent')}</PillTab>
             <PillTab value="markdown">{t('choose.previewCjk')}</PillTab>
@@ -283,10 +284,10 @@ export function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
       </div>
 
       {/* Preview typography controls: size & weight sliders */}
-      <div class="grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 border-b border-border bg-surface/75 px-4 py-3 font-mono text-xs text-muted sm:(flex flex-wrap gap-x-6 gap-y-2 py-2)">
-        <div class="contents sm:flex sm:items-center sm:gap-2.5">
+      <div class="card-px grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 border-b border-border bg-surface/75 py-3 font-mono text-xs text-muted sm:(grid-cols-2 gap-x-6 py-2)">
+        <div class="contents sm:(flex min-w-0 items-center gap-2.5)">
           <span class="shrink-0">{t('specimen.weight')}</span>
-          <div class="flex min-w-0 items-center gap-3">
+          <div class="flex min-w-0 flex-1 items-center gap-3">
             <Slider
               min={100}
               max={800}
@@ -295,16 +296,16 @@ export function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
               onValueChange={props.onFontWeightChange}
               tone="accent"
               ariaLabel={t('specimen.weight')}
-              class="min-w-0 flex-1 sm:w-28 sm:flex-none"
+              class="min-w-0 flex-1"
             />
             <span class="w-9 shrink-0 text-right font-semibold tabular-nums text-ink sm:w-8 sm:text-left">
               {props.fontWeight}
             </span>
           </div>
         </div>
-        <div class="contents sm:flex sm:items-center sm:gap-2.5">
+        <div class="contents sm:(flex min-w-0 items-center gap-2.5)">
           <span class="shrink-0">{t('specimen.size')}</span>
-          <div class="flex min-w-0 items-center gap-3">
+          <div class="flex min-w-0 flex-1 items-center gap-3">
             <Slider
               min={11}
               max={20}
@@ -313,7 +314,7 @@ export function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
               onValueChange={props.onFontSizeChange}
               tone="accent-alt"
               ariaLabel={t('specimen.size')}
-              class="min-w-0 flex-1 sm:w-28 sm:flex-none"
+              class="min-w-0 flex-1"
             />
             <span class="w-9 shrink-0 text-right font-semibold tabular-nums text-ink sm:text-left">
               {props.fontSizePx}px
@@ -327,7 +328,7 @@ export function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
         style={previewTextStyle()}
       >
         <TabsPanel value="agent" class="flex min-h-0 flex-1 flex-col [[hidden]]:hidden">
-          <div class="min-h-0 flex-1 overflow-auto px-4 pt-3.5 pb-2.5 sm:px-5 sm:pt-4">
+          <div class="card-px min-h-0 flex-1 overflow-auto pt-3.5 pb-2.5 sm:pt-4">
             <pre
               class="m-0 overflow-x-auto whitespace-pre font-mono leading-normal"
               style={previewTextStyle()}
@@ -337,7 +338,7 @@ export function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
               </For>
             </pre>
           </div>
-          <div class="shrink-0 border-t border-border bg-surface-elevated/65 px-4 pt-3 pb-2.5 sm:px-5">
+          <div class="card-px shrink-0 border-t border-border bg-surface-elevated/65 pt-3 pb-2.5">
             <div class="flex items-center justify-between gap-2 rounded-sm border border-border-strong bg-surface px-3 py-2 text-xs">
               <div class="flex min-w-0 items-center gap-2">
                 <span class="shrink-0 font-bold text-accent-ink">›</span>
@@ -352,7 +353,7 @@ export function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
             </p>
           </div>
         </TabsPanel>
-        <TabsPanel value="markdown" class="min-h-0 flex-1 overflow-auto p-5 sm:p-6 [[hidden]]:hidden">
+        <TabsPanel value="markdown" class="card-px card-py min-h-0 flex-1 overflow-auto [[hidden]]:hidden">
           <CodeHighlight
             code={sample().markdown}
             lang="markdown"
@@ -365,7 +366,7 @@ export function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
             </p>
           </Show>
         </TabsPanel>
-        <TabsPanel value="code" class="min-h-0 flex-1 overflow-auto p-4 sm:p-5 [[hidden]]:hidden">
+        <TabsPanel value="code" class="card-px card-py min-h-0 flex-1 overflow-auto [[hidden]]:hidden">
           <CodeHighlight
             code={sample().code}
             showLineNumbers
@@ -373,7 +374,7 @@ export function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
             style={previewTextStyle()}
           />
         </TabsPanel>
-        <TabsPanel value="terminal" class="min-h-0 flex-1 overflow-auto p-4 sm:p-5 [[hidden]]:hidden">
+        <TabsPanel value="terminal" class="card-px card-py min-h-0 flex-1 overflow-auto [[hidden]]:hidden">
           <pre
             class="m-0 overflow-x-auto whitespace-pre font-mono leading-relaxed"
             style={previewTextStyle()}
@@ -387,7 +388,7 @@ export function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
 
       {/* Dynamic matched archive bar */}
       <Show when={props.downloadable}>
-        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-bg/70 px-4 py-3 sm:px-5">
+        <div class="card-px flex flex-wrap items-center justify-between gap-3 border-t border-border bg-bg/70 py-3">
           <div class="min-w-0 space-y-0.5">
             <div class="flex items-center gap-2">
               <span class="truncate font-mono text-xs font-semibold text-ink">

@@ -91,7 +91,7 @@ export function Select<T extends string>(props: SelectProps<T>): JSX.Element {
             placeholder={props.placeholder}
             class="truncate data-[placeholder]:text-subtle"
           />
-          <BraceSelect.Icon class="shrink-0 text-muted transition-transform duration-150 data-[popup-open]:rotate-180">
+          <BraceSelect.Icon class="shrink-0 text-muted transition-colors duration-150 data-[popup-open]:text-ink">
             <span class="i-lucide-chevrons-up-down block text-sm" />
           </BraceSelect.Icon>
         </BraceSelect.Trigger>

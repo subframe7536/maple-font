@@ -8,7 +8,7 @@ import unoConfig from './uno.config.ts'
 
 const SITE_URL = 'https://font.subf.dev'
 
-const PAGES = ['/', '/playground', '/choose'] as const
+const PAGES = ['/', '/playground', '/download', '/choose'] as const
 
 const SITEMAP_LOCALES = [
   { hreflang: 'en', slug: '' },

@@ -177,23 +177,23 @@ export function IconsSection(): JSX.Element {
         />
 
         {/* Multi-window Nerd Font terminal showcase (unified 12px font size, tight gaps, no horizontal scrollbars) */}
-        <div class="inview-1 space-y-6">
+        <div class="inview-1 space-y-5 sm:space-y-6">
           {/* Row 1: Agent CLI (left) + Prompt & ls (right) */}
-          <div class="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1.18fr)_minmax(0,1fr)]">
+          <div class="grid grid-cols-1 gap-5 sm:gap-6 md:grid-cols-[minmax(0,1.18fr)_minmax(0,1fr)]">
             <TerminalPane title="maple-agent — cli">
               {(iconChar) => (
               <pre
-                class="m-0 whitespace-pre p-4 font-mono icon-demo-code leading-relaxed"
+                class="card-px m-0 whitespace-pre py-4 font-mono icon-demo-code leading-relaxed"
                 style={TERM_FONT_STYLE}
               >
-                <span class="text-subtle">{'╭────────────────────────────────────────────╮\n│ '}</span>
+                <span class="text-subtle">{'╭──────────────────────────────────────────────────╮\n│ '}</span>
                 <span class="font-semibold text-accent-ink">{iconChar('\uf013')}</span>
                 <span class="font-semibold text-ink">{' maple-agent'}</span>
                 <span class="text-subtle">{' · '}</span>
                 <span class="text-syn-string">{`${iconChar('\ue0a0')} variable`}</span>
                 <span class="text-subtle">{' · '}</span>
                 <span class="text-syn-func">{`${iconChar('\uf017')} 0.82s`}</span>
-                <span class="text-subtle">{'       │\n╰────────────────────────────────────────────╯\n\n'}</span>
+                <span class="text-subtle">{'             │\n╰──────────────────────────────────────────────────╯\n\n'}</span>
                 <span class="font-bold text-accent-ink">{'❯ '}</span>
                 <span class="font-semibold text-ink">{'Tighten statusline icon spacing\n\n'}</span>
                 <span class="text-syn-func">{`  ▸ ${iconChar('\uf15c')} Read    `}</span>
@@ -208,15 +208,15 @@ export function IconsSection(): JSX.Element {
                 <span class="text-syn-string">{`  ▸ ${iconChar('\uf013')} Run     `}</span>
                 <span class="text-muted">{'pnpm run typecheck && build\n\n'}</span>
                 <span class="font-semibold text-syn-string">{`  ${iconChar('\uf00c')} Build passed`}</span>
-                <span class="text-muted">{' · 19 routes in 1.42s\n'}</span>
+                <span class="text-muted">{' · 25 routes in 1.42s\n'}</span>
                 <span class="text-syn-type">{`  ${iconChar('\uea74')} 0 errors`}</span>
                 <span class="text-subtle">{' · '}</span>
                 <span class="text-syn-string">{'git diff --check clean\n\n'}</span>
-                <span class="text-border-strong">{'──────────────────────────────────────────────\n'}</span>
+                <span class="text-border-strong">{'────────────────────────────────────────────────────\n'}</span>
                 <span class="font-bold text-accent-ink">{'❯ '}</span>
-                <span class="text-subtle">{'Ask anything…                         '}</span>
+                <span class="text-subtle">{'Ask anything…                               '}</span>
                 <span class="text-syn-func">{'/model\n'}</span>
-                <span class="text-border-strong">{'──────────────────────────────────────────────'}</span>
+                <span class="text-border-strong">{'────────────────────────────────────────────────────'}</span>
               </pre>
               )}
             </TerminalPane>
@@ -224,7 +224,7 @@ export function IconsSection(): JSX.Element {
             <TerminalPane title="maple-font — zsh">
               {(iconChar) => (
               <pre
-                class="m-0 whitespace-pre bg-transparent p-4 font-mono icon-demo-code leading-relaxed"
+                class="card-px m-0 whitespace-pre bg-transparent py-4 font-mono icon-demo-code leading-relaxed"
                 style={TERM_FONT_STYLE}
               >
                 <span class="font-semibold text-syn-type">subf</span>
@@ -264,11 +264,11 @@ export function IconsSection(): JSX.Element {
           </div>
 
           {/* Row 2: File tree + (Statusline & Box/Progress stacked) */}
-          <div class="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,0.4fr)_minmax(0,0.6fr)]">
+          <div class="grid grid-cols-1 gap-5 sm:gap-6 md:grid-cols-[minmax(0,0.4fr)_minmax(0,0.6fr)]">
             <TerminalPane title="tree">
               {(iconChar) => (
               <pre
-                class="m-0 whitespace-pre p-4 font-mono icon-demo-code leading-relaxed"
+                class="card-px m-0 whitespace-pre py-4 font-mono icon-demo-code leading-relaxed"
                 style={TERM_FONT_STYLE}
               >
                 <span class="font-semibold text-syn-func">{`${iconChar('\uf07c')} maple-font`}</span>
@@ -293,40 +293,52 @@ export function IconsSection(): JSX.Element {
               )}
             </TerminalPane>
 
-            <div class="flex flex-col gap-6">
+            <div class="flex flex-col gap-5 sm:gap-6">
               <TerminalPane title="nvim — statusline">
                 {(iconChar) => (
-                <div class="flex items-center p-4">
-                  <pre
-                    class="m-0 inline-flex whitespace-pre rounded-xs bg-bg font-mono icon-demo-code leading-snug"
+                <div class="card-px flex items-center py-4">
+                  <div
+                    class="flex w-full min-w-max items-center justify-between gap-4 whitespace-pre rounded-xs bg-bg font-mono icon-demo-code leading-snug"
                     style={TERM_FONT_STYLE}
                   >
-                    <span class="bg-cta-bg font-semibold text-cta-ink">{` ${iconChar('\ue6ae')} NORMAL `}</span>
-                    <span class="bg-surface-elevated text-cta-bg">{iconChar('\ue0b0')}</span>
-                    <span class="bg-surface-elevated text-ink">{` ${iconChar('\ue0a0')} variable `}</span>
-                    <span class="bg-surface-elevated text-syn-string">{`${iconChar('\uf00c')} 0 `}</span>
-                    <span class="bg-surface-elevated text-syn-type">{`${iconChar('\uea6c')} 1 `}</span>
-                    <span class="bg-bg text-surface-elevated">{iconChar('\ue0b0')}</span>
-                    <span class="bg-bg text-muted">{` ${iconChar('\ue628')} App.tsx `}</span>
-                  </pre>
+                    <span class="inline-flex items-center">
+                      <span class="bg-cta-bg font-semibold text-cta-ink">{` ${iconChar('\ue6ae')} NORMAL `}</span>
+                      <span class="bg-surface-elevated text-cta-bg">{iconChar('\ue0b0')}</span>
+                      <span class="bg-surface-elevated text-ink">{` ${iconChar('\ue0a0')} variable `}</span>
+                      <span class="bg-surface-elevated text-syn-string">{`${iconChar('\uf00c')} 0 `}</span>
+                      <span class="bg-surface-elevated text-syn-type">{`${iconChar('\uea6c')} 1 `}</span>
+                      <span class="bg-bg text-surface-elevated">{iconChar('\ue0b0')}</span>
+                      <span class="bg-bg text-muted">{` ${iconChar('\ue628')} App.tsx `}</span>
+                    </span>
+                    <span class="inline-flex items-center text-subtle">
+                      <span class="hidden xl:inline">{' utf-8 │ lf │ '}</span>
+                      <span class="text-syn-func">{`${iconChar('\ue628')} tsx`}</span>
+                      <span class="bg-surface-elevated text-ink ml-2 px-2 font-medium">{'42:18'}</span>
+                    </span>
+                  </div>
                 </div>
                 )}
               </TerminalPane>
 
               <TerminalPane title="build — progress" class="flex-1">
                 {(iconChar) => (
-                <pre
-                  class="m-0 whitespace-pre p-4 font-mono icon-demo-code leading-relaxed"
-                  style={TERM_FONT_STYLE}
-                >
-                  {`┌─────────────────────────────────────┐\n`}
-                  {`│ `}<span class="text-syn-string">{`${iconChar('\uf00c')} Build complete`}</span>{`             1.42s  │\n`}
-                  {`├─────────────────────────────────────┤\n`}
-                  {`│ Latin   ██████████████████   100%   │\n`}
-                  {`│ CJK CN  ██████████████░░░░    80%   │\n`}
-                  {`│ Nerd    ██████████████████   100%   │\n`}
-                  {`└─────────────────────────────────────┘`}
-                </pre>
+                <div class="flex h-full flex-col justify-center">
+                  <pre
+                    class="card-px m-0 whitespace-pre py-4 font-mono icon-demo-code leading-relaxed"
+                    style={TERM_FONT_STYLE}
+                  >
+                    {`┌────────────────────────────────────────────────────┐\n`}
+                    {`│ `}<span class="text-syn-string">{`${iconChar('\uf00c')} Build complete`}</span>{`                            1.42s  │\n`}
+                    {`├────────────────────────────────────────────────────┤\n`}
+                    {`│ Latin   ██████████████████████████████████   100%  │\n`}
+                    {`│ CJK CN  ███████████████████████████░░░░░░░    80%  │\n`}
+                    {`│ Nerd    ██████████████████████████████████   100%  │\n`}
+                    {`│ WASM    ██████████████████████████████████   100%  │\n`}
+                    {`├────────────────────────────────────────────────────┤\n`}
+                    {`│ Output  25 routes · 0 errors · 18.4 MB             │\n`}
+                    {`└────────────────────────────────────────────────────┘`}
+                  </pre>
+                </div>
                 )}
               </TerminalPane>
             </div>
@@ -335,7 +347,7 @@ export function IconsSection(): JSX.Element {
 
         {/* Variant comparison (NF / NF Mono / NF Propo) — real width comparison visible; exact units & full breakdown collapsible */}
         <div class="space-y-4">
-          <div class="flex items-center justify-between gap-3">
+          <div class="text-rail-x flex items-center justify-between gap-3">
             <h3 class="m-0 min-w-0 font-mono text-lg font-bold text-ink">
               <TypewriterText text={t('icons.variantsTitle')} speed={TYPEWRITER_SPEED.title} caret />
             </h3>
@@ -355,7 +367,7 @@ export function IconsSection(): JSX.Element {
           <div class="specimen-card divide-y divide-border overflow-hidden">
             <For each={VARIANT_ROWS}>
               {(row) => (
-                <div class={[row.inviewClass, 'space-y-4 p-4 sm:px-7 sm:py-5']}>
+                <div class={[row.inviewClass, 'card-px space-y-4 py-5']}>
                   <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div class="min-w-0 space-y-0.5">
                       <h4 class={['m-0 font-mono text-base font-bold tracking-tight', row.headingClass]}>

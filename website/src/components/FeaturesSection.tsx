@@ -1,8 +1,9 @@
 import type { JSX } from '@solidjs/web'
 import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 
-import { FEATURE_PREVIEW_TABS } from '../data/samples'
+import { FEATURE_PREVIEW_TABS, PLAYGROUND_LOCALIZED_SAMPLES } from '../data/samples'
 import { buildPlaygroundPath, useI18n } from '../i18n'
+import { TYPEWRITER_SPEED, TypewriterText } from './TypewriterText'
 import {
   BUILTIN_COMPARE_OPTIONS,
   type CompareMode,
@@ -22,22 +23,36 @@ import {
 import { CodeHighlight } from './CodeHighlight'
 import { SampleCard, SampleCardControls, SampleCardHeader, SectionHeader, SegmentedControl, Select, Slider, Switch, Tooltip, TooltipContent, TooltipTrigger } from './ui'
 
-export function FeaturesSection(): JSX.Element {
+export interface FeaturesSectionProps {
+  embedded?: boolean
+}
+
+export function FeaturesSection(props: FeaturesSectionProps = {}): JSX.Element {
   const { locale, t } = useI18n()
   let sectionRef: HTMLElement | undefined
-  let localFontInputRef: HTMLInputElement | undefined
+  let modeUserPicked = false
   const [stageMeasureEl, setStageMeasureEl] = createSignal<HTMLDivElement | undefined>()
 
   const [selectedFont, setSelectedFont] = createSignal<FontCompareOption>(DEFAULT_COMPARE_OPTION)
-  const [localFonts, setLocalFonts] = createSignal<FontCompareOption[]>([])
-  const [localFontError, setLocalFontError] = createSignal<string | null>(null)
   const [activeTab, setActiveTab] = createSignal('markdown')
   const sampleOptions = createMemo(() => [
     { value: 'custom', label: t('features.customTab') },
     ...FEATURE_PREVIEW_TABS.map(({ id, label }) => ({ value: id, label })),
   ])
   const [customCode, setCustomCode] = createSignal(DEFAULT_CUSTOM_CODE)
-  const [mode, setMode] = createSignal<CompareMode>('split')
+  const [mode, setMode] = createSignal<CompareMode>('side')
+
+  onSettled(() => {
+    if (typeof window === 'undefined' || modeUserPicked) return
+    if (window.matchMedia('(max-width: 767px)').matches) {
+      setMode('toggle')
+    }
+  })
+
+  const selectMode = (next: CompareMode) => {
+    modeUserPicked = true
+    setMode(next)
+  }
   const [toggleShowsOther, setToggleShowsOther] = createSignal(false)
   const [split, setSplit] = createSignal(50)
   const [sectionEntered, setSectionEntered] = createSignal(false)
@@ -51,7 +66,7 @@ export function FeaturesSection(): JSX.Element {
   const [optionsOpen, setOptionsOpen] = createSignal(false)
 
   const allOptions = createMemo(() =>
-    [...localFonts(), ...BUILTIN_COMPARE_OPTIONS].map((opt) => ({
+    BUILTIN_COMPARE_OPTIONS.map((opt) => ({
       ...opt,
       style: { '--ff': opt.family } satisfies JSX.CSSProperties,
     })),
@@ -131,31 +146,6 @@ export function FeaturesSection(): JSX.Element {
     },
   )
 
-  const handleLocalFontUpload = async (file: File | undefined) => {
-    if (!file || typeof window === 'undefined' || typeof FontFace === 'undefined') return
-    setLocalFontError(null)
-    try {
-      const buffer = await file.arrayBuffer()
-      const cleanName = file.name.replace(/\.(ttf|otf|woff2)$/i, '').replace(/["'\\]/g, '') || 'Local Font'
-      const uniqueFamily = `MapleCompareLocal-${Date.now()}`
-      const face = new FontFace(uniqueFamily, buffer)
-      await face.load()
-      document.fonts.add(face)
-      const opt: FontCompareOption = {
-        value: `local-${uniqueFamily}`,
-        label: `${cleanName} (Local)`,
-        family: `"${uniqueFamily}", ui-monospace, monospace`,
-        features: '"calt" 1',
-        xHeightRatio: MAPLE_X_HEIGHT,
-        isLocalUpload: true,
-      }
-      setLocalFonts((prev) => [opt, ...prev.slice(0, 3)])
-      setSelectedFont(opt)
-    } catch {
-      setLocalFontError(t('features.localFontError'))
-    }
-  }
-
   const activeFontStatus = createMemo<RemoteFontStatus>(() => {
     const option = activeFont()
     if (!option.remote) return 'loaded'
@@ -179,6 +169,9 @@ export function FeaturesSection(): JSX.Element {
 
   const activeCode = createMemo(() => {
     if (activeTab() === 'custom') return customCode()
+    if (activeTab() === 'markdown' && locale() !== 'en') {
+      return PLAYGROUND_LOCALIZED_SAMPLES[locale()] ?? FEATURE_PREVIEW_TABS.find((tab) => tab.id === 'markdown')?.code ?? ''
+    }
     return FEATURE_PREVIEW_TABS.find((tab) => tab.id === activeTab())?.code ?? ''
   })
 
@@ -227,26 +220,42 @@ export function FeaturesSection(): JSX.Element {
     })
   }
 
-  return (
-    <section ref={sectionRef} id="compare" class="editorial-section">
-      <div class="section-shell space-y-8">
-        <div class="flex flex-wrap items-end justify-between gap-6">
-          <SectionHeader
-            eyebrow={t('features.eyebrow')}
-            title={t('features.title')}
-            dotTone="accent-alt"
-          />
+  const innerContent = () => (
+      <div class="space-y-8">
+        <div class="flex flex-wrap items-end justify-between gap-4 sm:gap-6">
+          <Show
+            when={props.embedded}
+            fallback={
+              <SectionHeader
+                eyebrow={t('features.eyebrow')}
+                title={t('features.title')}
+                dotTone="accent-alt"
+              />
+            }
+          >
+            <h3 class="text-rail m-0 font-mono text-base font-bold tracking-tight text-ink sm:text-lg">
+              <TypewriterText
+                text={t('features.title')}
+                speed={TYPEWRITER_SPEED.title}
+                caret={false}
+              />
+            </h3>
+          </Show>
 
-          <a href={buildPlaygroundPath(locale())} class="inview-1 pill-accent-alt h-9 px-4 text-xs">
-            <span>{t('features.openPlayground')}</span>
-            <span class="i-lucide-arrow-right text-sm" />
-          </a>
+          <div class="inview-1 text-rail-r">
+            <a href={buildPlaygroundPath(locale())} class="pill-accent-alt h-9 px-4 text-xs">
+              <span>{t('features.openPlayground')}</span>
+              <span class="i-lucide-arrow-right text-sm" />
+            </a>
+          </div>
         </div>
 
         <SampleCard class="inview-2 w-full">
           <SampleCardHeader>
-              <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-none">
+              {/* Optical alignment: pull select trigger left (1px border + 12px px = 13px) so label aligns with the text rail */}
+              <div class="-ml-[6px] flex min-w-0 flex-1 items-center gap-2 sm:(-ml-[13px] flex-none)">
                 <Select
+                  size="sm"
                   options={allOptions()}
                   value={activeFont().value}
                   onChange={(nextValue) => {
@@ -259,62 +268,44 @@ export function FeaturesSection(): JSX.Element {
                   class="min-w-[140px] flex-1 sm:w-56 sm:flex-none"
                 />
 
-              <button
-                type="button"
-                onClick={() => localFontInputRef?.click()}
-                title={t('features.localFontHint')}
-                class="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm px-2 font-mono text-xs text-muted transition-colors hover:(bg-surface text-ink)"
-              >
-                <span class="i-lucide-upload text-sm" />
-                <span>{t('features.localFontBtn')}</span>
-              </button>
-              <input
-                ref={localFontInputRef}
-                type="file"
-                accept=".ttf,.otf,.woff2"
-                class="hidden"
-                onChange={(e) => {
-                  void handleLocalFontUpload(e.currentTarget.files?.[0])
-                  e.currentTarget.value = ''
-                }}
-              />
-              </div>
-
-              <div class="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:justify-start sm:gap-3">
-                <SegmentedControl<CompareMode>
-                  ariaLabel="Comparison mode"
-                  value={mode()}
-                  onValueChange={setMode}
-                  layout="auto"
-                  class="w-full sm:w-auto"
-                  options={[
-                    { value: 'split', label: t('features.modeSplit') },
-                    { value: 'side', label: t('features.modeSide') },
-                    { value: 'toggle', label: t('features.modeToggle') },
-                  ]}
-                />
-
                 <button
                   type="button"
+                  aria-label={t('features.moreOptions')}
+                  title={t('features.moreOptions')}
                   aria-expanded={optionsOpen() ? 'true' : 'false'}
                   onClick={() => setOptionsOpen((v) => !v)}
                   class={[
-                    'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm border px-2.5 font-mono text-xs transition-colors',
+                    'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-sm border font-mono text-xs transition-colors',
                     optionsOpen() || weight() !== 400 || matchXHeight() || !ligatures() || wordWrap() || activeTab() !== 'markdown'
                       ? 'border-accent/60 bg-accent/7 text-ink'
                       : 'border-border bg-surface text-muted hover:text-ink',
                   ]}
                 >
-                  <span class="i-lucide-sliders-horizontal text-xs" />
-                  <span>{t('features.moreOptions')}</span>
+                  <span class="i-lucide-sliders-horizontal text-sm" />
                 </button>
+              </div>
+
+              <div class="flex w-full items-center justify-end gap-2 sm:w-auto sm:justify-start">
+                <SegmentedControl<CompareMode>
+                  ariaLabel="Comparison mode"
+                  value={mode()}
+                  onValueChange={selectMode}
+                  layout="auto"
+                  class="w-full sm:w-auto"
+                  options={[
+                    { value: 'side', label: t('features.modeSide') },
+                    { value: 'split', label: t('features.modeSplit') },
+                    { value: 'toggle', label: t('features.modeToggle') },
+                  ]}
+                />
               </div>
           </SampleCardHeader>
 
           <Show when={optionsOpen()}>
             <SampleCardControls class="justify-between gap-x-5 gap-y-3">
-              <div class="flex flex-wrap items-center gap-x-5 gap-y-2.5">
+              <div class="-ml-[6px] flex flex-wrap items-center gap-x-5 gap-y-2.5 sm:-ml-[13px]">
                 <Select
+                  size="sm"
                   class="min-w-0 w-44"
                   value={activeTab()}
                   options={sampleOptions()}
@@ -352,17 +343,9 @@ export function FeaturesSection(): JSX.Element {
             </SampleCardControls>
           </Show>
 
-          <Show when={localFontError()}>
-            {(msg) => (
-              <div class="border-b border-danger/30 bg-danger-soft px-5 py-2 font-mono text-xs text-danger-ink">
-                {msg()}
-              </div>
-            )}
-          </Show>
-
           {/* Custom text input panel when Custom tab is selected */}
           <Show when={activeTab() === 'custom'}>
-            <div class="border-b border-border bg-surface-elevated/55 p-4 sm:px-6">
+            <div class="card-px border-b border-border bg-surface-elevated/55 py-4">
               <div class="mb-2 flex items-center justify-between gap-2 font-mono text-xs text-subtle">
                 <Tooltip>
                   <TooltipTrigger
@@ -420,14 +403,14 @@ export function FeaturesSection(): JSX.Element {
             <Show when={mode() === 'side'}>
               <div class="grid h-[420px] grid-cols-1 grid-rows-2 divide-y divide-border sm:h-[460px] md:grid-cols-2 md:grid-rows-1 md:divide-x md:divide-y-0">
                 <div class="flex min-h-0 flex-col">
-                  <div class="flex h-10 shrink-0 items-center justify-between border-b border-border bg-surface/70 px-5 font-mono text-xs">
+                  <div class="card-px flex h-10 shrink-0 items-center justify-between border-b border-border bg-surface/70 font-mono text-xs">
                     <span class="font-semibold text-accent-ink">Maple Mono</span>
                     <span class="tabular-nums text-subtle">{baseSizePx}px</span>
                   </div>
                   <div
                     ref={leftScrollEl}
                     onScroll={() => syncScroll('left')}
-                    class="min-h-0 flex-1 overflow-auto bg-surface p-5 sm:p-6"
+                    class="card-px card-py min-h-0 flex-1 overflow-auto bg-surface"
                   >
                     <CodeHighlight
                       code={activeCode()}
@@ -439,7 +422,7 @@ export function FeaturesSection(): JSX.Element {
                   </div>
                 </div>
                 <div class="flex min-h-0 flex-col">
-                  <div class="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface-elevated/70 px-5 font-mono text-xs">
+                  <div class="card-px flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface-elevated/70 font-mono text-xs">
                     <span class="inline-flex min-w-0 items-center gap-1.5 font-semibold text-ink">
                       <Show when={isRightLoading()}>
                         <span class="i-lucide-loader-circle block text-xs shrink-0 animate-spin text-accent-ink" />
@@ -458,7 +441,7 @@ export function FeaturesSection(): JSX.Element {
                   <div
                     ref={rightScrollEl}
                     onScroll={() => syncScroll('right')}
-                    class="min-h-0 flex-1 overflow-auto bg-surface-elevated/65 p-5 sm:p-6"
+                    class="card-px card-py min-h-0 flex-1 overflow-auto bg-surface-elevated/65"
                   >
                     <div class={isRightLoading() ? 'opacity-0' : 'opacity-100 transition-opacity'}>
                       <CodeHighlight
@@ -476,7 +459,7 @@ export function FeaturesSection(): JSX.Element {
 
             <Show when={mode() === 'toggle'}>
               <div class="flex h-[420px] flex-col sm:h-[460px]">
-                <div class="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-border bg-surface/70 px-5 font-mono text-xs">
+                <div class="card-px flex h-10 shrink-0 items-center justify-between gap-3 border-b border-border bg-surface/70 font-mono text-xs">
                   <span
                     class={[
                       'inline-flex min-w-0 items-center gap-1.5 font-semibold',
@@ -510,7 +493,7 @@ export function FeaturesSection(): JSX.Element {
                   type="button"
                   onClick={() => setToggleShowsOther((v) => !v)}
                   class={[
-                    'flex min-h-0 w-full flex-1 flex-col items-stretch justify-start overflow-auto p-5 text-left transition-colors sm:p-6',
+                    'card-px card-py flex min-h-0 w-full flex-1 flex-col items-stretch justify-start overflow-auto text-left transition-colors',
                     toggleShowsOther() ? 'bg-surface-elevated/65' : 'bg-surface',
                   ]}
                 >
@@ -536,7 +519,7 @@ export function FeaturesSection(): JSX.Element {
           </div>
 
           {/* Dynamic layout statistics footer */}
-          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface-elevated/65 px-5 py-2.5 font-mono text-xs tabular-nums text-subtle">
+          <div class="card-px flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface-elevated/65 py-2.5 font-mono text-xs tabular-nums text-subtle">
             <span>
               ~{stats().cols} {t('features.statsCols')} · {stats().lines} {t('features.statsLines')}
               <Show when={wordWrap() && stats().wrapped > 0}>
@@ -552,6 +535,20 @@ export function FeaturesSection(): JSX.Element {
 
         </SampleCard>
       </div>
-    </section>
+  )
+
+  return (
+    <Show
+      when={props.embedded}
+      fallback={
+        <section ref={sectionRef} id="compare" class="editorial-section">
+          <div class="section-shell">{innerContent()}</div>
+        </section>
+      }
+    >
+      <div ref={(el) => (sectionRef = el)} id="compare" class="scroll-mt-[calc(var(--header-height)+1.5rem)]">
+        {innerContent()}
+      </div>
+    </Show>
   )
 }

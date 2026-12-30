@@ -198,6 +198,11 @@ export default defineConfig({
   shortcuts: [
     {
       'section-shell': 'mx-auto w-full max-w-[1160px] px-5 sm:px-10 lg:px-12',
+      'card-px': 'px-[var(--card-px)]',
+      'card-py': 'py-5 sm:py-6',
+      'text-rail': 'pl-[var(--text-inset)]',
+      'text-rail-r': 'pr-[var(--text-inset)]',
+      'text-rail-x': 'px-[var(--text-inset)]',
       'section-eyebrow':
         'font-mono text-xs font-medium tracking-widest uppercase text-muted flex items-center',
       'section-title':

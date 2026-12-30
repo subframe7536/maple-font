@@ -51,9 +51,6 @@ export function ThemeProvider(props: { children?: JSX.Element }): JSX.Element {
       return
     }
 
-    const cx = window.innerWidth / 2
-    const cy = window.innerHeight / 2
-    const radius = Math.hypot(cx, cy)
     const root = document.documentElement
     root.classList.add('theme-transitioning')
 
@@ -65,16 +62,20 @@ export function ThemeProvider(props: { children?: JSX.Element }): JSX.Element {
 
     transition.ready
       .then(() => {
+        // In CSS Shapes, circle(%) resolves against hypot(w, h) / sqrt(2), so from (50%, 50%)
+        // the exact distance to every corner for any aspect ratio is 1 / sqrt(2) = 70.71%.
+        const cornerRadius = `${(Math.ceil(Math.SQRT1_2 * 10000) / 100).toFixed(2)}%`
         root.animate(
           {
             clipPath: [
-              `circle(0px at ${cx}px ${cy}px)`,
-              `circle(${radius}px at ${cx}px ${cy}px)`,
+              'circle(0% at 50% 50%)',
+              `circle(${cornerRadius} at 50% 50%)`,
             ],
           },
           {
-            duration: 520,
-            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            duration: 420,
+            easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+            fill: 'forwards',
             pseudoElement: '::view-transition-new(root)',
           },
         )

@@ -82,7 +82,16 @@
 
   /* Layout */
   --header-height: 64px;
+  --card-px: 1rem;
+  --card-border-w: 1px;
+  --text-inset: calc(var(--card-px) + var(--card-border-w));
   color-scheme: light;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --card-px: 1.5rem;
+  }
 }
 
 .dark,
@@ -507,6 +516,44 @@ pre:not([style*='--ff']) {
   animation: maple-step-backward 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Smooth height & opacity accordion for the quick-download install guide */
+.choose-guide-drawer {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  margin-top: 0;
+  pointer-events: none;
+  transition:
+    grid-template-rows 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease,
+    margin-top 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.choose-guide-drawer[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-top: 1.5rem;
+  pointer-events: auto;
+}
+
+.choose-guide-drawer > .choose-guide-drawer-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@keyframes maple-tab-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.choose-guide-panel[data-active] {
+  animation: maple-tab-fade 180ms ease-out both;
+}
+
 /* Disable nested color transitions while capturing the View Transition snapshot. */
 html.theme-transitioning body,
 html.theme-transitioning [data-surface],
@@ -586,8 +633,11 @@ html[lang='ja'] .section-title {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .choose-step-panel[data-active] {
+  .choose-step-panel[data-active],
+  .choose-guide-drawer,
+  .choose-guide-panel[data-active] {
     animation: none !important;
+    transition: none !important;
   }
   [class*='inview-'] {
     opacity: 1 !important;

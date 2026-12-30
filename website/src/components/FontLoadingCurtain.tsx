@@ -17,7 +17,7 @@ const CHAR_FLY_DURATION_MS = 620
 const CHAR_FLY_STAGGER_MS = 32
 
 export function FontLoadingCurtain(): JSX.Element {
-  const { phase, progress, retry, localeCurtain, cjkProgress } = useFontStatus()
+  const { phase, progress, retry, skipIntro, localeCurtain, cjkProgress } = useFontStatus()
   const { t } = useI18n()
   let typedWrapRef: HTMLDivElement | undefined
 
@@ -133,13 +133,21 @@ export function FontLoadingCurtain(): JSX.Element {
   const showOutline = () =>
     activePhase() === 'loading' || activePhase() === 'fadingOut' || activePhase() === 'failed'
   const showTyped = () => !isLocaleMode() && (phase() === 'typing' || phase() === 'flying')
+  const canSkipIntro = () =>
+    !isLocaleMode() && (phase() === 'fadingOut' || phase() === 'typing' || phase() === 'flying')
 
   return (
     <Show when={activePhase() !== 'done'}>
       <div
-        aria-hidden={activePhase() === 'failed' ? 'false' : 'true'}
-        class="maple-curtain pointer-events-auto fixed inset-0 z-50"
+        aria-hidden={activePhase() === 'failed' || canSkipIntro() ? 'false' : 'true'}
+        class={[
+          'maple-curtain pointer-events-auto fixed inset-0 z-50',
+          { 'cursor-pointer': canSkipIntro() },
+        ]}
         data-phase={activePhase()}
+        onClick={() => {
+          if (canSkipIntro()) skipIntro()
+        }}
       >
         {/* Background veil fades out smoothly only after Maple Mono finishes typing (or CJK finishes loading) */}
         <div
@@ -271,6 +279,22 @@ export function FontLoadingCurtain(): JSX.Element {
                 </For>
               </Show>
             </div>
+          </div>
+        </Show>
+
+        <Show when={canSkipIntro()}>
+          <div class="pointer-events-none fixed inset-x-0 bottom-8 z-20 flex justify-center px-6">
+            <button
+              type="button"
+              onClick={(ev) => {
+                ev.stopPropagation()
+                skipIntro()
+              }}
+              class="pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-strong bg-surface-elevated/90 px-4 py-1.5 font-mono text-xs text-muted shadow-sm backdrop-blur-sm transition-colors hover:(border-accent/50 text-ink)"
+            >
+              <span>{t('hero.skipIntro')}</span>
+              <span aria-hidden="true" class="i-lucide-arrow-right text-xs" />
+            </button>
           </div>
         </Show>
       </div>

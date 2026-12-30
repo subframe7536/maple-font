@@ -2,7 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { For, Show, createMemo, createSignal } from 'solid-js'
 
 import { buildPackageRecipes } from '../data/install-recipes'
-import { buildChoosePath, useI18n } from '../i18n'
+import { buildDownloadPath, useI18n } from '../i18n'
 import { createCopyFeedback } from '../lib/clipboard'
 import { getRecommendedConfig, type UnifiedFontConfig } from '../lib/font-config'
 import { REPO_RELEASES_URL, resolvePrebuiltArchive } from '../lib/release-matrix'
@@ -72,15 +72,16 @@ export function InstallSection(): JSX.Element {
   return (
     <section id="install" class="editorial-section">
       <div class="section-shell grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:gap-12">
-        <div class="space-y-5">
+        <div class="text-rail space-y-5">
           <SectionHeader
             eyebrow={t('install.eyebrow')}
             title={t('install.title')}
             dotTone="accent-alt"
+            inset={false}
           />
 
           <div class="inview-1 flex flex-wrap items-center gap-4">
-            <a href={buildChoosePath(locale())} class="pill-primary">
+            <a href={buildDownloadPath(locale())} class="pill-primary">
               <span class="i-lucide-sparkles text-sm" />
               <span>{t('install.chooseGuideCta')}</span>
             </a>
@@ -98,8 +99,9 @@ export function InstallSection(): JSX.Element {
         </div>
 
         <TabsRoot defaultValue="homebrew" class="inview-2 specimen-card overflow-hidden">
-          <SampleCardHeader class="px-3 sm:px-6">
-            <div class="no-scrollbar min-w-0 max-w-full overflow-x-auto">
+          <SampleCardHeader>
+            {/* Optical alignment: align first tab text with the card text rail */}
+            <div class="no-scrollbar -ml-[6px] min-w-0 max-w-full overflow-x-auto sm:-ml-[15px]">
               <PillTabsList>
                 <For each={recipes()}>
                   {(tab) => <PillTab value={tab.id}>{tab.label}</PillTab>}
@@ -110,7 +112,7 @@ export function InstallSection(): JSX.Element {
               options={editionOptions()}
               value={edition()}
               onChange={setEdition}
-              ariaLabel="Edition"
+              ariaLabel={t('install.editionAria')}
               size="sm"
               align="end"
               class="w-full shrink-0 sm:w-48"
@@ -119,7 +121,7 @@ export function InstallSection(): JSX.Element {
 
           <For each={recipes()}>
             {(tab) => (
-              <TabsPanel value={tab.id} class="p-5 sm:p-6 [[hidden]]:hidden">
+              <TabsPanel value={tab.id} class="card-px card-py [[hidden]]:hidden">
                 <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                   <div class="min-w-0 space-y-1 overflow-x-auto">
                     <pre class="m-0 font-mono text-sm leading-relaxed text-ink">
@@ -136,6 +138,11 @@ export function InstallSection(): JSX.Element {
                       >
                         {archive().archiveName}
                       </a>
+                      <Show when={archive().channel === 'beta'}>
+                        <span class="rounded-full bg-accent-soft px-1.5 py-0.5 font-mono text-[11px] font-semibold text-accent-ink">
+                          {archive().releaseTag} · {t('choose.beta')}
+                        </span>
+                      </Show>
                       <Show when={!tab.exactSupport}>
                         <Tooltip>
                           <TooltipTrigger

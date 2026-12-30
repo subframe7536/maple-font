@@ -3,6 +3,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js'
 
 import {
   CALT_DEPENDENT_CV_IDS,
+  COMMON_FEATURE_IDS,
   matchFeatureQuery,
   OPENTYPE_FEATURES,
   type OpenTypeFeatureDef,
@@ -10,7 +11,11 @@ import {
 import { useI18n } from '../../i18n'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui'
 
-export type FeatureFilter = 'all' | 'active' | OpenTypeFeatureDef['category']
+export type FeatureFilter = 'common' | 'all' | 'active' | OpenTypeFeatureDef['category']
+
+const COMMON_FEATURE_ORDER = new Map<string, number>(
+  COMMON_FEATURE_IDS.map((id, idx) => [id, idx]),
+)
 
 const FEATURE_CATEGORIES: ReadonlyArray<{
   id: OpenTypeFeatureDef['category']
@@ -100,19 +105,35 @@ export function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
 
   const filteredGroups = createMemo(() => {
     const q = props.query
+    const hasQuery = q.trim().length > 0
     const currentFilter = props.filter
     const enabled = currentFilter === 'active' ? props.enabledFeatures : null
 
+    if (currentFilter === 'common' && !hasQuery) {
+      const items = OPENTYPE_FEATURES.filter((feat) => COMMON_FEATURE_ORDER.has(feat.id)).sort(
+        (a, b) => (COMMON_FEATURE_ORDER.get(a.id) ?? 0) - (COMMON_FEATURE_ORDER.get(b.id) ?? 0),
+      )
+      return items.length > 0
+        ? [{ id: 'common' as const, label: t('playground.catCommon'), items }]
+        : []
+    }
+
     return FEATURE_CATEGORIES.map((category) => {
-      if (currentFilter !== 'all' && currentFilter !== 'active' && category.id !== currentFilter) {
-        return { category, items: [] as OpenTypeFeatureDef[] }
+      if (
+        !hasQuery &&
+        currentFilter !== 'all' &&
+        currentFilter !== 'active' &&
+        currentFilter !== 'common' &&
+        category.id !== currentFilter
+      ) {
+        return { id: category.id, label: t(category.labelKey), items: [] as OpenTypeFeatureDef[] }
       }
       const items = OPENTYPE_FEATURES.filter((feat) => {
         if (feat.category !== category.id) return false
         if (enabled && !enabled.has(feat.id)) return false
         return matchFeatureQuery(feat, q, featureLabel(feat))
       })
-      return { category, items }
+      return { id: category.id, label: t(category.labelKey), items }
     }).filter((group) => group.items.length > 0)
   })
 
@@ -130,7 +151,7 @@ export function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
   const filterChipClass = (active: boolean) => [
     'shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-2.5 py-1 font-mono text-xs transition-colors',
     active
-      ? 'border-cta-border bg-cta-bg font-medium text-cta-ink'
+      ? 'border-transparent bg-accent-alt-soft font-medium text-accent-alt'
       : 'border-border bg-bg/60 text-muted hover:(border-border-strong text-ink)',
   ]
 
@@ -167,7 +188,15 @@ export function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
 
         <div class="space-y-1.5">
           <div class="flex flex-wrap items-center justify-between gap-1.5">
-            <div class="flex items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                aria-pressed={props.filter === 'common' ? 'true' : 'false'}
+                onClick={() => props.setFilter('common')}
+                class={filterChipClass(props.filter === 'common')}
+              >
+                {t('playground.catCommon')} ({COMMON_FEATURE_IDS.length})
+              </button>
               <button
                 type="button"
                 aria-pressed={props.filter === 'all' ? 'true' : 'false'}
@@ -227,11 +256,11 @@ export function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
               </div>
             }
           >
-            <For each={filteredGroups()} keyed={(group) => group.category.id}>
+            <For each={filteredGroups()} keyed={(group) => group.id}>
               {(group) => (
                 <div class="space-y-1.5">
                   <h3 class="px-0.5 font-mono text-xs font-medium uppercase tracking-wider text-subtle">
-                    {t(group().category.labelKey)}
+                    {group().label}
                   </h3>
                   <div class="grid grid-cols-[repeat(auto-fill,minmax(152px,1fr))] gap-2">
                     <For each={group().items}>
@@ -250,7 +279,7 @@ export function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                               class={[
                                 'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-md border p-2 text-left transition-colors',
                                 active()
-                                  ? 'border-accent/60 bg-accent-soft text-ink'
+                                  ? 'border-border/80 bg-accent-soft text-ink'
                                   : 'border-border/80 bg-bg/55 text-muted hover:(border-border-strong bg-surface-elevated text-ink)',
                               ]}
                             >
@@ -278,7 +307,7 @@ export function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                                   'flex h-12 w-full items-center justify-center overflow-hidden rounded-sm border border-dashed px-1.5 transition-colors',
                                   sizing.gapClass,
                                   active()
-                                    ? 'border-accent/45 bg-bg/75'
+                                    ? 'border-border-strong bg-bg/75'
                                     : 'border-border-strong bg-surface/75',
                                 ]}
                               >

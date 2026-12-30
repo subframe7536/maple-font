@@ -32,7 +32,7 @@ export function ArrowsSection(): JSX.Element {
 
   return (
     <section id="arrows" class="editorial-section">
-      <div class="section-shell space-y-10">
+      <div class="section-shell space-y-8">
         <SectionHeader
           eyebrow={t('arrows.eyebrow')}
           title={t('arrows.title')}
@@ -40,7 +40,7 @@ export function ArrowsSection(): JSX.Element {
         />
 
         {/* Signature giant ligature display */}
-        <div class="inview-1 ligature-container space-y-6">
+        <div class="inview-1 ligature-container text-rail space-y-6">
           <TabsRoot
             value={calt()}
             onValueChange={(val) => {
@@ -97,11 +97,11 @@ export function ArrowsSection(): JSX.Element {
 
         {/* Special Ligatures cards (tags, italic connections, smart generic spacing) */}
         <div class="space-y-6 pt-2">
-          <h3 class="font-mono text-lg font-bold text-ink">
+          <h3 class="text-rail font-mono text-lg font-bold text-ink">
             <TypewriterText text={t('arrows.specialTitle')} speed={TYPEWRITER_SPEED.title} caret />
           </h3>
-          <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
-            <div class="inview-1 specimen-card flex flex-col justify-between gap-4 p-4 sm:p-6">
+          <div class="grid grid-cols-1 gap-5 sm:gap-6 md:grid-cols-3">
+            <div class="inview-1 specimen-card card-px card-py flex flex-col justify-between gap-4">
               <div class="flex items-center justify-between gap-3">
                 <Tooltip>
                   <TooltipTrigger
@@ -129,7 +129,7 @@ export function ArrowsSection(): JSX.Element {
                 <span>[WARN]</span>
               </div>
             </div>
-            <div class="inview-2 specimen-card flex flex-col justify-between gap-4 p-4 sm:p-6">
+            <div class="inview-2 specimen-card card-px card-py flex flex-col justify-between gap-4">
               <div class="flex items-center justify-between gap-3">
                 <Tooltip>
                   <TooltipTrigger
@@ -158,7 +158,7 @@ export function ArrowsSection(): JSX.Element {
                 su<span class={connectionClass()}>ff</span>ix
               </div>
             </div>
-            <div class="inview-3 specimen-card flex flex-col justify-between gap-4 p-4 sm:p-6">
+            <div class="inview-3 specimen-card card-px card-py flex flex-col justify-between gap-4">
               <div class="flex items-center justify-between gap-3">
                 <Tooltip>
                   <TooltipTrigger
@@ -231,12 +231,12 @@ export function ArrowsSection(): JSX.Element {
 
         {/* Pure static Infinite Arrow Ligatures showcase */}
         <div class="inview-2 space-y-4 pt-2">
-          <h3 class="font-mono text-lg font-bold text-ink">
+          <h3 class="text-rail font-mono text-lg font-bold text-ink">
             <TypewriterText text={t('arrows.infiniteTitle')} speed={TYPEWRITER_SPEED.title} caret />
           </h3>
 
           <div
-            class="overflow-hidden rounded-lg border border-border bg-surface/80 px-4 py-5 sm:px-9 sm:py-8"
+            class="card-px overflow-hidden rounded-lg border border-border bg-surface/80 py-5 sm:py-8"
             style={{
               'font-feature-settings': '"calt" 1, "ss08" 1',
               'font-variant-ligatures': 'contextual',

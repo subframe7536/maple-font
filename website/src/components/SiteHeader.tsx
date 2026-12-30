@@ -5,12 +5,14 @@ import { For, createMemo, createSignal } from 'solid-js'
 import type { Theme } from '../hooks/use-theme.tsx'
 import {
   buildChoosePath,
+  buildDownloadPath,
   buildHomePath,
   buildLocalePath,
   buildPlaygroundPath,
   LOCALE_OPTIONS,
   useI18n,
 } from '../i18n'
+import { fontConfigQuery } from '../lib/font-config'
 import { saveLocalePreference } from '../lib/locale-pref'
 import { DialogContent, DialogRoot, DialogTrigger, GitHubIcon } from './ui'
 
@@ -34,7 +36,12 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
   const [menuOpen, setMenuOpen] = createSignal(false)
 
   const homePath = () => buildHomePath(locale())
-  const choosePath = () => buildChoosePath(locale())
+  const choosePath = createMemo(() => {
+    if (!props.isPlayground) return buildDownloadPath(locale())
+    const base = buildChoosePath(locale())
+    const cfgQs = fontConfigQuery(location.search)
+    return cfgQs ? `${base}?${cfgQs}&step=get` : buildDownloadPath(locale())
+  })
   const playgroundPath = () => buildPlaygroundPath(locale())
   const onSubpage = () => Boolean(props.isPlayground || props.isSubpage)
 
@@ -45,13 +52,13 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
     { href: onSubpage() ? `${homePath()}#in-action` : '#in-action', label: t('nav.inAction'), active: false },
     { href: onSubpage() ? `${homePath()}#design` : '#design', label: t('nav.design'), active: false },
     {
-      href: onSubpage() ? `${homePath()}#arrows` : '#arrows',
-      label: t('nav.arrows'),
+      href: onSubpage() ? `${homePath()}#compare` : '#compare',
+      label: t('nav.compare'),
       active: false,
     },
     {
-      href: onSubpage() ? `${homePath()}#compare` : '#compare',
-      label: t('nav.compare'),
+      href: onSubpage() ? `${homePath()}#arrows` : '#arrows',
+      label: t('nav.arrows'),
       active: false,
     },
   ])
@@ -72,7 +79,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
           <span>Maple Mono</span>
         </a>
 
-        <nav aria-label="Primary" class="hidden min-w-0 items-center gap-3 lg:flex xl:gap-4 2xl:gap-5">
+        <nav aria-label="Primary" class="hidden min-w-0 items-center gap-2.5 md:flex lg:gap-3 xl:gap-4 2xl:gap-5">
           <For each={navItems()}>
             {(item) => (
               <a
@@ -99,12 +106,12 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
           </a>
         </nav>
 
-        <div class="flex shrink-0 items-center gap-1 sm:gap-2.5 xl:gap-3">
-          {/* Inline language switcher on tablet/desktop */}
+        <div class="flex shrink-0 items-center gap-1 sm:gap-2 xl:gap-3">
+          {/* Inline language switcher on desktop (collapses into menu drawer below lg) */}
           <div
             role="group"
             aria-label={t('nav.language')}
-            class="hidden items-center gap-0.5 font-mono text-xs md:flex"
+            class="hidden items-center gap-0.5 font-mono text-xs lg:flex"
           >
             <For each={LOCALE_OPTIONS}>
               {(opt, idx) => (
@@ -149,7 +156,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
             type="button"
             aria-label={t('nav.toggleTheme')}
             onClick={props.toggleTheme}
-            class="hidden size-8 cursor-pointer items-center justify-center rounded-full border border-transparent text-muted transition-colors hover:(border-border bg-surface text-ink) lg:inline-flex"
+            class="hidden size-8 cursor-pointer items-center justify-center rounded-full border border-transparent text-muted transition-colors hover:(border-border bg-surface text-ink) sm:inline-flex"
           >
             <span
               class={props.theme === 'dark' ? 'i-lucide-sun block text-base' : 'i-lucide-moon block text-base'}
@@ -184,7 +191,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
             </DialogTrigger>
             <DialogContent title="Maple Mono" size="menu">
               <div class="space-y-5">
-                <nav aria-label={t('nav.menu')} class="space-y-2.5">
+                <nav aria-label={t('nav.menu')} class="space-y-2.5 md:hidden">
                   <p class="m-0 font-mono text-xs font-medium uppercase tracking-wider text-subtle">
                     {t('nav.jump')}
                   </p>
@@ -271,7 +278,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                     </For>
                   </div>
                 </div>
-                <div class="space-y-2">
+                <div class="space-y-2 sm:hidden">
                   <p class="m-0 font-mono text-xs font-medium uppercase tracking-wider text-subtle">
                     {t('nav.theme')}
                   </p>

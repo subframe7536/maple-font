@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web'
-import { For, Show, createMemo, createSignal } from 'solid-js'
+import { For, Show, createMemo, createSignal, onSettled } from 'solid-js'
 
 import { CJK_REGION_BY_LOCALE, cjkFontFamily, type FontWidth, widthFontFamily } from '../data/features'
 import {
@@ -50,11 +50,42 @@ function SurfaceToggleButton(props: SurfaceToggleButtonProps): JSX.Element {
   )
 }
 
+const IN_ACTION_SCENE_KEY = 'maple-font:in-action-scene:v1'
+const VALID_IN_ACTION_SCENES: readonly InActionSceneId[] = [
+  'agent',
+  'editor',
+  'terminal',
+  'markdown',
+  'diff',
+]
+
 export function InActionSection(): JSX.Element {
   const { locale, t } = useI18n()
   const { theme } = useSiteTheme()
   const [scene, setScene] = createSignal<InActionSceneId>('agent')
   const [localInvert, setLocalInvert] = createSignal(false)
+
+  onSettled(() => {
+    if (typeof window === 'undefined') return
+    try {
+      const saved = window.sessionStorage.getItem(IN_ACTION_SCENE_KEY) as InActionSceneId | null
+      if (saved && VALID_IN_ACTION_SCENES.includes(saved)) {
+        setScene(saved)
+      }
+    } catch {
+      // Ignore storage access errors.
+    }
+  })
+
+  const selectScene = (next: InActionSceneId) => {
+    setScene(next)
+    if (typeof window === 'undefined') return
+    try {
+      window.sessionStorage.setItem(IN_ACTION_SCENE_KEY, next)
+    } catch {
+      // Ignore storage quota or privacy restrictions.
+    }
+  }
   const [weight, setWeight] = createSignal(400)
   const [width, setWidth] = createSignal<FontWidth>('default')
   const [ligatures, setLigatures] = createSignal(true)
@@ -134,7 +165,7 @@ export function InActionSection(): JSX.Element {
             title={t('inAction.title')}
           />
 
-          <div class="inview-1 flex flex-wrap items-center gap-3">
+          <div class="inview-1 text-rail-r flex flex-wrap items-center gap-3">
             <a href={playgroundHref()} class="pill-accent-alt h-9 px-4 text-xs">
               <span>{t('inAction.openPlayground')}</span>
               <span class="i-lucide-arrow-right text-sm" />
@@ -148,12 +179,13 @@ export function InActionSection(): JSX.Element {
 
         <TabsRoot
           value={scene()}
-          onValueChange={(val) => setScene(val as InActionSceneId)}
+          onValueChange={(val) => selectScene(val as InActionSceneId)}
           class="inview-2 specimen-card overflow-hidden"
         >
           {/* Row 1: Scene tabs + preview surface theme toggle */}
-          <SampleCardHeader class="flex-nowrap gap-2 px-3 py-2.5 sm:gap-3 sm:px-6">
-            <div class="no-scrollbar min-w-0 flex-1 overflow-x-auto">
+          <SampleCardHeader class="flex-nowrap gap-2 sm:gap-3">
+            {/* Optical alignment: pull pill track left (3px border/pad + 12px tab px = 15px) so label text aligns with the text rail */}
+            <div class="no-scrollbar -ml-[6px] min-w-0 flex-1 overflow-x-auto sm:-ml-[15px]">
               <PillTabsList>
                 <PillTab value="agent">{t('inAction.sceneAgent')}</PillTab>
                 <PillTab value="editor">{t('inAction.sceneEditor')}</PillTab>
@@ -262,7 +294,7 @@ export function InActionSection(): JSX.Element {
             data-surface={effectiveSurface()}
             class="bg-surface text-ink transition-colors"
           >
-            <TabsPanel value="agent" class="overflow-x-auto p-4 sm:p-6 [[hidden]]:hidden">
+            <TabsPanel value="agent" class="card-px card-py overflow-x-auto [[hidden]]:hidden">
               <div class="space-y-4 text-sm leading-relaxed" style={fontStyle()}>
                 {/* User prompt */}
                 <div class="flex items-start gap-2.5">
@@ -320,7 +352,7 @@ export function InActionSection(): JSX.Element {
               </div>
             </TabsPanel>
 
-            <TabsPanel value="editor" class="overflow-x-auto p-4 sm:p-6 [[hidden]]:hidden">
+            <TabsPanel value="editor" class="card-px card-py overflow-x-auto [[hidden]]:hidden">
               <CodeHighlight
                 code={editorSample()}
                 showLineNumbers
@@ -329,7 +361,7 @@ export function InActionSection(): JSX.Element {
               />
             </TabsPanel>
 
-            <TabsPanel value="terminal" class="overflow-x-auto p-4 sm:p-6 [[hidden]]:hidden">
+            <TabsPanel value="terminal" class="card-px card-py overflow-x-auto [[hidden]]:hidden">
               <pre
                 class="m-0 whitespace-pre text-sm leading-relaxed"
                 style={fontStyle()}
@@ -364,7 +396,7 @@ export function InActionSection(): JSX.Element {
               </pre>
             </TabsPanel>
 
-            <TabsPanel value="markdown" class="overflow-x-auto p-4 sm:p-6 [[hidden]]:hidden">
+            <TabsPanel value="markdown" class="card-px card-py overflow-x-auto [[hidden]]:hidden">
               <CodeHighlight
                 code={markdownSample()}
                 lang="markdown"
@@ -373,7 +405,7 @@ export function InActionSection(): JSX.Element {
               />
             </TabsPanel>
 
-            <TabsPanel value="diff" class="overflow-x-auto py-4 [[hidden]]:hidden">
+            <TabsPanel value="diff" class="overflow-x-auto py-5 sm:py-6 [[hidden]]:hidden">
               <pre
                 class="m-0 whitespace-pre text-sm leading-relaxed"
                 style={fontStyle()}
@@ -382,7 +414,7 @@ export function InActionSection(): JSX.Element {
                   {(line) => (
                     <div
                       class={[
-                        'flex min-w-max px-4 sm:px-6',
+                        'card-px flex min-w-max',
                         {
                           'bg-diff-normal-bg': line.kind === 'add',
                           'bg-diff-default-bg': line.kind === 'del',

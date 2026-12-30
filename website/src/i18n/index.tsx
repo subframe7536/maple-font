@@ -97,6 +97,10 @@ export function buildPlaygroundPath(locale: Locale): string {
   return withBase(locale === 'en' ? '/playground' : `/${LOCALE_TO_SLUG[locale]}/playground`)
 }
 
+export function buildDownloadPath(locale: Locale): string {
+  return withBase(locale === 'en' ? '/download' : `/${LOCALE_TO_SLUG[locale]}/download`)
+}
+
 export function buildChoosePath(locale: Locale): string {
   return withBase(locale === 'en' ? '/choose' : `/${LOCALE_TO_SLUG[locale]}/choose`)
 }

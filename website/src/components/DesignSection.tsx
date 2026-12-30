@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web'
 import { For, createSignal } from 'solid-js'
 
 import { useI18n } from '../i18n'
+import { FeaturesSection } from './FeaturesSection'
 import { TYPEWRITER_SPEED, TypewriterText } from './TypewriterText'
 import { PillTab, PillTabsList, SampleCardHeader, SectionHeader, Switch, TabsPanel, TabsRoot } from './ui'
 
@@ -87,7 +88,7 @@ export function DesignSection(): JSX.Element {
 
   return (
     <section id="design" class="editorial-section">
-      <div class="section-shell space-y-12">
+      <div class="section-shell space-y-10">
         {/* Section header */}
         <SectionHeader
           eyebrow={t('design.eyebrow')}
@@ -97,7 +98,7 @@ export function DesignSection(): JSX.Element {
 
         {/* Distinction (live Maple Mono VF text + exact font-unit SVG highlight halos) */}
         <div class="inview-1 space-y-6">
-          <div class="max-w-[58ch]">
+          <div class="text-rail max-w-[58ch]">
             <h3 class="font-mono text-base font-bold tracking-tight text-ink sm:text-lg">
               <TypewriterText
                 text={t('design.distinctionTitle')}
@@ -173,7 +174,7 @@ export function DesignSection(): JSX.Element {
 
         {/* Glyph Explorer (merged from 02b; keeps #glyphs anchor) */}
         <div id="glyphs" class="inview-2 space-y-6">
-          <div class="flex flex-wrap items-end justify-between gap-4">
+          <div class="text-rail-x flex flex-wrap items-end justify-between gap-4">
             <div class="max-w-[54ch] space-y-1.5">
               <h3 class="font-mono text-base font-bold tracking-tight text-ink sm:text-lg">
                 <TypewriterText
@@ -190,9 +191,9 @@ export function DesignSection(): JSX.Element {
             </div>
           </div>
 
-          <div class="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]">
+          <div class="grid grid-cols-1 items-stretch gap-5 sm:gap-6 lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]">
             {/* Giant live glyph inspector */}
-            <div class="specimen-card flex flex-col justify-between gap-6 p-4 sm:p-8">
+            <div class="specimen-card card-px card-py flex flex-col justify-between gap-6">
               <div class="flex items-center justify-between gap-3 font-mono text-xs">
                 <span class="rounded-full bg-accent-soft px-2.5 py-0.5 font-medium text-accent-ink">
                   {selected().category}
@@ -255,29 +256,30 @@ export function DesignSection(): JSX.Element {
               <div class="flex flex-wrap items-center justify-between gap-4 pt-2 font-mono text-xs">
                 <label class="inline-flex cursor-pointer items-center gap-2.5 text-muted">
                   <Switch
-                    ariaLabel="Toggle Wireframe"
+                    ariaLabel={t('design.toggleWireframe')}
                     checked={wireframeOn()}
                     onCheckedChange={setWireframeOn}
                     tone="accent-alt"
                   />
-                  <span>Wireframe</span>
+                  <span>{t('design.wireframe')}</span>
                 </label>
 
                 <label class="inline-flex cursor-pointer items-center gap-2.5 text-muted">
                   <Switch
-                    ariaLabel="Toggle Italic"
+                    ariaLabel={t('design.toggleItalic')}
                     checked={italicOn()}
                     onCheckedChange={setItalicOn}
                   />
-                  <span class="italic">Italic</span>
+                  <span class="italic">{t('design.italic')}</span>
                 </label>
               </div>
             </div>
 
             {/* Right: tabbed dense glyph specimen grid (Latin default) */}
             <TabsRoot defaultValue="latin" class="specimen-card flex flex-col overflow-hidden">
-              <SampleCardHeader class="px-3 sm:px-6">
-                <div class="no-scrollbar min-w-0 flex-1 overflow-x-auto">
+              <SampleCardHeader>
+                {/* Optical alignment: align first tab text with the card text rail */}
+                <div class="no-scrollbar -ml-[6px] min-w-0 flex-1 overflow-x-auto sm:-ml-[15px]">
                   <PillTabsList>
                     <For each={GLYPH_GROUPS}>
                       {(group) => <PillTab value={group.id}>{group.label}</PillTab>}
@@ -292,7 +294,7 @@ export function DesignSection(): JSX.Element {
                   return (
                     <TabsPanel
                       value={group.id}
-                      class="h-[360px] overflow-y-auto p-3.5 sm:h-[400px] sm:p-6 [[hidden]]:hidden"
+                      class="card-px h-[360px] overflow-y-auto py-4 sm:h-[400px] sm:py-6 [[hidden]]:hidden"
                     >
                       <div class="grid grid-cols-7 gap-1.5 sm:grid-cols-9 md:grid-cols-10">
                         <For each={group.chars} keyed={false}>
@@ -330,6 +332,11 @@ export function DesignSection(): JSX.Element {
               </For>
             </TabsRoot>
           </div>
+        </div>
+
+        {/* Comparison (merged from FeaturesSection; keeps #compare anchor) */}
+        <div class="border-t border-border pt-10">
+          <FeaturesSection embedded />
         </div>
       </div>
     </section>

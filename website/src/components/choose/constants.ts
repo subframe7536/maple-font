@@ -1,11 +1,9 @@
 import type { CjkLocale, FontWidth } from '../../data/features'
 
-export type ChooseStepId = 'welcome' | 'format' | 'style' | 'width' | 'language' | 'icons' | 'get'
+export type ChooseStepId = 'format' | 'style' | 'width' | 'language' | 'icons' | 'get'
 export type PreviewMode = 'agent' | 'markdown' | 'code' | 'terminal'
-export type GetTab = 'download' | 'package' | 'apps' | 'manual'
 
 export const STEPS: readonly ChooseStepId[] = [
-  'welcome',
   'format',
   'style',
   'width',

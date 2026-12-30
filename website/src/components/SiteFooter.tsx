@@ -36,7 +36,7 @@ export function SiteFooter(): JSX.Element {
   return (
     <footer ref={footerRef} class="editorial-rule bg-bg py-16">
       <div class="section-shell">
-        <div class="grid grid-cols-1 gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)_minmax(0,0.96fr)]">
+        <div class="text-rail-x grid grid-cols-1 gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)_minmax(0,0.96fr)]">
           {/* Brand & license */}
           <div class="space-y-3">
             <p class="font-mono text-lg font-bold text-ink">

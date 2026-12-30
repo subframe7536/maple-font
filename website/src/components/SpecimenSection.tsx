@@ -89,7 +89,7 @@ export function SpecimenSection(): JSX.Element {
             title={t('specimen.title')}
           />
 
-          <div class="inview-1 flex flex-wrap items-center gap-3">
+          <div class="inview-1 text-rail-r flex flex-wrap items-center gap-3">
             <a href={playgroundHref()} class="pill-accent-alt h-9 px-4 text-xs">
               <span>{t('inAction.openPlayground')}</span>
               <span class="i-lucide-arrow-right text-sm" />
@@ -102,7 +102,7 @@ export function SpecimenSection(): JSX.Element {
         </div>
 
         {/* Animated wave-weight "Variable" display */}
-        <div class="inview-2 flex overflow-hidden py-2">
+        <div class="inview-2 text-rail flex overflow-hidden py-2">
           <div class="flex whitespace-nowrap font-mono text-[clamp(2.5rem,9vw,7.4rem)] leading-none tracking-tight text-accent-ink">
             <For each={WAVE_CHARS} keyed={false}>
               {(char, index) => (
@@ -125,66 +125,69 @@ export function SpecimenSection(): JSX.Element {
             </div>
           </SampleCardHeader>
 
-          <SampleCardControls layout="responsive-grid">
-            <div class="contents sm:flex sm:items-center sm:gap-2.5">
-              <span class="font-medium text-muted">
-                {t('specimen.weight')}
-              </span>
-              <div class="flex min-w-0 items-center gap-2.5">
-                <Slider
-                  min={100}
-                  max={800}
-                  step={10}
-                  value={weight()}
-                  onValueChange={setWeight}
-                  tone="accent"
-                  ariaLabel={t('specimen.weight')}
-                  class="min-w-0 flex-1 sm:w-28 sm:flex-none"
-                />
-                <span class="w-9 shrink-0 text-right font-semibold tabular-nums text-ink sm:w-8 sm:text-left">
-                  {weight()}
+          <SampleCardControls layout="flex" class="gap-y-3">
+            {/* Keep sliders on their own row below xl so narrow widths never crowd Width/toggles */}
+            <div class="grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 sm:(flex flex-wrap gap-x-6 gap-y-2.5) xl:w-auto xl:flex-nowrap">
+              <div class="contents sm:(flex min-w-[200px] flex-1 items-center gap-2.5) xl:flex-none">
+                <span class="shrink-0 font-medium text-muted">
+                  {t('specimen.weight')}
                 </span>
+                <div class="flex min-w-0 items-center gap-2.5 sm:flex-1 xl:flex-none">
+                  <Slider
+                    min={100}
+                    max={800}
+                    step={10}
+                    value={weight()}
+                    onValueChange={setWeight}
+                    tone="accent"
+                    ariaLabel={t('specimen.weight')}
+                    class="min-w-0 flex-1 xl:w-28 xl:flex-none"
+                  />
+                  <span class="w-9 shrink-0 text-right font-semibold tabular-nums text-ink sm:w-8 sm:text-left">
+                    {weight()}
+                  </span>
+                </div>
+              </div>
+
+              <div class="contents sm:(flex min-w-[200px] flex-1 items-center gap-2.5) xl:flex-none">
+                <span class="shrink-0 font-medium text-muted">
+                  {t('specimen.size')}
+                </span>
+                <div class="flex min-w-0 items-center gap-2.5 sm:flex-1 xl:flex-none">
+                  <Slider
+                    min={16}
+                    max={64}
+                    step={1}
+                    value={fontSize()}
+                    onValueChange={setFontSize}
+                    ariaLabel={t('specimen.size')}
+                    class="min-w-0 flex-1 xl:w-28 xl:flex-none"
+                  />
+                  <span class="w-9 shrink-0 text-right font-semibold tabular-nums text-ink sm:w-8 sm:text-left">
+                    {fontSize()}px
+                  </span>
+                </div>
               </div>
             </div>
 
-            <div class="contents sm:flex sm:items-center sm:gap-2.5">
-              <span class="font-medium text-muted">
-                {t('specimen.size')}
-              </span>
-              <div class="flex min-w-0 items-center gap-2.5">
-                <Slider
-                  min={16}
-                  max={64}
-                  step={1}
-                  value={fontSize()}
-                  onValueChange={setFontSize}
-                  ariaLabel={t('specimen.size')}
-                  class="min-w-0 flex-1 sm:w-28 sm:flex-none"
-                />
-                <span class="w-9 shrink-0 text-right font-semibold tabular-nums text-ink sm:text-left">
-                  {fontSize()}px
+            <div class="flex w-full flex-wrap items-center gap-x-5 gap-y-2.5 xl:w-auto xl:flex-1">
+              <div class="flex w-full items-center gap-2.5 sm:w-auto">
+                <span class="shrink-0 font-medium text-muted">
+                  {t('specimen.width')}
                 </span>
+                <SegmentedControl<FontWidth>
+                  ariaLabel={t('specimen.width')}
+                  value={width()}
+                  onValueChange={setWidth}
+                  class="flex-1 sm:w-auto sm:flex-none"
+                  options={WIDTH_SAMPLES.map((item) => ({
+                    value: item.id,
+                    label: t(item.labelKey),
+                    style: { '--ff': SPECIMEN_FONT_BY_WIDTH[item.id] },
+                  }))}
+                />
               </div>
-            </div>
 
-            <div class="contents sm:flex sm:items-center sm:gap-2.5">
-              <span class="font-medium text-muted">
-                {t('specimen.width')}
-              </span>
-              <SegmentedControl<FontWidth>
-                ariaLabel={t('specimen.width')}
-                value={width()}
-                onValueChange={setWidth}
-                class="w-full sm:w-auto"
-                options={WIDTH_SAMPLES.map((item) => ({
-                  value: item.id,
-                  label: t(item.labelKey),
-                  style: { '--ff': SPECIMEN_FONT_BY_WIDTH[item.id] },
-                }))}
-              />
-            </div>
-
-            <div class="col-span-2 flex flex-wrap items-center gap-x-5 gap-y-2 pt-0.5 sm:contents">
               <label class="flex cursor-pointer items-center gap-2 font-medium text-muted select-none">
                 <Switch
                   checked={italic()}
@@ -215,7 +218,7 @@ export function SpecimenSection(): JSX.Element {
             </div>
           </SampleCardControls>
 
-          <SampleCardStage class="overflow-hidden p-4 sm:p-6">
+          <SampleCardStage class="overflow-hidden">
             <LigatureTextarea
               mode="auto"
               rows={1}
