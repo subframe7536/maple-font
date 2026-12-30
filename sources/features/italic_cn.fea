@@ -12,27 +12,27 @@
 @C = [C c];
 @D = [D d];
 @E = [E e];
-@F = [F f f.cv32 f.cv47];
+@F = [F f f.cv32 f.cv44 f.cv47];
 @G = [G g g.cv38];
 @H = [H h];
 @I = [I i i.cv33 i.cv39];
 @J = [J j j.cv33 J.cv40];
 @K = [K k k.cv34];
-@L = [L l l.cv35];
+@L = [L l l.cv35 l.cv46];
 @M = [M m];
 @N = [N n];
 @O = [O o];
 @P = [P p];
 @Q = [Q q Q.cv01];
-@R = [R r];
+@R = [R r r.cv41];
 @S = [S s];
 @T = [T t];
-@U = [U u];
+@U = [U u u.cv45];
 @V = [V v];
 @W = [W w];
 @X = [X x x.cv36];
 @Y = [Y y y.cv37];
-@Z = [Z z];
+@Z = [Z z Z.cv43 z.cv43];
 @AL = [a_l.liga a_l.liga.cv31 a_l.liga.cv35 a_l.liga.cv31.cv35 a_l.liga.cv46 a_l.liga.cv31.cv46 a_l.liga.ss06];
 @Var = [underscore underscore_underscore.liga @A @B @C @D @E @F @G @H @I @J @K @L @M @N @O @P @Q @R @S @T @U @V @W @X @Y @Z @Digit];
 @HexLetter = [@A @B @C @D @E @F];
@@ -1724,6 +1724,7 @@ feature calt {
 
   @BgJ = [J.bg J.bg.cv40];
   @BgQ = [Q.bg Q.bg.cv01];
+  @BgZ = [Z.bg Z.bg.cv43];
 
   # [TRACE]
   lookup tag_trace {
@@ -3274,6 +3275,17 @@ feature ss03 {
     sub bracketleft' @F @A @T @A @L bracketright by SPC;
   } tag_fatal.liga.ss03;
 
+  # [fatal] (italic al ligature)
+  lookup tag_fatal.liga.ss03.al {
+    sub SPC SPC SPC SPC SPC SPC bracketright' by tag_fatal.liga;
+    sub SPC SPC SPC SPC SPC @AL' bracketright by SPC;
+    sub SPC SPC SPC SPC SPC' @AL bracketright by SPC;
+    sub SPC SPC SPC @T' SPC @AL bracketright by SPC;
+    sub SPC SPC @A' @T SPC @AL bracketright by SPC;
+    sub SPC @F' @A @T SPC @AL bracketright by SPC;
+    sub bracketleft' @F @A @T SPC @AL bracketright by SPC;
+  } tag_fatal.liga.ss03.al;
+
   # [todo]
   lookup tag_todo.liga.ss03 {
     sub SPC SPC SPC SPC SPC bracketright' by tag_todo.liga;
@@ -3389,6 +3401,17 @@ feature ss03 {
     sub bracketleft' @A @L @E @R @T bracketright by SPC;
   } tag_alert.liga.ss03;
 
+  # [alert] (italic al ligature)
+  lookup tag_alert.liga.ss03.al {
+    sub SPC SPC SPC SPC SPC SPC bracketright' by tag_alert.liga;
+    sub SPC SPC SPC SPC SPC @T' bracketright by SPC;
+    sub SPC SPC SPC SPC @R' @T bracketright by SPC;
+    sub SPC SPC SPC @E' @R @T bracketright by SPC;
+    sub SPC SPC @AL' @E @R @T bracketright by SPC;
+    sub SPC SPC' @AL @E @R @T bracketright by SPC;
+    sub bracketleft' SPC @AL @E @R @T bracketright by SPC;
+  } tag_alert.liga.ss03.al;
+
   # [success]
   lookup tag_success.liga.ss03 {
     sub SPC SPC SPC SPC SPC SPC SPC SPC bracketright' by tag_success.liga;
@@ -3428,6 +3451,20 @@ feature ss03 {
     sub SPC @C' @R @I @T @I @C @A @L bracketright by SPC;
     sub bracketleft' @C @R @I @T @I @C @A @L bracketright by SPC;
   } tag_critical.liga.ss03;
+
+  # [critical] (italic al ligature)
+  lookup tag_critical.liga.ss03.al {
+    sub SPC SPC SPC SPC SPC SPC SPC SPC SPC bracketright' by tag_critical.liga;
+    sub SPC SPC SPC SPC SPC SPC SPC SPC @AL' bracketright by SPC;
+    sub SPC SPC SPC SPC SPC SPC SPC SPC' @AL bracketright by SPC;
+    sub SPC SPC SPC SPC SPC SPC @C' SPC @AL bracketright by SPC;
+    sub SPC SPC SPC SPC SPC @I' @C SPC @AL bracketright by SPC;
+    sub SPC SPC SPC SPC @T' @I @C SPC @AL bracketright by SPC;
+    sub SPC SPC SPC @I' @T @I @C SPC @AL bracketright by SPC;
+    sub SPC SPC @R' @I @T @I @C SPC @AL bracketright by SPC;
+    sub SPC @C' @R @I @T @I @C SPC @AL bracketright by SPC;
+    sub bracketleft' @C @R @I @T @I @C SPC @AL bracketright by SPC;
+  } tag_critical.liga.ss03.al;
 
   # [bug]
   lookup tag_bug.liga.ss03 {

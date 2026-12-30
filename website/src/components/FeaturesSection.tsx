@@ -243,17 +243,17 @@ function SplitCompareStage(props: SplitCompareStageProps): JSX.Element {
 
   return (
     <div class="flex h-[420px] flex-col sm:h-[460px]">
-      <div class="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)]/70 px-5 font-mono text-[11px]">
-        <span class="truncate font-semibold text-[var(--accent)]">
+      <div class="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-border bg-surface/70 px-5 font-mono text-xs">
+        <span class="truncate font-semibold text-accent-ink">
           Maple Mono · {props.baseSizePx}px
         </span>
-        <span class="inline-flex shrink-0 items-center gap-1.5 font-medium text-[var(--muted)]">
+        <span class="inline-flex shrink-0 items-center gap-1.5 font-medium text-muted">
           <Show when={props.isRightLoading}>
-            <span class="i-lucide-loader-circle block size-3 animate-spin text-[var(--accent)]" />
+            <span class="i-lucide-loader-circle block size-3 animate-spin text-accent-ink" />
           </Show>
           <span>{props.rightLabel} · {props.rightSizePx}px</span>
           <Show when={props.isRightFallback}>
-            <span class="text-[10px] text-[var(--accent)]">
+            <span class="text-xs text-accent-ink">
               · {props.systemFontMissing ? props.missingLabel : props.fallbackLabel}
             </span>
           </Show>
@@ -268,27 +268,27 @@ function SplitCompareStage(props: SplitCompareStageProps): JSX.Element {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        <div class="absolute inset-0 overflow-hidden bg-[var(--surface-elevated)]/65 p-5 sm:p-6">
+        <div class="absolute inset-0 overflow-hidden bg-surface-elevated/65 p-5 sm:p-6">
           <div class={props.isRightLoading ? 'opacity-0' : 'opacity-100 transition-opacity'}>
             <CodeHighlight
               code={props.code}
               lang={props.lang}
               showLineNumbers
-              class="leading-[1.82]"
+              class="leading-relaxed"
               style={props.rightStyle}
             />
           </div>
         </div>
 
         <div
-          class="pointer-events-none absolute inset-0 overflow-hidden bg-[var(--surface)] p-5 sm:p-6"
+          class="pointer-events-none absolute inset-0 overflow-hidden bg-surface p-5 sm:p-6"
           style={{ 'clip-path': `inset(0 ${100 - props.split}% 0 0)` }}
         >
           <CodeHighlight
             code={props.code}
             lang={props.lang}
             showLineNumbers
-            class="leading-[1.82]"
+            class="leading-relaxed"
             style={props.mapleStyle}
           />
         </div>
@@ -301,10 +301,10 @@ function SplitCompareStage(props: SplitCompareStageProps): JSX.Element {
           aria-valuemax={96}
           aria-valuenow={Math.round(props.split)}
           onKeyDown={onKeyDown}
-          class="absolute inset-y-0 z-20 flex w-0.5 -translate-x-1/2 items-center justify-center bg-[var(--accent)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+          class="absolute inset-y-0 z-20 flex w-0.5 -translate-x-1/2 items-center justify-center bg-accent outline-none focus-visible:ring-2 focus-visible:ring-accent"
           style={{ left: `${props.split}%` }}
         >
-          <div class="flex size-9 items-center justify-center rounded-full border border-[var(--accent)] bg-[var(--surface-elevated)] text-[var(--accent)] shadow-[0_4px_14px_rgb(0_0_0/0.18)]">
+          <div class="flex size-9 items-center justify-center rounded-full border border-accent bg-surface-elevated text-accent-ink shadow-pop">
             <span class="i-lucide-move-horizontal block size-4" />
           </div>
         </div>
@@ -529,14 +529,14 @@ export function FeaturesSection(): JSX.Element {
             copyClass="max-w-[56ch]"
           />
 
-          <a href={buildPlaygroundPath(locale())} class="inview-1 pill-sage h-9 px-4 text-[12px]">
+          <a href={buildPlaygroundPath(locale())} class="inview-1 pill-sage h-9 px-4 text-xs">
             <span>{t('features.openPlayground')}</span>
-            <span class="i-lucide-arrow-right text-[13px]" />
+            <span class="i-lucide-arrow-right text-sm" />
           </a>
         </div>
 
         <div class="inview-2 specimen-card w-full overflow-hidden">
-          <div class="border-b border-[var(--border)] bg-[var(--surface-elevated)]/80">
+          <div class="border-b border-border bg-surface-elevated/80">
             <div class="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
               <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-none">
                 <Combobox
@@ -556,9 +556,9 @@ export function FeaturesSection(): JSX.Element {
                 type="button"
                 onClick={() => localFontInputRef?.click()}
                 title={t('features.localFontHint')}
-                class="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm px-2 font-mono text-[12px] text-[var(--muted)] transition-colors hover:(bg-[var(--surface)] text-[var(--ink)])"
+                class="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm px-2 font-mono text-xs text-muted transition-colors hover:(bg-surface text-ink)"
               >
-                <span class="i-lucide-upload text-[13px]" />
+                <span class="i-lucide-upload text-sm" />
                 <span>{t('features.localFontBtn')}</span>
               </button>
               <input
@@ -590,20 +590,20 @@ export function FeaturesSection(): JSX.Element {
                   aria-expanded={optionsOpen() ? 'true' : 'false'}
                   onClick={() => setOptionsOpen((v) => !v)}
                   class={[
-                    'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border px-2.5 font-mono text-[11.5px] transition-colors',
+                    'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border px-2.5 font-mono text-xs transition-colors',
                     optionsOpen() || weight() !== 400 || matchXHeight() || !ligatures() || wordWrap() || activeTab() !== 'markdown'
-                      ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)]/50 text-[var(--ink)]'
-                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)]',
+                      ? 'border-accent/60 bg-accent/7 text-ink'
+                      : 'border-border bg-surface text-muted hover:text-ink',
                   ]}
                 >
-                  <span class="i-lucide-sliders-horizontal text-[12.5px]" />
+                  <span class="i-lucide-sliders-horizontal text-xs" />
                   <span>{t('features.moreOptions')}</span>
                 </button>
               </div>
             </div>
 
             <Show when={optionsOpen()}>
-              <div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-t border-[var(--border)] bg-[var(--surface)]/65 px-4 py-3 font-mono text-[12px] text-[var(--muted)] sm:px-5">
+              <div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-t border-border bg-surface/65 px-4 py-3 font-mono text-xs text-muted sm:px-5">
                 <div class="flex flex-wrap items-center gap-x-5 gap-y-2.5">
                   <Select
                     class="min-w-0 w-44"
@@ -622,7 +622,7 @@ export function FeaturesSection(): JSX.Element {
                       ariaLabel={t('specimen.weight')}
                       class="w-24"
                     />
-                    <span class="w-7 font-semibold tabular-nums text-[var(--ink)]">{weight()}</span>
+                    <span class="w-7 font-semibold tabular-nums text-ink">{weight()}</span>
                   </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-x-5 gap-y-2.5">
@@ -645,7 +645,7 @@ export function FeaturesSection(): JSX.Element {
 
           <Show when={localFontError()}>
             {(msg) => (
-              <div class="border-b border-red-500/30 bg-red-500/10 px-5 py-2 font-mono text-[11.5px] text-red-600 dark:text-red-400">
+              <div class="border-b border-danger/30 bg-danger-soft px-5 py-2 font-mono text-xs text-danger-ink">
                 {msg()}
               </div>
             )}
@@ -653,15 +653,15 @@ export function FeaturesSection(): JSX.Element {
 
           {/* Custom text input panel when Custom tab is selected */}
           <Show when={activeTab() === 'custom'}>
-            <div class="border-b border-[var(--border)] bg-[var(--surface-elevated)]/55 p-4 sm:px-6">
-              <div class="mb-2 flex items-center justify-between gap-2 font-mono text-[11px] text-[var(--subtle)]">
+            <div class="border-b border-border bg-surface-elevated/55 p-4 sm:px-6">
+              <div class="mb-2 flex items-center justify-between gap-2 font-mono text-xs text-subtle">
                 <span>{t('features.customHint')}</span>
                 <button
                   type="button"
                   onClick={() => {
                     setCustomCode(DEFAULT_CUSTOM_CODE)
                   }}
-                  class="cursor-pointer hover:text-[var(--ink)]"
+                  class="cursor-pointer hover:text-ink"
                 >
                   {t('playground.reset')}
                 </button>
@@ -673,7 +673,7 @@ export function FeaturesSection(): JSX.Element {
                   setCustomCode(e.currentTarget.value)
                 }}
                 aria-label={t('features.customHint')}
-                class="w-full resize-y rounded-sm border border-[var(--border)] bg-[var(--bg)] p-3 font-mono text-[13px] leading-[1.6] text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+                class="w-full resize-y rounded-sm border border-border bg-bg p-3 font-mono text-sm leading-relaxed text-ink outline-none focus:border-accent"
               />
             </div>
           </Show>
@@ -700,38 +700,38 @@ export function FeaturesSection(): JSX.Element {
             </Show>
 
             <Show when={mode() === 'side'}>
-              <div class="grid h-[420px] grid-cols-1 grid-rows-2 divide-y divide-[var(--border)] sm:h-[460px] md:grid-cols-2 md:grid-rows-1 md:divide-x md:divide-y-0">
+              <div class="grid h-[420px] grid-cols-1 grid-rows-2 divide-y divide-border sm:h-[460px] md:grid-cols-2 md:grid-rows-1 md:divide-x md:divide-y-0">
                 <div class="flex min-h-0 flex-col">
-                  <div class="flex h-10 shrink-0 items-center justify-between border-b border-[var(--border)] bg-[var(--surface)]/70 px-5 font-mono text-[11px]">
-                    <span class="font-semibold text-[var(--accent)]">Maple Mono</span>
-                    <span class="tabular-nums text-[var(--subtle)]">{baseSizePx}px</span>
+                  <div class="flex h-10 shrink-0 items-center justify-between border-b border-border bg-surface/70 px-5 font-mono text-xs">
+                    <span class="font-semibold text-accent-ink">Maple Mono</span>
+                    <span class="tabular-nums text-subtle">{baseSizePx}px</span>
                   </div>
                   <div
                     ref={leftScrollEl}
                     onScroll={() => syncScroll('left')}
-                    class="min-h-0 flex-1 overflow-auto bg-[var(--surface)] p-5 sm:p-6"
+                    class="min-h-0 flex-1 overflow-auto bg-surface p-5 sm:p-6"
                   >
                     <CodeHighlight
                       code={activeCode()}
                       lang={activeTab() === 'markdown' ? 'markdown' : 'code'}
                       showLineNumbers
-                      class="leading-[1.82]"
+                      class="leading-relaxed"
                       style={mapleStyle()}
                     />
                   </div>
                 </div>
                 <div class="flex min-h-0 flex-col">
-                  <div class="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-elevated)]/70 px-5 font-mono text-[11px]">
-                    <span class="inline-flex min-w-0 items-center gap-1.5 font-semibold text-[var(--ink)]">
+                  <div class="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface-elevated/70 px-5 font-mono text-xs">
+                    <span class="inline-flex min-w-0 items-center gap-1.5 font-semibold text-ink">
                       <Show when={isRightLoading()}>
-                        <span class="i-lucide-loader-circle block size-3 shrink-0 animate-spin text-[var(--accent)]" />
+                        <span class="i-lucide-loader-circle block size-3 shrink-0 animate-spin text-accent-ink" />
                       </Show>
                       <span class="truncate">{activeFont().label}</span>
                     </span>
-                    <span class="shrink-0 tabular-nums text-[var(--subtle)]">
+                    <span class="shrink-0 tabular-nums text-subtle">
                       {rightSizePx()}px
                       <Show when={isRightFallback()}>
-                        <span class="text-[var(--accent)]">
+                        <span class="text-accent-ink">
                           {` · ${systemFontMissing() ? t('features.systemMissing') : t('features.fontLoadFallback')}`}
                         </span>
                       </Show>
@@ -740,14 +740,14 @@ export function FeaturesSection(): JSX.Element {
                   <div
                     ref={rightScrollEl}
                     onScroll={() => syncScroll('right')}
-                    class="min-h-0 flex-1 overflow-auto bg-[var(--surface-elevated)]/65 p-5 sm:p-6"
+                    class="min-h-0 flex-1 overflow-auto bg-surface-elevated/65 p-5 sm:p-6"
                   >
                     <div class={isRightLoading() ? 'opacity-0' : 'opacity-100 transition-opacity'}>
                       <CodeHighlight
                         code={activeCode()}
                         lang={activeTab() === 'markdown' ? 'markdown' : 'code'}
                         showLineNumbers
-                        class="leading-[1.82]"
+                        class="leading-relaxed"
                         style={rightStyle()}
                       />
                     </div>
@@ -758,15 +758,15 @@ export function FeaturesSection(): JSX.Element {
 
             <Show when={mode() === 'toggle'}>
               <div class="flex h-[420px] flex-col sm:h-[460px]">
-                <div class="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)]/70 px-5 font-mono text-[11px]">
+                <div class="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-border bg-surface/70 px-5 font-mono text-xs">
                   <span
                     class={[
                       'inline-flex min-w-0 items-center gap-1.5 font-semibold',
-                      toggleShowsOther() ? 'text-[var(--ink)]' : 'text-[var(--accent)]',
+                      toggleShowsOther() ? 'text-ink' : 'text-accent-ink',
                     ]}
                   >
                     <Show when={toggleShowsOther() && isRightLoading()}>
-                      <span class="i-lucide-loader-circle block size-3 shrink-0 animate-spin text-[var(--accent)]" />
+                      <span class="i-lucide-loader-circle block size-3 shrink-0 animate-spin text-accent-ink" />
                     </Show>
                     <span class="truncate">
                       {toggleShowsOther()
@@ -774,7 +774,7 @@ export function FeaturesSection(): JSX.Element {
                         : `Maple Mono · ${baseSizePx}px`}
                     </span>
                     <Show when={toggleShowsOther() && isRightFallback()}>
-                      <span class="shrink-0 text-[10px] text-[var(--accent)]">
+                      <span class="shrink-0 text-xs text-accent-ink">
                         · {systemFontMissing() ? t('features.systemMissing') : t('features.fontLoadFallback')}
                       </span>
                     </Show>
@@ -782,9 +782,9 @@ export function FeaturesSection(): JSX.Element {
                   <button
                     type="button"
                     onClick={() => setToggleShowsOther((v) => !v)}
-                    class="inline-flex h-6.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg)]/80 px-3 font-mono text-[11px] font-medium text-[var(--ink)] transition-colors hover:(border-[var(--ink)]/30 bg-[var(--surface)])"
+                    class="inline-flex h-6.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border-strong bg-bg/80 px-3 font-mono text-xs font-medium text-ink transition-colors hover:(border-ink/30 bg-surface)"
                   >
-                    <span class="i-lucide-arrow-left-right text-[12px]" />
+                    <span class="i-lucide-arrow-left-right text-xs" />
                     <span>{t('features.flipBtn')}</span>
                   </button>
                 </div>
@@ -793,7 +793,7 @@ export function FeaturesSection(): JSX.Element {
                   onClick={() => setToggleShowsOther((v) => !v)}
                   class={[
                     'flex min-h-0 w-full flex-1 flex-col items-stretch justify-start overflow-auto p-5 text-left transition-colors sm:p-6',
-                    toggleShowsOther() ? 'bg-[var(--surface-elevated)]/65' : 'bg-[var(--surface)]',
+                    toggleShowsOther() ? 'bg-surface-elevated/65' : 'bg-surface',
                   ]}
                 >
                   <div
@@ -808,7 +808,7 @@ export function FeaturesSection(): JSX.Element {
                       code={activeCode()}
                       lang={activeTab() === 'markdown' ? 'markdown' : 'code'}
                       showLineNumbers
-                      class="leading-[1.82]"
+                      class="leading-relaxed"
                       style={toggleShowsOther() ? rightStyle() : mapleStyle()}
                     />
                   </div>
@@ -818,7 +818,7 @@ export function FeaturesSection(): JSX.Element {
           </div>
 
           {/* Dynamic layout statistics footer */}
-          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--surface-elevated)]/65 px-5 py-2.5 font-mono text-[11px] tabular-nums text-[var(--subtle)]">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface-elevated/65 px-5 py-2.5 font-mono text-xs tabular-nums text-subtle">
             <span>
               ~{stats().cols} {t('features.statsCols')} · {stats().lines} {t('features.statsLines')}
               <Show when={wordWrap() && stats().wrapped > 0}>
@@ -826,7 +826,7 @@ export function FeaturesSection(): JSX.Element {
               </Show>
             </span>
             <Show when={matchXHeight()}>
-              <span class="text-[var(--ink)]">
+              <span class="text-ink">
                 Maple Mono {baseSizePx.toFixed(1)}px · {activeFont().label} {rightSizePx().toFixed(1)}px
               </span>
             </Show>

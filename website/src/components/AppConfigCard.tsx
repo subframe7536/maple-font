@@ -68,23 +68,23 @@ export function AppConfigCard(props: AppConfigCardProps): JSX.Element {
   return (
     <div class={['space-y-6', props.class]}>
       {/* Family name quick copy bar */}
-      <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--bg)]/70 px-4 py-3">
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-bg/70 px-4 py-3">
         <div class="min-w-0">
-          <span class="block font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--subtle)]">
+          <span class="block font-mono text-xs uppercase tracking-wider text-subtle">
             {t('choose.familyNameLabel')}
           </span>
-          <code class="font-mono text-[14px] font-semibold text-[var(--ink)]">{familyName()}</code>
+          <code class="font-mono text-sm font-semibold text-ink">{familyName()}</code>
         </div>
         <button
           type="button"
           onClick={() => copy('family', familyName())}
-          class="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 font-mono text-[11.5px] text-[var(--ink)] transition-colors hover:border-[var(--ink)]/40"
+          class="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border-strong bg-surface-elevated px-3 font-mono text-xs text-ink transition-colors hover:border-ink/40"
         >
           <span
             class={
               copiedKey() === 'family'
-                ? 'i-lucide-check text-[13px] text-[var(--sage)]'
-                : 'i-lucide-copy text-[13px]'
+                ? 'i-lucide-check text-sm text-sage'
+                : 'i-lucide-copy text-sm'
             }
           />
           <span>{copiedKey() === 'family' ? t('install.copiedBtn') : t('install.copyBtn')}</span>
@@ -108,21 +108,21 @@ export function AppConfigCard(props: AppConfigCardProps): JSX.Element {
         <For each={snippets()}>
           {(snippet) => (
             <TabsPanel value={snippet.id} class="[[hidden]]:hidden">
-              <div class="overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-elevated)]">
-                <div class="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-2.5">
-                  <span class="font-mono text-[11.5px] text-[var(--subtle)]">
+              <div class="overflow-hidden rounded-md border border-border bg-surface-elevated">
+                <div class="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+                  <span class="font-mono text-xs text-subtle">
                     {snippet.filename}
                   </span>
                   <button
                     type="button"
                     onClick={() => copy(snippet.id, snippet.code)}
-                    class="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 font-mono text-[11px] text-[var(--ink)] transition-colors hover:border-[var(--ink)]/40"
+                    class="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-border-strong bg-surface px-2.5 font-mono text-xs text-ink transition-colors hover:border-ink/40"
                   >
                     <span
                       class={
                         copiedKey() === snippet.id
-                          ? 'i-lucide-check text-[12px] text-[var(--sage)]'
-                          : 'i-lucide-copy text-[12px]'
+                          ? 'i-lucide-check text-xs text-sage'
+                          : 'i-lucide-copy text-xs'
                       }
                     />
                     <span>
@@ -130,11 +130,11 @@ export function AppConfigCard(props: AppConfigCardProps): JSX.Element {
                     </span>
                   </button>
                 </div>
-                <pre class="m-0 overflow-x-auto p-4 font-mono text-[12.5px] leading-[1.65] text-[var(--ink)]">
+                <pre class="m-0 overflow-x-auto p-4 font-mono text-xs leading-relaxed text-ink">
                   <code>{snippet.code}</code>
                 </pre>
                 <Show when={snippet.needsBakedFont}>
-                  <div class="border-t border-[var(--border)] bg-[var(--accent-soft)]/70 px-4 py-2 font-mono text-[11px] text-[var(--accent)]">
+                  <div class="border-t border-border bg-accent/10 px-4 py-2 font-mono text-xs text-accent-ink">
                     {t('choose.appNeedsBakeNote')}
                   </div>
                 </Show>
@@ -145,28 +145,28 @@ export function AppConfigCard(props: AppConfigCardProps): JSX.Element {
       </TabsRoot>
 
       {/* Verification test string */}
-      <div class="overflow-hidden rounded-md border border-[var(--border)] bg-[var(--bg)]/60">
-        <div class="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-2.5">
-          <span class="font-mono text-[11.5px] font-medium text-[var(--muted)]">
+      <div class="overflow-hidden rounded-md border border-border bg-bg/60">
+        <div class="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+          <span class="font-mono text-xs font-medium text-muted">
             {t('choose.verifyTitle')}
           </span>
           <button
             type="button"
             onClick={() => copy('verify', verifyText())}
-            class="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 font-mono text-[11px] text-[var(--ink)] transition-colors hover:border-[var(--ink)]/40"
+            class="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-border-strong bg-surface-elevated px-2.5 font-mono text-xs text-ink transition-colors hover:border-ink/40"
           >
             <span
               class={
                 copiedKey() === 'verify'
-                  ? 'i-lucide-check text-[12px] text-[var(--sage)]'
-                  : 'i-lucide-copy text-[12px]'
+                  ? 'i-lucide-check text-xs text-sage'
+                  : 'i-lucide-copy text-xs'
               }
             />
             <span>{copiedKey() === 'verify' ? t('install.copiedBtn') : t('install.copyBtn')}</span>
           </button>
         </div>
         <pre
-          class="m-0 overflow-x-auto p-4 font-mono text-[13.5px] leading-[1.7] text-[var(--ink)]"
+          class="m-0 overflow-x-auto p-4 font-mono text-sm leading-relaxed text-ink"
           style={{
             'font-family': verifyFontFamily(),
             'font-feature-settings': props.config.selection.ligature ? '"calt" 1' : '"calt" 0',

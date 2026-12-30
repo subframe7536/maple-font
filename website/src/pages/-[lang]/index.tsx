@@ -44,7 +44,7 @@ export default definePage(() => {
   )
 
   return (
-    <div class="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
+    <div class="min-h-screen bg-bg text-ink">
       <SiteHeader theme={theme()} toggleTheme={toggleTheme} />
       <main>
         {/* 01. Hero */}

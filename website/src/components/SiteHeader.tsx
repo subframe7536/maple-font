@@ -39,7 +39,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
   const onSubpage = () => Boolean(props.isPlayground || props.isSubpage)
 
   const navLinkClass =
-    'text-[13px] font-mono text-[var(--muted)] transition-colors hover:text-[var(--ink)] whitespace-nowrap'
+    'text-sm font-mono text-muted transition-colors hover:text-ink whitespace-nowrap'
 
   const navItems = createMemo(() => [
     { href: onSubpage() ? `${homePath()}#in-action` : '#in-action', label: t('nav.inAction'), active: false },
@@ -57,15 +57,15 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
   ])
 
   return (
-    <header class="sticky top-0 z-40 h-[var(--header-height)] w-full border-b border-[var(--border)] bg-[var(--bg)]/84 backdrop-blur-md">
+    <header class="sticky top-0 z-40 h-$header-height w-full border-b border-border bg-bg/84 backdrop-blur-md">
       <div class="section-shell flex h-full items-center justify-between gap-3">
         <a
           href={homePath()}
-          class="inline-flex shrink-0 items-center gap-2 font-mono text-[14px] font-semibold tracking-[-0.02em] text-[var(--ink)] sm:gap-2.5"
+          class="inline-flex shrink-0 items-center gap-2 font-mono text-sm font-semibold tracking-tight text-ink sm:gap-2.5"
         >
           <span
             aria-hidden="true"
-            class="inline-flex size-6 items-center justify-center rounded-sm border border-[var(--border)] bg-[var(--surface-elevated)] font-mono text-[13px] font-bold leading-none text-[var(--accent)]"
+            class="inline-flex size-6 items-center justify-center rounded-sm border border-border bg-surface-elevated font-mono text-sm font-bold leading-none text-accent-ink"
           >
             $
           </span>
@@ -83,18 +83,18 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
               </a>
             )}
           </For>
-          <span aria-hidden="true" class="h-3.5 w-px bg-[var(--border-strong)]" />
+          <span aria-hidden="true" class="h-3.5 w-px bg-border-strong" />
           <a
             href={playgroundPath()}
             aria-current={props.isPlayground ? 'page' : undefined}
             class={[
-              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[12.5px] whitespace-nowrap transition-colors',
+              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-xs whitespace-nowrap transition-colors',
               props.isPlayground
-                ? 'border-[var(--accent)]/45 bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-                : 'border-[var(--border)] bg-[var(--surface)]/75 text-[var(--ink)]/90 hover:(border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)])',
+                ? 'border-accent/45 bg-accent-soft font-semibold text-accent-ink'
+                : 'border-border bg-surface/75 text-ink/90 hover:(border-border-strong bg-surface text-ink)',
             ]}
           >
-            <span class="i-lucide-sliders-horizontal text-[12.5px]" />
+            <span class="i-lucide-sliders-horizontal text-xs" />
             <span>{t('nav.playground')}</span>
           </a>
         </nav>
@@ -104,13 +104,13 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
           <div
             role="group"
             aria-label={t('nav.language')}
-            class="hidden items-center gap-0.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/70 px-1.5 py-0.5 font-mono text-[11px] md:flex"
+            class="hidden items-center gap-0.5 rounded-full border border-border bg-surface/70 px-1.5 py-0.5 font-mono text-xs md:flex"
           >
             <For each={LOCALE_OPTIONS}>
               {(opt, idx) => (
                 <>
                   {idx() > 0 && (
-                    <span aria-hidden="true" class="text-[var(--subtle)]/60 select-none">
+                    <span aria-hidden="true" class="text-subtle/60 select-none">
                       /
                     </span>
                   )}
@@ -128,8 +128,8 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                     class={[
                       'rounded-full px-1.5 py-0.5 transition-colors',
                       locale() === opt.code
-                        ? 'font-semibold text-[var(--ink)]'
-                        : 'text-[var(--muted)] hover:text-[var(--ink)]',
+                        ? 'font-semibold text-ink'
+                        : 'text-muted hover:text-ink',
                     ]}
                   >
                     {opt.short}
@@ -143,10 +143,10 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
             type="button"
             aria-label={t('nav.toggleTheme')}
             onClick={props.toggleTheme}
-            class="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-transparent text-[var(--muted)] transition-colors hover:(border-[var(--border)] bg-[var(--surface)] text-[var(--ink)])"
+            class="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-transparent text-muted transition-colors hover:(border-border bg-surface text-ink)"
           >
             <span
-              class={props.theme === 'dark' ? 'i-lucide-sun text-[15px]' : 'i-lucide-moon text-[15px]'}
+              class={props.theme === 'dark' ? 'i-lucide-sun text-base' : 'i-lucide-moon text-base'}
             />
           </button>
 
@@ -155,7 +155,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
             target="_blank"
             rel="noreferrer"
             aria-label={t('nav.github')}
-            class="max-[374px]:hidden inline-flex size-8 shrink-0 items-center justify-center gap-1.5 rounded-full font-mono text-[13px] text-[var(--muted)] transition-colors hover:(bg-[var(--surface)] text-[var(--ink)]) xl:(size-auto rounded-none px-0 hover:bg-transparent)"
+            class="max-[374px]:hidden inline-flex size-8 shrink-0 items-center justify-center gap-1.5 rounded-full font-mono text-sm text-muted transition-colors hover:(bg-surface text-ink) xl:(size-auto rounded-none px-0 hover:bg-transparent)"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" class="size-4 shrink-0 fill-current">
               <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
@@ -165,7 +165,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
 
           <a
             href={choosePath()}
-            class="pill-primary h-8 shrink-0 px-3 text-[11.5px] shadow-sm whitespace-nowrap sm:px-3.5 sm:text-[12px]"
+            class="pill-primary h-8 shrink-0 px-3 text-xs shadow-sm whitespace-nowrap sm:px-3.5"
           >
             {t('nav.getFont')}
           </a>
@@ -174,7 +174,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
           <DialogRoot open={menuOpen()} onOpenChange={setMenuOpen}>
             <DialogTrigger
               aria-label={t('nav.menu')}
-              class="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm border border-[var(--border)] bg-[var(--surface)]/70 text-[var(--ink)] transition-colors hover:bg-[var(--surface)] lg:hidden"
+              class="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm border border-border bg-surface/70 text-ink transition-colors hover:bg-surface lg:hidden"
             >
               <span class="i-lucide-menu block size-4" />
             </DialogTrigger>
@@ -186,36 +186,36 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                       <a
                         href={item.href}
                         onClick={() => setMenuOpen(false)}
-                        class="flex items-center justify-between rounded-md px-3 py-2.5 font-mono text-[14px] text-[var(--ink)] transition-colors hover:bg-[var(--surface)]"
+                        class="flex items-center justify-between rounded-md px-3 py-2.5 font-mono text-sm text-ink transition-colors hover:bg-surface"
                       >
                         <span>{item.label}</span>
-                        <span class="i-lucide-arrow-right text-[14px] text-[var(--subtle)]" />
+                        <span class="i-lucide-arrow-right text-sm text-subtle" />
                       </a>
                     )}
                   </For>
-                  <hr aria-hidden="true" class="my-1.5 border-t border-[var(--border)]" />
+                  <hr aria-hidden="true" class="my-1.5 border-t border-border" />
                   <a
                     href={playgroundPath()}
                     aria-current={props.isPlayground ? 'page' : undefined}
                     onClick={() => setMenuOpen(false)}
                     class={[
-                      'mt-1 flex items-center justify-between rounded-md border px-3 py-2.5 font-mono text-[14px] transition-colors',
+                      'mt-1 flex items-center justify-between rounded-md border px-3 py-2.5 font-mono text-sm transition-colors',
                       props.isPlayground
-                        ? 'border-[var(--accent)]/45 bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-                        : 'border-[var(--border)] bg-[var(--surface)]/65 text-[var(--ink)] hover:bg-[var(--surface)]',
+                        ? 'border-accent/45 bg-accent-soft font-semibold text-accent-ink'
+                        : 'border-border bg-surface/65 text-ink hover:bg-surface',
                     ]}
                   >
                     <span class="inline-flex items-center gap-2">
-                      <span class="i-lucide-sliders-horizontal text-[14px]" />
+                      <span class="i-lucide-sliders-horizontal text-sm" />
                       <span>{t('nav.playground')}</span>
                     </span>
-                    <span class="i-lucide-arrow-right text-[14px] text-[var(--subtle)]" />
+                    <span class="i-lucide-arrow-right text-sm text-subtle" />
                   </a>
                   <a
                     href="https://github.com/subframe7536/maple-font"
                     target="_blank"
                     rel="noreferrer"
-                    class="hidden items-center justify-between rounded-md px-3 py-2.5 font-mono text-[14px] hover:bg-[var(--surface)] max-[374px]:flex"
+                    class="hidden items-center justify-between rounded-md px-3 py-2.5 font-mono text-sm hover:bg-surface max-[374px]:flex"
                   >
                     <span class="inline-flex items-center gap-2">
                       <svg aria-hidden="true" viewBox="0 0 24 24" class="size-4 shrink-0 fill-current">
@@ -227,7 +227,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                 </nav>
 
                 <div class="space-y-2">
-                  <p class="px-1 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--subtle)]">
+                  <p class="px-1 font-mono text-xs font-medium uppercase tracking-wider text-subtle">
                     {t('nav.language')}
                   </p>
                   <div class="grid grid-cols-2 gap-1.5">
@@ -247,10 +247,10 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                               : undefined
                           }
                           class={[
-                            'rounded-sm border px-3 py-2 text-center font-mono text-[12px] transition-colors',
+                            'rounded-sm border px-3 py-2 text-center font-mono text-xs transition-colors',
                             locale() === opt.code
-                              ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-                              : 'border-[var(--border)] bg-[var(--surface)]/70 text-[var(--muted)] hover:text-[var(--ink)]',
+                              ? 'border-accent/60 bg-accent-soft font-semibold text-accent-ink'
+                              : 'border-border bg-surface/70 text-muted hover:text-ink',
                           ]}
                         >
                           {opt.label}

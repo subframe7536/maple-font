@@ -4,6 +4,7 @@ import type { JSX } from '@solidjs/web'
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 
 import {
+  CALT_DEPENDENT_CV_IDS,
   cjkFontFamily,
   type CjkLocale,
   type FontWidth,
@@ -14,7 +15,12 @@ import {
   toFontFeatureSettings,
   widthFontFamily,
 } from '../data/features'
-import { PLAYGROUND_LOCALIZED_SAMPLES, PLAYGROUND_SAMPLES } from '../data/samples'
+import {
+  PLAYGROUND_LOCALIZED_SAMPLES,
+  PLAYGROUND_SAMPLES,
+  PLAYGROUND_TEXT_PRESETS,
+  type PlaygroundTextPresetId,
+} from '../data/samples'
 import { useI18n } from '../i18n'
 import { resolveAcquisitionPlan } from '../lib/acquisition'
 import {
@@ -49,6 +55,9 @@ import {
   LigatureTextarea,
   SegmentedControl,
   Slider,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from './ui'
 
 type FeatureFilter = 'all' | 'active' | OpenTypeFeatureDef['category']
@@ -68,23 +77,61 @@ const FEATURE_CATEGORIES: ReadonlyArray<{
   { id: 'core', labelKey: 'playground.catCore' },
   { id: 'cv', labelKey: 'playground.catCv' },
   { id: 'cv-italic', labelKey: 'playground.catItalic' },
-  { id: 'ss', labelKey: 'playground.catSs' },
   { id: 'cv-cn', labelKey: 'playground.catCn' },
+  { id: 'ss', labelKey: 'playground.catSs' },
 ]
 
-function parseFeatureSampleStyle(feat: OpenTypeFeatureDef): JSX.CSSProperties {
-  return {
-    ...(feat.cnOnly
-      ? { 'font-family': '"Maple Preview CN CV", "Maple Mono VF", monospace' }
-      : {}),
-    'font-feature-settings':
-      feat.id === 'calt'
-        ? '"calt" 1'
-        : feat.category === 'ss'
-          ? `"calt" 1, "${feat.id}" 1`
-          : `"${feat.id}" 1`,
-    'font-variant-ligatures': feat.id === 'calt' || feat.category === 'ss' ? 'contextual' : 'none',
+function parseFeatureCompareStyles(feat: OpenTypeFeatureDef): {
+  off: JSX.CSSProperties
+  on: JSX.CSSProperties
+} {
+  const base: JSX.CSSProperties = feat.cnOnly
+    ? { 'font-family': '"Maple Preview CN CV", "Maple Mono VF", monospace' }
+    : {}
+  if (feat.id === 'calt') {
+    return {
+      off: {
+        ...base,
+        'font-feature-settings': '"calt" 0',
+        'font-variant-ligatures': 'none',
+      },
+      on: {
+        ...base,
+        'font-feature-settings': '"calt" 1',
+        'font-variant-ligatures': 'contextual',
+      },
+    }
   }
+  const needsCalt = feat.category === 'ss' || CALT_DEPENDENT_CV_IDS.has(feat.id)
+  const caltPart = needsCalt ? '"calt" 1, ' : '"calt" 0, '
+  const ligatures = needsCalt ? 'contextual' : 'none'
+  return {
+    off: {
+      ...base,
+      'font-feature-settings': `${caltPart}"${feat.id}" 0`,
+      'font-variant-ligatures': ligatures,
+    },
+    on: {
+      ...base,
+      'font-feature-settings': `${caltPart}"${feat.id}" 1`,
+      'font-variant-ligatures': ligatures,
+    },
+  }
+}
+
+function compareSampleSizing(text: string): { textClass: string; gapClass: string } {
+  const len = Array.from(text).length
+  const isWide = /[\u2014\u2026\u2160-\u2188\u2460-\u24ff\u3000-\u303f\uff00-\uffef]/.test(text)
+  if (isWide) {
+    return len <= 1
+      ? { textClass: 'text-xl', gapClass: 'gap-2' }
+      : { textClass: 'text-lg', gapClass: 'gap-2' }
+  }
+  if (len <= 1) return { textClass: 'text-2xl', gapClass: 'gap-1.5' }
+  if (len === 2) return { textClass: 'text-xl', gapClass: 'gap-2' }
+  if (len === 3) return { textClass: 'text-base', gapClass: 'gap-2' }
+  if (len <= 5) return { textClass: 'text-sm', gapClass: 'gap-2.5' }
+  return { textClass: 'text-xs', gapClass: 'gap-2' }
 }
 
 interface FeaturesPanelProps {
@@ -137,32 +184,32 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
       props.italicNotice !== null)
 
   const filterChipClass = (active: boolean): JSX.ClassValue => [
-    'shrink-0 cursor-pointer rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors whitespace-nowrap',
+    'shrink-0 cursor-pointer rounded-full border px-2.5 py-1 font-mono text-xs transition-colors whitespace-nowrap',
     active
-      ? 'border-[var(--cta-border)] bg-[var(--cta-bg)] font-medium text-[var(--cta-ink)]'
-      : 'border-[var(--border)] bg-[var(--bg)]/60 text-[var(--muted)] hover:(border-[var(--border-strong)] text-[var(--ink)])',
+      ? 'border-cta-border bg-cta-bg font-medium text-cta-ink'
+      : 'border-border bg-bg/60 text-muted hover:(border-border-strong text-ink)',
   ]
 
   return (
     <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* Pinned search & category filter bar */}
-      <div class="space-y-2.5 border-b border-[var(--border)] p-3.5">
+      <div class="space-y-2.5 border-b border-border p-3.5">
         <div class="relative flex items-center">
-          <span class="i-lucide-search pointer-events-none absolute left-3 size-3.5 text-[var(--subtle)]" />
+          <span class="i-lucide-search pointer-events-none absolute left-3 size-3.5 text-subtle" />
           <input
             type="text"
             value={props.query}
             onInput={(e) => props.setQuery(e.currentTarget.value)}
             placeholder={t('playground.searchPlaceholder')}
             aria-label={t('playground.searchPlaceholder')}
-            class="h-8.5 w-full rounded-sm border border-[var(--border)] bg-[var(--bg)]/80 pl-8.5 pr-8 font-mono text-[12px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--subtle)] focus:(border-[var(--accent)] ring-2 ring-[var(--accent-soft)])"
+            class="h-8 w-full rounded-sm border border-border bg-bg/80 pl-8.5 pr-8 font-mono text-xs text-ink outline-none transition-colors placeholder:text-subtle focus:(border-accent ring-2 ring-accent-soft)"
           />
           <Show when={props.query}>
             <button
               type="button"
               onClick={() => props.setQuery('')}
               aria-label="Clear search"
-              class="absolute right-2 flex size-5 cursor-pointer items-center justify-center rounded-xs text-[var(--subtle)] hover:(bg-[var(--surface-elevated)] text-[var(--ink)])"
+              class="absolute right-2 flex size-5 cursor-pointer items-center justify-center rounded-xs text-subtle hover:(bg-surface-elevated text-ink)"
             >
               <span class="i-lucide-x size-3" />
             </button>
@@ -193,11 +240,11 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
               type="button"
               aria-expanded={categoriesOpen() ? 'true' : 'false'}
               onClick={() => setCategoriesOpen((v) => !v)}
-              class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--border)] px-2.5 py-1 font-mono text-[10.5px] text-[var(--muted)] transition-colors hover:(border-[var(--border-strong)] text-[var(--ink)])"
+              class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border px-2.5 py-1 font-mono text-xs text-muted transition-colors hover:(border-border-strong text-ink)"
             >
               <span>{categoryLabel()}</span>
               <span
-                class={['i-lucide-chevron-down text-[11px] transition-transform', { 'rotate-180': categoriesOpen() }]}
+                class={['i-lucide-chevron-down text-xs transition-transform', { 'rotate-180': categoriesOpen() }]}
               />
             </button>
           </div>
@@ -218,92 +265,106 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
             </div>
           </Show>
         </div>
-
-        <Show when={showItalicHint()}>
-          <div class="flex items-center justify-between gap-2 rounded-sm bg-[var(--accent-soft)] px-3 py-1.5 font-mono text-[11px] text-[var(--accent)]">
-            <span class="truncate">{t('playground.italicHint')}</span>
-            <button
-              type="button"
-              onClick={props.onEnableItalic}
-              class="shrink-0 cursor-pointer font-semibold underline underline-offset-2"
-            >
-              {t('playground.enableItalic')}
-            </button>
-          </div>
-        </Show>
-
-        <Show when={props.italicNotice && props.italic}>
-          <div class="rounded-sm bg-[var(--diff-normal-bg)] px-3 py-1.5 font-mono text-[11px] text-[var(--diff-normal-ink)]">
-            {props.italicNotice}
-          </div>
-        </Show>
       </div>
 
-      {/* Scrollable 2-column compact feature grid */}
-      <div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
-        <Show
-          when={filteredGroups().length > 0}
-          fallback={
-            <div class="py-12 text-center font-mono text-[12px] text-[var(--subtle)]">
-              {t('playground.emptyFeatures')}
-            </div>
-          }
+      {/* Scrollable compact feature comparison grid */}
+      <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+          <Show
+            when={filteredGroups().length > 0}
+            fallback={
+              <div class="py-12 text-center font-mono text-xs text-subtle">
+                {t('playground.emptyFeatures')}
+              </div>
+            }
         >
           <For each={filteredGroups()}>
             {(group) => (
               <div class="space-y-1.5">
-                <h3 class="px-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--subtle)]">
+                <h3 class="px-0.5 font-mono text-xs font-medium uppercase tracking-wider text-subtle">
                   {t(group.category.labelKey)}
                 </h3>
-                <div class="grid grid-cols-[repeat(auto-fill,minmax(148px,1fr))] gap-1.5">
+                <div class="grid grid-cols-[repeat(auto-fill,minmax(152px,1fr))] gap-2">
                   <For each={group.items}>
                     {(feat) => {
                       const active = () => props.enabledFeatures.has(feat.id)
+                      const styles = parseFeatureCompareStyles(feat)
+                      const sampleText = feat.compareSample ?? feat.sample
+                      const sizing = compareSampleSizing(sampleText)
                       return (
-                        <button
-                          type="button"
-                          title={featureLabel(feat)}
-                          aria-pressed={active() ? 'true' : 'false'}
-                          onClick={() => props.onToggleFeature(feat)}
-                          class={[
-                            'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-md border p-2 text-left transition-colors',
-                            active()
-                              ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--ink)]'
-                              : 'border-[var(--border)]/80 bg-[var(--bg)]/55 text-[var(--muted)] hover:(border-[var(--border-strong)] bg-[var(--surface-elevated)] text-[var(--ink)])',
-                          ]}
-                        >
-                          <div class="flex w-full items-center justify-between gap-1.5">
-                            <span
+                        <Tooltip>
+                          <TooltipTrigger
+                            type="button"
+                            aria-label={`${feat.id}: ${featureLabel(feat)}`}
+                            aria-pressed={active() ? 'true' : 'false'}
+                            onClick={() => props.onToggleFeature(feat)}
+                            class={[
+                              'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-md border p-2 text-left transition-colors',
+                              active()
+                                ? 'border-accent/60 bg-accent-soft text-ink'
+                                : 'border-border/80 bg-bg/55 text-muted hover:(border-border-strong bg-surface-elevated text-ink)',
+                            ]}
+                          >
+                            <div class="flex w-full items-center justify-between gap-1.5">
+                              <span
+                                class={[
+                                  'rounded-xs px-1.5 py-0.5 font-mono text-xs font-bold leading-none',
+                                  active()
+                                    ? 'bg-cta-bg text-cta-ink'
+                                    : 'bg-surface-elevated text-muted',
+                                ]}
+                              >
+                                {feat.id}
+                              </span>
+                              <span
+                                class={[
+                                  'size-1.5 shrink-0 rounded-full',
+                                  active() ? 'bg-accent' : 'bg-border-strong',
+                                ]}
+                              />
+                            </div>
+                            <div
+                              aria-hidden="true"
                               class={[
-                                'rounded-xs px-1.5 py-0.5 font-mono text-[10.5px] font-bold leading-none',
+                                'flex h-12 w-full items-center justify-center overflow-hidden rounded-sm border border-dashed px-1.5 transition-colors',
+                                sizing.gapClass,
                                 active()
-                                  ? 'bg-[var(--cta-bg)] text-[var(--cta-ink)]'
-                                  : 'bg-[var(--surface-elevated)] text-[var(--muted)]',
+                                  ? 'border-accent/45 bg-bg/75'
+                                  : 'border-border-strong bg-surface/75',
                               ]}
                             >
-                              {feat.id}
-                            </span>
-                            <span
-                              class={[
-                                'size-1.5 shrink-0 rounded-full',
-                                active() ? 'bg-[var(--accent)]' : 'bg-[var(--border-strong)]',
-                              ]}
-                            />
-                          </div>
-                          <div
-                            class={[
-                              'w-full truncate rounded-sm px-2 py-1 font-mono text-[13.5px] font-medium leading-[1.3] text-[var(--ink)]',
-                              active() ? 'bg-[var(--bg)]/65' : 'bg-[var(--surface)]/80',
-                              { italic: Boolean(feat.italicOnly) },
-                            ]}
-                            style={parseFeatureSampleStyle(feat)}
-                          >
-                            {feat.sample}
-                          </div>
-                          <p class="truncate font-mono text-[10px] leading-[1.25] text-[var(--subtle)]">
-                            {featureLabel(feat)}
-                          </p>
-                        </button>
+                              <span
+                                class={[
+                                  'shrink-0 whitespace-pre font-mono font-medium leading-none text-ink',
+                                  sizing.textClass,
+                                  { italic: Boolean(feat.italicOnly) },
+                                ]}
+                                style={styles.off}
+                              >
+                                {sampleText}
+                              </span>
+                              <span
+                                class={[
+                                  'shrink-0 whitespace-pre font-mono font-medium leading-none text-sage',
+                                  sizing.textClass,
+                                  { italic: Boolean(feat.italicOnly) },
+                                ]}
+                                style={styles.on}
+                              >
+                                {sampleText}
+                              </span>
+                            </div>
+                          </TooltipTrigger>
+                          <TooltipContent class="space-y-1">
+                            <div class="flex items-center justify-between gap-2">
+                              <span class="font-bold">{feat.id}</span>
+                              <Show when={feat.since}>
+                                <span class="text-bg/70">{feat.since}</span>
+                              </Show>
+                            </div>
+                            <p class="m-0">{featureLabel(feat)}</p>
+                          </TooltipContent>
+                        </Tooltip>
                       )
                     }}
                   </For>
@@ -311,6 +372,37 @@ function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
               </div>
             )}
           </For>
+          </Show>
+        </div>
+
+        <Show when={showItalicHint() || (props.italicNotice && props.italic)}>
+          <div
+            aria-live="polite"
+            class="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex flex-col gap-1.5"
+          >
+            <Show when={showItalicHint()}>
+              <div class="pointer-events-auto flex items-center justify-between gap-2 overflow-hidden rounded-sm border border-accent/40 bg-surface-elevated/95 shadow-sm backdrop-blur-sm">
+                <div class="flex w-full items-center justify-between gap-2 bg-accent-soft px-3 py-1.5 font-mono text-xs text-accent-ink">
+                  <span class="truncate">{t('playground.italicHint')}</span>
+                  <button
+                    type="button"
+                    onClick={props.onEnableItalic}
+                    class="shrink-0 cursor-pointer font-semibold underline underline-offset-2"
+                  >
+                    {t('playground.enableItalic')}
+                  </button>
+                </div>
+              </div>
+            </Show>
+
+            <Show when={props.italicNotice && props.italic}>
+              <div class="pointer-events-auto overflow-hidden rounded-sm border border-sage/40 bg-surface-elevated/95 shadow-sm backdrop-blur-sm">
+                <div class="bg-diff-normal-bg px-3 py-1.5 font-mono text-xs text-diff-normal-ink">
+                  {props.italicNotice}
+                </div>
+              </div>
+            </Show>
+          </div>
         </Show>
       </div>
     </div>
@@ -332,6 +424,7 @@ interface PlaygroundEditorCardProps {
   setItalic: (value: boolean) => void
   code: string
   setCode: (value: string) => void
+  placeholder?: string
   featureSettings: string
 }
 
@@ -354,10 +447,10 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
   return (
     <div class="specimen-card flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* Unified typography header */}
-      <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-[var(--border)] bg-[var(--surface-elevated)]/80 px-5 py-4">
+      <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-border bg-surface-elevated/80 px-5 py-4">
         <div class="flex w-full flex-wrap items-center gap-x-6 gap-y-3">
           <div class="flex min-w-[180px] max-w-[320px] flex-1 items-center gap-2.5">
-            <span class="shrink-0 font-mono text-[11.5px] text-[var(--muted)]">
+            <span class="shrink-0 font-mono text-xs text-muted">
               {t('specimen.weight')}
             </span>
             <Slider
@@ -369,13 +462,13 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
               ariaLabel={t('specimen.weight')}
               class="min-w-[100px] flex-1"
             />
-            <span class="w-8 shrink-0 font-mono text-[11.5px] font-semibold tabular-nums text-[var(--ink)]">
+            <span class="w-8 shrink-0 font-mono text-xs font-semibold tabular-nums text-ink">
               {props.weight}
             </span>
           </div>
 
           <div class="flex min-w-[180px] max-w-[320px] flex-1 items-center gap-2.5">
-            <span class="shrink-0 font-mono text-[11.5px] text-[var(--muted)]">
+            <span class="shrink-0 font-mono text-xs text-muted">
               {t('playground.size')}
             </span>
             <Slider
@@ -387,13 +480,13 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
               ariaLabel={t('playground.size')}
               class="min-w-[100px] flex-1"
             />
-            <span class="w-9 shrink-0 font-mono text-[11.5px] font-semibold tabular-nums text-[var(--ink)]">
+            <span class="w-9 shrink-0 font-mono text-xs font-semibold tabular-nums text-ink">
               {props.fontSize}px
             </span>
           </div>
 
           <div class="flex min-w-[180px] max-w-[320px] flex-1 items-center gap-2.5">
-            <span class="shrink-0 font-mono text-[11.5px] text-[var(--muted)]">
+            <span class="shrink-0 font-mono text-xs text-muted">
               {t('playground.lineHeight')}
             </span>
             <Slider
@@ -405,7 +498,7 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
               ariaLabel={t('playground.lineHeight')}
               class="min-w-[100px] flex-1"
             />
-            <span class="w-7 shrink-0 font-mono text-[11.5px] font-semibold tabular-nums text-[var(--ink)]">
+            <span class="w-7 shrink-0 font-mono text-xs font-semibold tabular-nums text-ink">
               {props.lineHeight.toFixed(1)}
             </span>
           </div>
@@ -413,7 +506,7 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
 
         <div class="flex flex-wrap items-center gap-x-6 gap-y-2.5">
           <div class="flex items-center gap-2.5">
-            <span class="shrink-0 font-mono text-[11.5px] text-[var(--muted)]">
+            <span class="shrink-0 font-mono text-xs text-muted">
               {t('playground.width')}
             </span>
             <SegmentedControl<FontWidth>
@@ -442,7 +535,7 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
           </div>
 
           <div class="flex items-center gap-2.5">
-            <span class="shrink-0 font-mono text-[11.5px] text-[var(--muted)]">
+            <span class="shrink-0 font-mono text-xs text-muted">
               {t('playground.italic')}
             </span>
             <SegmentedControl<'normal' | 'italic'>
@@ -463,6 +556,7 @@ function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Element {
         mode="scroll"
         value={props.code}
         onInput={props.setCode}
+        placeholder={props.placeholder}
         ariaLabel="Playground code preview"
         containerClass="min-h-[420px] w-full flex-1 lg:min-h-0"
         class="p-5 sm:p-6"
@@ -552,13 +646,19 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     buildEffectiveFeatureSet(urlConfig()),
   )
 
+  const [textPreset, setTextPreset] = createSignal<PlaygroundTextPresetId>('markdown')
   const [sampleMode, setSampleMode] = createSignal<'localized' | 'en'>(() =>
     locale() === 'en' ? 'en' : 'localized',
   )
-  const [codeDraft, setCodeDraft] = createSignal<string | null>(null)
-  const code = createMemo(
-    () => codeDraft() ?? (sampleMode() === 'en' ? defaultSampleForLocale('en') : defaultSampleForLocale(locale())),
-  )
+  const [customDraft, setCustomDraft] = createSignal('')
+  const code = createMemo(() => {
+    const preset = textPreset()
+    if (preset === 'custom') return customDraft()
+    if (preset === 'markdown') {
+      return sampleMode() === 'en' ? defaultSampleForLocale('en') : defaultSampleForLocale(locale())
+    }
+    return PLAYGROUND_TEXT_PRESETS[preset]
+  })
   const [isDesktop, setIsDesktop] = createSignal(true)
   const [copiedKey, setCopiedKey] = createSignal<string | null>(null)
   const [building, setBuilding] = createSignal(false)
@@ -626,7 +726,10 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
   })
 
   const handleCodeInput = (value: string) => {
-    setCodeDraft(value)
+    setCustomDraft(value)
+    if (textPreset() !== 'custom') {
+      setTextPreset('custom')
+    }
   }
 
   const featureSettings = createMemo(() => toFontFeatureSettings(enabledFeatures()))
@@ -886,37 +989,58 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
       {/* Compact single-row workbench header */}
       <div class="flex flex-wrap items-center justify-between gap-3 py-0.5">
         <div class="flex min-w-0 flex-wrap items-center gap-3">
-          <span class="size-2 shrink-0 rounded-full bg-[var(--accent)]" />
-          <h1 class="m-0 truncate font-mono text-[16px] font-bold tracking-[-0.02em] text-[var(--ink)] sm:text-[18px]">
-            {t('playground.title')}
-          </h1>
+          <div class="flex shrink-0 items-center gap-2.5">
+            <span class="size-2 shrink-0 rounded-full bg-accent" />
+            <h1 class="m-0 truncate font-mono text-base font-bold tracking-tight text-ink sm:text-lg">
+              {t('playground.title')}
+            </h1>
+          </div>
+
+          <div class="max-w-full overflow-x-auto">
+            <SegmentedControl<PlaygroundTextPresetId>
+              ariaLabel={t('playground.textPresetLabel')}
+              value={textPreset()}
+              onValueChange={setTextPreset}
+              options={[
+                { value: 'markdown', label: t('playground.presetMarkdown') },
+                { value: 'math', label: t('playground.presetMath') },
+                { value: 'code', label: t('playground.presetCode') },
+                { value: 'features', label: t('playground.presetFeatures') },
+                { value: 'custom', label: t('playground.presetCustom') },
+              ]}
+              class="min-w-[408px]"
+            />
+          </div>
         </div>
 
         <div class="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap sm:gap-2">
           {/* Explicit sample-text language toggle (distinct from site UI language) */}
-          <Show when={locale() !== 'en'}>
-            <button
-              type="button"
-              onClick={() => {
-                const next = sampleMode() === 'localized' ? 'en' : 'localized'
-                setSampleMode(next)
-                setCodeDraft(null)
-              }}
-              class="pill-secondary h-9 cursor-pointer px-2.5 text-[11px] sm:h-8.5 sm:px-3 sm:text-[11.5px]"
-            >
-              <span class="i-lucide-file-code-2 text-[13px]" />
-              <span>
-                {sampleMode() === 'localized'
-                  ? t('playground.sampleLangLocal')
-                  : t('playground.sampleLangEn')}
-              </span>
-            </button>
+          <Show when={locale() !== 'en' && textPreset() === 'markdown'}>
+            <Tooltip>
+              <TooltipTrigger
+                type="button"
+                aria-label={t('playground.sampleLangTooltip')}
+                onClick={() => {
+                  const next = sampleMode() === 'localized' ? 'en' : 'localized'
+                  setSampleMode(next)
+                }}
+                class="pill-secondary h-9 cursor-pointer px-2.5 text-xs sm:h-8 sm:px-3"
+              >
+                <span class="i-lucide-file-code-2 text-sm" />
+                <span>
+                  {sampleMode() === 'localized'
+                    ? t('playground.sampleLangLocal')
+                    : t('playground.sampleLangEn')}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{t('playground.sampleLangTooltip')}</TooltipContent>
+            </Tooltip>
           </Show>
 
           {/* Mobile features drawer trigger */}
           <DialogRoot>
-            <DialogTrigger class="pill-secondary h-9 cursor-pointer px-2.5 text-[11px] sm:h-8.5 sm:px-3 sm:text-[12px] lg:hidden">
-              <span class="i-lucide-sliders-horizontal text-[13px]" />
+            <DialogTrigger class="pill-secondary h-9 cursor-pointer px-2.5 text-xs sm:h-8 sm:px-3 lg:hidden">
+              <span class="i-lucide-sliders-horizontal text-sm" />
               <span>{t('playground.featuresBtn')} ({enabledFeatures().size})</span>
             </DialogTrigger>
             <DialogContent
@@ -944,13 +1068,13 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
           <button
             type="button"
             onClick={handleShare}
-            class="pill-sage h-9 cursor-pointer px-2.5 text-[11px] sm:h-8.5 sm:px-3.5 sm:text-[12px]"
+            class="pill-sage h-9 cursor-pointer px-2.5 text-xs sm:h-8 sm:px-3.5"
           >
             <span
               class={
                 copiedKey() === 'share'
-                  ? 'i-lucide-check text-[13px] text-[var(--sage)]'
-                  : 'i-lucide-link-2 text-[13px]'
+                  ? 'i-lucide-check text-sm text-sage'
+                  : 'i-lucide-link-2 text-sm'
               }
             />
             <span>
@@ -963,15 +1087,15 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
             onClick={resetAll}
             aria-label={t('playground.reset')}
             title={t('playground.reset')}
-            class="pill-secondary h-9 cursor-pointer px-2.5 text-[11.5px] sm:h-8.5 sm:px-3.5 sm:text-[12px]"
+            class="pill-secondary h-9 cursor-pointer px-2.5 text-xs sm:h-8 sm:px-3.5"
           >
-            <span class="i-lucide-rotate-ccw text-[13px]" />
+            <span class="i-lucide-rotate-ccw text-sm" />
             <span class="hidden sm:inline">{t('playground.reset')}</span>
           </button>
 
           <DialogRoot>
-            <DialogTrigger class="pill-primary ml-auto h-9 cursor-pointer px-3 text-[11px] sm:ml-0 sm:h-8.5 sm:px-4 sm:text-[12px]">
-              <span class="i-lucide-cpu text-[13px]" />
+            <DialogTrigger class="pill-primary ml-auto h-9 cursor-pointer px-3 text-xs sm:ml-0 sm:h-8 sm:px-4">
+              <span class="i-lucide-cpu text-sm" />
               <span>{t('playground.exportTitle')}</span>
             </DialogTrigger>
             <DialogContent
@@ -1046,6 +1170,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
               setItalic={setItalic}
               code={code()}
               setCode={handleCodeInput}
+              placeholder={textPreset() === 'custom' ? t('playground.customPlaceholder') : undefined}
               featureSettings={featureSettings()}
             />
           </div>
@@ -1072,17 +1197,18 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
               setItalic={setItalic}
               code={code()}
               setCode={handleCodeInput}
+              placeholder={textPreset() === 'custom' ? t('playground.customPlaceholder') : undefined}
               featureSettings={featureSettings()}
             />
           </Resizable.Panel>
 
           <Resizable.Handle
             aria-label="Resize editor and OpenType features panels"
-            class="group relative mx-1 flex w-2.5 shrink-0 cursor-col-resize items-center justify-center rounded-full outline-none focus-visible:(ring-2 ring-[var(--accent)])"
+            class="group relative mx-1 flex w-2.5 shrink-0 cursor-ew-resize items-center justify-center rounded-full outline-none focus-visible:(ring-2 ring-accent)"
           >
             <span
               aria-hidden="true"
-              class="h-12 w-[3px] rounded-full bg-[var(--border-strong)] transition-colors duration-150 group-hover:bg-[var(--accent)] group-data-[active]:bg-[var(--accent)] group-data-[dragging]:bg-[var(--accent)]"
+              class="h-12 w-[3px] rounded-full bg-border-strong transition-colors duration-150 group-hover:bg-accent group-data-[active]:bg-accent group-data-[dragging]:bg-accent"
             />
           </Resizable.Handle>
 

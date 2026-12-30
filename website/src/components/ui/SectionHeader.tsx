@@ -14,7 +14,7 @@ export interface SectionHeaderProps {
 
 export function SectionHeader(props: SectionHeaderProps): JSX.Element {
   const dotColor = () =>
-    props.dotTone === 'sage' ? 'bg-[var(--sage)]' : 'bg-[var(--accent)]'
+    props.dotTone === 'sage' ? 'bg-sage' : 'bg-accent'
 
   return (
     <div class={props.class}>

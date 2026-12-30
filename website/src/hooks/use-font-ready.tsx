@@ -1,33 +1,11 @@
-import { useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { createContext, createEffect, createMemo, createSignal, onSettled, useContext } from 'solid-js'
 
-import { getCjkStylesheetHref, stripLocalePrefix, useI18n } from '../i18n'
+import { getCjkStylesheetHref, useI18n } from '../i18n'
 import { type CjkLoadProgress, loadCjkFonts, loadSiteFonts } from '../lib/site-fonts'
 
 export type FontLoadingPhase = 'loading' | 'failed' | 'fadingOut' | 'typing' | 'flying' | 'done'
 export type CjkFontPhase = 'idle' | 'loading' | 'loaded' | 'failed'
-
-const CJK_CONSENT_KEY = 'maple-mono-cjk-font-consent'
-
-function readCjkConsent(): 'accepted' | 'declined' | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const value = window.sessionStorage.getItem(CJK_CONSENT_KEY)
-    return value === 'accepted' || value === 'declined' ? value : null
-  } catch {
-    return null
-  }
-}
-
-function writeCjkConsent(value: 'accepted' | 'declined'): void {
-  if (typeof window === 'undefined') return
-  try {
-    window.sessionStorage.setItem(CJK_CONSENT_KEY, value)
-  } catch {
-    // Ignore storage errors in restricted contexts.
-  }
-}
 
 interface FontStatusContextValue {
   ready: () => boolean
@@ -37,10 +15,6 @@ interface FontStatusContextValue {
   retry: () => void
   cjkPhase: () => CjkFontPhase
   cjkProgress: () => CjkLoadProgress
-  cjkPromptOpen: () => boolean
-  confirmCjkLoad: () => void
-  dismissCjkPrompt: () => void
-  cancelCjkLoad: () => void
 }
 
 const FontStatusContext = createContext<FontStatusContextValue>()
@@ -55,16 +29,12 @@ const ZERO_CJK_PROGRESS: CjkLoadProgress = { loadedBytes: 0, totalBytes: 0, perc
 
 export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Element {
   const { locale } = useI18n()
-  const location = useLocation()
   const [phase, setPhase] = createSignal<FontLoadingPhase>('loading')
   const [progress, setProgress] = createSignal(0)
   const [attempt, setAttempt] = createSignal(0)
 
   const [cjkPhase, setCjkPhase] = createSignal<CjkFontPhase>('idle')
   const [cjkProgress, setCjkProgress] = createSignal<CjkLoadProgress>(ZERO_CJK_PROGRESS)
-  const [cjkRetry, setCjkRetry] = createSignal(0)
-  const [cjkConsent, setCjkConsent] = createSignal<'accepted' | 'declined' | null>(null)
-  const [loadedCjkUrls, setLoadedCjkUrls] = createSignal<ReadonlySet<string>>(new Set())
   const cachedCjkUrls = new Set<string>()
 
   let cjkAbort: AbortController | null = null
@@ -76,31 +46,11 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
   const ready = createMemo(() => phase() === 'flying' || phase() === 'done')
   const settled = createMemo(() => phase() === 'done')
   const localeUrl = createMemo(() => getCjkStylesheetHref(locale()))
-  const isPlaygroundPage = createMemo(() => stripLocalePrefix(location.pathname) === '/playground')
-  const cjkConsented = createMemo(() => cjkConsent() === 'accepted')
-  const shouldLoadCjk = createMemo(() => cjkConsented() || !isPlaygroundPage())
-  const isCjkUrlLoaded = createMemo(() => {
-    const url = localeUrl()
-    return Boolean(url && loadedCjkUrls().has(url))
-  })
-  // Derive dialog visibility directly so state never tears across an effect relay.
-  const cjkPromptOpen = createMemo(() => {
-    if (!settled() || !isPlaygroundPage()) return false
-    const url = localeUrl()
-    if (!url || cjkConsent() === 'declined' || isCjkUrlLoaded()) return false
-    if (cjkConsent() === 'accepted') {
-      return cjkPhase() === 'loading' || cjkPhase() === 'failed'
-    }
-    return true
-  })
   // Memoize boolean so the scroll-lock effect only runs when lock state actually flips.
   const scrollLocked = createMemo(() => phase() !== 'done')
 
-  onSettled(() => {
-    setCjkConsent(readCjkConsent())
-    return () => {
-      cjkAbort?.abort()
-    }
+  onSettled(() => () => {
+    cjkAbort?.abort()
   })
 
   // Lock page scrolling until the curtain + hero wordmark staggered fly animation finishes.
@@ -302,11 +252,11 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
     },
   )
 
-  // Stream CJK subsets with real byte-level progress (confirmed on /playground, auto-loaded elsewhere).
+  // Stream CJK subsets with real byte-level progress once core fonts are ready.
   createEffect(
-    () => ({ isReady: ready(), url: localeUrl(), autoLoad: shouldLoadCjk(), retry: cjkRetry() }),
-    ({ isReady, url, autoLoad }) => {
-      if (typeof document === 'undefined' || !isReady || !url || !autoLoad) {
+    () => ({ isReady: ready(), url: localeUrl() }),
+    ({ isReady, url }) => {
+      if (typeof document === 'undefined' || !isReady || !url) {
         return
       }
       if (cachedCjkUrls.has(url)) {
@@ -328,12 +278,6 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
           if (cancelled) return
           for (const face of faces) document.fonts.add(face)
           cachedCjkUrls.add(url)
-          setLoadedCjkUrls((prev) => {
-            if (prev.has(url)) return prev
-            const next = new Set(prev)
-            next.add(url)
-            return next
-          })
           setCjkProgress((prev) => ({
             loadedBytes: prev.totalBytes || prev.loadedBytes,
             totalBytes: prev.totalBytes || prev.loadedBytes,
@@ -372,28 +316,6 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
     },
   )
 
-  const confirmCjkLoad = () => {
-    writeCjkConsent('accepted')
-    if (!cjkConsented()) {
-      setCjkConsent('accepted')
-    } else {
-      setCjkRetry((n) => n + 1)
-    }
-  }
-
-  const dismissCjkPrompt = () => {
-    cjkAbort?.abort()
-    cjkAbort = null
-    writeCjkConsent('declined')
-    setCjkConsent('declined')
-    setCjkPhase('idle')
-    setCjkProgress(ZERO_CJK_PROGRESS)
-  }
-
-  const cancelCjkLoad = () => {
-    dismissCjkPrompt()
-  }
-
   return (
     <FontStatusContext
       value={{
@@ -404,10 +326,6 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
         retry,
         cjkPhase,
         cjkProgress,
-        cjkPromptOpen,
-        confirmCjkLoad,
-        dismissCjkPrompt,
-        cancelCjkLoad,
       }}
     >
       {props.children}

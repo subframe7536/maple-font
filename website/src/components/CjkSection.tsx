@@ -88,11 +88,11 @@ export function CjkSection(): JSX.Element {
             <For each={CJK_ALIGNMENT_ROWS}>
               {(row) => (
                 <div class="flex items-center gap-2.5 sm:gap-4">
-                  <span class="w-7 shrink-0 text-[10.5px] font-medium tracking-[0.06em] text-[var(--subtle)] sm:w-9 sm:text-[12px]">
+                  <span class="w-7 shrink-0 text-xs font-medium tracking-wider text-subtle sm:w-9">
                     {row.code}
                   </span>
                   <span
-                    class="cjk-ruler text-[15px] leading-[1.2] text-[var(--ink)] md:text-[20px] lg:text-[25px] xl:text-[30px]"
+                    class="cjk-ruler text-ink"
                     style={{
                       'font-family': ROW_FONT_FAMILY[row.code] ?? REGION_MAPLE_FONT.cn,
                       ...(row.code === 'SYM' ? { 'font-feature-settings': '"calt" 0' } : {}),
@@ -108,7 +108,7 @@ export function CjkSection(): JSX.Element {
 
         {/* Real mixed-layout comparison scenes (all 4 CJK regions combined in one box) */}
         <div class="inview-2 specimen-card overflow-hidden">
-          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-elevated)]/80 px-4 py-3 sm:px-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-elevated/80 px-4 py-3 sm:px-6">
             <div class="max-w-full overflow-x-auto pb-0.5">
               <TabsRoot
                 value={scene()}
@@ -143,7 +143,7 @@ export function CjkSection(): JSX.Element {
                   return (
                     <div class="min-w-max">
                       <span
-                        class="cjk-ruler inline-block whitespace-pre text-[15px] leading-[1.85] text-[var(--ink)] sm:text-[20px]"
+                        class="cjk-ruler inline-block whitespace-pre text-base leading-loose text-ink sm:text-xl"
                         style={{
                           'font-family': fontFamily(),
                           'font-feature-settings': useFallback() ? 'normal' : '"calt" 1',

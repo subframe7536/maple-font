@@ -3,13 +3,6 @@ import type { RawDictionary } from './en'
 export const dict: RawDictionary = {
   fontLoadError: '글꼴을 불러오지 못했습니다',
   fontLoadHint: '네트워크 연결을 확인하고 다시 시도하세요.',
-  cjkPrompt: {
-    title: '한국어 글꼴을 불러올까요?',
-    load: '불러오기',
-    skip: '취소',
-    failed: '한국어 글꼴을 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.',
-    retry: '다시 시도',
-  },
   nav: {
     menu: '메뉴',
     language: '언어',
@@ -71,19 +64,6 @@ export const dict: RawDictionary = {
     caption0Oo: '사선형 0으로 O·o와 즉시 구별',
     captionRnM: 'rn과 m 사이의 또렷한 간격',
     explorerTitle: '문자 살펴보기',
-  },
-  why: {
-    eyebrow: '만든 이유',
-    title: '왜 또 다른 글꼴인가요?',
-    lead: '이미 뛰어난 고정폭 글꼴이 많지만, 긴 읽기·작성 환경에서는 작은 아쉬움이 남아 있었습니다:',
-    pointJbm: '정갈하고 균일하지만 __다소 딱딱한__ 인상을 줍니다',
-    pointFira: '합자는 풍부하지만 __전용 이탤릭이 없어__ 기울기가 과합니다',
-    pointVictor: '필기체 이탤릭이 매력적이지만 장시간 읽기엔 __다소 과장__되어 보입니다',
-    pointSarasa: '2:1 한중일 정렬을 지원하지만 __영문 폭이 좁아__ 답답합니다',
-    pointRound: '**둥근 모서리**를 갖춘 고정폭 글꼴은 드뭅니다',
-    pointPriority: '**Nerd Font 아이콘**과 **한중일 조화**를 처음부터 챙긴 글꼴은 흔치 않습니다',
-    conclusion:
-      '그래서 __둥글고 깔끔한 자형__, 절제된 __필기체 이탤릭__, 세밀한 OpenType 설정, **Nerd Font**, 그리고 정확한 **2:1 한중일 정렬**을 갖춘 **Maple Mono**를 만들었습니다',
   },
   specimen: {
     eyebrow: '03 / 굵기와 너비',
@@ -217,85 +197,6 @@ export const dict: RawDictionary = {
     localFontHint: '로컬 .ttf / .otf / .woff2 파일을 메모리에서만 비교',
     localFontError: '로컬 폰트 파일을 불러오지 못했습니다.',
   },
-  testimonials: {
-    eyebrow: '08 / 커뮤니티',
-    title: '개발자들의 이야기',
-    copy: '터미널부터 노트 앱까지, 개발자들이 Maple Mono를 쓰는 방법을 소개합니다.',
-    items: [
-      {
-        content:
-          '지난주에 Neovim 글꼴을 JetBrains Mono에서 Maple Mono로 바꿨어요. 주석과 키워드에 쓰이는 손글씨 느낌의 기울임꼴이 특히 마음에 들어요. NF 버전은 아이콘을 따로 패치할 필요도 없고요.',
-        author: 'r/neovim 커뮤니티',
-        platform: 'Reddit',
-      },
-      {
-        content:
-          'Maple Mono CN은 한자 한 글자가 영문 두 글자 너비에 딱 맞아요. Markdown 표와 터미널 출력이 가지런해지고, 둥근 획이 Mac의 레티나 화면에서도 보기 좋아요.',
-        author: 'V2EX 개발자',
-        platform: 'V2EX',
-      },
-      {
-        content:
-          'v7에서 가장 눈에 띈 건 획 끝의 작은 곡선이에요. 인상은 한결 부드러워졌는데 몇 시간씩 코드를 써도 글자가 또렷하게 보여요.',
-        author: 'HN 커뮤니티',
-        platform: 'Hacker News',
-      },
-      {
-        content:
-          '빌드할 때 합자와 스타일 세트, 글자 모양을 취향에 맞게 고를 수 있어요. 이렇게 세세하게 조정할 수 있는 오픈 소스 코딩 글꼴은 흔치 않죠.',
-        author: 'GitHub 커뮤니티',
-        platform: 'GitHub',
-      },
-      {
-        content:
-          '개성이 있으면서도 집중을 방해하지 않는 고정폭 글꼴을 찾고 있었어요. 화살표와 [TODO] 합자가 적당히 눈에 띄어서 코드를 훑어보기 좋아요.',
-        author: 'X 개발자',
-        platform: 'Twitter',
-      },
-      {
-        content:
-          'Fira Code에서 바꾼 뒤로 쭉 쓰고 있어요. 손글씨 느낌의 기울임꼴과 일반 글씨가 한눈에 구분되고, 가변 글꼴이라 굵기도 딱 원하는 만큼 조절할 수 있어요.',
-        author: 'Juejin 개발자',
-        platform: 'Juejin',
-      },
-      {
-        content:
-          '샤오홍슈에서 보고 바로 VS Code에 적용해 봤어요. 편집기 화면이 한결 깔끔해졌고, 글자가 둥글어서 하루 종일 봐도 편해요.',
-        author: 'Xiaohongshu 프론트엔드 개발자',
-        platform: 'Xiaohongshu',
-      },
-      {
-        content:
-          '설명대로 Maple Mono NF CN을 설치했어요. 터미널 아이콘과 중국어 주석, 영문 코드가 나란히 맞아떨어지니 속이 다 시원하네요.',
-        author: 'Bilibili Neovim 사용자',
-        platform: 'Bilibili',
-      },
-      {
-        content:
-          'Linux.do에서 추천을 많이 받아 써 봤어요. 기울임꼴 합자를 켜니 주석과 키워드가 잘 보여요. 무료 오픈 소스에 꾸준히 업데이트된다는 점도 좋고요.',
-        author: 'Linux.do 커뮤니티',
-        platform: 'Linux.do',
-      },
-      {
-        content:
-          '오늘 Ghostty와 Zed를 둘 다 Maple Mono로 바꿨어요. 둥근 글자에 손글씨 느낌의 기울임꼴이 어우러져서 일할 때도 부담 없이 쓸 수 있는 경쾌함이 있어요.',
-        author: 'Mastodon 개발자',
-        platform: 'Mastodon',
-      },
-      {
-        content:
-          '터미널 꾸미기 영상을 올릴 때마다 댓글의 절반은 무슨 글꼴을 쓰냐는 질문이에요. Maple Mono에서 합자를 켜면 짧은 코드도 화면에 깔끔하게 나와요.',
-        author: 'YouTube 테크 크리에이터',
-        platform: 'YouTube',
-      },
-      {
-        content:
-          'Obsidian에서 인라인 코드와 코드 블록 모두 Maple Mono를 써요. 둥근 글자가 본문과 잘 어울려서 글과 코드를 번갈아 읽을 때도 편해요.',
-        author: 'Zhihu 생산성 도구 사용자',
-        platform: 'Zhihu',
-      },
-    ],
-  },
   faq: {
     eyebrow: '09 / FAQ',
     title: '자주 묻는 질문',
@@ -345,17 +246,6 @@ export const dict: RawDictionary = {
       },
     ],
   },
-  credits: {
-    eyebrow: '10 / 크레딧',
-    title: '감사한 분들',
-    copy: 'Maple Mono는 훌륭한 오픈소스 글꼴과 도구들 위에 만들어졌습니다',
-    base: '기반 글꼴',
-    icon: '아이콘 통합',
-    cjk: 'CJK 기반 글꼴',
-    inspiration: '영감을 준 글꼴',
-    fontTools: '폰트 빌드 도구',
-    web: '웹 기술 스택',
-  },
   install: {
     eyebrow: '글꼴 받기',
     title: 'Maple Mono 설치',
@@ -363,15 +253,6 @@ export const dict: RawDictionary = {
     chooseGuideCta: '사용자 지정',
     copyBtn: '복사',
     copiedBtn: '복사됨',
-    moreNote: 'Scoop, Arch, Nix, CDN 및 수동 다운로드',
-    fullGuide: '설치 가이드 보기',
-    guideTitle: '어떤 패키지를 선택해야 할까요?',
-    colUseCase: '사용 환경',
-    colChoose: '추천 버전',
-    pkgCoding: '일반 코딩',
-    pkgTerminal: '터미널 아이콘',
-    pkgCjk: '아이콘과 한중일 지원',
-    pkgWeb: '웹 페이지',
   },
   footer: {
     license: 'SIL Open Font License 1.1 라이선스',
@@ -381,7 +262,6 @@ export const dict: RawDictionary = {
     basedOn: '기반',
     inspiredBy: '영감을 받은 곳',
     builtWith: '제작 도구',
-    note: 'V8 미리보기 · 편안한 읽기를 위해 제작',
   },
   featureLabels: {
     calt: '코드와 화살표 합자',
@@ -445,14 +325,9 @@ export const dict: RawDictionary = {
     ss13: '세르비아어 키릴 문자',
   },
   playground: {
-    eyebrow: '인터랙티브 랩',
     title: '플레이그라운드',
-    copy: '가변 굵기, 너비, 기울임 및 OpenType 기능을 실시간으로 미리 보고 브라우저의 fontoxide WASM으로 릴리스 폰트에 직접 패치하세요.',
-    backHome: '개요로 돌아가기',
-    styleTitle: '타이포그래피',
     size: '크기',
     lineHeight: '행간',
-    normalPreset: 'Normal 프리셋',
     italic: '스타일',
     width: '너비',
     featuresTitle: 'OpenType 기능',
@@ -462,7 +337,6 @@ export const dict: RawDictionary = {
     catCn: 'CJK 문장부호',
     catSs: '스타일 세트',
     reset: '초기화',
-    applyNormal: 'Normal 적용',
     exportTitle: '내보내기 / 빌드',
     shareBtn: '공유',
     sharedBtn: '링크 복사됨',
@@ -477,10 +351,6 @@ export const dict: RawDictionary = {
     tabConfig: 'config.json',
     tabCli: 'CLI',
     tabProcessor: '브라우저 빌드',
-    processorBadge: 'WASM 준비됨',
-    processorTitle: '브라우저에서 릴리스 폰트 직접 패치',
-    processorCopy:
-      'CORS 지원 미러로 기본 아카이브를 다운로드(또는 로컬 파일 드롭)한 뒤 번들된 fontoxide WASM을 Web Worker에서 실행해 새 ZIP으로 내려받습니다.',
     processorCta: '기본 ZIP 직접 다운로드',
     processorPending: '브라우저 폰트 처리에 실패했습니다.',
     wasmUnsupported:
@@ -510,8 +380,16 @@ export const dict: RawDictionary = {
     warningsTitle: '패치 경고',
     doneSummary: '{file} 다운로드 완료 ({n}개 폰트)',
     prebuiltMatchTitle: '일치하는 사전 빌드 릴리스가 있습니다',
-    sampleLangEn: '샘플: EN',
-    sampleLangLocal: '샘플: 한국어',
+    sampleLangEn: 'EN',
+    sampleLangLocal: '한국어',
+    sampleLangTooltip: '샘플 텍스트 언어 전환',
+    textPresetLabel: '샘플 텍스트 프리셋',
+    presetMarkdown: 'Markdown',
+    presetMath: '수식',
+    presetCode: '코드',
+    presetFeatures: '기능',
+    presetCustom: '직접',
+    customPlaceholder: '여기에 텍스트를 입력하거나 붙여넣어 Maple Mono를 실시간으로 확인…',
     categoriesBtn: '카테고리',
     appConfigMatchTitle: '프리빌드 + 앱 설정',
     appConfigMatchHint: '프리빌드 패키지를 받아 에디터·터미널 설정에서 {list}를 켜거나, 아래에서 직접 고정 빌드할 수 있습니다.',
@@ -528,13 +406,6 @@ export const dict: RawDictionary = {
     buildFailedHint: '다시 시도하거나 기본 ZIP을 수동으로 받아 오프라인 영역에 드롭하세요.',
     retryBtn: '재시도',
     errorDetailsToggle: '기술 세부 정보',
-    preset_default: 'Default',
-    preset_normal: 'Normal',
-    preset_minimal: 'Minimal',
-    preset_expressive: 'Expressive',
-    preset_terminal: 'Terminal',
-    preset_reading: 'Reading',
-    presetModified: '수정됨 (+{a}/-{r})',
     featuresBtn: '글꼴 기능',
     copyBtn: '복사',
     copiedBtn: '복사됨',
@@ -609,19 +480,7 @@ export const dict: RawDictionary = {
     iconsOffDesc: '더 가벼워 에디터, 노트, 웹 페이지에 알맞습니다.',
     iconsOnTitle: 'Nerd Fonts 포함',
     iconsOnDesc: '프롬프트, Git, 폴더, 파일 아이콘을 함께 제공합니다.',
-    detailsQuestion: '세부 취향을 조정할까요?',
-    detailsHelp: '배포판은 기본 설정을 유지합니다. 여기서는 미리보기와 앱 설정 생성을 지원하며, 폰트에 고정하려면 플레이그라운드에서 빌드하세요.',
     ligaturesLabel: '코딩 합자',
-    feat_zero: '점형 숫자 0',
-    feat_cv01: '전통 @ $ & % Q',
-    feat_cv02: '윗획 있는 a',
-    feat_cv04: '하단 세리프 l',
-    feat_cv05: '2층 구조 g',
-    feat_ss01: '분리된 === / !==',
-    feat_ss08: '양방향·역방향 화살표',
-    feat_ss06: '이탤릭 연결 해제',
-    requiresLigatures: '합자 필요',
-    customizeAllFeatures: '기능 고정 및 브라우저 빌드는 플레이그라운드에서',
     getTitle: '일치하는 배포 파일',
     getCopy: '이 페이지는 공식 Release 사전 빌드 파일만 선택합니다. 커스텀 빌드는 현재 옵션을 유지해 플레이그라운드로 이동하세요.',
     downloadNow: 'ZIP 다운로드',
@@ -655,5 +514,10 @@ export const dict: RawDictionary = {
     compareDefault: '기본값 비교',
     comparingDefaultBadge: '기본 Maple Mono',
     cjkOffPreviewNote: 'CJK 언어를 선택하면 시스템 대체 대신 해당 글꼴로 표시됩니다.',
+  },
+  notFound: {
+    title: '페이지를 찾을 수 없습니다',
+    description: '찾으시는 페이지가 존재하지 않거나 이동되었습니다.',
+    back: '개요로 돌아가기',
   },
 }

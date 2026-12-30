@@ -64,7 +64,7 @@ cls_b = Clazz("B", ["B", "b"])
 cls_c = Clazz("C", ["C", "c"])
 cls_d = Clazz("D", ["D", "d"])
 cls_e = Clazz("E", ["E", "e"])
-cls_f = Clazz("F", ["F", "f"])
+cls_f = Clazz("F", ["F", "f", "f.cv11"])
 cls_g = Clazz("G", ["G", "g", "g.cv05"])
 cls_h = Clazz("H", ["H", "h"])
 cls_i = Clazz("I", ["I", "i", "i.cv03", "i.cv06"])
@@ -76,15 +76,15 @@ cls_n = Clazz("N", ["N", "n"])
 cls_o = Clazz("O", ["O", "o"])
 cls_p = Clazz("P", ["P", "p"])
 cls_q = Clazz("Q", ["Q", "q", "Q.cv01"])
-cls_r = Clazz("R", ["R", "r"])
+cls_r = Clazz("R", ["R", "r", "r.cv08"])
 cls_s = Clazz("S", ["S", "s"])
 cls_t = Clazz("T", ["T", "t"])
-cls_u = Clazz("U", ["U", "u"])
+cls_u = Clazz("U", ["U", "u", "u.cv12"])
 cls_v = Clazz("V", ["V", "v"])
 cls_w = Clazz("W", ["W", "w"])
 cls_x = Clazz("X", ["X", "x"])
-cls_y = Clazz("Y", ["Y", "y", "y.cv13"])
-cls_z = Clazz("Z", ["Z", "z"])
+cls_y = Clazz("Y", ["Y", "y", "Y.cv13", "y.cv13"])
+cls_z = Clazz("Z", ["Z", "z", "Z.cv10", "z.cv10"])
 
 cls_letters_list = [
     cls_a,
@@ -183,7 +183,7 @@ def ss_list(full: bool = False):
         [
             ss01.ss01_feat,
             ss02.ss02_feat,
-            ss03.ss03_feat,
+            ss03.ss03_feat(italic=False),
             ss04.ss04_feat,
             ss05.ss05_feat,
             clone_empty(ss06.ss06_feat, italic_prefix),

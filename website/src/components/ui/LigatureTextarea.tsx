@@ -15,6 +15,7 @@ export interface LigatureTextareaProps {
   rows?: number
   wrap?: 'soft' | 'hard' | 'off'
   spellcheck?: boolean
+  placeholder?: string
 }
 
 const CJK_SCRIPT_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
@@ -169,18 +170,25 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
 
   const mirrorContent = () => (
     <Show
-      when={compositionParts()}
-      fallback={renderSegments(mirrorDisplayText(props.value))}
+      when={!props.value && props.placeholder}
+      fallback={
+        <Show
+          when={compositionParts()}
+          fallback={renderSegments(mirrorDisplayText(props.value))}
+        >
+          {(parts) => (
+            <>
+              {renderSegments(parts().before)}
+              <span class="underline decoration-accent decoration-dotted underline-offset-4">
+                {parts().active}
+              </span>
+              {renderSegments(parts().after)}
+            </>
+          )}
+        </Show>
+      }
     >
-      {(parts) => (
-        <>
-          {renderSegments(parts().before)}
-          <span class="underline decoration-[var(--accent)] decoration-dotted underline-offset-4">
-            {parts().active}
-          </span>
-          {renderSegments(parts().after)}
-        </>
-      )}
+      <span class="text-subtle">{props.placeholder}</span>
     </Show>
   )
 
@@ -193,7 +201,7 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
             ref={setMirrorEl}
             aria-hidden="true"
             class={[
-              'maple-editor-code pointer-events-none col-start-1 row-start-1 m-0 min-h-[1.45em] min-w-0 whitespace-pre-wrap break-words bg-transparent font-mono text-[var(--ink)]',
+              'maple-editor-code pointer-events-none col-start-1 row-start-1 m-0 min-h-[1.45em] min-w-0 whitespace-pre-wrap break-words bg-transparent font-mono text-ink',
               props.class,
             ]}
             style={props.style}
@@ -230,7 +238,7 @@ export function LigatureTextarea(props: LigatureTextareaProps): JSX.Element {
           ref={setMirrorEl}
           aria-hidden="true"
           class={[
-            'maple-editor-code pointer-events-none absolute top-0 left-0 m-0 overflow-visible whitespace-pre-wrap break-words bg-transparent font-mono text-[var(--ink)]',
+            'maple-editor-code pointer-events-none absolute top-0 left-0 m-0 overflow-visible whitespace-pre-wrap break-words bg-transparent font-mono text-ink',
             props.class,
           ]}
           style={props.style}

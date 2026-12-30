@@ -3,13 +3,6 @@ import type { RawDictionary } from './en'
 export const dict: RawDictionary = {
   fontLoadError: '字型載入失敗',
   fontLoadHint: '請檢查網路連線後重試。',
-  cjkPrompt: {
-    title: '載入中文字型？',
-    load: '載入',
-    skip: '取消',
-    failed: '中文字型載入失敗，請檢查網路連線後重試。',
-    retry: '重試',
-  },
   nav: {
     menu: '選單',
     language: '語言',
@@ -71,19 +64,6 @@ export const dict: RawDictionary = {
     caption0Oo: '斜線零輕鬆區分於 O 與 o',
     captionRnM: 'rn 與 m 保持清晰間距',
     explorerTitle: '字元一覽',
-  },
-  why: {
-    eyebrow: '設計初衷',
-    title: '為什麼再做一套字型？',
-    lead: '市面上已有不少優秀的等寬字型，但在日常長時間閱讀與協作中，它們各自仍有讓人不太滿意的地方：',
-    pointJbm: '字形俐落、排版整齊，但風格__略顯僵硬__',
-    pointFira: '連字豐富，但__缺少原生斜體__，自動傾斜角度過大',
-    pointVictor: '具備手寫風格斜體，但__略顯誇張__的筆觸不太適合長時間閱讀',
-    pointSarasa: '中英文 2:1 等寬，但__英文部分過於狹窄__，閱讀體驗受影響',
-    pointRound: '很少有等寬字型專門設計**圓潤邊角**',
-    pointPriority: '很少有等寬字型從一開始就優先兼顧 **Nerd Font 圖示**與**中文對齊**',
-    conclusion:
-      '因此有了 **Maple Mono**：兼具__圓潤整潔__的字形、克制自然的__手寫斜體__、細緻的 OpenType 設定、內建 **Nerd Font 圖示**，以及嚴格的**中英文 2:1 等寬**',
   },
   specimen: {
     eyebrow: '03 / 字重與字寬',
@@ -217,85 +197,6 @@ export const dict: RawDictionary = {
     localFontHint: '拖入或選取本機 .ttf / .otf / .woff2 僅於記憶體中比較',
     localFontError: '無法讀取此本機字型檔，請選擇有效的 .ttf、.otf 或 .woff2。',
   },
-  testimonials: {
-    eyebrow: '08 / 社群回饋',
-    title: '開發者怎麼說',
-    copy: '從終端機到筆記，看看大家平常怎麼用 Maple Mono。',
-    items: [
-      {
-        content:
-          '上週把 Neovim 的字型從 JetBrains Mono 換成 Maple Mono。最喜歡註解和關鍵字的手寫斜體。選了 NF 版，也省下自己加裝圖示的工夫。',
-        author: 'r/neovim 社群使用者',
-        platform: 'Reddit',
-      },
-      {
-        content:
-          '用了 Maple Mono CN，一個中文字剛好占兩個英文字元的寬度。Markdown 表格和終端機輸出終於都對齊了，圓潤的筆畫在 Mac 的 Retina 螢幕上也很耐看。',
-        author: 'V2EX 開發者',
-        platform: 'V2EX',
-      },
-      {
-        content:
-          'v7 最讓我有感的是筆畫末端的小圓角。字看起來柔和了，連著寫好幾個小時的程式，細節還是看得很清楚。',
-        author: 'HN 社群使用者',
-        platform: 'Hacker News',
-      },
-      {
-        content:
-          '建置時就能挑選連字、樣式集和喜歡的字形。開源的程式設計字型裡，很少有能調得這麼細的。',
-        author: 'GitHub 社群使用者',
-        platform: 'GitHub',
-      },
-      {
-        content:
-          '一直想找一款有個性又不會讓人分心的等寬字型。箭頭和 [TODO] 的連字恰到好處，掃一眼就能抓到重點。',
-        author: 'X 開發者使用者',
-        platform: 'Twitter',
-      },
-      {
-        content:
-          '從 Fira Code 換過來就沒再換回去。手寫斜體和正體一眼就能分辨，可變字型還能讓我把字重調到最順眼的程度。',
-        author: '掘金開發者',
-        platform: 'Juejin',
-      },
-      {
-        content:
-          '在小紅書看到 Maple Mono，馬上就拿來套用到 VS Code。編輯器看起來清爽多了，圓潤的字形看一整天也很舒服。',
-        author: '小紅書前端開發者',
-        platform: 'Xiaohongshu',
-      },
-      {
-        content:
-          '跟著教學裝好 Maple Mono NF CN，終端機圖示、中文註解和英文程式碼全都排得整整齊齊，看了真療癒。',
-        author: 'B站 Neovim 玩家',
-        platform: 'Bilibili',
-      },
-      {
-        content:
-          '在 Linux.do 看到好多人推薦，就試了一下。開啟斜體連字後，註解和關鍵字特別好認。免費、開源，還一直有人在維護，真的很難得。',
-        author: 'Linux.do 社群使用者',
-        platform: 'Linux.do',
-      },
-      {
-        content:
-          '今天把 Ghostty 和 Zed 都換成 Maple Mono。圓角配上手寫斜體，多了點活潑感，用在工作上也很合適。',
-        author: 'Mastodon 開發者',
-        platform: 'Mastodon',
-      },
-      {
-        content:
-          '每次分享終端機美化影片，底下有一半的留言都在問字型。Maple Mono 開啟連字後，就算只放幾行程式碼，畫面也很俐落。',
-        author: 'YouTube 科技創作者',
-        platform: 'YouTube',
-      },
-      {
-        content:
-          '我把 Obsidian 的行內程式碼和程式碼區塊都設成 Maple Mono。圓潤的字形跟內文很搭，讀筆記時在兩者之間來回切換也很順。',
-        author: '知乎效率工具玩家',
-        platform: 'Zhihu',
-      },
-    ],
-  },
   faq: {
     eyebrow: '09 / FAQ',
     title: '常見問題',
@@ -345,17 +246,6 @@ export const dict: RawDictionary = {
       },
     ],
   },
-  credits: {
-    eyebrow: '10 / 鳴謝',
-    title: '鳴謝',
-    copy: 'Maple Mono 站在眾多優秀開源字型設計與工具的肩膀上',
-    base: '基礎字型',
-    icon: '圖示整合',
-    cjk: '中日韓字型來源',
-    inspiration: '字形靈感',
-    fontTools: '字型建置工具',
-    web: '網站技術堆疊',
-  },
   install: {
     eyebrow: '取得字型',
     title: '安裝 Maple Mono',
@@ -363,15 +253,6 @@ export const dict: RawDictionary = {
     chooseGuideCta: '自訂',
     copyBtn: '複製',
     copiedBtn: '已複製',
-    moreNote: 'Scoop、Arch、Nix、CDN 與手動下載',
-    fullGuide: '查看安裝指南',
-    guideTitle: '應該選擇哪個版本？',
-    colUseCase: '使用情境',
-    colChoose: '推薦版本',
-    pkgCoding: '日常開發',
-    pkgTerminal: '終端機圖示',
-    pkgCjk: '同時需要圖示與中文',
-    pkgWeb: '網頁嵌入',
   },
   footer: {
     license: '以 SIL Open Font License 1.1 授權釋出',
@@ -381,7 +262,6 @@ export const dict: RawDictionary = {
     basedOn: '基於',
     inspiredBy: '靈感致謝',
     builtWith: '建置依賴',
-    note: 'V8 預覽 · 專為舒適閱讀打造',
   },
   featureLabels: {
     calt: '程式碼與箭頭連字',
@@ -445,14 +325,9 @@ export const dict: RawDictionary = {
     ss13: '塞爾維亞語西里爾字形',
   },
   playground: {
-    eyebrow: '互動實驗室',
     title: '演練場',
-    copy: '即時預覽可變字重、字寬、斜體與所有 OpenType 特性，並直接在瀏覽器內透過 fontoxide WASM 對預建 Release 字型套用修補並下載。',
-    backHome: '返回總覽',
-    styleTitle: '排版參數',
     size: '字級',
     lineHeight: '行高',
-    normalPreset: 'Normal 預設',
     italic: '樣式',
     width: '字寬',
     featuresTitle: 'OpenType 特性',
@@ -462,7 +337,6 @@ export const dict: RawDictionary = {
     catCn: '中文標點',
     catSs: '樣式集',
     reset: '重設',
-    applyNormal: '套用 Normal',
     exportTitle: '匯出 / 建置',
     shareBtn: '分享',
     sharedBtn: '已複製連結',
@@ -477,10 +351,6 @@ export const dict: RawDictionary = {
     tabConfig: 'config.json',
     tabCli: '命令列',
     tabProcessor: '瀏覽器建置',
-    processorBadge: 'WASM 已就緒',
-    processorTitle: '在瀏覽器中直接修補 Release 字型',
-    processorCopy:
-      '透過支援 CORS 的鏡像下載未預凍結的底包（或拖入本機檔案），於 Web Worker 中使用隨站點打包的 fontoxide WASM 凍結特性、調整行高與名稱並重新打包下載。',
     processorCta: '手動下載底包',
     processorPending: '瀏覽器端字型處理失敗。',
     wasmUnsupported:
@@ -510,8 +380,16 @@ export const dict: RawDictionary = {
     warningsTitle: '建置提示',
     doneSummary: '已下載 {file}（共 {n} 個字型）',
     prebuiltMatchTitle: '已有完全對應的預建置發行版，可直接下載',
-    sampleLangEn: '樣張：英文',
-    sampleLangLocal: '樣張：繁體',
+    sampleLangEn: '英文',
+    sampleLangLocal: '繁體',
+    sampleLangTooltip: '切換範例文字語言',
+    textPresetLabel: '範例文字預設',
+    presetMarkdown: 'Markdown',
+    presetMath: '數學',
+    presetCode: '程式碼',
+    presetFeatures: '特性',
+    presetCustom: '自訂',
+    customPlaceholder: '在此輸入或貼上任意內容，即時預覽 Maple Mono…',
     categoriesBtn: '分類篩選',
     appConfigMatchTitle: '預建置包 + 應用設定',
     appConfigMatchHint: '可直接下載預建置包並在編輯器或終端啟用 {list}，或在下方固化為客製字型。',
@@ -528,13 +406,6 @@ export const dict: RawDictionary = {
     buildFailedHint: '可重試、手動下載上方底包，或使用本機離線檔案。',
     retryBtn: '重試',
     errorDetailsToggle: '技術詳情',
-    preset_default: '預設',
-    preset_normal: 'Normal',
-    preset_minimal: '極簡',
-    preset_expressive: '表現力',
-    preset_terminal: '終端機',
-    preset_reading: '閱讀',
-    presetModified: '已調整 (+{a}/-{r})',
     featuresBtn: '字型特性',
     copyBtn: '複製',
     copiedBtn: '已複製',
@@ -609,19 +480,7 @@ export const dict: RawDictionary = {
     iconsOffDesc: '檔案較輕巧，適合純程式碼編輯、筆記與網頁。',
     iconsOnTitle: '需要 Nerd Fonts',
     iconsOnDesc: '內建終端機 Prompt、Git 分支、資料夾與檔案類型圖示。',
-    detailsQuestion: '還有想微調的細節嗎？',
-    detailsHelp: '預建置發行版維持預設特性；這裡的開關用於預覽並產生應用設定。如需固化進字型檔，請前往演練場建置。',
     ligaturesLabel: '程式連字',
-    feat_zero: '點狀零',
-    feat_cv01: '傳統 @ $ & % Q',
-    feat_cv02: '帶頂鉤的 a',
-    feat_cv04: '帶底襯線的 l',
-    feat_cv05: '雙層 g',
-    feat_ss01: '斷開 === / !==',
-    feat_ss08: '雙向與反向箭頭',
-    feat_ss06: '斷開斜體連筆',
-    requiresLigatures: '需開啟連字',
-    customizeAllFeatures: '需要固化特性或瀏覽器建置？前往演練場',
     getTitle: '對應的預建置發行版',
     getCopy: '此處僅匹配官方 Release 預建置包。如需自訂建置，請攜帶目前選項前往演練場。',
     downloadNow: '下載壓縮檔',
@@ -655,5 +514,10 @@ export const dict: RawDictionary = {
     compareDefault: '對比預設',
     comparingDefaultBadge: '預設 Maple Mono',
     cjkOffPreviewNote: '選擇 CJK 語言版本後，將使用對應字型而非系統回退字型。',
+  },
+  notFound: {
+    title: '找不到此頁面',
+    description: '你造訪的頁面不存在或已被移動。',
+    back: '返回總覽',
   },
 }
