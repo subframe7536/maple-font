@@ -96,12 +96,15 @@ def parse_font_version(version: str) -> tuple[int, int]:
     return int(match.group("major")), int(match.group("minor"))
 
 
-def font_version_for_core(core: str) -> str:
+class FontVersionExhausted(ValueError):
+    """A release cannot fit in the two minor digits and one patch digit."""
+
+
+def font_version_for_core(core: str, patch: int = 0) -> str:
     parsed = parse_project_version(core)
-    minor = str(parsed.minor)
-    if len(minor) > 3:
-        raise ValueError(f"Project minor version does not fit a font version: {core}")
-    return f"{parsed.major}.{minor.ljust(3, '0')}"
+    if parsed.minor > 99 or not 0 <= patch <= 9:
+        raise FontVersionExhausted(f"Font version sequence is exhausted for {core}")
+    return f"{parsed.major}.{parsed.minor:02}{patch}"
 
 
 def resolve_build_version(
@@ -109,7 +112,9 @@ def resolve_build_version(
 ) -> ResolvedBuildVersion:
     parsed = parse_version_tag(tag)
     resolved_font_version = (
-        font_version if font_version is not None else font_version_for_core(parsed.core)
+        font_version
+        if font_version is not None
+        else font_version_for_core(parsed.core, parsed.beta or 0)
     )
     parse_font_version(resolved_font_version)
     return ResolvedBuildVersion(
@@ -122,7 +127,7 @@ def resolve_build_version(
 
 def project_version_from_font_version(version: str) -> str:
     major, minor = parse_font_version(version)
-    return f"{major}.{minor // 100}"
+    return f"{major}.{minor // 10}"
 
 
 def project_version() -> str:

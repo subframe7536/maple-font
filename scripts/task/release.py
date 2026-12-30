@@ -20,6 +20,7 @@ from scripts.utils.files import atomic_output, join_path
 from scripts.utils.logging import logger
 from scripts.utils.process import run as run_command
 from scripts.utils.version import (
+    FontVersionExhausted,
     font_version_for_core,
     parse_font_version,
     parse_project_version,
@@ -155,25 +156,20 @@ def next_font_version(
 ) -> str:
     current = parse_project_version(current_version)
     target = parse_project_version(target_version)
-    major, minor = parse_font_version(current_font_version)
-    if major != current.major:
+    major, fraction = parse_font_version(current_font_version)
+    minor, patch = divmod(fraction, 10)
+    if (major, minor) != (current.major, current.minor):
         raise ValueError(
             f"font_version {current_font_version} does not match project version {current_version}"
         )
 
-    base = font_version_for_core(target.core)
-    if target.beta is not None or (
-        current.beta is not None and target.core == current.core
-    ):
-        next_minor = (
-            minor + 1
-            if target.core == current.core
-            else parse_font_version(base)[1] + 1
-        )
-        if next_minor > 999:
-            raise ValueError(f"Font version sequence is exhausted for {target.core}")
-        return f"{target.major}.{next_minor:03}"
-    return base
+    next_patch = (
+        patch + 1 if target.core == current.core else int(target.beta is not None)
+    )
+    # Finalizing a beta needs its own revision within the same minor version.
+    if target.beta is not None and next_patch >= 9:
+        raise FontVersionExhausted(f"No beta revisions left for {target.core}")
+    return font_version_for_core(target.core, next_patch)
 
 
 def update_font_version(font_version: str, config_path: str = "config.json") -> None:
@@ -233,14 +229,17 @@ def _format_release_choice(bump: ReleaseBump, plan: ReleasePlan) -> str:
 def create_release_plans() -> dict[ReleaseBump, ReleasePlan]:
     current_version = project_version()
     current_font_version = read_font_version()
-    return {
-        bump: create_release_plan(
-            bump,
-            current_version=current_version,
-            current_font_version=current_font_version,
-        )
-        for bump in RELEASE_BUMPS
-    }
+    plans = {}
+    for bump in RELEASE_BUMPS:
+        try:
+            plans[bump] = create_release_plan(
+                bump,
+                current_version=current_version,
+                current_font_version=current_font_version,
+            )
+        except FontVersionExhausted as error:
+            logger.warning("Skipping %s: %s", bump, error)
+    return plans
 
 
 def select_release_bump(
@@ -254,19 +253,19 @@ def select_release_bump(
             title=_format_release_choice(bump, plans[bump]),
             value=bump,
         )
-        for bump in RELEASE_BUMPS
+        for bump in plans
     ]
     try:
         answer = questionary.select(
             "Select release type:",
             choices=choices,
-            default=RELEASE_BUMPS[0],
+            default=next(iter(plans)),
         ).ask()
     except (EOFError, KeyboardInterrupt):
         return None
     if answer is None:
         return None
-    if answer not in RELEASE_BUMPS:
+    if answer not in plans:
         raise ValueError(f"Unsupported release selection: {answer}")
     return answer
 

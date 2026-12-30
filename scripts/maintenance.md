@@ -119,6 +119,8 @@ The task rebuilds the regular and italic variable bases, writes their standalone
 
    The Designspace files only point to the UFOs. The version lives in each UFO’s `fontinfo.plist` (`versionMajor` and `versionMinor`). These files are included in the release commit before the tag is created. For example, the next beta after `v8.0-beta.4` uses tag `v8.0-beta.5` and embedded version `Version 8.005`.
 
+The embedded version uses two minor digits and one revision digit: `8.9` starts at `8.090` and `8.10` at `8.100`. Each beta and its final release advance the revision. Revision 9 is reserved for finalization. The release menu omits unavailable bumps; after minor 99, start a new major version.
+
 ### Build and publish GitHub release assets
 
 The `Build All Formats and Release` workflow starts from a `v*` tag and runs the current single-matrix layout. The older split build workflow is not supported. It builds 12 profile/width bundles in parallel; each builds base outputs and all four CJK locales on the same runner. Default-width bundles produce 22 archives each; Narrow and Slim bundles produce 11 each. The final manifest still contains 176 archives, and the workflow creates a draft GitHub release with `uv run task.py publish release`.
