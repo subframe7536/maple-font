@@ -1,7 +1,7 @@
 {
   "$schema": "./sources/schema.json",
   "family_name": "Maple Mono",
-  "font_version": "8.004",
+  "font_version": "8.005",
   "formats": [
     "variable",
     "ttf",
