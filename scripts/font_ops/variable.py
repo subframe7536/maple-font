@@ -1264,13 +1264,13 @@ def freeze_variable_gsub_features(
                 logger.warning("Skipped freezing %s: shared GSUB lookup", tag)
                 removed.add(tag)
                 continue
-            min_idx = min(tag_indices)
-            tag_pairs = _collect_single_substitutions(gsub.LookupList, tag_indices)
             if any(
-                idx > min_idx
+                idx > bake_idx
                 and idx not in tag_indices
                 and 0 <= idx < len(lookups)
-                and _lookup_distinguishes_any(lookups[idx], tag_pairs)
+                and _lookup_distinguishes_any(lookups[idx], mappings[bake_idx])
+                for bake_idx in tag_indices
+                if mappings.get(bake_idx)
                 for idx in live_default
             ):
                 logger.warning(

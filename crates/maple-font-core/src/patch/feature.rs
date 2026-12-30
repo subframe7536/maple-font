@@ -294,17 +294,17 @@ pub fn freeze_features(
             .filter_map(|r| r.feature.as_ref())
             .flat_map(|f| f.lookup_list_index.iter().copied())
             .collect();
+        let mut mappings: HashMap<u16, Vec<(u32, u32)>> = HashMap::new();
         let mut unsafe_shared = BTreeSet::new();
         if let Some(list) = lookup_list {
-            let mappings: Vec<_> = candidates
-                .iter()
-                .map(|&i| (i, collect_single_substitutions(list, &BTreeSet::from([i]))))
-                .collect();
+            for &i in &candidates {
+                mappings.insert(i, collect_single_substitutions(list, &BTreeSet::from([i])));
+            }
             let replaced: BTreeSet<_> = mappings
-                .iter()
-                .flat_map(|(_, pairs)| pairs.iter().map(|&(a, _)| a))
+                .values()
+                .flat_map(|pairs| pairs.iter().map(|&(a, _)| a))
                 .collect();
-            for (i, pairs) in mappings {
+            for (&i, pairs) in &mappings {
                 if pairs.iter().any(|(_, b)| replaced.contains(b)) {
                     unsafe_shared.insert(i);
                 }
@@ -354,18 +354,21 @@ pub fn freeze_features(
                     warnings.push(format!("Skipped freezing {tag}: shared GSUB lookup"));
                     continue;
                 }
-                if let Some(list) = lookup_list
-                    && let Some(&min_idx) = tag_indices.first()
-                {
-                    let tag_pairs = collect_single_substitutions(list, &tag_indices);
-                    let blocked = live_default.iter().any(|&idx| {
-                        idx > min_idx
-                            && !tag_indices.contains(&idx)
-                            && list
-                                .lookup
-                                .get(idx as usize)
-                                .and_then(Option::as_ref)
-                                .is_some_and(|l| lookup_distinguishes_any(l, &tag_pairs))
+                if let Some(list) = lookup_list {
+                    let blocked = tag_indices.iter().any(|&bake_idx| {
+                        let Some(pairs) = mappings.get(&bake_idx) else {
+                            return false;
+                        };
+                        !pairs.is_empty()
+                            && live_default.iter().any(|&idx| {
+                                idx > bake_idx
+                                    && !tag_indices.contains(&idx)
+                                    && list
+                                        .lookup
+                                        .get(idx as usize)
+                                        .and_then(Option::as_ref)
+                                        .is_some_and(|l| lookup_distinguishes_any(l, pairs))
+                            })
                     });
                     if blocked {
                         baking_tags.remove(tag);
