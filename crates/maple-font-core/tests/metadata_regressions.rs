@@ -63,6 +63,38 @@ fn reject_line_heights_that_round_to_zero_or_overflow() {
 }
 
 #[test]
+fn rename_upright_cjk_variable_preserves_style_and_variable_marker() {
+    let mut font = Font::read(VF, Default::default()).unwrap();
+    let name = font.require::<Name>().unwrap();
+    for (id, value) in [
+        (2, "Regular"),
+        (3, "Original;Variable;+calt;"),
+        (6, "Original-NF-CN"),
+        (17, "Regular"),
+        (300, "Original-NF-CN-Thin"),
+    ] {
+        name.set_name(value, id, 3, 1, 0x409);
+    }
+    font.require::<Fvar>().unwrap().instances[0].postscript_name_id = 300;
+    let result = patch_font(
+        &font.write(&Default::default()).unwrap(),
+        &PatchConfig {
+            family_name: Some("Renamed".into()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let mut out = Font::read(result.bytes, Default::default()).unwrap();
+    let name = out.require::<Name>().unwrap();
+    assert_eq!(name.get_debug_name(4).unwrap(), "Renamed Regular");
+    assert_eq!(name.get_debug_name(300).unwrap(), "Renamed-Thin");
+    assert_eq!(
+        name.get_debug_name(3).unwrap().matches("Variable;").count(),
+        1
+    );
+}
+
+#[test]
 fn variable_postscript_prefix_and_instance_names_are_portable() {
     let mut font = Font::read(VF, Default::default()).unwrap();
     let name = font.require::<Name>().unwrap();

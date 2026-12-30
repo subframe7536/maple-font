@@ -102,16 +102,21 @@ pub fn apply_name_updates(
         )
     };
 
-    let style_compact = orig_ps
+    // Upright CJK variable faces end in a locale (e.g. MapleMono-NF-CN).
+    let ps_parts = orig_ps
         .rsplit_once('-')
+        .filter(|(_, style)| !is_variable || matches!(*style, "Regular" | "Italic"));
+    let fallback_style = if is_variable {
+        orig_pref_style.as_ref().unwrap_or(&orig_subfamily)
+    } else {
+        &orig_subfamily
+    };
+    let style_compact = ps_parts
         .map(|(_, s)| s.to_string())
-        .unwrap_or_else(|| orig_subfamily.replace(' ', ""));
+        .unwrap_or_else(|| fallback_style.replace(' ', ""));
     let parsed = parse_style_name(&style_compact);
 
-    let old_ps_prefix = orig_ps
-        .rsplit_once('-')
-        .map(|(p, _)| p.to_string())
-        .unwrap_or_else(|| orig_ps.clone());
+    let old_ps_prefix = ps_parts.map_or(orig_ps.as_str(), |(prefix, _)| prefix);
 
     let effective_version = version_override.unwrap_or(&orig_version).to_string();
 
@@ -149,8 +154,7 @@ pub fn apply_name_updates(
         );
 
         let mut suffix = String::new();
-        if !config.append_freeze_suffix_only && is_variable && !orig_unique_id.contains("Variable;")
-        {
+        if !config.append_freeze_suffix_only && is_variable {
             suffix.push_str("Variable;");
         }
         if let Some(extra) = &config.extra_id_suffix {
