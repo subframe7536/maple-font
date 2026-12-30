@@ -98,11 +98,16 @@ def build_nf_by_font_patcher(
         patcher_args.append(str(font_path))
         run_command(patcher_args)
 
-        variant = font_config.get_nf_variant()
-        generated_path = str(
-            variant.patched_font_path(patcher_output_dir, font_path.name)
-        )
-        font = load_font(generated_path)
+        # FontPatcher names its output from the name table (e.g. it drops width
+        # words and appends the subfamily), so it cannot be predicted from the
+        # input file name. Each job has a private directory with a single output.
+        generated = sorted(patcher_output_dir.glob("*.ttf"))
+        if len(generated) != 1:
+            raise BuildDependencyError(
+                f"FontPatcher should generate exactly one TTF for {font_path.name}, "
+                f"found {[p.name for p in generated]}"
+            )
+        font = load_font(str(generated[0]))
     if "nonmarkingreturn" in font.getGlyphNames():
         font["hmtx"]["nonmarkingreturn"] = (font_config.get_cell_width(), 0)
     return font

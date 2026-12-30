@@ -25,6 +25,8 @@ def remove_target_glyph(font: TTFont, glyph_name_suffix: str) -> None:
         font,
         keep_glyphs,
         options=SubsetConfig(
+            # Keep post glyph names; later native round-trips match tables by name.
+            glyph_names=True,
             hinting=True,
             layout_features=("*",),
             name_ids=("*",),

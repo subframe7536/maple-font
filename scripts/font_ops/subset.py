@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 class SubsetConfig:
     """Explicit FontTools subset settings; omitted fields keep its defaults."""
 
+    glyph_names: bool | None = None
     hinting: bool | None = None
     layout_features: tuple[str, ...] | None = None
     name_ids: tuple[int | str, ...] | None = None
@@ -69,6 +70,8 @@ def _subset(
 
 def _fonttools_options(config: SubsetConfig) -> Options:
     settings: dict[str, object] = {}
+    if config.glyph_names is not None:
+        settings["glyph_names"] = config.glyph_names
     if config.hinting is not None:
         settings["hinting"] = config.hinting
     if config.layout_features is not None:
