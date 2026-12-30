@@ -43,6 +43,14 @@ jobs:
           prune-cache: false
           python-version: "3.13"
       - run: uv sync --locked --no-dev
+
+      - name: Install FontForge
+        if: endsWith(matrix.task, '-narrow') || endsWith(matrix.task, '-slim')
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fontforge python3-fontforge
+          fontforge --version
+
       - name: Build release task
         run: uv run task.py publish build "${{ matrix.task }}"
       - uses: actions/upload-artifact@v7
@@ -77,7 +85,7 @@ jobs:
         id: release_tag
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            tag="$(git tag --list 'v*' --sort=-v:refname | head -n1)"
+            tag="$(uv run python -c 'from scripts.utils.version import version_tag; print(version_tag())')"
           else
             tag="${{ github.ref_name }}"
           fi

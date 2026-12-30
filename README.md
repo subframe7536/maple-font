@@ -28,9 +28,6 @@
   <a href="./README_KR.md">한국어</a>
 </p>
 
-> [!WARNING]
-> This branch hosts V8, which is still under development and has not been officially released. For the stable version, use the [`v7` branch](https://github.com/subframe7536/maple-font/tree/v7).
-
 # Maple Mono
 
 Maple Mono is an open-source monospace font designed to make coding more comfortable and efficient. I created it to improve my own productivity, and hope it helps more people enjoy writing code.

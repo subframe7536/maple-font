@@ -28,9 +28,6 @@
   <a href="./README_KR.md">한국어</a>
 </p>
 
-> [!WARNING]
-> 当前分支为 V8 版本，仍在开发中，尚未正式发布。如果你需要使用稳定版本，请前往 [`v7` 分支](https://github.com/subframe7536/maple-font/tree/v7)。
-
 # Maple Mono
 
 Maple Mono 是一款开源等宽字体，致力于让编码体验更加舒适、高效。我制作它是为了提升自己的工作效率，也希望它能帮助更多人更愉快地编写代码。
