@@ -191,7 +191,9 @@ def release_tasks() -> tuple[ReleaseTask, ...]:
 
 
 def release_matrix() -> dict[str, list[str]]:
-    return {"task": [task.id for task in release_tasks()]}
+    # Queue longer builds first while runner slots are available.
+    tasks = sorted(release_tasks(), key=lambda task: not task.width.full_release)
+    return {"task": [task.id for task in tasks]}
 
 
 def expected_release_archives() -> set[str]:
