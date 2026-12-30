@@ -4,7 +4,6 @@ import shutil
 from dataclasses import dataclass
 from os import cpu_count
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
 from scripts.cjk.archive import (
@@ -37,7 +36,7 @@ from scripts.font_ops.variable import (
     weight_axis,
 )
 from scripts.utils.errors import CJKSourceUnavailable
-from scripts.utils.files import archive
+from scripts.utils.files import TEMP_DIR, archive, staging_dir
 from scripts.utils.logging import TaskName, log_task, logger
 from scripts.utils.process import SynchronousExecutor, create_process_executor, is_ci
 
@@ -390,12 +389,12 @@ class CJKBuilder:
     def _write_variable_outputs(
         self, regular_font: TTFont, italic_font: TTFont
     ) -> None:
-        with TemporaryDirectory(dir=self.config.output.dir) as tmp:
-            save_font_atomic(regular_font, Path(tmp) / self.regular_output.name)
-            save_font_atomic(italic_font, Path(tmp) / self.italic_output.name)
+        with staging_dir(TEMP_DIR / "cjk" / "variable") as tmp:
+            save_font_atomic(regular_font, tmp / self.regular_output.name)
+            save_font_atomic(italic_font, tmp / self.italic_output.name)
             if self.before_replace_variable is not None:
                 self.before_replace_variable()
-            install_files(Path(tmp), [self.regular_output, self.italic_output])
+            install_files(tmp, [self.regular_output, self.italic_output])
         log_task(TaskName.CJK, task_label=self.config.locale_name.lower()).info(
             "Saved CJK variable font to %s", self.regular_output
         )

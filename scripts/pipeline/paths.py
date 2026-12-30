@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from scripts.font_ops.designspace import read_default_source_vertical_metric
+from scripts.utils.files import TEMP_DIR
 
 if TYPE_CHECKING:
     from scripts.config.base import ResolvedConfig
@@ -15,7 +16,7 @@ if TYPE_CHECKING:
 SRC = Path("sources")
 OUT = Path("fonts")
 CACHE = OUT / ".cache"
-TEMP = CACHE / "temp"
+TEMP = TEMP_DIR
 # Upstream outputs nobody asked for are built here and removed afterwards.
 INTERNAL = TEMP / "internal"
 

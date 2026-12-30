@@ -24,6 +24,7 @@ SOURCE_DATE_EPOCH = "SOURCE_DATE_EPOCH"
 ZIP_MIN_EPOCH = 315_532_800
 ZIP_MAX_EPOCH = 4_354_819_198
 ZIP_FILE_MODE = stat.S_IFREG | 0o644
+TEMP_DIR = Path("fonts/.cache/temp")
 
 
 def join_path(*parts: str | Path) -> str:
@@ -103,6 +104,17 @@ def replace_with_retry(source: Path, target: Path) -> None:
                 raise
             time.sleep(delay)
     source.replace(target)
+
+
+@contextmanager
+def staging_dir(path: Path) -> Generator[Path]:
+    """Create an ordinary staging directory at ``path`` and remove it on exit."""
+    shutil.rmtree(path, ignore_errors=True)
+    path.mkdir(parents=True, exist_ok=True)
+    try:
+        yield path
+    finally:
+        shutil.rmtree(path, ignore_errors=True)
 
 
 @contextmanager

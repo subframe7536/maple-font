@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import tempfile
 from os import makedirs, path
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -14,6 +13,7 @@ from scripts.font_ops.subset import subset_to_codepoints
 from scripts.pipeline.paths import SRC, TEMP, static_base_name
 from scripts.utils.downloads import check_font_patcher, github_host
 from scripts.utils.errors import BuildDependencyError
+from scripts.utils.files import staging_dir
 from scripts.utils.process import get_font_forge_bin
 from scripts.utils.process import run as run_command
 
@@ -79,8 +79,7 @@ def build_nf_by_font_patcher(
         )
     patcher_root = Path(output_dir or TEMP / "nf-patcher")
     makedirs(patcher_root, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=patcher_root) as patcher_tmp:
-        patcher_output_dir = Path(patcher_tmp)
+    with staging_dir(patcher_root / font_path.stem) as patcher_output_dir:
         patcher_args = [
             forge,
             "FontPatcher/font-patcher",

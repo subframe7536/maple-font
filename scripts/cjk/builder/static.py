@@ -3,8 +3,6 @@ from __future__ import annotations
 import json
 from concurrent.futures import wait
 from io import BytesIO
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
 from scripts.cjk.assets import install_files, static_base_dir
@@ -23,12 +21,14 @@ from scripts.font_ops.fonttools import TTFont
 from scripts.font_ops.variable import (
     weight_axis,
 )
+from scripts.utils.files import TEMP_DIR, staging_dir
 from scripts.utils.logging import logger
 from scripts.utils.native import load_native_module
 
 if TYPE_CHECKING:
     from collections.abc import Collection
     from concurrent.futures import Executor
+    from pathlib import Path
 
     from scripts.font_ops.names import FontNameConfig
 
@@ -133,8 +133,7 @@ def build_static_fonts(
     static_dir = static_base_dir(config)
     var_font_names = (config.output.regular_variable, config.output.italic_variable)
     static_dir.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=static_dir.parent) as tmp:
-        staged = Path(tmp)
+    with staging_dir(TEMP_DIR / "cjk" / "static") as staged:
         _generate_instances(
             config, font_config, executor, required_styles, staged, var_font_names
         )

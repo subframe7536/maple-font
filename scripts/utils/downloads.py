@@ -5,7 +5,6 @@ import os
 import re
 import shutil
 import stat
-import tempfile
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit, urlunsplit
@@ -15,6 +14,7 @@ from zipfile import ZipFile
 import py7zr
 
 from scripts.utils.errors import ArchiveError, ArchiveMemberNotFoundError, DownloadError
+from scripts.utils.files import TEMP_DIR, staging_dir
 from scripts.utils.hashing import hash_file, hash_json
 from scripts.utils.logging import build_log
 
@@ -285,8 +285,7 @@ def resolve_cached_download(
             )
 
     origin.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=origin) as tmp:
-        staging = Path(tmp)
+    with staging_dir(TEMP_DIR / "downloads" / "resolve") as staging:
         staged = staging / "payload"
         # Never attribute a legacy file to a URL on structure alone. A matching
         # pin is sufficient proof; hash the private copy, not a reopenable path.
@@ -475,10 +474,10 @@ def download_zip_and_extract(
     output_path = Path(output_dir)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with tempfile.TemporaryDirectory(
-            prefix=f".{output_path.name}.extract-", dir=output_path.parent
+        with staging_dir(
+            TEMP_DIR / "downloads" / f"{output_path.name}-extract"
         ) as temporary_dir:
-            temporary_output = Path(temporary_dir) / "files"
+            temporary_output = temporary_dir / "files"
 
             def extract(path: Path) -> None:
                 # A retry must not inherit files from a rejected cached archive.
@@ -505,7 +504,7 @@ def download_zip_and_extract(
                     target.unlink(missing_ok=True)
                 raise
             if output_path.exists() or output_path.is_symlink():
-                backup_dir = Path(temporary_dir) / "backup"
+                backup_dir = temporary_dir / "backup"
                 output_path.replace(backup_dir)
                 try:
                     temporary_output.replace(output_path)
@@ -518,8 +517,10 @@ def download_zip_and_extract(
             if url is not None and not remove_zip:
                 # The ZIP may also be a requested output. Extract from the
                 # resolved object above, never from this mutable export path.
-                with tempfile.TemporaryDirectory(dir=target.parent) as export_tmp:
-                    copy = Path(export_tmp) / "archive"
+                with staging_dir(
+                    TEMP_DIR / "downloads" / f"{target.name}-export"
+                ) as export_tmp:
+                    copy = export_tmp / "archive"
                     shutil.copyfile(archive_path, copy)
                     copy.replace(target)
         if remove_zip:

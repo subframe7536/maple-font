@@ -8,7 +8,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -16,6 +15,7 @@ import yaml
 from fontTools.designspaceLib import DesignSpaceDocument
 
 from scripts.font_ops.fonttools import load_font
+from scripts.utils.files import TEMP_DIR, staging_dir
 from scripts.utils.logging import gftools_log
 
 if TYPE_CHECKING:
@@ -79,12 +79,7 @@ def _variable_metadata(
 
 def _workspace_parent(preferred: Path) -> Path:
     """gftools 0.9.97 interpolates its private absolute temp filenames unquoted."""
-    candidates = [preferred, Path(tempfile.gettempdir())]
-    if os.name == "nt":
-        candidates.append(Path(os.environ["SYSTEMROOT"]) / "Temp")
-    else:
-        candidates.append(Path("/tmp"))
-    for path in candidates:
+    for path in (preferred, TEMP_DIR):
         if re.fullmatch(r"[\w./:\\~-]+", str(path.resolve())):
             path.mkdir(parents=True, exist_ok=True)
             if os.access(path, os.W_OK):
@@ -183,10 +178,7 @@ def compile_googlefonts(
     products: dict[str, list[Path]],
 ) -> None:
     """Run the unmodified distribution recipe in isolation from other build outputs."""
-    with tempfile.TemporaryDirectory(
-        prefix="maple-gf-", dir=_workspace_parent(output_dir)
-    ) as tmp:
-        root = Path(tmp)
+    with staging_dir(_workspace_parent(output_dir) / "gftools" / "googlefonts") as root:
         source = root / "sources"
         source.mkdir()
         shutil.copyfile(source_dir / "config.yaml", source / "config.yaml")
@@ -263,10 +255,7 @@ def compile_formats(
             stat[name], fvar[name] = _variable_metadata(document, style)
         config["stat"] = stat
 
-    with tempfile.TemporaryDirectory(
-        prefix="maple-gf-", dir=_workspace_parent(output_dir)
-    ) as tmp:
-        root = Path(tmp)
+    with staging_dir(_workspace_parent(output_dir) / "gftools" / "build") as root:
         static_names = {}
         for style, document in documents.items():
             static_names.update(

@@ -3,7 +3,6 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Any, Protocol, cast
 
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
@@ -40,6 +39,7 @@ from scripts.pipeline.format.nerd_font.source import (
     nerd_font_variable_source_path,
 )
 from scripts.pipeline.paths import OUT, feature_path, read_glyph_aliases, variable_paths
+from scripts.utils.files import TEMP_DIR, staging_dir
 from scripts.utils.logging import (
     TaskName,
     log_task,
@@ -337,8 +337,8 @@ def _merge_cjk_variable_font(
             base_path, extra_path, align_cjk_wght_axis=True
         )
     elif nerd_font_path is not None:
-        with TemporaryDirectory(dir=output_dir) as tmp:
-            nf_merged_path = Path(tmp) / "nf-base.ttf"
+        with staging_dir(TEMP_DIR / "cjk" / f"nf-merge-{base_path.stem}") as tmp:
+            nf_merged_path = tmp / "nf-base.ttf"
             _, nf_added, nf_added_codepoints = merge_masters_into_vf_from_paths(
                 base_path,
                 nerd_font_path,

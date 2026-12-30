@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import re
-import tempfile
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 from zipfile import BadZipFile, ZipFile, ZipInfo
 
 from scripts.font_ops.fonttools import load_font
-from scripts.utils.files import atomic_output
+from scripts.utils.files import TEMP_DIR, atomic_output, staging_dir
 from scripts.utils.hashing import hash_directory, hash_files
 
 if TYPE_CHECKING:
@@ -155,11 +154,11 @@ def verify_static_archive(
                 raise ValueError(f"Static archive is empty: {archive_path}")
             _validate_root_level_ttf_members(members, "Static")
             if extracted_dir is None:
-                with tempfile.TemporaryDirectory(
-                    prefix="cjk-static-verify-"
+                with staging_dir(
+                    TEMP_DIR / "cjk" / f"static-verify-{archive_path.stem}"
                 ) as extract_dir:
                     archive.extractall(extract_dir)
-                    actual_hash = hash_directory(Path(extract_dir))
+                    actual_hash = hash_directory(extract_dir)
             else:
                 actual_hash = hash_directory(extracted_dir)
     except BadZipFile as error:
@@ -233,13 +232,13 @@ def verify_variable_archive(
                         "and italic CJK variable font names"
                     )
             if extracted_dir is None:
-                with tempfile.TemporaryDirectory(
-                    prefix="cjk-variable-verify-"
+                with staging_dir(
+                    TEMP_DIR / "cjk" / f"variable-verify-{archive_path.stem}"
                 ) as extract_dir:
                     archive.extractall(extract_dir)
                     actual_hash = _verify_variable_directory(
                         names,
-                        Path(extract_dir),
+                        extract_dir,
                     )
             else:
                 actual_hash = _verify_variable_directory(names, extracted_dir)

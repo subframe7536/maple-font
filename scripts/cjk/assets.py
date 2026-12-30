@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
@@ -14,6 +13,7 @@ from scripts.cjk.archive import (
     verify_variable_archive,
 )
 from scripts.utils.downloads import download_zip_and_extract
+from scripts.utils.files import TEMP_DIR, staging_dir
 from scripts.utils.logging import build_log
 
 if TYPE_CHECKING:
@@ -109,10 +109,10 @@ class CJKBaseArchiveStore:
                 raise ValueError("Static archive lacks requested styles")
 
         output_dir.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(
-            prefix=f".{output_dir.name}-static-", dir=output_dir.parent
+        with staging_dir(
+            TEMP_DIR / "cjk" / f"{output_dir.name}-static"
         ) as temporary_dir:
-            extracted_dir = Path(temporary_dir) / "files"
+            extracted_dir = temporary_dir / "files"
             if not download_zip_and_extract(
                 f"{config.locale_name} static CJK base font",
                 url,
@@ -129,7 +129,7 @@ class CJKBaseArchiveStore:
             if self.on_before_replace_static is not None:
                 self.on_before_replace_static(config)
             if output_dir.exists():
-                backup_dir = Path(temporary_dir) / "backup"
+                backup_dir = temporary_dir / "backup"
                 output_dir.replace(backup_dir)
                 try:
                     extracted_dir.replace(output_dir)
@@ -159,10 +159,10 @@ class CJKBaseArchiveStore:
             )
 
         output_dir.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(
-            prefix=f".{output_dir.name}-variable-", dir=output_dir
+        with staging_dir(
+            TEMP_DIR / "cjk" / f"{output_dir.name}-variable"
         ) as temporary_dir:
-            extracted_dir = Path(temporary_dir) / "files"
+            extracted_dir = temporary_dir / "files"
             if not download_zip_and_extract(
                 f"{config.locale_name} variable CJK base font",
                 url,

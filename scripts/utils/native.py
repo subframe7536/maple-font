@@ -14,7 +14,6 @@ import platform
 import shutil
 import sys
 import sysconfig
-import tempfile
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -29,7 +28,12 @@ from scripts.utils.downloads import (
     download_file,
     github_mirror_from_config,
 )
-from scripts.utils.files import atomic_output, replace_with_retry
+from scripts.utils.files import (
+    TEMP_DIR,
+    atomic_output,
+    replace_with_retry,
+    staging_dir,
+)
 from scripts.utils.hashing import hash_file
 from scripts.utils.logging import build_log
 
@@ -223,8 +227,8 @@ def _is_installed(install_dir: Path, expected_sha256: str) -> bool:
 
 
 def _extract_wheel(wheel_path: Path, install_dir: Path, sha256: str) -> None:
-    with tempfile.TemporaryDirectory(dir=install_dir.parent) as tmp:
-        staging = Path(tmp) / "wheel"
+    with staging_dir(TEMP_DIR / "native" / install_dir.name) as tmp:
+        staging = tmp / "wheel"
         staging.mkdir()
         with ZipFile(wheel_path, "r") as archive:
             _extract_zip_safely(archive, staging)
