@@ -66,20 +66,28 @@ When two enabled features rewrite the same glyph, runtime lookup order lets the 
 
 Other overlapping pairs (`cv01`/`cv65`, `cv03`/`cv06`, `cv33`/`cv39`) matched. Code: `scripts/feature/apply/source.py::_single_substitutions`, `scripts/feature/apply/fonts.py::apply_ufo_substitutions` and `apply_ttfont_substitutions`.
 
-### B3 (L) `--debug` does not skip Nerd Font when NF is requested explicitly
+### B3 (L, Fixed) `--debug` does not skip Nerd Font when NF is requested explicitly
 
+
+**Fixed** in `scripts/config/cli/overrides.py` (`apply_nerd_font_cli`). **Decision**: follow `--help`. NF options are applied first and `--debug` disables Nerd Font afterwards, with a warning when `--nf`, `--nf-mono`, `--nf-propo`, `--nf-variable` or `--font-patcher` was given. The text below describes the behaviour before the fix.
 `--help` says `--debug` skips OTF/WOFF2/Nerd Font outputs. `apply_nerd_font_cli` in `scripts/config/cli/overrides.py` first forces `nerd_font.enable = False` when debug is set, then `--nf`, `--nf-mono`, `--nf-propo`, `--nf-variable` or `--font-patcher` turn it on again. `OutputPlanner.wanted()` in `scripts/pipeline/selection.py` has no debug check for NF. Result: `--debug --nf` plans `['variable','ttf','nf']`.
 
-### B4 (L) `--debug --format woff2` (or `otf`) builds nothing and reports success
+### B4 (L, Fixed) `--debug --format woff2` (or `otf`) builds nothing and reports success
 
+
+**Fixed** in `apply_cli_overrides`. **Decision**: an error, because nothing could be built. `--debug` with only `otf` and/or `woff2` and no CJK selection stops with a message that names the skipped formats. Mixed lists such as `--format otf,ttf` still build `ttf` without a message. The text below describes the behaviour before the fix.
 `wanted()` drops `otf` and `woff2` in debug mode. With only those formats requested, the planned output list is empty and the command finishes without an error or warning.
 
-### B5 (L) `--apply-fea-file` silently ignores generator options
+### B5 (L, Documented) `--apply-fea-file` silently ignores generator options
 
+
+**Decision**: no behaviour change. `documentation/cli.md` and `--help` now say that the checked-in files are used as they are, and `warn_ignored_generator_options` logs a warning when `--remove-tag-liga`, `--no-infinite-arrow` or `--normal` is combined with `--apply-fea-file`. The text below describes the behaviour.
 The checked-in `.fea` file replaces the generated source, so `--remove-tag-liga`, `--no-infinite-arrow` and the italic-calt removal of `--normal` have no effect. Measured: `--apply-fea-file --remove-tag-liga --no-infinite-arrow --normal` shaped identically to the default build for `[TODO]`, `-------`, `x<=<y` and Italic `al`. Freeze rules (`--feat`, `--normal` feature list, `--no-liga`) still apply. The help text does not mention this. With default options the file path and the generator path produce identical shaping for all 53 features in both styles (0 differences).
 
-### B6 (L) `--feat` and `config.json` accept unknown or wrongly cased names
+### B6 (L, Fixed) `--feat` and `config.json` accept unknown or wrongly cased names
 
+
+**Fixed** with `validate_feature_names` in `scripts/config/normalize.py`, used for `--feat` and `config.json` `feature_freeze`. **Decision**: an error for any name that is not a known feature tag; a wrongly cased name gets a `did you mean 'zero'?` hint, and `calt` points to `--liga` / `--no-liga`. `cv95` to `cv99` remain valid because they are listed freeze features. The text below describes the behaviour before the fix.
 `--feat zero,foo` keeps `foo` in `feature.feat` and ignores it. `--feat ZERO`, `--feat Ss01`, `--feat calt` and `--feat cv95` (CN-only tag) are accepted without warning. `config.json` `feature_freeze` accepts unknown keys such as `zzz`, and they are written into the freeze summary (`+calt;+zzz;`). Only the JSON schema in the editor would catch this.
 
 ### B7 (L, Fixed) `--no-liga` still ships ligature lookups
@@ -106,16 +114,22 @@ In the default font `ss03`, `ss07` to `ss11` are separate features. An editor th
 
 `generate_fea_string(remove_italic_calt=...)` is true when `cv35` is enabled and `cv46` is not. That removes the whole Italic `calt` lookup, so frozen `cv35` loses the `ff` and `tt` strokes that a runtime `cv35` keeps (rasterised difference 68 px for `ff`, 24 px for `tt`). The connected `l` ligatures are replaced by plain letters in both cases, so those match. `--normal` removes Italic `calt` on purpose.
 
-### B11 (L) One-way flags cannot override `config.json`
+### B11 (L, Fixed) One-way flags cannot override `config.json`
 
+
+**Fixed**: `--no-standard-zero`, `--no-remove-tag-liga`, `--no-legacy-thin-weight-class`, `--no-nf-mono`, `--no-nf-propo`, `--no-nf-variable`, `--no-font-patcher`, `--no-cjk-narrow` and `--no-cjk-variable` exist, in the style of `--liga` / `--no-liga` (mutually exclusive with the positive form, `None` when neither is given). A negative flag never turns Nerd Font on. `--cjk-both` and the other command-line-only flags have no `config.json` key, so they got no negative form. The text below describes the behaviour before the fix.
 `--standard-zero`, `--remove-tag-liga`, `--legacy-thin-weight-class`, `--nf-mono`, `--nf-variable`, `--font-patcher`, `--cjk-narrow`, `--cjk-variable` have no negative form, so a `true` in `config.json` cannot be switched off from the command line. `documentation/cli.md` says command-line options take precedence over `config.json`. Verified for `standard_zero` and `remove_tag_liga`.
 
-### B12 (L) Validation errors are tracebacks
+### B12 (L, Fixed) Validation errors are tracebacks
 
+
+**Fixed** in `scripts/pipeline/command.py`: `run_command` reports a `ValueError` raised while resolving options or `config.json` as `Invalid configuration: ...` and exits with status 2. Errors raised while building still show their traceback. The `--format` and `--cjk-scale-factor` argparse messages no longer name helper functions. The text below describes the behaviour before the fix.
 `--line-height 0|-1|nan|inf`, `--cjk xx`, `--nf-variable --cjk cn`, `--cjk-variable --cjk-narrow`, `--qa --format ttf` raise `ValueError` from `apply_cli_overrides` / `parse_line_height` and `run_command` only catches `BuildDependencyError`, so users see a Python traceback. `--format foo` and `--cjk-scale-factor abc` produce argparse errors but name the helper function (`invalid normalize_build_formats value`).
 
-### B13 (I) Deprecated aliases
+### B13 (I, Fixed) Deprecated aliases
 
+
+**Decision**: conflicts are errors. `--ttf-only` with a `--format` other than `ttf`, `--cn-scale-factor` with a different `--cjk-scale-factor`, and `--cn-narrow` with `--no-cjk-narrow` stop with a message that tells the user to use the modern option. Without a conflict the aliases behave as before (`--ttf-only` still overrides `config.json` `formats`). The text below describes the behaviour before the fix.
 `--ttf-only --format otf` yields `['ttf']` (the deprecated flag overrides an explicit `--format`). `--cn --cn-scale-factor 1.1 --cjk-scale-factor 1.2` yields `(1.1, 1.1)` (alias applied last, as documented in code).
 
 ### B14 (M, Fixed) Frozen `--feat ss01,ss09` changes the shape of `~=`

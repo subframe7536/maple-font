@@ -6,10 +6,44 @@ import argparse
 
 from scripts.config.normalize import (
     WIDTH_MAP,
+    BuildFormatId,
     normalize_build_formats,
     parse_scale_factor,
 )
 from scripts.utils.version import project_version
+
+
+def _build_formats(value: str) -> list[BuildFormatId]:
+    try:
+        return normalize_build_formats(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
+
+
+def _scale_factor(value: str) -> tuple[float, float]:
+    try:
+        return parse_scale_factor(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(
+            f"invalid scale factor {value!r}; use <factor> or <width_factor>,<height_factor>"
+        ) from error
+
+
+def _add_toggle(
+    group: argparse._ArgumentGroup,
+    name: str,
+    help_on: str,
+    help_off: str,
+) -> None:
+    """Add ``--name`` / ``--no-name``, mutually exclusive, ``None`` when neither is given."""
+    toggle = group.add_mutually_exclusive_group()
+    dest = name.replace("-", "_")
+    toggle.add_argument(
+        f"--{name}", dest=dest, default=None, action="store_true", help=help_on
+    )
+    toggle.add_argument(
+        f"--no-{name}", dest=dest, default=None, action="store_false", help=help_off
+    )
 
 
 def _add_general_arguments(
@@ -31,7 +65,7 @@ def _add_general_arguments(
     parser.add_argument(
         "--debug",
         action="store_true",
-        help="Use a fast debug build: add `Debug`, enable debug logging, build Regular/Italic only, and skip OTF/WOFF2/Nerd Font outputs",
+        help="Use a fast debug build: add `Debug`, enable debug logging, build Regular/Italic only, and skip OTF/WOFF2/Nerd Font outputs (even with `--nf`; `--format otf` or `woff2` alone is an error)",
     )
 
 
@@ -44,27 +78,28 @@ def _add_feature_arguments(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help="Use normal preset, just like `JetBrains Mono` with slashed zero",
     )
-    feature_group.add_argument(
-        "--standard-zero",
-        action="store_true",
-        help="Use standard zero semantics: default dotted zero and slashed zero when `zero` is enabled",
+    _add_toggle(
+        feature_group,
+        "standard-zero",
+        "Use standard zero semantics: default dotted zero and slashed zero when `zero` is enabled",
+        "Do not use standard zero semantics (default)",
     )
-    feature_group.add_argument(
-        "--legacy-thin-weight-class",
-        action="store_true",
-        default=None,
-        help="Use legacy weight class values (250/275 instead of 100/200) for Thin and ExtraLight static fonts to work around GDI fake-bold in JetBrains IDEs on Windows",
+    _add_toggle(
+        feature_group,
+        "legacy-thin-weight-class",
+        "Use legacy weight class values (250/275 instead of 100/200) for Thin and ExtraLight static fonts to work around GDI fake-bold in JetBrains IDEs on Windows",
+        "Do not use legacy weight class values (default)",
     )
     feature_group.add_argument(
         "--feat",
         type=lambda x: x.strip().split(","),
-        help="Enable and freeze the listed features, split by `,` (e.g. `--feat zero,cv01,ss07,ss08`); contextual rules are enabled through `calt`",
+        help="Enable and freeze the listed features, split by `,` (e.g. `--feat zero,cv01,ss07,ss08`); names are lowercase feature tags; contextual rules are enabled through `calt`",
     )
     feature_group.add_argument(
         "--apply-fea-file",
         default=None,
         action="store_true",
-        help="Apply matching `sources/features/{regular,italic}{_cn,}.fea` to static and variable fonts",
+        help="Apply matching `sources/features/{regular,italic}{_cn,}.fea` to static and variable fonts; the files are used as they are, so `--remove-tag-liga`, `--no-infinite-arrow` and the Italic calt removal of `--normal` have no effect",
     )
     hint_group = feature_group.add_mutually_exclusive_group()
     hint_group.add_argument(
@@ -111,11 +146,11 @@ def _add_feature_arguments(parser: argparse.ArgumentParser) -> None:
         dest="infinite_arrow",
         help="Do not add infinite arrow ligature support",
     )
-    feature_group.add_argument(
-        "--remove-tag-liga",
-        default=None,
-        action="store_true",
-        help="Remove plain text tag ligatures like `[TODO]`",
+    _add_toggle(
+        feature_group,
+        "remove-tag-liga",
+        "Remove plain text tag ligatures like `[TODO]`",
+        "Keep plain text tag ligatures like `[TODO]` (default)",
     )
     feature_group.add_argument(
         "--line-height",
@@ -136,7 +171,7 @@ def _add_build_arguments(parser: argparse.ArgumentParser) -> None:
     build_group.add_argument(
         "--format",
         dest="formats",
-        type=normalize_build_formats,
+        type=_build_formats,
         help="Select requested output formats as a comma-separated list: variable,ttf,ttf-autohint,otf,woff2",
     )
     build_group.add_argument(
@@ -192,25 +227,29 @@ def _add_nerd_font_arguments(parser: argparse.ArgumentParser) -> None:
         action="store_false",
         help="Do not build the Nerd-Font version (default)",
     )
-    nerd_font_group.add_argument(
-        "--nf-mono",
-        action="store_true",
-        help="Make Nerd Font icons' width fixed",
+    _add_toggle(
+        nerd_font_group,
+        "nf-mono",
+        "Make Nerd Font icons' width fixed",
+        "Do not make Nerd Font icons' width fixed",
     )
-    nerd_font_group.add_argument(
-        "--nf-propo",
-        action="store_true",
-        help="Make Nerd Font icons' width variable, override `--nf-mono`",
+    _add_toggle(
+        nerd_font_group,
+        "nf-propo",
+        "Make Nerd Font icons' width variable, override `--nf-mono`",
+        "Do not make Nerd Font icons' width variable",
     )
-    nerd_font_group.add_argument(
-        "--nf-variable",
-        action="store_true",
-        help="Build Nerd Font as a variable font",
+    _add_toggle(
+        nerd_font_group,
+        "nf-variable",
+        "Build Nerd Font as a variable font",
+        "Build Nerd Font as static fonts (default)",
     )
-    nerd_font_group.add_argument(
-        "--font-patcher",
-        action="store_true",
-        help="Force the use of Nerd Font Patcher to build NF format",
+    _add_toggle(
+        nerd_font_group,
+        "font-patcher",
+        "Force the use of Nerd Font Patcher to build NF format",
+        "Do not force the use of Nerd Font Patcher (default)",
     )
 
 
@@ -221,16 +260,17 @@ def _add_cjk_arguments(parser: argparse.ArgumentParser) -> None:
         action="append",
         help="Build Maple Mono + CJK extended fonts for locales: cn, jp, tc, kr. Repeat or use comma-separated values.",
     )
-    cjk_group.add_argument(
-        "--cjk-variable",
-        action="store_true",
-        default=None,
-        help="Persist CJK-extended output as merged variable fonts.",
+    _add_toggle(
+        cjk_group,
+        "cjk-variable",
+        "Persist CJK-extended output as merged variable fonts.",
+        "Persist CJK-extended output as static fonts (default).",
     )
-    cjk_group.add_argument(
-        "--cjk-narrow",
-        action="store_true",
-        help="Apply narrow CJK spacing to the selected locales.",
+    _add_toggle(
+        cjk_group,
+        "cjk-narrow",
+        "Apply narrow CJK spacing to the selected locales.",
+        "Do not apply narrow CJK spacing (default).",
     )
     cjk_group.add_argument(
         "--cjk-lang",
@@ -240,12 +280,12 @@ def _add_cjk_arguments(parser: argparse.ArgumentParser) -> None:
     )
     cjk_group.add_argument(
         "--cjk-scale-factor",
-        type=parse_scale_factor,
+        type=_scale_factor,
         help="Scale factor for selected CJK locales. Format: <factor> or <width_factor>,<height_factor>.",
     )
     cjk_group.add_argument(
         "--cjk-scale-punctuation-factor",
-        type=parse_scale_factor,
+        type=_scale_factor,
         help="Scale factor for fullwidth punctuation glyphs in selected CJK locales. Format: <factor> or <width_factor>,<height_factor>.",
     )
     cjk_group.add_argument(
@@ -290,12 +330,12 @@ def _add_deprecated_cn_arguments(parser: argparse.ArgumentParser) -> None:
     deprecated_cn_group.add_argument(
         "--cn-narrow",
         action="store_true",
-        help="Deprecated alias for `--cjk-narrow` when targeting `cn`.",
+        help="Deprecated alias for `--cjk-narrow` when targeting `cn`; conflicts with `--no-cjk-narrow`.",
     )
     deprecated_cn_group.add_argument(
         "--cn-scale-factor",
-        type=parse_scale_factor,
-        help="Deprecated alias for `--cjk-scale-factor` when targeting `cn`.",
+        type=_scale_factor,
+        help="Deprecated alias for `--cjk-scale-factor` when targeting `cn`; conflicts with a different `--cjk-scale-factor`.",
     )
     deprecated_cn_group.add_argument(
         "--cn-both",

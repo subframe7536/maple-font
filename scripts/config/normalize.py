@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import argparse
 import math
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from scripts.font_ops.names import INSTANCE_WEIGHT_MAPPING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 BuiltinCJKLocaleId = Literal["cn", "jp", "tc", "kr"]
 BUILTIN_CJK_LOCALES: tuple[BuiltinCJKLocaleId, ...] = ("cn", "jp", "tc", "kr")
@@ -17,6 +20,8 @@ BUILD_FORMATS: tuple[BuildFormatId, ...] = (
     "woff2",
 )
 DEFAULT_BUILD_FORMATS: tuple[BuildFormatId, ...] = ("variable", "ttf", "otf")
+# Formats that ``--debug`` builds skip to stay fast.
+DEBUG_SKIPPED_FORMATS: tuple[BuildFormatId, ...] = ("otf", "woff2")
 CJKOutputFormat = Literal["static", "variable"]
 
 WIDTH_MAP = {
@@ -120,6 +125,30 @@ def default_feature_freeze() -> dict[str, str]:
         "ss13": "ignore",
         "zero": "ignore",
     }
+
+
+def validate_feature_names(names: Iterable[str], source: str) -> None:
+    """Reject names that are not freezable features, suggesting the right case.
+
+    ``source`` names the option or config key for the error message. Feature
+    tags are lowercase (``ss01``, ``cv35``, ``zero``); ``calt`` is not a
+    freezable feature, ligatures are controlled with ``--liga`` / ``--no-liga``.
+    """
+    known = default_feature_freeze()
+    by_lower = {name.lower(): name for name in known}
+    for name in names:
+        if name in known:
+            continue
+        suggestion = by_lower.get(name.lower())
+        if suggestion is not None:
+            hint = f"; did you mean {suggestion!r}? Feature names are lowercase"
+        elif name.lower() == "calt":
+            hint = (
+                "; ligatures are controlled with --liga / --no-liga, not as a feature"
+            )
+        else:
+            hint = "; see documentation/opentype-features.md for the available features"
+        raise ValueError(f"Unknown feature {name!r} in {source}{hint}")
 
 
 def normalize_feature_freeze(config: dict[str, str], calt: bool) -> dict[str, str]:
