@@ -164,8 +164,17 @@ jobs:
         working-directory: website
         run: pnpm exec vite build
 
-      - name: Add .nojekyll
-        run: touch website/dist/client/.nojekyll
+      - name: Prepare GitHub Pages routes
+        working-directory: website/dist/client
+        shell: bash
+        run: |
+          touch .nojekyll
+          # Pages serves /route from route.html, but /route/ needs route/index.html.
+          shopt -s globstar
+          for page in **/*.html; do
+            case "$page" in index.html|*/index.html|404.html) continue ;; esac
+            install -D -m 644 "$page" "${page%.html}/index.html"
+          done
 
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
