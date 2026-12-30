@@ -4,7 +4,7 @@ import { For, createSignal } from 'solid-js'
 import { type ArrowToken, INFINITE_ARROW_TOKENS } from '../data/showcase'
 import { useI18n } from '../i18n'
 import { TYPEWRITER_SPEED, TypewriterText } from './TypewriterText'
-import { PillTab, PillTabsList, SectionHeader, Switch, TabsRoot } from './ui'
+import { PillTab, PillTabsList, SectionHeader, Switch, TabsRoot, Tooltip, TooltipContent, TooltipTrigger } from './ui'
 
 const GENERIC_LIGATURE_ROWS: readonly (readonly string[])[] = [
   ['<>', '??', '!==', '...', '|->'],
@@ -16,7 +16,7 @@ const ARROW_TONE_CLASS: Record<NonNullable<ArrowToken['tone']>, string> = {
   ink: 'text-ink',
   muted: 'text-muted',
   accent: 'text-accent-ink',
-  sage: 'text-sage',
+  'accent-alt': 'text-accent-alt',
 }
 
 export function ArrowsSection(): JSX.Element {
@@ -32,17 +32,15 @@ export function ArrowsSection(): JSX.Element {
 
   return (
     <section id="arrows" class="editorial-section">
-      <div class="section-shell space-y-14">
+      <div class="section-shell space-y-10">
         <SectionHeader
           eyebrow={t('arrows.eyebrow')}
           title={t('arrows.title')}
-          copy={t('arrows.copy')}
-          dotTone="sage"
-          copyClass="max-w-[56ch]"
+          dotTone="accent-alt"
         />
 
         {/* Signature giant ligature display */}
-        <div class="inview-1 ligature-container space-y-8">
+        <div class="inview-1 ligature-container space-y-6">
           <TabsRoot
             value={calt()}
             onValueChange={(val) => {
@@ -52,12 +50,12 @@ export function ArrowsSection(): JSX.Element {
             }}
             class="w-fit"
           >
-            <PillTabsList title="Toggle calt ligatures">
+            <PillTabsList>
               <PillTab value="1" class="px-4 py-1.5 text-xs">
-                Ligature ON
+                {t('arrows.ligatureOn')}
               </PillTab>
               <PillTab value="0" class="px-4 py-1.5 text-xs">
-                Ligature OFF
+                {t('arrows.ligatureOff')}
               </PillTab>
             </PillTabsList>
           </TabsRoot>
@@ -105,11 +103,19 @@ export function ArrowsSection(): JSX.Element {
           <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
             <div class="inview-1 specimen-card flex flex-col justify-between gap-4 p-6">
               <div class="flex items-center justify-between gap-3">
-                <span class="font-mono text-xs font-semibold text-subtle">
-                  calt
-                </span>
+                <Tooltip>
+                  <TooltipTrigger
+                    type="button"
+                    class="cursor-help font-mono text-xs font-semibold text-ink underline decoration-dotted decoration-border-strong underline-offset-4"
+                  >
+                    {t('arrows.specialTagTitle')}
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {t('arrows.specialTagDesc')} (calt)
+                  </TooltipContent>
+                </Tooltip>
                 <Switch
-                  ariaLabel="Toggle status tags"
+                  ariaLabel={t('arrows.specialTagTitle')}
                   checked={tagOn()}
                   onCheckedChange={setTagOn}
                 />
@@ -122,17 +128,22 @@ export function ArrowsSection(): JSX.Element {
                 <span>[INFO]</span>
                 <span>[WARN]</span>
               </div>
-              <p class="font-mono text-xs font-light leading-relaxed text-muted">
-                {t('arrows.specialTagDesc')}
-              </p>
             </div>
             <div class="inview-2 specimen-card flex flex-col justify-between gap-4 p-6">
               <div class="flex items-center justify-between gap-3">
-                <span class="font-mono text-xs font-semibold text-subtle">
-                  calt
-                </span>
+                <Tooltip>
+                  <TooltipTrigger
+                    type="button"
+                    class="cursor-help font-mono text-xs font-semibold text-ink underline decoration-dotted decoration-border-strong underline-offset-4"
+                  >
+                    {t('arrows.specialConnTitle')}
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {t('arrows.specialConnDesc')} (calt)
+                  </TooltipContent>
+                </Tooltip>
                 <Switch
-                  ariaLabel="Toggle italic connections"
+                  ariaLabel={t('arrows.specialConnTitle')}
                   checked={connOn()}
                   onCheckedChange={setConnOn}
                 />
@@ -146,20 +157,25 @@ export function ArrowsSection(): JSX.Element {
                 <span class={connectionClass()}>ul</span>tra{' '}
                 su<span class={connectionClass()}>ff</span>ix
               </div>
-              <p class="font-mono text-xs font-light leading-relaxed text-muted">
-                {t('arrows.specialConnDesc')}
-              </p>
             </div>
             <div class="inview-3 specimen-card flex flex-col justify-between gap-4 p-6">
               <div class="flex items-center justify-between gap-3">
-                <span class="font-mono text-xs font-semibold text-subtle">
-                  calt
-                </span>
+                <Tooltip>
+                  <TooltipTrigger
+                    type="button"
+                    class="cursor-help font-mono text-xs font-semibold text-ink underline decoration-dotted decoration-border-strong underline-offset-4"
+                  >
+                    {t('arrows.specialGtsTitle')}
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {t('arrows.specialGtsDesc')} (calt)
+                  </TooltipContent>
+                </Tooltip>
                 <Switch
-                  ariaLabel="Toggle smart generic spacing"
+                  ariaLabel={t('arrows.specialGtsTitle')}
                   checked={gtsOn()}
                   onCheckedChange={setGtsOn}
-                  tone="sage"
+                  tone="accent-alt"
                 />
               </div>
               <div
@@ -209,28 +225,15 @@ export function ArrowsSection(): JSX.Element {
                   </span>
                 </span>
               </div>
-              <p class="font-mono text-xs font-light leading-relaxed text-muted">
-                {t('arrows.specialGtsDesc')}
-              </p>
             </div>
           </div>
         </div>
 
         {/* Pure static Infinite Arrow Ligatures showcase */}
-        <div class="inview-2 space-y-5 pt-2">
-          <div class="max-w-[54ch]">
-            <h3 class="font-mono text-lg font-bold text-ink">
-              <TypewriterText text={t('arrows.infiniteTitle')} speed={TYPEWRITER_SPEED.title} caret />
-            </h3>
-            <p class="mt-2 text-sm font-light leading-relaxed text-muted">
-              <TypewriterText
-                text={t('arrows.infiniteCopy')}
-                speed={TYPEWRITER_SPEED.copy}
-                delay={180}
-                caret={false}
-              />
-            </p>
-          </div>
+        <div class="inview-2 space-y-4 pt-2">
+          <h3 class="font-mono text-lg font-bold text-ink">
+            <TypewriterText text={t('arrows.infiniteTitle')} speed={TYPEWRITER_SPEED.title} caret />
+          </h3>
 
           <div
             class="overflow-hidden rounded-lg border border-border bg-surface/80 px-6 py-7 sm:px-9 sm:py-8"

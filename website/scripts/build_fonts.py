@@ -83,7 +83,13 @@ NF_TERMINAL_CODEPOINTS: tuple[int, ...] = (
     0xF17C,  # linux
     0xF308,  # docker
 )
-NF_VARIANT_EXTRA_CODEPOINTS: tuple[int, ...] = (0xF023,)
+NF_VARIANT_EXTRA_CODEPOINTS: tuple[int, ...] = (
+    0xF023,
+    0xF07B,  # folder-nf
+    0xE628,  # typescript
+    0xE0A0,  # git-branch-pl
+    0xE7A8,  # rust
+)
 NF_PREVIEW_SPECS: tuple[tuple[str, str, tuple[int, ...]], ...] = (
     (
         "MapleMono-NF-Base.ttf",

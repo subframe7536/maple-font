@@ -3,7 +3,7 @@ import { For, createSignal } from 'solid-js'
 
 import { useI18n } from '../i18n'
 import { TYPEWRITER_SPEED, TypewriterText } from './TypewriterText'
-import { PillTab, PillTabsList, SectionHeader, Switch, TabsPanel, TabsRoot } from './ui'
+import { PillTab, PillTabsList, SampleCardHeader, SectionHeader, Switch, TabsPanel, TabsRoot } from './ui'
 
 type CategoryId = 'latin' | 'math' | 'supsub' | 'greek' | 'arrows' | 'braille' | 'flowers' | 'box'
 
@@ -87,19 +87,17 @@ export function DesignSection(): JSX.Element {
 
   return (
     <section id="design" class="editorial-section">
-      <div class="section-shell space-y-16">
+      <div class="section-shell space-y-12">
         {/* Section header */}
         <SectionHeader
           eyebrow={t('design.eyebrow')}
           title={t('design.title')}
-          copy={t('design.copy')}
-          dotTone="sage"
-          copyClass="max-w-[52ch]"
+          dotTone="accent-alt"
         />
 
         {/* Distinction (live Maple Mono VF text + exact font-unit SVG highlight halos) */}
-        <div class="inview-1 space-y-8 border-t border-border pt-10 sm:pt-12">
-          <div class="max-w-[58ch] space-y-2">
+        <div class="inview-1 space-y-6 border-t border-border pt-8 sm:pt-10">
+          <div class="max-w-[58ch]">
             <h3 class="font-mono text-base font-bold tracking-tight text-ink sm:text-lg">
               <TypewriterText
                 text={t('design.distinctionTitle')}
@@ -107,14 +105,6 @@ export function DesignSection(): JSX.Element {
                 caret={false}
               />
             </h3>
-            <p class="font-mono text-sm font-light leading-relaxed text-muted">
-              <TypewriterText
-                text={t('design.distinctionDesc')}
-                speed={TYPEWRITER_SPEED.copy}
-                delay={180}
-                caret={false}
-              />
-            </p>
           </div>
 
           <div class="grid grid-cols-1 gap-8 md:grid-cols-3 md:gap-0">
@@ -129,7 +119,7 @@ export function DesignSection(): JSX.Element {
                   <circle cx="1040" cy="968" r="145" fill="var(--accent)" fill-opacity="0.48" />
                   <circle cx="1385" cy="435" r="140" fill="var(--accent)" fill-opacity="0.48" />
                 </svg>
-                <span class="relative z-10 block select-none whitespace-nowrap font-mono text-[clamp(3.6rem,6vw,5.2rem)] font-normal not-italic leading-snug text-ink">
+                <span class="relative z-10 block select-none whitespace-nowrap font-mono text-[clamp(3.6rem,6vw,5.2rem)] font-normal not-italic leading-[1.32] text-ink">
                   Il1
                 </span>
               </div>
@@ -149,7 +139,7 @@ export function DesignSection(): JSX.Element {
                   <circle cx="302" cy="653" r="165" fill="var(--accent)" fill-opacity="0.48" />
                 </svg>
                 <span
-                  class="relative z-10 block select-none whitespace-nowrap font-mono text-[clamp(3.6rem,6vw,5.2rem)] font-normal not-italic leading-snug text-ink"
+                  class="relative z-10 block select-none whitespace-nowrap font-mono text-[clamp(3.6rem,6vw,5.2rem)] font-normal not-italic leading-[1.32] text-ink"
                   style={{ 'font-feature-settings': '"zero" 0' }}
                 >
                   0Oo
@@ -168,9 +158,9 @@ export function DesignSection(): JSX.Element {
                   viewBox="0 0 2400 1320"
                   class="pointer-events-none absolute inset-0 z-0 h-full w-full"
                 >
-                  <circle cx="613" cy="660" r="145" fill="var(--sage)" fill-opacity="0.52" />
+                  <circle cx="613" cy="660" r="145" fill="var(--accent-alt)" fill-opacity="0.52" />
                 </svg>
-                <span class="relative z-10 block select-none whitespace-nowrap font-mono text-[clamp(3.4rem,5.6vw,4.9rem)] font-normal not-italic leading-snug text-ink">
+                <span class="relative z-10 block select-none whitespace-nowrap font-mono text-[clamp(3.4rem,5.6vw,4.9rem)] font-normal not-italic leading-[1.32] text-ink">
                   rn m
                 </span>
               </div>
@@ -182,7 +172,7 @@ export function DesignSection(): JSX.Element {
         </div>
 
         {/* Glyph Explorer (merged from 02b; keeps #glyphs anchor) */}
-        <div id="glyphs" class="inview-2 space-y-8 border-t border-border pt-10 sm:pt-12">
+        <div id="glyphs" class="inview-2 space-y-6 border-t border-border pt-8 sm:pt-10">
           <div class="flex flex-wrap items-end justify-between gap-4">
             <div class="max-w-[54ch] space-y-1.5">
               <h3 class="font-mono text-base font-bold tracking-tight text-ink sm:text-lg">
@@ -213,7 +203,7 @@ export function DesignSection(): JSX.Element {
               </div>
 
               {/* Monumental glyph with exact Maple Mono VF metric guides */}
-              <div class="relative flex min-h-[260px] items-center justify-center sm:min-h-[320px]">
+              <div class="relative flex min-h-[210px] items-center justify-center sm:min-h-[250px]">
                 <div class="relative inline-flex items-center justify-center px-10">
                   <span
                     aria-hidden="true"
@@ -242,7 +232,7 @@ export function DesignSection(): JSX.Element {
 
                   <span
                     class={[
-                      'relative z-10 select-none font-mono text-[clamp(7rem,14vw,11.5rem)] font-medium leading-snug transition-colors duration-150',
+                      'relative z-10 select-none font-mono text-[clamp(7rem,14vw,11.5rem)] font-medium leading-[1.32] transition-colors duration-150',
                       italicOn() ? 'italic' : 'not-italic',
                       wireframeOn() ? 'text-transparent' : 'text-ink',
                     ]}
@@ -268,7 +258,7 @@ export function DesignSection(): JSX.Element {
                     ariaLabel="Toggle Wireframe"
                     checked={wireframeOn()}
                     onCheckedChange={setWireframeOn}
-                    tone="sage"
+                    tone="accent-alt"
                   />
                   <span>Wireframe</span>
                 </label>
@@ -286,13 +276,15 @@ export function DesignSection(): JSX.Element {
 
             {/* Right: tabbed dense glyph specimen grid (Latin default) */}
             <TabsRoot defaultValue="latin" class="specimen-card flex flex-col overflow-hidden">
-              <div class="overflow-x-auto border-b border-border bg-surface-elevated/80 px-4 py-3">
-                <PillTabsList>
-                  <For each={GLYPH_GROUPS}>
-                    {(group) => <PillTab value={group.id}>{group.label}</PillTab>}
-                  </For>
-                </PillTabsList>
-              </div>
+              <SampleCardHeader>
+                <div class="min-w-0 overflow-x-auto">
+                  <PillTabsList>
+                    <For each={GLYPH_GROUPS}>
+                      {(group) => <PillTab value={group.id}>{group.label}</PillTab>}
+                    </For>
+                  </PillTabsList>
+                </div>
+              </SampleCardHeader>
 
               <For each={GLYPH_GROUPS}>
                 {(group) => {
@@ -300,9 +292,9 @@ export function DesignSection(): JSX.Element {
                   return (
                     <TabsPanel
                       value={group.id}
-                      class="h-[480px] overflow-y-auto p-4 sm:h-[580px] sm:p-5 lg:h-auto lg:overflow-visible [[hidden]]:hidden"
+                      class="h-[360px] overflow-y-auto p-5 sm:h-[400px] sm:p-6 [[hidden]]:hidden"
                     >
-                      <div class="grid grid-cols-7 gap-1.5 sm:grid-cols-9 md:grid-cols-10 lg:aspect-square lg:content-start">
+                      <div class="grid grid-cols-7 gap-1.5 sm:grid-cols-9 md:grid-cols-10">
                         <For each={group.chars} keyed={false}>
                           {(glyph) => {
                             const isActive = () => selected().glyph === glyph()
@@ -314,11 +306,11 @@ export function DesignSection(): JSX.Element {
                                 onClick={() => setSelected({ glyph: glyph(), category: label() })}
                                 aria-label={`${glyph()} ${formatCodepoint(glyph())}`}
                                 class={[
-                                  'glyph-cell flex cursor-pointer items-center justify-center rounded-sm border font-mono text-xl leading-none outline-none focus-visible:(outline-2 outline-sage outline-offset-2) sm:text-2xl',
+                                  'glyph-cell flex cursor-pointer items-center justify-center rounded-sm border font-mono text-xl leading-none outline-none focus-visible:(outline-2 outline-accent-alt outline-offset-2) sm:text-2xl',
                                   italicOn() ? 'italic' : 'not-italic',
                                   isActive()
-                                    ? 'border-sage bg-sage-soft text-diff-normal-ink'
-                                    : 'border-transparent bg-bg/55 text-ink hover:(border-sage/55 bg-sage-soft)',
+                                    ? 'border-accent-alt bg-accent-alt-soft text-diff-normal-ink'
+                                    : 'border-transparent bg-bg/55 text-ink hover:(border-accent-alt/55 bg-accent-alt-soft)',
                                 ]}
                                 style={{ 'font-feature-settings': featureSettings }}
                               >

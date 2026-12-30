@@ -49,25 +49,25 @@ export default definePage(() => {
       <main>
         {/* 01. Hero */}
         <HeroSection theme={theme()} />
-        {/* 02. In Action */}
+        {/* 01. In Action */}
         <InActionSection />
         {/* 02. Design (anatomy, distinction & glyph explorer) */}
         <DesignSection />
-        {/* 04. Weight & Width */}
+        {/* 03. Weight & Width */}
         <SpecimenSection />
-        {/* 05. Ligatures */}
+        {/* 04. Ligatures */}
         <ArrowsSection />
-        {/* 06. CJK */}
+        {/* 05. CJK */}
         <CjkSection />
-        {/* 07. Nerd Fonts */}
+        {/* 06. Nerd Fonts */}
         <IconsSection />
-        {/* 08. Customize */}
+        {/* 07. Customize */}
         <NormalPresetSection />
-        {/* 09. Compare */}
+        {/* 08. Compare */}
         <FeaturesSection />
         {/* 09. FAQ */}
         <FaqSection />
-        {/* 11. Get Font */}
+        {/* 10. Get Font */}
         <InstallSection />
       </main>
       <SiteFooter />

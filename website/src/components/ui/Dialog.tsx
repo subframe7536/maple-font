@@ -59,7 +59,7 @@ export function DialogContent(props: DialogContentProps): JSX.Element {
               aria-label={t('nav.close')}
               class="-mt-1 -mr-1 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-subtle outline-none transition-colors hover:(bg-surface text-ink) focus-visible:(outline-2 outline-accent outline-offset-2)"
             >
-              <span class="i-lucide-x block size-4" />
+              <span class="i-lucide-x block text-base" />
             </BraceDialog.Close>
           </div>
           {props.children}

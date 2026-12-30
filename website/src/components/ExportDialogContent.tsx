@@ -30,6 +30,9 @@ import {
   Switch,
   TabsPanel,
   TabsRoot,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from './ui'
 
 const WEIGHT_KEYS = [
@@ -171,7 +174,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
       <TabsPanel value="processor" class="export-panel-max-h space-y-4 overflow-y-auto pr-1 [[hidden]]:hidden">
         {/* Acquisition-mode recommendation banner */}
         <Show when={props.acquisitionPlan.mode === 'prebuilt'}>
-          <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-sage/45 bg-sage/7 px-4 py-3">
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-accent-alt/45 bg-accent-alt/7 px-4 py-3">
             <div class="min-w-0 space-y-0.5">
               <div class="flex items-center gap-2">
                 <p class="m-0 font-mono text-xs font-semibold text-ink">
@@ -216,7 +219,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                 <button
                   type="button"
                   onClick={() => setActiveTab('apps')}
-                  class="pill-sage h-8 cursor-pointer px-3 text-xs"
+                  class="pill-accent-alt h-8 cursor-pointer px-3 text-xs"
                 >
                   <span>{t('playground.openAppConfig')}</span>
                 </button>
@@ -239,18 +242,13 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
 
         <Show when={props.acquisitionPlan.mode === 'cli-build'}>
           <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border-strong bg-surface px-4 py-3">
-            <div class="min-w-0 space-y-0.5">
-              <p class="m-0 font-mono text-xs font-semibold text-ink">
-                {t('playground.cliMatchTitle')}
-              </p>
-              <p class="m-0 font-mono text-xs leading-normal text-muted">
-                {t('playground.cliMatchHint')}
-              </p>
-            </div>
+            <p class="m-0 font-mono text-xs font-semibold text-ink">
+              {t('playground.cliMatchTitle')}
+            </p>
             <button
               type="button"
               onClick={() => setActiveTab('cli')}
-              class="pill-primary h-8 shrink-0 cursor-pointer px-3.5 text-xs"
+              class="pill-secondary h-8 shrink-0 cursor-pointer px-3.5 text-xs"
             >
               <span class="i-lucide-terminal text-sm" />
               <span>{t('playground.openCliTab')}</span>
@@ -297,9 +295,16 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
 
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">
-              <span class="font-mono text-xs font-medium uppercase tracking-wider text-subtle">
-                {t('playground.fontLineHeight')}
-              </span>
+              <Tooltip>
+                <TooltipTrigger
+                  type="button"
+                  class="inline-flex cursor-help items-center gap-1 font-mono text-xs font-medium uppercase tracking-wider text-subtle hover:text-ink"
+                >
+                  <span>{t('playground.fontLineHeight')}</span>
+                  <span class="i-lucide-help-circle text-sm" />
+                </TooltipTrigger>
+                <TooltipContent>{t('playground.fontLineHeightHint')}</TooltipContent>
+              </Tooltip>
               <span class="font-mono text-xs font-semibold tabular-nums text-ink">
                 {props.fontLineHeight.toFixed(2)}×
               </span>
@@ -315,9 +320,6 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                 class="w-full"
               />
             </div>
-            <p class="m-0 font-mono text-xs text-subtle">
-              {t('playground.fontLineHeightHint')}
-            </p>
           </div>
         </div>
 
@@ -528,7 +530,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                           class={[
                             'rounded-sm border px-1.5 py-1 text-center leading-tight',
                             done()
-                              ? 'border-sage/50 bg-sage-soft text-sage'
+                              ? 'border-accent-alt/50 bg-accent-alt-soft text-accent-alt'
                               : active()
                                 ? 'border-accent/60 bg-accent-soft font-semibold text-accent-ink'
                                 : 'border-border bg-bg/50 text-subtle',
@@ -547,7 +549,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
 
           <Show when={props.doneSummary}>
             {(msg) => (
-              <p class="m-0 font-mono text-xs font-medium text-sage">{msg()}</p>
+              <p class="m-0 font-mono text-xs font-medium text-accent-alt">{msg()}</p>
             )}
           </Show>
 
@@ -637,7 +639,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
               disabled={props.building || !wasmSupported()}
               onClick={props.onBuild}
               class={[
-                props.acquisitionPlan.mode === 'browser-build' ? 'pill-primary' : 'pill-sage',
+                props.acquisitionPlan.mode === 'browser-build' ? 'pill-primary' : 'pill-accent-alt',
                 'h-9 cursor-pointer px-4 text-xs disabled:(cursor-not-allowed opacity-60)',
               ]}
             >
@@ -669,7 +671,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
             <span
               class={
                 props.copiedKey === 'config'
-                  ? 'i-lucide-check text-xs text-sage'
+                  ? 'i-lucide-check text-xs text-accent-alt'
                   : 'i-lucide-copy text-xs'
               }
             />
@@ -693,7 +695,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
             <span
               class={
                 props.copiedKey === 'cli'
-                  ? 'i-lucide-check text-xs text-sage'
+                  ? 'i-lucide-check text-xs text-accent-alt'
                   : 'i-lucide-copy text-xs'
               }
             />

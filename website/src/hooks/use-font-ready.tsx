@@ -146,7 +146,8 @@ export function FontStatusProvider(props: { children?: JSX.Element }): JSX.Eleme
         startedExit = true
         setProgress(100)
 
-        if (prefersReduced) {
+        const hasHeroWordmark = Boolean(document.querySelector('[data-hero-wordmark]'))
+        if (prefersReduced || !hasHeroWordmark) {
           setPhase('done')
           document.documentElement.dataset.fontsReady = ''
           return

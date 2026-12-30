@@ -48,7 +48,7 @@ const LOCALE_FONT_FAMILY: Record<SuggestedLocale, string> = {
 }
 
 export function LocaleSuggestionBanner(): JSX.Element {
-  const { locale } = useI18n()
+  const { locale, t } = useI18n()
   const location = useLocation()
   const fontReady = useFontReady()
   const [suggested, setSuggested] = createSignal<SuggestedLocale | null>(null)
@@ -67,6 +67,11 @@ export function LocaleSuggestionBanner(): JSX.Element {
     },
   )
 
+  // Close button only dismisses for the current session so the banner shows again on refresh.
+  const handleClose = () => {
+    setSuggested(null)
+  }
+
   const handleDismiss = () => {
     saveLocalePreference('en')
     setSuggested(null)
@@ -80,7 +85,7 @@ export function LocaleSuggestionBanner(): JSX.Element {
           <aside
             aria-label={copy().message}
             class="fixed right-4 bottom-4 z-40 flex max-w-[min(360px,calc(100vw-2rem))] flex-col gap-3 rounded-lg border border-border-strong bg-surface-elevated/96 p-4 text-ink shadow-pop backdrop-blur-[6px]"
-            style={{ 'font-family': LOCALE_FONT_FAMILY[target()] }}
+            style={{ '--ff': LOCALE_FONT_FAMILY[target()] }}
           >
             <div class="flex items-start justify-between gap-3">
               <p class="m-0 font-mono text-xs leading-normal text-ink">
@@ -88,11 +93,11 @@ export function LocaleSuggestionBanner(): JSX.Element {
               </p>
               <button
                 type="button"
-                aria-label={copy().stayLabel}
-                onClick={handleDismiss}
+                aria-label={t('nav.close')}
+                onClick={handleClose}
                 class="-mt-1 -mr-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-xs text-subtle transition-colors hover:(bg-surface text-ink)"
               >
-                <span class="i-lucide-x block size-3.5" />
+                <span class="i-lucide-x block text-sm" />
               </button>
             </div>
             <div class="flex items-center gap-2">

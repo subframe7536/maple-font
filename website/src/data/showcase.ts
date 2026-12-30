@@ -1,6 +1,6 @@
 export interface ArrowToken {
   text: string
-  tone?: 'ink' | 'muted' | 'accent' | 'sage'
+  tone?: 'ink' | 'muted' | 'accent' | 'accent-alt'
 }
 
 // Varied asymmetric mix of short, medium, and extra-long genuine infinite arrow ligatures
@@ -11,14 +11,14 @@ export const INFINITE_ARROW_TOKENS: readonly ArrowToken[] = [
   { text: '=====|', tone: 'ink' },
   { text: '<-', tone: 'muted' },
   { text: '<------->', tone: 'ink' },
-  { text: '|->', tone: 'sage' },
+  { text: '|->', tone: 'accent-alt' },
   { text: '~~~~~~~~~', tone: 'ink' },
   { text: '|-----|-->', tone: 'ink' },
   { text: '==|', tone: 'accent' },
   { text: '|----|---|-->', tone: 'ink' },
   { text: '~>', tone: 'muted' },
   { text: '<==|=====', tone: 'ink' },
-  { text: '|===>', tone: 'sage' },
+  { text: '|===>', tone: 'accent-alt' },
   { text: '--|----|---|', tone: 'ink' },
   { text: '<->', tone: 'muted' },
   { text: '|===|==|', tone: 'ink' },
@@ -28,24 +28,24 @@ export const INFINITE_ARROW_TOKENS: readonly ArrowToken[] = [
   { text: '<~~~~~~~>', tone: 'ink' },
   { text: '->', tone: 'accent' },
   { text: '<-----|---|', tone: 'ink' },
-  { text: '|==|', tone: 'sage' },
+  { text: '|==|', tone: 'accent-alt' },
   { text: '|--|----|------>', tone: 'ink' },
   { text: '---|', tone: 'muted' },
   { text: '====|==|====|', tone: 'ink' },
-  { text: '~~>', tone: 'sage' },
+  { text: '~~>', tone: 'accent-alt' },
   { text: '|---|--|------|', tone: 'ink' },
   { text: '<--|', tone: 'accent' },
   { text: '-----|---|----|--->', tone: 'ink' },
   { text: '===>', tone: 'muted' },
   { text: '<~~~~~~~~>', tone: 'ink' },
-  { text: '<---', tone: 'sage' },
+  { text: '<---', tone: 'accent-alt' },
   { text: '|==|=====|===>', tone: 'ink' },
   { text: '<~~~>', tone: 'accent' },
   { text: '<==|====|==|====>', tone: 'ink' },
   { text: '---->', tone: 'muted' },
   { text: '~~~~~~~~~~~~~~~>', tone: 'ink' },
   { text: '<-----------|', tone: 'ink' },
-  { text: '<====', tone: 'sage' },
+  { text: '<====', tone: 'accent-alt' },
 ]
 
 export interface DiffSegment {
@@ -146,7 +146,7 @@ export const HEADER_LIGATURES: readonly ArrowToken[] = [
   { text: '//' },
   { text: '||' },
   { text: '>>' },
-  { text: '=>', tone: 'sage' },
+  { text: '=>', tone: 'accent-alt' },
   { text: '~~' },
   { text: '-->', tone: 'accent' },
 ]

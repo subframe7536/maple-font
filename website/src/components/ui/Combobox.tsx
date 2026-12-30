@@ -93,7 +93,7 @@ export function Combobox<T extends ComboboxOption>(props: ComboboxProps<T>): JSX
           class="flex shrink-0 cursor-pointer items-center text-muted transition-colors hover:text-ink"
         >
           <BraceCombobox.Icon class="transition-transform duration-150 data-[popup-open]:rotate-180">
-            <span class="i-lucide-chevrons-up-down block size-3.5" />
+            <span class="i-lucide-chevrons-up-down block text-sm" />
           </BraceCombobox.Icon>
         </BraceCombobox.Trigger>
       </BraceCombobox.InputGroup>
@@ -127,7 +127,7 @@ export function Combobox<T extends ComboboxOption>(props: ComboboxProps<T>): JSX
                   </span>
                   <span class="flex size-3.5 shrink-0 items-center justify-center">
                     <BraceCombobox.ItemIndicator class="flex items-center justify-center text-accent-ink">
-                      <span class="i-lucide-check block size-3.5" />
+                      <span class="i-lucide-check block text-sm" />
                     </BraceCombobox.ItemIndicator>
                   </span>
                 </BraceCombobox.Item>

@@ -39,7 +39,7 @@ export function Select<T extends string>(props: SelectProps<T>): JSX.Element {
         >
           <BraceSelect.Value class="truncate data-[placeholder]:text-subtle" />
           <BraceSelect.Icon class="text-muted transition-transform duration-150 data-[popup-open]:rotate-180">
-            <span class="i-lucide-chevrons-up-down block size-3.5" />
+            <span class="i-lucide-chevrons-up-down block text-sm" />
           </BraceSelect.Icon>
         </BraceSelect.Trigger>
         <BraceSelect.Portal>
@@ -61,7 +61,7 @@ export function Select<T extends string>(props: SelectProps<T>): JSX.Element {
                     >
                       <BraceSelect.ItemText>{option.label}</BraceSelect.ItemText>
                       <BraceSelect.ItemIndicator class="flex items-center text-accent-ink">
-                        <span class="i-lucide-check block size-3.5" />
+                        <span class="i-lucide-check block text-sm" />
                       </BraceSelect.ItemIndicator>
                     </BraceSelect.Item>
                   )}

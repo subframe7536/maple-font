@@ -90,12 +90,10 @@ export function FaqSection(): JSX.Element {
         <SectionHeader
           eyebrow={t('faq.eyebrow')}
           title={t('faq.title')}
-          copy={t('faq.copy')}
-          copyClass="max-w-[56ch]"
         />
 
         <Accordion.Root
-          defaultValue={['q0']}
+          defaultValue={['q2']}
           class="inview-1 specimen-card w-full divide-y divide-border overflow-hidden"
         >
           <For each={items()}>
@@ -104,7 +102,7 @@ export function FaqSection(): JSX.Element {
                 <Accordion.Header class="m-0">
                   <Accordion.Trigger class="group flex w-full cursor-pointer items-center justify-between gap-4 rounded-xs py-5 text-left font-mono text-sm font-medium text-ink outline-none select-none transition-colors hover:text-accent-ink focus-visible:(outline-2 outline-accent outline-offset-2)">
                     <span>{item.q}</span>
-                    <span class="i-lucide-plus size-4 shrink-0 text-muted transition-transform duration-180 group-data-[panel-open]:(rotate-45 text-accent-ink)" />
+                    <span class="i-lucide-plus text-base shrink-0 text-muted transition-transform duration-180 group-data-[panel-open]:(rotate-45 text-accent-ink)" />
                   </Accordion.Trigger>
                 </Accordion.Header>
                 <Accordion.Panel class="h-$accordion-panel-height overflow-hidden transition-[height] duration-180 ease-out data-[starting-style]:h-0 data-[ending-style]:h-0">
@@ -123,8 +121,8 @@ export function FaqSection(): JSX.Element {
                         <span
                           class={
                             item.external
-                              ? 'i-lucide-external-link size-3.5'
-                              : 'i-lucide-arrow-right size-3.5'
+                              ? 'i-lucide-external-link text-sm'
+                              : 'i-lucide-arrow-right text-sm'
                           }
                         />
                       </a>

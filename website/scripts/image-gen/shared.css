@@ -99,8 +99,8 @@
   --accent: #e06e4d;
   --accent-soft: rgba(224, 110, 77, 0.18);
   --accent-line: rgba(224, 110, 77, 0.48);
-  --sage: #8fa68e;
-  --sage-soft: rgba(143, 166, 142, 0.16);
+  --accent-alt: #8fa68e;
+  --accent-alt-soft: rgba(143, 166, 142, 0.16);
 
   --syn-keyword: #e8836b;
   --syn-func: #82b2d9;

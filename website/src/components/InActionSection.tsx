@@ -14,7 +14,7 @@ import { useSiteTheme } from '../hooks/use-theme.tsx'
 import { buildChoosePath, buildPlaygroundPath, useI18n } from '../i18n'
 import { buildHrefWithConfig, localeToDefaultCjk } from '../lib/font-config'
 import { CodeHighlight } from './CodeHighlight'
-import { PillTab, PillTabsList, SectionHeader, SegmentedControl, Slider, Switch, TabsPanel, TabsRoot } from './ui'
+import { PillTab, PillTabsList, SampleCardControls, SampleCardHeader, SectionHeader, SegmentedControl, Slider, Switch, TabsPanel, TabsRoot } from './ui'
 
 const CJK_REGION_BY_LOCALE: Record<string, 'CN' | 'TC' | 'JP' | 'KR'> = {
   'zh-CN': 'CN',
@@ -52,7 +52,7 @@ export function InActionSection(): JSX.Element {
     const cjk = region ? `${cjkFontFamily(region, width())}, ` : ''
     const nf = scene() === 'terminal' ? '"Maple Preview NF", ' : ''
     return {
-      'font-family': `${nf}${cjk}${widthFontFamily(width())}`,
+      '--ff': `${nf}${cjk}${widthFontFamily(width())}`,
       'font-weight': String(weight()),
       'font-variation-settings': `"wght" ${weight()}`,
       'font-feature-settings': ligatures() ? '"calt" 1' : '"calt" 0',
@@ -86,6 +86,10 @@ export function InActionSection(): JSX.Element {
     setLocalInvert(false)
   }
 
+  const editorSample = createMemo(() =>
+    IN_ACTION_EDITOR_CODE.replace(/^\/\/.*$/m, t('inAction.editorComment')),
+  )
+
   const markdownSample = createMemo(() => {
     if (locale() === 'zh-CN') return `${IN_ACTION_MARKDOWN_CODE}\n\n${CJK_MIXED_SCENES.cn.table}`
     if (locale() === 'zh-TW') return `${IN_ACTION_MARKDOWN_CODE}\n\n${CJK_MIXED_SCENES.tc.table}`
@@ -101,16 +105,14 @@ export function InActionSection(): JSX.Element {
           <SectionHeader
             eyebrow={t('inAction.eyebrow')}
             title={t('inAction.title')}
-            copy={t('inAction.copy')}
-            copyClass="max-w-[54ch]"
           />
 
           <div class="inview-1 flex flex-wrap items-center gap-3">
-            <a href={playgroundHref()} class="pill-sage h-9 px-4 text-xs">
+            <a href={playgroundHref()} class="pill-accent-alt h-9 px-4 text-xs">
               <span>{t('inAction.openPlayground')}</span>
               <span class="i-lucide-arrow-right text-sm" />
             </a>
-            <a href={chooseHref()} class="pill-primary h-9 px-4 text-xs">
+            <a href={chooseHref()} class="pill-secondary h-9 px-4 text-xs">
               <span class="i-lucide-download text-sm" />
               <span>{t('inAction.getThisFont')}</span>
             </a>
@@ -123,7 +125,7 @@ export function InActionSection(): JSX.Element {
           class="inview-2 specimen-card overflow-hidden"
         >
           {/* Row 1: Scene tabs + preview surface theme toggle */}
-          <div class="flex items-center justify-between gap-3 border-b border-border bg-surface-elevated/80 px-4 py-3 sm:px-6">
+          <SampleCardHeader>
             <div class="min-w-0 overflow-x-auto">
               <PillTabsList>
                 <PillTab value="agent">{t('inAction.sceneAgent')}</PillTab>
@@ -154,12 +156,12 @@ export function InActionSection(): JSX.Element {
                 ]}
               />
             </button>
-          </div>
+          </SampleCardHeader>
 
           {/* Row 2: Live typography controls */}
-          <div class="flex flex-wrap items-center gap-x-6 gap-y-2.5 border-b border-border bg-surface/65 px-4 py-2.5 sm:px-6">
+          <SampleCardControls>
             <div class="flex items-center gap-2.5">
-              <span class="font-mono text-xs font-medium text-muted">
+              <span class="font-medium text-muted">
                 {t('specimen.weight')}
               </span>
               <Slider
@@ -168,16 +170,17 @@ export function InActionSection(): JSX.Element {
                 step={50}
                 value={weight()}
                 onValueChange={setWeight}
+                tone="accent"
                 ariaLabel={t('specimen.weight')}
                 class="w-24 sm:w-28"
               />
-              <span class="w-7 font-mono text-xs font-semibold tabular-nums text-ink">
+              <span class="w-7 font-semibold tabular-nums text-ink">
                 {weight()}
               </span>
             </div>
 
             <div class="flex items-center gap-2.5">
-              <span class="font-mono text-xs font-medium text-muted">
+              <span class="font-medium text-muted">
                 {t('specimen.width')}
               </span>
               <SegmentedControl<FontWidth>
@@ -185,14 +188,26 @@ export function InActionSection(): JSX.Element {
                 value={width()}
                 onValueChange={setWidth}
                 options={[
-                  { value: 'default', label: t('specimen.widthDefault') },
-                  { value: 'narrow', label: t('specimen.widthNarrow') },
-                  { value: 'slim', label: t('specimen.widthSlim') },
+                  {
+                    value: 'default',
+                    label: t('specimen.widthDefault'),
+                    style: { '--ff': widthFontFamily('default') },
+                  },
+                  {
+                    value: 'narrow',
+                    label: t('specimen.widthNarrow'),
+                    style: { '--ff': widthFontFamily('narrow') },
+                  },
+                  {
+                    value: 'slim',
+                    label: t('specimen.widthSlim'),
+                    style: { '--ff': widthFontFamily('slim') },
+                  },
                 ]}
               />
             </div>
 
-            <label class="flex cursor-pointer items-center gap-2 font-mono text-xs font-medium text-muted select-none">
+            <label class="flex cursor-pointer items-center gap-2 font-medium text-muted select-none">
               <Switch
                 checked={ligatures()}
                 onCheckedChange={setLigatures}
@@ -206,19 +221,19 @@ export function InActionSection(): JSX.Element {
               <button
                 type="button"
                 onClick={reset}
-                class="cursor-pointer font-mono text-xs text-subtle underline decoration-border-strong underline-offset-4 transition-colors hover:text-ink"
+                class="ml-auto cursor-pointer font-mono text-xs text-subtle underline decoration-border-strong underline-offset-4 transition-colors hover:text-ink"
               >
                 {t('playground.reset')}
               </button>
             </Show>
-          </div>
+          </SampleCardControls>
 
           {/* Real-font rendered surface (scopes all light/dark CSS tokens independently) */}
           <div
             data-surface={effectiveSurface()}
             class="bg-surface text-ink transition-colors"
           >
-            <TabsPanel value="agent" class="overflow-x-auto p-5 sm:p-7 [[hidden]]:hidden">
+            <TabsPanel value="agent" class="overflow-x-auto p-5 sm:p-6 [[hidden]]:hidden">
               <div class="space-y-4 text-sm leading-relaxed" style={fontStyle()}>
                 {/* User prompt */}
                 <div class="flex items-start gap-2.5">
@@ -276,16 +291,16 @@ export function InActionSection(): JSX.Element {
               </div>
             </TabsPanel>
 
-            <TabsPanel value="editor" class="overflow-x-auto p-5 sm:p-7 [[hidden]]:hidden">
+            <TabsPanel value="editor" class="overflow-x-auto p-5 sm:p-6 [[hidden]]:hidden">
               <CodeHighlight
-                code={IN_ACTION_EDITOR_CODE}
+                code={editorSample()}
                 showLineNumbers
                 class="text-sm leading-relaxed"
                 style={fontStyle()}
               />
             </TabsPanel>
 
-            <TabsPanel value="terminal" class="overflow-x-auto p-5 sm:p-7 [[hidden]]:hidden">
+            <TabsPanel value="terminal" class="overflow-x-auto p-5 sm:p-6 [[hidden]]:hidden">
               <pre
                 class="m-0 whitespace-pre text-sm leading-relaxed"
                 style={fontStyle()}
@@ -320,7 +335,7 @@ export function InActionSection(): JSX.Element {
               </pre>
             </TabsPanel>
 
-            <TabsPanel value="markdown" class="overflow-x-auto p-5 sm:p-7 [[hidden]]:hidden">
+            <TabsPanel value="markdown" class="overflow-x-auto p-5 sm:p-6 [[hidden]]:hidden">
               <CodeHighlight
                 code={markdownSample()}
                 lang="markdown"

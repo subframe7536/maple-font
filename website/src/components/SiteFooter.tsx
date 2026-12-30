@@ -39,7 +39,7 @@ export function SiteFooter(): JSX.Element {
         <div class="grid grid-cols-1 gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)_minmax(0,0.96fr)]">
           {/* Brand & license */}
           <div class="space-y-3">
-            <p class="font-mono text-lg font-bold tracking-tight text-ink">
+            <p class="font-mono text-lg font-bold text-ink">
               <TypewriterText
                 text="Maple Mono"
                 immediate
@@ -54,7 +54,7 @@ export function SiteFooter(): JSX.Element {
                 rel="license noreferrer"
                 class="inline-flex items-center gap-1.5 underline decoration-border underline-offset-4 transition-colors hover:(text-ink decoration-accent)"
               >
-                <span aria-hidden="true" class="i-lucide-scale size-3.5 shrink-0" />
+                <span aria-hidden="true" class="i-lucide-scale text-sm shrink-0" />
                 <span>{t('footer.license')}</span>
               </a>
             </p>
@@ -63,7 +63,7 @@ export function SiteFooter(): JSX.Element {
                 href={buildPlaygroundPath(locale())}
                 class="inline-flex items-center gap-1.5 transition-colors hover:text-accent-ink"
               >
-                <span aria-hidden="true" class="i-lucide-sliders-horizontal size-3.5 shrink-0" />
+                <span aria-hidden="true" class="i-lucide-sliders-horizontal text-sm shrink-0" />
                 <TypewriterText
                   text={t('footer.playground')}
                   mode="chars"
@@ -80,7 +80,7 @@ export function SiteFooter(): JSX.Element {
                 rel="noreferrer"
                 class="inline-flex items-center gap-1.5 transition-colors hover:text-accent-ink"
               >
-                <span aria-hidden="true" class="i-lucide-book-open size-3.5 shrink-0" />
+                <span aria-hidden="true" class="i-lucide-book-open text-sm shrink-0" />
                 <TypewriterText
                   text={t('footer.docs')}
                   mode="chars"
@@ -97,7 +97,7 @@ export function SiteFooter(): JSX.Element {
                 rel="noreferrer"
                 class="inline-flex items-center gap-1.5 transition-colors hover:text-accent-ink"
               >
-                <span aria-hidden="true" class="i-lucide-tag size-3.5 shrink-0" />
+                <span aria-hidden="true" class="i-lucide-tag text-sm shrink-0" />
                 <TypewriterText
                   text={t('footer.releases')}
                   mode="chars"
@@ -143,7 +143,7 @@ export function SiteFooter(): JSX.Element {
                     />
                     <span
                       aria-hidden="true"
-                      class="i-lucide-arrow-up-right size-3.5 shrink-0 text-accent-ink transition-transform group-hover:(translate-x-0.5 -translate-y-0.5)"
+                      class="i-lucide-arrow-up-right text-sm shrink-0 text-accent-ink transition-transform group-hover:(translate-x-0.5 -translate-y-0.5)"
                     />
                   </a>
                 </li>
@@ -182,7 +182,7 @@ export function SiteFooter(): JSX.Element {
                         />
                         <span
                           aria-hidden="true"
-                          class="i-lucide-arrow-up-right size-3.5 shrink-0 text-subtle transition-transform group-hover:(translate-x-0.5 -translate-y-0.5 text-accent-ink)"
+                          class="i-lucide-arrow-up-right text-sm shrink-0 text-subtle transition-transform group-hover:(translate-x-0.5 -translate-y-0.5 text-accent-ink)"
                         />
                       </a>
                     </li>
@@ -212,7 +212,7 @@ export function SiteFooter(): JSX.Element {
                       href={item.url}
                       target="_blank"
                       rel="noreferrer"
-                      class="group inline-flex items-center gap-1 underline decoration-border underline-offset-4 transition-colors hover:(text-ink decoration-sage)"
+                      class="group inline-flex items-center gap-1 underline decoration-border underline-offset-4 transition-colors hover:(text-ink decoration-accent-alt)"
                     >
                       <TypewriterText
                         text={item.name}
@@ -225,7 +225,7 @@ export function SiteFooter(): JSX.Element {
                       />
                       <span
                         aria-hidden="true"
-                        class="i-lucide-arrow-up-right size-3.5 shrink-0 text-subtle transition-transform group-hover:(translate-x-0.5 -translate-y-0.5 text-sage)"
+                        class="i-lucide-arrow-up-right text-sm shrink-0 text-subtle transition-transform group-hover:(translate-x-0.5 -translate-y-0.5 text-accent-alt)"
                       />
                     </a>
                   </li>

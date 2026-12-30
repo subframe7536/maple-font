@@ -30,11 +30,11 @@ Colors with an `-rgb` channel are registered in `theme.colors` as `rgb(var(--<na
 | `accent-ink` (`--accent-ink`) | Readable accent text & small icons | 5.2:1 / 8.4:1 on `--surface`, ≥4.5:1 on `--accent-soft` |
 | `accent-soft` (`--accent-soft`) | Tinted accent background | — |
 | `accent-line` (`--accent-line`) | Accent underline / divider | — |
-| `sage` (`--sage`) | Modified/success glyph accent & secondary semantic highlight (supports `/alpha`) | 4.9:1 / 6.6:1 on `--surface` |
-| `sage-soft` (`--sage-soft`) | Tinted sage background | — |
+| `accent-alt` (`--accent-alt`) | Modified/success glyph accent & secondary semantic highlight (supports `/alpha`) | 4.9:1 / 6.6:1 on `--surface` |
+| `accent-alt-soft` (`--accent-alt-soft`) | Tinted alternate accent background | — |
 | `cta-bg` / `cta-ink` / `cta-border` | Primary accent button / solid badge fill & text | 5.6:1 / 5.6:1 |
 | `diff-default-bg` / `diff-default-ink` | Default preset diff highlight | — |
-| `diff-normal-bg` / `diff-normal-ink` | Normal preset diff highlight & sage pill text | — |
+| `diff-normal-bg` / `diff-normal-ink` | Normal preset diff highlight & accent-alt pill text | — |
 | `pill-track-*` / `pill-active-*` | Segmented control & tab track/indicator surfaces | — |
 | `danger` / `danger-soft` / `danger-ink` | Error borders (`danger` supports `/alpha`), backgrounds, and text | 5.4:1 / 6.5:1 on `--danger-soft` |
 | `warning` / `warning-soft` / `warning-ink` | Warning borders (`warning` supports `/alpha`), backgrounds, and text | 4.9:1 / 7.8:1 on `--warning-soft` |
@@ -44,7 +44,7 @@ Rules:
 - Never use raw Tailwind palette classes (`red-*`, `amber-*`, `white`, `black`) inside components.
 - Use `theme.colors` utility names (`text-ink`, `bg-surface/80`, `border-danger/35`) rather than `-[var(--...)]`.
 - For non-color runtime/layout CSS variables, use UnoCSS `-$var` syntax (`h-$header-height`, `min-w-$anchor-width`, `w-$active-tab-width`, `h-$accordion-panel-height`) instead of `-[var(--...)]`. Reserve `-[calc(...)]` only for expressions.
-- Note: Do **not** apply `/alpha` to `-$var` utilities or to tokens without `<alpha-value>` (e.g. `accent-soft`, `sage-soft`), because UnoCSS `presetWind3` silently ignores the opacity modifier. Use `bg-accent/6..10` or `bg-sage/6..8` for lighter tints.
+- Note: Do **not** apply `/alpha` to `-$var` utilities or to tokens without `<alpha-value>` (e.g. `accent-soft`, `accent-alt-soft`), because UnoCSS `presetWind3` silently ignores the opacity modifier. Use `bg-accent/6..10` or `bg-accent-alt/6..8` for lighter tints.
 - Always pair solid accent backgrounds with `cta-ink` (`bg-cta-bg text-cta-ink`), never `bg-accent text-white`.
 - Use `accent-ink` (not `accent`) for text and small inline icons so light mode meets WCAG AA (4.5:1).
 
@@ -110,7 +110,7 @@ Defined in `theme.css` and exposed in `uno.config.ts`:
 
 - `h-8` (32px) — compact toolbar controls (`Tabs`, `SegmentedControl`, header buttons, “More options”, search input)
 - `h-9` (36px) — standard form controls (`Select`, `Combobox`, inline action buttons)
-- `h-10` (40px) — prominent page CTAs (`pill-primary`, `pill-sage`, `pill-secondary` default)
+- `h-10` (40px) — prominent page CTAs (`pill-primary`, `pill-accent-alt`, `pill-secondary` default)
 
 Avoid fractional control heights like `h-8.5`.
 

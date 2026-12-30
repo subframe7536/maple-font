@@ -1,7 +1,6 @@
 import { definePage, defineRoute } from 'solid-file-router'
 
 import { PlaygroundView } from '../../components/PlaygroundView'
-import { SiteFooter } from '../../components/SiteFooter'
 import { SiteHeader } from '../../components/SiteHeader'
 import { useSiteTheme } from '../../hooks/use-theme.tsx'
 
@@ -18,14 +17,11 @@ export default definePage(() => {
   const { theme, toggleTheme } = useSiteTheme()
 
   return (
-    <div class="min-h-screen bg-bg text-ink">
+    <div class="flex h-[100svh] flex-col overflow-hidden bg-bg text-ink">
       <SiteHeader theme={theme()} toggleTheme={toggleTheme} isPlayground />
-      <main>
+      <main class="min-h-0 flex-1 overflow-hidden">
         <PlaygroundView />
       </main>
-      <div class="lg:hidden">
-        <SiteFooter />
-      </div>
     </div>
   )
 })

@@ -7,7 +7,7 @@ import {
   type CjkSceneId,
 } from '../data/samples'
 import { useI18n } from '../i18n'
-import { PillTab, PillTabsList, SectionHeader, SegmentedControl, TabsRoot } from './ui'
+import { PillTab, PillTabsList, SampleCard, SampleCardHeader, SampleCardStage, SectionHeader, SegmentedControl, TabsRoot } from './ui'
 
 interface UnifiedLine {
   region: CjkRegion
@@ -73,13 +73,10 @@ export function CjkSection(): JSX.Element {
 
   return (
     <section id="cjk" class="editorial-section">
-      <div class="section-shell space-y-12">
+      <div class="section-shell space-y-8">
         <SectionHeader
           eyebrow={t('cjk.eyebrow')}
           title={t('cjk.title')}
-          copy={t('cjk.copy')}
-          dotTone="sage"
-          copyClass="max-w-[56ch]"
         />
 
         {/* Classic 24-cell multi-language 2:1 alignment overview */}
@@ -94,7 +91,7 @@ export function CjkSection(): JSX.Element {
                   <span
                     class="cjk-ruler text-ink"
                     style={{
-                      'font-family': ROW_FONT_FAMILY[row.code] ?? REGION_MAPLE_FONT.cn,
+                      '--ff': ROW_FONT_FAMILY[row.code] ?? REGION_MAPLE_FONT.cn,
                       ...(row.code === 'SYM' ? { 'font-feature-settings': '"calt" 0' } : {}),
                     }}
                   >
@@ -107,8 +104,8 @@ export function CjkSection(): JSX.Element {
         </div>
 
         {/* Real mixed-layout comparison scenes (all 4 CJK regions combined in one box) */}
-        <div class="inview-2 specimen-card overflow-hidden">
-          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-elevated/80 px-4 py-3 sm:px-6">
+        <SampleCard class="inview-2">
+          <SampleCardHeader>
             <div class="max-w-full overflow-x-auto pb-0.5">
               <TabsRoot
                 value={scene()}
@@ -132,9 +129,9 @@ export function CjkSection(): JSX.Element {
                 { value: 'fallback', label: t('cjk.systemFallback') },
               ]}
             />
-          </div>
+          </SampleCardHeader>
 
-          <div class="overflow-x-auto p-5 sm:p-8">
+          <SampleCardStage class="overflow-x-auto">
             <div class="space-y-1">
               <For each={UNIFIED_SCENES[scene()]}>
                 {(line) => {
@@ -145,7 +142,7 @@ export function CjkSection(): JSX.Element {
                       <span
                         class="cjk-ruler inline-block whitespace-pre text-base leading-loose text-ink sm:text-xl"
                         style={{
-                          'font-family': fontFamily(),
+                          '--ff': fontFamily(),
                           'font-feature-settings': useFallback() ? 'normal' : '"calt" 1',
                         }}
                       >
@@ -156,8 +153,8 @@ export function CjkSection(): JSX.Element {
                 }}
               </For>
             </div>
-          </div>
-        </div>
+          </SampleCardStage>
+        </SampleCard>
 
       </div>
     </section>

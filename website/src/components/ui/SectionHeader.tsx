@@ -6,20 +6,19 @@ export interface SectionHeaderProps {
   eyebrow: string
   title: string
   copy?: string
-  dotTone?: 'accent' | 'sage'
+  dotTone?: 'accent' | 'accent-alt'
   as?: 'h1' | 'h2'
   class?: string
   copyClass?: string
 }
 
 export function SectionHeader(props: SectionHeaderProps): JSX.Element {
-  const dotColor = () =>
-    props.dotTone === 'sage' ? 'bg-sage' : 'bg-accent'
-
   return (
     <div class={props.class}>
-      <p class="section-eyebrow">
-        <span class={['size-1.5 rounded-full', dotColor()]} />
+      <p
+        class="section-eyebrow"
+        data-dot-tone={props.dotTone === 'accent-alt' ? 'accent-alt' : undefined}
+      >
         <TypewriterText text={props.eyebrow} speed={TYPEWRITER_SPEED.eyebrow} />
       </p>
       {props.as === 'h1' ? (

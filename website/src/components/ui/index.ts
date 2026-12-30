@@ -1,6 +1,16 @@
 export { Combobox, type ComboboxOption, type ComboboxProps } from './Combobox'
 export { DialogClose, DialogContent, DialogRoot, DialogTrigger, type DialogContentProps } from './Dialog'
 export { LigatureTextarea, type LigatureTextareaProps } from './LigatureTextarea'
+export {
+  SampleCard,
+  SampleCardControls,
+  SampleCardHeader,
+  SampleCardStage,
+  type SampleCardControlsProps,
+  type SampleCardHeaderProps,
+  type SampleCardProps,
+  type SampleCardStageProps,
+} from './SampleCard'
 export { SectionHeader, type SectionHeaderProps } from './SectionHeader'
 export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from './SegmentedControl'
 export { Select, type SelectOption, type SelectProps } from './Select'

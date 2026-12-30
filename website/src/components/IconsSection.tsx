@@ -4,7 +4,7 @@ import { For, Show, createSignal } from 'solid-js'
 import { type NerdFontIconSample, NERD_FONT_ICON_SAMPLES } from '../data/showcase'
 import { useI18n } from '../i18n'
 import { TYPEWRITER_SPEED, TypewriterText } from './TypewriterText'
-import { SectionHeader, Switch } from './ui'
+import { SectionHeader, Switch, Tooltip, TooltipContent, TooltipTrigger } from './ui'
 
 type TermIconKind = 'text' | 'python' | 'markdown' | 'folder' | 'scripts' | 'lock' | 'rust' | 'json' | 'ts'
 
@@ -27,11 +27,22 @@ function TerminalPane(props: TerminalPaneProps): JSX.Element {
           <span class="size-2.5 rounded-full bg-border-strong" />
         </div>
         <span class="font-mono text-xs text-subtle">{props.title}</span>
-        <Switch
-          checked={iconsOn()}
-          onCheckedChange={setIconsOn}
-          ariaLabel={`${props.title}: ${t('icons.toggleIcons')}`}
-        />
+        <div class="inline-flex items-center gap-1.5">
+          <Tooltip>
+            <TooltipTrigger
+              type="button"
+              class="cursor-help font-mono text-xs text-subtle underline decoration-dotted decoration-border-strong underline-offset-2"
+            >
+              NF
+            </TooltipTrigger>
+            <TooltipContent>{t('icons.toggleIcons')}</TooltipContent>
+          </Tooltip>
+          <Switch
+            checked={iconsOn()}
+            onCheckedChange={setIconsOn}
+            ariaLabel={`${props.title}: ${t('icons.toggleIcons')}`}
+          />
+        </div>
       </div>
       <div class="flex-1 overflow-x-auto [container-type:inline-size]">{props.children(iconChar)}</div>
     </div>
@@ -93,9 +104,9 @@ const VARIANT_ROWS: readonly VariantRow[] = [
     label: 'NF (Default)',
     fontFamily: '"Maple Preview NF"',
     inlineFontFamily: '"Maple Preview NF", "Maple Mono VF", monospace',
-    headingClass: 'text-sage',
-    borderClass: 'border-sage/70',
-    barClass: 'bg-sage',
+    headingClass: 'text-accent-alt',
+    borderClass: 'border-accent-alt/70',
+    barClass: 'bg-accent-alt',
     barUnits: (item) => item.inkWidth,
     advanceUnits: () => 600,
     inviewClass: 'inview-1',
@@ -127,7 +138,7 @@ const VARIANT_ROWS: readonly VariantRow[] = [
 ]
 
 const TERM_FONT_STYLE: JSX.CSSProperties = {
-  'font-family': '"Maple Preview NF", "Maple Mono VF", monospace',
+  '--ff': '"Maple Preview NF", "Maple Mono VF", monospace',
   'font-feature-settings': 'normal',
   'font-variation-settings': 'normal',
 }
@@ -158,12 +169,11 @@ export function IconsSection(): JSX.Element {
 
   return (
     <section id="icons" class="editorial-section">
-      <div class="section-shell space-y-12">
+      <div class="section-shell space-y-8">
         <SectionHeader
           eyebrow={t('icons.eyebrow')}
           title={t('icons.title')}
-          copy={t('icons.copy')}
-          copyClass="max-w-[56ch]"
+          dotTone="accent-alt"
         />
 
         {/* Multi-window Nerd Font terminal showcase (unified 12px font size, tight gaps, no horizontal scrollbars) */}
@@ -264,12 +274,20 @@ export function IconsSection(): JSX.Element {
                 <span class="font-semibold text-syn-func">{`${iconChar('\uf07c')} maple-font`}</span>
                 {'\n'}
                 {`├── `}<span class="text-syn-func">{`${iconChar('\uf07b')} crates`}</span>{'\n'}
-                {`│   └── `}<span class="text-syn-accent">{`${iconChar('\ue7a8')} maple-font-core`}</span>{'\n'}
+                {`│   ├── `}<span class="text-syn-func">{`${iconChar('\uf07b')} maple-font-core`}</span>{'\n'}
+                {`│   │   ├── `}<span class="text-syn-accent">{`${iconChar('\ue7a8')} transform.rs`}</span>{'\n'}
+                {`│   │   └── `}<span class="text-syn-type">{`${iconChar('\ue7a8')} Cargo.toml`}</span>{'\n'}
+                {`│   └── `}<span class="text-syn-func">{`${iconChar('\uf07b')} maple-font-wasm`}</span>{'\n'}
+                {`├── `}<span class="text-syn-func">{`${iconChar('\uf07b')} scripts`}</span>{'\n'}
+                {`│   └── `}<span class="text-syn-string">{`${iconChar('\ue606')} master_transform.py`}</span>{'\n'}
                 {`├── `}<span class="text-syn-func">{`${iconChar('\uf07b')} website`}</span>{'\n'}
-                {`│   ├── `}<span class="text-syn-type">{`${iconChar('\ue628')} ChooseView.tsx`}</span>{'\n'}
+                {`│   ├── `}<span class="text-syn-func">{`${iconChar('\uf07b')} src/components`}</span>{'\n'}
+                {`│   │   ├── `}<span class="text-syn-type">{`${iconChar('\ue628')} ExportDialogContent.tsx`}</span>{'\n'}
+                {`│   │   └── `}<span class="text-syn-type">{`${iconChar('\ue628')} ChooseLivePreview.tsx`}</span>{'\n'}
                 {`│   ├── `}<span class="text-syn-type">{`${iconChar('\ue60b')} package.json`}</span>{'\n'}
-                {`│   └── `}<span class="text-ink">{`${iconChar('\ue609')} README.md`}</span>{'\n'}
+                {`│   └── `}<span class="text-ink">{`${iconChar('\ue609')} DESIGN.md`}</span>{'\n'}
                 {`├── `}<span class="text-syn-string">{`${iconChar('\ue606')} build.py`}</span>{'\n'}
+                {`├── `}<span class="text-muted">{`${iconChar('\uf15c')} OFL.txt`}</span>{'\n'}
                 {`└── `}<span class="text-muted">{`${iconChar('\uf023')} uv.lock`}</span>
               </pre>
               )}
@@ -351,7 +369,7 @@ export function IconsSection(): JSX.Element {
                     <div
                       class="overflow-x-auto whitespace-pre rounded-sm bg-bg/70 px-3.5 py-2 font-mono text-[clamp(11px,3.1vw,15px)] leading-snug text-ink"
                       style={{
-                        'font-family': row.inlineFontFamily,
+                        '--ff': row.inlineFontFamily,
                         'font-feature-settings': 'normal',
                         'font-variation-settings': 'normal',
                       }}
@@ -373,7 +391,7 @@ export function IconsSection(): JSX.Element {
                                   aria-hidden="true"
                                   class="relative z-10 inline-block leading-none text-ink select-none"
                                   style={{
-                                    'font-family': row.fontFamily,
+                                    '--ff': row.fontFamily,
                                     'font-size': 'var(--nf-px)',
                                     'font-feature-settings': 'normal',
                                     'font-variation-settings': 'normal',

@@ -11,7 +11,7 @@ import {
   loadRemoteFont,
 } from '../lib/remote-fonts'
 import { CodeHighlight } from './CodeHighlight'
-import { Combobox, SectionHeader, SegmentedControl, Select, Slider, Switch } from './ui'
+import { Combobox, SampleCard, SampleCardControls, SampleCardHeader, SectionHeader, SegmentedControl, Select, Slider, Switch, Tooltip, TooltipContent, TooltipTrigger } from './ui'
 
 type CompareMode = 'split' | 'side' | 'toggle'
 
@@ -249,7 +249,7 @@ function SplitCompareStage(props: SplitCompareStageProps): JSX.Element {
         </span>
         <span class="inline-flex shrink-0 items-center gap-1.5 font-medium text-muted">
           <Show when={props.isRightLoading}>
-            <span class="i-lucide-loader-circle block size-3 animate-spin text-accent-ink" />
+            <span class="i-lucide-loader-circle block text-xs animate-spin text-accent-ink" />
           </Show>
           <span>{props.rightLabel} · {props.rightSizePx}px</span>
           <Show when={props.isRightFallback}>
@@ -305,7 +305,7 @@ function SplitCompareStage(props: SplitCompareStageProps): JSX.Element {
           style={{ left: `${props.split}%` }}
         >
           <div class="flex size-9 items-center justify-center rounded-full border border-accent bg-surface-elevated text-accent-ink shadow-pop">
-            <span class="i-lucide-move-horizontal block size-4" />
+            <span class="i-lucide-move-horizontal block text-base" />
           </div>
         </div>
       </div>
@@ -344,14 +344,14 @@ export function FeaturesSection(): JSX.Element {
   const allOptions = createMemo(() =>
     [...localFonts(), ...BUILTIN_COMPARE_OPTIONS].map((opt) => ({
       ...opt,
-      style: { 'font-family': opt.family } satisfies JSX.CSSProperties,
+      style: { '--ff': opt.family } satisfies JSX.CSSProperties,
     })),
   )
   const activeFont = createMemo(() => {
     const current = selectedFont() ?? DEFAULT_COMPARE_OPTION
     return allOptions().find((opt) => opt.value === current.value) ?? {
       ...current,
-      style: { 'font-family': current.family } satisfies JSX.CSSProperties,
+      style: { '--ff': current.family } satisfies JSX.CSSProperties,
     }
   })
 
@@ -484,7 +484,7 @@ export function FeaturesSection(): JSX.Element {
   })
 
   const mapleStyle = createMemo<JSX.CSSProperties>(() => ({
-    'font-family': MAPLE_FONT_FAMILY,
+    '--ff': MAPLE_FONT_FAMILY,
     'font-size': `${baseSizePx}px`,
     'font-weight': String(weight()),
     'font-variation-settings': `"wght" ${weight()}`,
@@ -494,7 +494,7 @@ export function FeaturesSection(): JSX.Element {
   }))
 
   const rightStyle = createMemo<JSX.CSSProperties>(() => ({
-    'font-family': activeFont().family,
+    '--ff': activeFont().family,
     'font-size': `${rightSizePx()}px`,
     'font-weight': String(weight()),
     'font-feature-settings': ligatures() ? (activeFont().features ?? 'normal') : 'normal',
@@ -525,19 +525,17 @@ export function FeaturesSection(): JSX.Element {
           <SectionHeader
             eyebrow={t('features.eyebrow')}
             title={t('features.title')}
-            copy={t('features.copy')}
-            copyClass="max-w-[56ch]"
+            dotTone="accent-alt"
           />
 
-          <a href={buildPlaygroundPath(locale())} class="inview-1 pill-sage h-9 px-4 text-xs">
+          <a href={buildPlaygroundPath(locale())} class="inview-1 pill-accent-alt h-9 px-4 text-xs">
             <span>{t('features.openPlayground')}</span>
             <span class="i-lucide-arrow-right text-sm" />
           </a>
         </div>
 
-        <div class="inview-2 specimen-card w-full overflow-hidden">
-          <div class="border-b border-border bg-surface-elevated/80">
-            <div class="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
+        <SampleCard class="inview-2 w-full">
+          <SampleCardHeader>
               <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-none">
                 <Combobox
                   items={allOptions()}
@@ -600,48 +598,48 @@ export function FeaturesSection(): JSX.Element {
                   <span>{t('features.moreOptions')}</span>
                 </button>
               </div>
-            </div>
+          </SampleCardHeader>
 
-            <Show when={optionsOpen()}>
-              <div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-t border-border bg-surface/65 px-4 py-3 font-mono text-xs text-muted sm:px-5">
-                <div class="flex flex-wrap items-center gap-x-5 gap-y-2.5">
-                  <Select
-                    class="min-w-0 w-44"
-                    value={activeTab()}
-                    options={sampleOptions()}
-                    onChange={setActiveTab}
+          <Show when={optionsOpen()}>
+            <SampleCardControls class="justify-between gap-x-5 gap-y-3">
+              <div class="flex flex-wrap items-center gap-x-5 gap-y-2.5">
+                <Select
+                  class="min-w-0 w-44"
+                  value={activeTab()}
+                  options={sampleOptions()}
+                  onChange={setActiveTab}
+                />
+                <div class="flex items-center gap-2">
+                  <span>{t('specimen.weight')}</span>
+                  <Slider
+                    min={200}
+                    max={700}
+                    step={50}
+                    value={weight()}
+                    onValueChange={setWeight}
+                    tone="accent"
+                    ariaLabel={t('specimen.weight')}
+                    class="w-24"
                   />
-                  <div class="flex items-center gap-2">
-                    <span>{t('specimen.weight')}</span>
-                    <Slider
-                      min={200}
-                      max={700}
-                      step={50}
-                      value={weight()}
-                      onValueChange={setWeight}
-                      ariaLabel={t('specimen.weight')}
-                      class="w-24"
-                    />
-                    <span class="w-7 font-semibold tabular-nums text-ink">{weight()}</span>
-                  </div>
-                </div>
-                <div class="flex flex-wrap items-center gap-x-5 gap-y-2.5">
-                  <label class="flex cursor-pointer items-center gap-2">
-                    <Switch checked={matchXHeight()} onCheckedChange={setMatchXHeight} ariaLabel={t('features.matchXHeight')} />
-                    <span>{t('features.matchXHeight')}</span>
-                  </label>
-                  <label class="flex cursor-pointer items-center gap-2">
-                    <Switch checked={ligatures()} onCheckedChange={setLigatures} ariaLabel={t('specimen.ligatures')} />
-                    <span>{t('specimen.ligatures')}</span>
-                  </label>
-                  <label class="flex cursor-pointer items-center gap-2">
-                    <Switch checked={wordWrap()} onCheckedChange={setWordWrap} ariaLabel={t('features.wordWrap')} />
-                    <span>{t('features.wordWrap')}</span>
-                  </label>
+                  <span class="w-7 font-semibold tabular-nums text-ink">{weight()}</span>
                 </div>
               </div>
-            </Show>
-          </div>
+              <div class="flex flex-wrap items-center gap-x-5 gap-y-2.5">
+                <label class="flex cursor-pointer items-center gap-2">
+                  <Switch checked={matchXHeight()} onCheckedChange={setMatchXHeight} ariaLabel={t('features.matchXHeight')} />
+                  <span>{t('features.matchXHeight')}</span>
+                </label>
+                <label class="flex cursor-pointer items-center gap-2">
+                  <Switch checked={ligatures()} onCheckedChange={setLigatures} ariaLabel={t('specimen.ligatures')} />
+                  <span>{t('specimen.ligatures')}</span>
+                </label>
+                <label class="flex cursor-pointer items-center gap-2">
+                  <Switch checked={wordWrap()} onCheckedChange={setWordWrap} ariaLabel={t('features.wordWrap')} />
+                  <span>{t('features.wordWrap')}</span>
+                </label>
+              </div>
+            </SampleCardControls>
+          </Show>
 
           <Show when={localFontError()}>
             {(msg) => (
@@ -655,7 +653,16 @@ export function FeaturesSection(): JSX.Element {
           <Show when={activeTab() === 'custom'}>
             <div class="border-b border-border bg-surface-elevated/55 p-4 sm:px-6">
               <div class="mb-2 flex items-center justify-between gap-2 font-mono text-xs text-subtle">
-                <span>{t('features.customHint')}</span>
+                <Tooltip>
+                  <TooltipTrigger
+                    type="button"
+                    class="inline-flex cursor-help items-center gap-1.5 text-subtle hover:text-ink"
+                  >
+                    <span>{t('features.customTab')}</span>
+                    <span class="i-lucide-info text-sm" />
+                  </TooltipTrigger>
+                  <TooltipContent>{t('features.customHint')}</TooltipContent>
+                </Tooltip>
                 <button
                   type="button"
                   onClick={() => {
@@ -724,7 +731,7 @@ export function FeaturesSection(): JSX.Element {
                   <div class="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface-elevated/70 px-5 font-mono text-xs">
                     <span class="inline-flex min-w-0 items-center gap-1.5 font-semibold text-ink">
                       <Show when={isRightLoading()}>
-                        <span class="i-lucide-loader-circle block size-3 shrink-0 animate-spin text-accent-ink" />
+                        <span class="i-lucide-loader-circle block text-xs shrink-0 animate-spin text-accent-ink" />
                       </Show>
                       <span class="truncate">{activeFont().label}</span>
                     </span>
@@ -766,7 +773,7 @@ export function FeaturesSection(): JSX.Element {
                     ]}
                   >
                     <Show when={toggleShowsOther() && isRightLoading()}>
-                      <span class="i-lucide-loader-circle block size-3 shrink-0 animate-spin text-accent-ink" />
+                      <span class="i-lucide-loader-circle block text-xs shrink-0 animate-spin text-accent-ink" />
                     </Show>
                     <span class="truncate">
                       {toggleShowsOther()
@@ -832,7 +839,7 @@ export function FeaturesSection(): JSX.Element {
             </Show>
           </div>
 
-        </div>
+        </SampleCard>
       </div>
     </section>
   )

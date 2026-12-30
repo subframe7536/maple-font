@@ -1,11 +1,21 @@
 import type { JSX } from '@solidjs/web'
-import { For, createMemo, createSignal } from 'solid-js'
+import { For, Show, createMemo, createSignal } from 'solid-js'
 
 import type { FontWidth } from '../data/features'
 import { WIDTH_SAMPLES } from '../data/samples'
 import { buildChoosePath, buildPlaygroundPath, useI18n } from '../i18n'
 import { buildHrefWithConfig } from '../lib/font-config'
-import { LigatureTextarea, SectionHeader, SegmentedControl, Slider, Switch } from './ui'
+import {
+  LigatureTextarea,
+  SampleCard,
+  SampleCardControls,
+  SampleCardHeader,
+  SampleCardStage,
+  SectionHeader,
+  SegmentedControl,
+  Slider,
+  Switch,
+} from './ui'
 
 const WAVE_CHARS = Array.from('Variable')
 const DEFAULT_SPECIMEN_TEXT = `const tasks = ["build", "test", "deploy"];
@@ -30,10 +40,26 @@ export function SpecimenSection(): JSX.Element {
   const [width, setWidth] = createSignal<FontWidth>('default')
   const [italic, setItalic] = createSignal(false)
   const [ligatures, setLigatures] = createSignal(true)
-  const [text, setText] = createSignal(DEFAULT_SPECIMEN_TEXT)
+  const defaultText = () => `${t('specimen.sampleComment')}\n${DEFAULT_SPECIMEN_TEXT}`
+  const [text, setText] = createSignal(defaultText)
+  const hasCustomizations = () =>
+    weight() !== 400
+    || fontSize() !== 28
+    || width() !== 'default'
+    || italic()
+    || !ligatures()
+    || text() !== defaultText()
+  const reset = () => {
+    setWeight(400)
+    setFontSize(28)
+    setWidth('default')
+    setItalic(false)
+    setLigatures(true)
+    setText(defaultText())
+  }
 
   const specimenStyle = createMemo(() => ({
-    'font-family': SPECIMEN_FONT_BY_WIDTH[width()],
+    '--ff': SPECIMEN_FONT_BY_WIDTH[width()],
     'font-size': `${fontSize()}px`,
     'font-weight': String(weight()),
     'font-variation-settings': `"wght" ${weight()}`,
@@ -56,21 +82,19 @@ export function SpecimenSection(): JSX.Element {
 
   return (
     <section id="variable" class="editorial-section">
-      <div class="section-shell space-y-12">
+      <div class="section-shell space-y-8">
         <div class="flex flex-wrap items-end justify-between gap-6">
           <SectionHeader
             eyebrow={t('specimen.eyebrow')}
             title={t('specimen.title')}
-            copy={t('specimen.copy')}
-            copyClass="max-w-[56ch]"
           />
 
           <div class="inview-1 flex flex-wrap items-center gap-3">
-            <a href={playgroundHref()} class="pill-sage h-9 px-4 text-xs">
+            <a href={playgroundHref()} class="pill-accent-alt h-9 px-4 text-xs">
               <span>{t('inAction.openPlayground')}</span>
               <span class="i-lucide-arrow-right text-sm" />
             </a>
-            <a href={chooseHref()} class="pill-primary h-9 px-4 text-xs">
+            <a href={chooseHref()} class="pill-secondary h-9 px-4 text-xs">
               <span class="i-lucide-download text-sm" />
               <span>{t('specimen.useThisWidth')}</span>
             </a>
@@ -93,84 +117,98 @@ export function SpecimenSection(): JSX.Element {
           </div>
         </div>
 
-        <div class="inview-3 specimen-card overflow-hidden">
-          <div class="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-b border-border bg-surface-elevated/80 px-6 py-4">
-            <div class="flex flex-wrap items-center gap-x-7 gap-y-4">
-              <div class="flex items-center gap-3">
-                <span class="font-mono text-xs font-medium text-muted">
-                  {t('specimen.weight')}
-                </span>
-                <Slider
-                  min={100}
-                  max={800}
-                  step={10}
-                  value={weight()}
-                  onValueChange={setWeight}
-                  ariaLabel={t('specimen.weight')}
-                  class="w-32 sm:w-40"
-                />
-                <span class="w-9 font-mono text-xs font-semibold tabular-nums text-ink">
-                  {weight()}
-                </span>
-              </div>
+        <SampleCard class="inview-3">
+          <SampleCardHeader>
+            <div class="inline-flex min-h-8 items-center gap-2 font-mono text-xs font-medium text-muted">
+              <span class="i-lucide-pencil shrink-0 text-xs text-subtle" />
+              <span>{t('specimen.editableHint')}</span>
+            </div>
+          </SampleCardHeader>
 
-              <div class="flex items-center gap-3">
-                <span class="font-mono text-xs font-medium text-muted">
-                  {t('specimen.size')}
-                </span>
-                <Slider
-                  min={16}
-                  max={64}
-                  step={1}
-                  value={fontSize()}
-                  onValueChange={setFontSize}
-                  ariaLabel={t('specimen.size')}
-                  class="w-32 sm:w-40"
-                />
-                <span class="w-10 font-mono text-xs font-semibold tabular-nums text-ink">
-                  {fontSize()}px
-                </span>
-              </div>
+          <SampleCardControls>
+            <div class="flex items-center gap-2.5">
+              <span class="font-medium text-muted">
+                {t('specimen.weight')}
+              </span>
+              <Slider
+                min={100}
+                max={800}
+                step={10}
+                value={weight()}
+                onValueChange={setWeight}
+                tone="accent"
+                ariaLabel={t('specimen.weight')}
+                class="w-24 sm:w-28"
+              />
+              <span class="w-8 font-semibold tabular-nums text-ink">
+                {weight()}
+              </span>
             </div>
 
-            <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
-              <div class="flex items-center gap-2.5">
-                <span class="font-mono text-xs font-medium text-muted">
-                  {t('specimen.width')}
-                </span>
-                <SegmentedControl<FontWidth>
-                  ariaLabel={t('specimen.width')}
-                  value={width()}
-                  onValueChange={setWidth}
-                  options={WIDTH_SAMPLES.map((item) => ({
-                    value: item.id,
-                    label: t(item.labelKey),
-                    style: { 'font-family': SPECIMEN_FONT_BY_WIDTH[item.id] },
-                  }))}
-                />
-              </div>
-
-              <label class="flex cursor-pointer items-center gap-2 font-mono text-xs text-muted select-none">
-                <Switch
-                  checked={italic()}
-                  onCheckedChange={setItalic}
-                  surface="surface"
-                />
-                <span>{t('specimen.italic')}</span>
-              </label>
-
-              <label class="flex cursor-pointer items-center gap-2 font-mono text-xs text-muted select-none">
-                <Switch
-                  checked={ligatures()}
-                  onCheckedChange={setLigatures}
-                  surface="surface"
-                />
-                <span>{t('specimen.ligatures')}</span>
-              </label>
+            <div class="flex items-center gap-2.5">
+              <span class="font-medium text-muted">
+                {t('specimen.size')}
+              </span>
+              <Slider
+                min={16}
+                max={64}
+                step={1}
+                value={fontSize()}
+                onValueChange={setFontSize}
+                ariaLabel={t('specimen.size')}
+                class="w-24 sm:w-28"
+              />
+              <span class="w-9 font-semibold tabular-nums text-ink">
+                {fontSize()}px
+              </span>
             </div>
-          </div>
 
-          <div class="overflow-hidden px-6 py-7 sm:px-9 sm:py-9">
+            <div class="flex items-center gap-2.5">
+              <span class="font-medium text-muted">
+                {t('specimen.width')}
+              </span>
+              <SegmentedControl<FontWidth>
+                ariaLabel={t('specimen.width')}
+                value={width()}
+                onValueChange={setWidth}
+                options={WIDTH_SAMPLES.map((item) => ({
+                  value: item.id,
+                  label: t(item.labelKey),
+                  style: { '--ff': SPECIMEN_FONT_BY_WIDTH[item.id] },
+                }))}
+              />
+            </div>
+
+            <label class="flex cursor-pointer items-center gap-2 font-medium text-muted select-none">
+              <Switch
+                checked={italic()}
+                onCheckedChange={setItalic}
+                surface="surface"
+              />
+              <span>{t('specimen.italic')}</span>
+            </label>
+
+            <label class="flex cursor-pointer items-center gap-2 font-medium text-muted select-none">
+              <Switch
+                checked={ligatures()}
+                onCheckedChange={setLigatures}
+                surface="surface"
+              />
+              <span>{t('specimen.ligatures')}</span>
+            </label>
+
+            <Show when={hasCustomizations()}>
+              <button
+                type="button"
+                onClick={reset}
+                class="ml-auto cursor-pointer font-mono text-xs text-subtle underline decoration-border-strong underline-offset-4 transition-colors hover:text-ink"
+              >
+                {t('playground.reset')}
+              </button>
+            </Show>
+          </SampleCardControls>
+
+          <SampleCardStage class="overflow-hidden">
             <LigatureTextarea
               mode="auto"
               rows={1}
@@ -181,8 +219,8 @@ export function SpecimenSection(): JSX.Element {
               class="leading-normal"
               style={specimenStyle()}
             />
-          </div>
-        </div>
+          </SampleCardStage>
+        </SampleCard>
       </div>
     </section>
   )

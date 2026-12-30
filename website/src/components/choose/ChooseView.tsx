@@ -37,7 +37,7 @@ import {
 } from '../../lib/release-matrix'
 import { AppConfigCard } from '../AppConfigCard'
 import { CodeHighlight } from '../CodeHighlight'
-import { PillTab, PillTabsList, Slider, Switch, TabsPanel, TabsRoot } from '../ui'
+import { PillTab, PillTabsList, Slider, Switch, TabsPanel, TabsRoot, Tooltip, TooltipContent, TooltipTrigger } from '../ui'
 
 type ChooseStepId = 'welcome' | 'format' | 'style' | 'width' | 'language' | 'icons' | 'get'
 type PreviewMode = 'agent' | 'markdown' | 'code' | 'terminal'
@@ -128,7 +128,7 @@ function renderAgentLine(line: string): JSX.Element {
         class={[
           'block rounded-xs px-1',
           isAdd
-            ? 'bg-sage/8 text-syn-string'
+            ? 'bg-accent-alt/8 text-syn-string'
             : 'bg-accent/8 text-accent-ink',
         ]}
       >
@@ -309,7 +309,7 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
   })
   const activeFeatureSettings = () => (props.compareDefault ? '"calt" 1' : props.featureSettings)
   const previewTextStyle = createMemo<JSX.CSSProperties>(() => ({
-    'font-family': activeFontFamily(),
+    '--ff': activeFontFamily(),
     'font-feature-settings': activeFeatureSettings(),
     'font-size': `${props.fontSizePx}px`,
     'font-weight': String(props.fontWeight),
@@ -345,21 +345,6 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
       <div class="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-border bg-surface/75 px-4 py-1.5 font-mono text-xs text-muted">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
           <div class="flex items-center gap-2">
-            <span class="shrink-0">{t('specimen.size')}</span>
-            <Slider
-              min={11}
-              max={20}
-              step={1}
-              value={props.fontSizePx}
-              onValueChange={props.onFontSizeChange}
-              ariaLabel={t('specimen.size')}
-              class="w-20"
-            />
-            <span class="w-8 shrink-0 font-semibold tabular-nums text-ink">
-              {props.fontSizePx}px
-            </span>
-          </div>
-          <div class="flex items-center gap-2">
             <span class="shrink-0">{t('specimen.weight')}</span>
             <Slider
               min={100}
@@ -367,16 +352,33 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
               step={50}
               value={props.fontWeight}
               onValueChange={props.onFontWeightChange}
+              tone="accent"
               ariaLabel={t('specimen.weight')}
-              class="w-20"
+              class="w-16"
             />
             <span class="w-7 shrink-0 font-semibold tabular-nums text-ink">
               {props.fontWeight}
             </span>
           </div>
+          <div class="flex items-center gap-2">
+            <span class="shrink-0">{t('specimen.size')}</span>
+            <Slider
+              min={11}
+              max={20}
+              step={1}
+              value={props.fontSizePx}
+              onValueChange={props.onFontSizeChange}
+              tone="accent-alt"
+              ariaLabel={t('specimen.size')}
+              class="w-16"
+            />
+            <span class="w-8 shrink-0 font-semibold tabular-nums text-ink">
+              {props.fontSizePx}px
+            </span>
+          </div>
         </div>
         <Show when={props.compareDefault}>
-          <span class="rounded-full bg-sage-soft px-2 py-0.5 text-xs font-semibold text-sage">
+          <span class="rounded-full bg-accent-alt-soft px-2 py-0.5 text-xs font-semibold text-accent-alt">
             {t('choose.comparingDefaultBadge')}
           </span>
         </Show>
@@ -387,7 +389,7 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
         style={previewTextStyle()}
       >
         <TabsPanel value="agent" class="flex min-h-0 flex-1 flex-col [[hidden]]:hidden">
-          <div class="min-h-0 flex-1 overflow-auto px-5 pt-4 pb-3 sm:px-6 sm:pt-5">
+          <div class="min-h-0 flex-1 overflow-auto px-4 pt-3.5 pb-2.5 sm:px-5 sm:pt-4">
             <pre
               class="m-0 overflow-x-auto whitespace-pre font-mono leading-normal"
               style={previewTextStyle()}
@@ -425,7 +427,7 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
             </p>
           </Show>
         </TabsPanel>
-        <TabsPanel value="code" class="min-h-0 flex-1 overflow-auto p-5 sm:p-6 [[hidden]]:hidden">
+        <TabsPanel value="code" class="min-h-0 flex-1 overflow-auto p-4 sm:p-5 [[hidden]]:hidden">
           <CodeHighlight
             code={sample().code}
             showLineNumbers
@@ -433,7 +435,7 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
             style={previewTextStyle()}
           />
         </TabsPanel>
-        <TabsPanel value="terminal" class="min-h-0 flex-1 overflow-auto p-5 sm:p-6 [[hidden]]:hidden">
+        <TabsPanel value="terminal" class="min-h-0 flex-1 overflow-auto p-4 sm:p-5 [[hidden]]:hidden">
           <pre
             class="m-0 overflow-x-auto whitespace-pre font-mono leading-relaxed"
             style={previewTextStyle()}
@@ -458,7 +460,7 @@ function ChooseLivePreview(props: ChooseLivePreviewProps): JSX.Element {
                   'shrink-0 rounded-full px-2 py-0.5 font-mono text-xs font-medium uppercase tracking-wide',
                   props.channel === 'beta'
                     ? 'bg-accent-soft text-accent-ink'
-                    : 'bg-sage-soft text-sage',
+                    : 'bg-accent-alt-soft text-accent-alt',
                 ]}
               >
                 {props.channel === 'beta' ? t('choose.beta') : t('choose.stable')}
@@ -509,7 +511,7 @@ export function ChooseView(): JSX.Element {
   )
   const [previewMode, setPreviewMode] = createSignal<PreviewMode>('agent')
   const [previewLockedByUser, setPreviewLockedByUser] = createSignal(false)
-  const [previewFontSize, setPreviewFontSize] = createSignal(13)
+  const [previewFontSize, setPreviewFontSize] = createSignal(12)
   const [previewWeight, setPreviewWeight] = createSignal(400)
   const [compareDefault, setCompareDefault] = createSignal(false)
   const [mobilePreviewOpen, setMobilePreviewOpen] = createSignal(false)
@@ -822,16 +824,16 @@ export function ChooseView(): JSX.Element {
         class="flex min-h-0 w-full flex-1 flex-col gap-4"
       >
         {/* Stepper bar */}
-        <div class="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-border pb-3">
+        <div class="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border pb-3">
           <Stepper.List
             aria-label={t('choose.stepsAria')}
-            class="flex items-center gap-1 overflow-x-auto pb-0.5"
+            class="flex max-w-full items-center gap-0.5 overflow-x-auto pb-0.5"
           >
             <For each={STEPS}>
               {(id, idx) => (
                 <Stepper.Item value={id} class="group flex shrink-0 items-center">
-                  <Stepper.Trigger class="flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-2 py-1 font-mono text-xs text-muted outline-none transition-colors hover:text-ink focus-visible:(outline-2 outline-accent outline-offset-2) data-[active]:(font-semibold text-ink) data-[status=completed]:text-ink">
-                    <Stepper.Indicator class="flex size-5 shrink-0 items-center justify-center rounded-full border border-border-strong bg-bg font-mono text-xs font-medium tabular-nums text-muted transition-colors duration-200 group-data-[active]:(border-cta-bg bg-cta-bg text-cta-ink) group-data-[status=completed]:(border-accent/50 bg-accent-soft text-accent-ink)">
+                  <Stepper.Trigger class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-1.5 py-1 font-mono text-xs text-muted outline-none transition-colors group-first:pl-0 hover:text-ink focus-visible:(outline-2 outline-accent outline-offset-2) data-[active]:(font-semibold text-ink) data-[status=completed]:text-ink">
+                    <Stepper.Indicator class="flex size-5 shrink-0 items-center justify-center rounded-full border border-border-strong bg-bg font-mono text-xs font-medium leading-none tabular-nums text-muted transition-colors duration-200 group-data-[active]:(border-cta-bg bg-cta-bg text-cta-ink) group-data-[status=completed]:(border-accent/50 bg-accent-soft text-accent-ink)">
                       {idx() < stepIndex() ? (
                         <span class="i-lucide-check text-xs" />
                       ) : (
@@ -841,20 +843,21 @@ export function ChooseView(): JSX.Element {
                     <Stepper.Title class="whitespace-nowrap">{stepLabel(id)}</Stepper.Title>
                   </Stepper.Trigger>
                   <Show when={idx() < STEPS.length - 1}>
-                    <Stepper.Separator class="mx-1 h-[1px] w-4 shrink-0 bg-border transition-colors duration-250 data-[status=completed]:bg-accent/60 sm:w-5" />
+                    <Stepper.Separator class="mx-0.5 h-[1px] w-2.5 shrink-0 bg-border transition-colors duration-250 data-[status=completed]:bg-accent/60 sm:w-3.5" />
                   </Show>
                 </Stepper.Item>
               )}
             </For>
           </Stepper.List>
 
-          <div class="flex items-center gap-3 font-mono text-xs">
+          <div class="flex shrink-0 items-center gap-3 font-mono text-xs">
             <button
               type="button"
               onClick={resetConfig}
-              class="min-h-8 cursor-pointer text-muted transition-colors hover:text-ink"
+              class="inline-flex min-h-8 cursor-pointer items-center gap-1 text-muted transition-colors hover:text-ink"
             >
-              {t('choose.restart')}
+              <span class="i-lucide-rotate-ccw shrink-0 text-xs" />
+              <span>{t('choose.restart')}</span>
             </button>
             <button
               type="button"
@@ -862,7 +865,7 @@ export function ChooseView(): JSX.Element {
               class="inline-flex min-h-8 cursor-pointer items-center gap-1 text-muted transition-colors hover:text-ink"
             >
               <span
-                class={copiedKey() === 'share' ? 'i-lucide-check text-sage' : 'i-lucide-link'}
+                class={copiedKey() === 'share' ? 'i-lucide-check shrink-0 text-xs text-accent-alt' : 'i-lucide-link shrink-0 text-xs'}
               />
               <span>{copiedKey() === 'share' ? t('playground.sharedBtn') : t('playground.shareBtn')}</span>
             </button>
@@ -912,16 +915,15 @@ export function ChooseView(): JSX.Element {
         </div>
 
         {/* Main 2-column desktop split */}
-        <div class="grid min-h-0 flex-1 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-stretch lg:gap-8 lg:overflow-hidden">
+        <div class="-ml-5 grid min-h-0 flex-1 grid-cols-1 items-start gap-6 pl-5 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-stretch lg:gap-8 lg:overflow-hidden">
           {/* Left: conversational step panel */}
-          <div class="flex min-w-0 flex-col lg:min-h-0 lg:overflow-hidden">
-            <div class="min-h-0 flex-1 lg:overflow-y-auto lg:pr-2"><div ref={stepBody} class="flow-root">
+          <div class="flex min-w-0 flex-col lg:min-h-0">
+            <div class="-ml-5 min-h-0 flex-1 pl-5 lg:overflow-y-auto lg:pr-2"><div ref={stepBody} class="flow-root">
             {/* Step 0: Welcome */}
             <Stepper.Content value="welcome" data-dir={direction()} class="choose-step-panel outline-none">
               <div class="space-y-6">
                 <div class="space-y-3">
                   <p class="section-eyebrow">
-                    <span class="size-1.5 rounded-full bg-accent" />
                     <span>{t('choose.eyebrow')}</span>
                   </p>
                   <h1 class="section-title mt-0 text-[clamp(2rem,3.6vw,2.7rem)]">
@@ -951,7 +953,7 @@ export function ChooseView(): JSX.Element {
                                 'rounded-full px-2 py-0.5 font-mono text-xs font-semibold uppercase tracking-wider',
                                 card.primary
                                   ? 'bg-accent-soft text-accent-ink'
-                                  : 'bg-sage-soft text-sage',
+                                  : 'bg-accent-alt-soft text-accent-alt',
                               ]}
                             >
                               {card.badge}
@@ -971,7 +973,7 @@ export function ChooseView(): JSX.Element {
                           target="_blank"
                           rel="noreferrer"
                           class={[
-                            card.primary ? 'pill-primary' : 'pill-sage',
+                            card.primary ? 'pill-primary' : 'pill-accent-alt',
                             'h-9 w-full shrink-0 justify-center px-4 text-xs sm:w-auto',
                           ]}
                         >
@@ -983,27 +985,11 @@ export function ChooseView(): JSX.Element {
                   </For>
 
                   <div class="specimen-card flex flex-col gap-3.5 border-border bg-surface/90 p-4.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
-                    <div class="min-w-0 space-y-2">
-                      <div class="flex items-center gap-2.5">
-                        <span class="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-elevated text-ink ring-1 ring-border">
-                          <span class="i-lucide-sliders-horizontal text-sm" />
-                        </span>
-                        <h2 class="m-0 font-mono text-lg font-bold tracking-tight text-ink">
-                          {t('choose.configureBtn')}
-                        </h2>
-                      </div>
-                      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-muted">
-                        <For each={['format', 'style', 'width', 'language', 'icons'] as const}>
-                          {(id, index) => (
-                            <span class="inline-flex items-center gap-1">
-                              <span class="tabular-nums text-xs text-subtle">
-                                {String(index() + 1).padStart(2, '0')}
-                              </span>
-                              <span>{stepLabel(id)}</span>
-                            </span>
-                          )}
-                        </For>
-                      </div>
+                    <div class="min-w-0 flex items-center gap-2">
+                      <h2 class="m-0 font-mono text-lg font-bold tracking-tight text-ink">
+                        {t('choose.configureBtn')}
+                      </h2>
+                      <span class="i-lucide-sliders-horizontal shrink-0 text-sm text-muted" />
                     </div>
 
                     <button
@@ -1031,7 +1017,7 @@ export function ChooseView(): JSX.Element {
                     rel="noreferrer"
                     class="inline-flex items-center gap-1.5 underline decoration-border-strong underline-offset-4 transition-colors hover:(text-ink decoration-accent)"
                   >
-                    <svg aria-hidden="true" viewBox="0 0 24 24" class="size-3.5 shrink-0 fill-current">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" class="text-sm size-[1em] shrink-0 fill-current">
                       <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
                     </svg>
                     <span>{t('choose.allReleases')}</span>
@@ -1043,13 +1029,8 @@ export function ChooseView(): JSX.Element {
 
             {/* Step 1: Format (vertically stacked options) */}
             <Stepper.Content value="format" data-dir={direction()} class="choose-step-panel outline-none">
-              <div class="space-y-6">
-                <div class="space-y-2">
-                  <h2 class="section-title mt-0">{t('choose.formatQuestion')}</h2>
-                  <p class="text-sm font-light leading-relaxed text-muted">
-                    {t('choose.formatHelp')}
-                  </p>
-                </div>
+              <div class="space-y-5">
+                <h2 class="section-title mt-0">{t('choose.formatQuestion')}</h2>
 
                 <div class="flex flex-col gap-2.5">
                   <For
@@ -1103,11 +1084,16 @@ export function ChooseView(): JSX.Element {
                               config().selection.nerdFont,
                               config().selection.width,
                             )
+                      const disabledReason = () => {
+                        if (opt.fmt === 'variable') return t('choose.compactWidthNoVariableNote')
+                        if (opt.fmt === 'otf' || opt.fmt === 'woff2') return t('choose.formatLatinOnlyNote')
+                        return t('choose.compactWidthLimitsNote')
+                      }
                       const active = () =>
                         !disabled() &&
                         config().build.format === opt.fmt &&
                         (opt.fmt !== 'ttf' || config().build.hinted === opt.hinted)
-                      return (
+                      const buttonEl = (
                         <button
                           type="button"
                           disabled={disabled()}
@@ -1130,7 +1116,7 @@ export function ChooseView(): JSX.Element {
                                 {formatLabel(opt.fmt, opt.hinted)}
                               </span>
                               <Show when={opt.recommended}>
-                                <span class="rounded-full bg-sage-soft px-2 py-0.5 font-mono text-xs font-semibold uppercase text-sage">
+                                <span class="rounded-full bg-accent-alt-soft px-2 py-0.5 font-mono text-xs font-semibold uppercase text-accent-alt">
                                   {t('choose.recommendedBadge')}
                                 </span>
                               </Show>
@@ -1149,42 +1135,31 @@ export function ChooseView(): JSX.Element {
                           />
                         </button>
                       )
+                      return (
+                        <Show when={disabled()} fallback={buttonEl}>
+                          <Tooltip>
+                            <div class="relative">
+                              {buttonEl}
+                              <TooltipTrigger
+                                type="button"
+                                aria-label={disabledReason()}
+                                class="absolute inset-0 cursor-help rounded-md bg-transparent"
+                              />
+                            </div>
+                            <TooltipContent>{disabledReason()}</TooltipContent>
+                          </Tooltip>
+                        </Show>
+                      )
                     }}
                   </For>
                 </div>
-
-                <Show
-                  when={
-                    !isFormatAllowed(
-                      'variable',
-                      config().selection.cjk,
-                      config().selection.nerdFont,
-                      config().selection.width,
-                    )
-                  }
-                >
-                  <p class="m-0 rounded-md border border-border bg-surface/70 px-3.5 py-2.5 font-mono text-xs leading-normal text-muted">
-                    {t('choose.compactWidthNoVariableNote')}
-                  </p>
-                </Show>
-
-                <Show when={config().selection.cjk !== 'none' || config().selection.nerdFont !== 'none'}>
-                  <p class="m-0 font-mono text-xs leading-normal text-subtle">
-                    {t('choose.formatLatinOnlyNote')}
-                  </p>
-                </Show>
               </div>
             </Stepper.Content>
 
             {/* Step 2: Style (includes ligatures toggle; no format picker) */}
             <Stepper.Content value="style" data-dir={direction()} class="choose-step-panel outline-none">
-              <div class="space-y-6">
-                <div class="space-y-2">
-                  <h2 class="section-title mt-0">{t('choose.styleQuestion')}</h2>
-                  <p class="text-sm font-light leading-relaxed text-muted">
-                    {t('choose.styleHelp')}
-                  </p>
-                </div>
+              <div class="space-y-5">
+                <h2 class="section-title mt-0">{t('choose.styleQuestion')}</h2>
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <For
@@ -1208,49 +1183,59 @@ export function ChooseView(): JSX.Element {
                     {(opt) => {
                       const active = () => config().selection.style === opt.id
                       return (
-                        <button
-                          type="button"
-                          aria-pressed={active() ? 'true' : 'false'}
-                          onClick={() => updateSelection({ style: opt.id })}
-                          class={[
-                            'flex cursor-pointer flex-col gap-3 rounded-md border p-5 text-left transition-colors',
-                            active()
-                              ? 'border-accent bg-accent/8'
-                              : 'border-border bg-surface hover:border-border-strong',
-                          ]}
-                        >
-                          <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-base font-bold text-ink">
-                              {opt.title}
-                            </span>
-                            <span
-                              class={[
-                                'size-4 rounded-full border',
-                                active()
-                                  ? 'border-accent bg-accent'
-                                  : 'border-border-strong',
-                              ]}
-                            />
-                          </div>
-                          <div
-                            class="space-y-1 rounded-sm bg-bg/80 p-3 font-mono text-lg leading-snug text-ink"
-                            style={{ 'font-feature-settings': opt.settings }}
+                        <div class="relative">
+                          <button
+                            type="button"
+                            aria-pressed={active() ? 'true' : 'false'}
+                            onClick={() => updateSelection({ style: opt.id })}
+                            class={[
+                              'flex h-full w-full cursor-pointer flex-col gap-3 rounded-md border p-5 text-left transition-colors',
+                              active()
+                                ? 'border-accent bg-accent/8'
+                                : 'border-border bg-surface hover:border-border-strong',
+                            ]}
                           >
-                            <div>@ $ &amp; % Q 0 7</div>
-                            <div class="italic text-accent-ink">a g i l r f</div>
-                          </div>
-                          <p class="font-mono text-xs font-light leading-relaxed text-muted">
-                            {opt.desc}
-                          </p>
-                        </button>
+                            <div class="flex items-center justify-between gap-2">
+                              <span class="font-mono text-base font-bold text-ink">
+                                {opt.title}
+                              </span>
+                              <span
+                                class={[
+                                  'size-4 shrink-0 rounded-full border',
+                                  active()
+                                    ? 'border-accent bg-accent'
+                                    : 'border-border-strong',
+                                ]}
+                              />
+                            </div>
+                            <div
+                              class="space-y-1 rounded-sm bg-bg/80 p-3 font-mono text-lg leading-snug text-ink"
+                              style={{ 'font-feature-settings': opt.settings }}
+                            >
+                              <div>@ $ &amp; % Q 0 7</div>
+                              <div class="italic text-accent-ink">a g i l r f</div>
+                            </div>
+                            <p class="font-mono text-xs font-light leading-relaxed text-muted">
+                              {opt.desc}
+                            </p>
+                          </button>
+                          <Show when={opt.id === 'normal'}>
+                            <Tooltip>
+                              <TooltipTrigger
+                                type="button"
+                                aria-label={t('choose.normalVsRegularNote')}
+                                class="absolute top-4.5 right-11 inline-flex size-5 cursor-help items-center justify-center rounded-full text-subtle transition-colors hover:(bg-surface-elevated text-ink)"
+                              >
+                                <span class="i-lucide-help-circle text-sm" />
+                              </TooltipTrigger>
+                              <TooltipContent>{t('choose.normalVsRegularNote')}</TooltipContent>
+                            </Tooltip>
+                          </Show>
+                        </div>
                       )
                     }}
                   </For>
                 </div>
-
-                <p class="rounded-md border border-border bg-surface/70 px-4 py-3 font-mono text-xs text-muted">
-                  {t('choose.normalVsRegularNote')}
-                </p>
 
                 {/* Ligatures (calt) toggle moved from removed Details step */}
                 <div class="flex flex-wrap items-center justify-between gap-4 rounded-md border border-border bg-surface px-5 py-4">
@@ -1261,12 +1246,12 @@ export function ChooseView(): JSX.Element {
                       </span>
                       <span class="font-mono text-xs text-subtle">calt</span>
                     </div>
-                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-sm">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-sm">
                       <span
                         class={[
-                          'transition-colors',
+                          'rounded-xs px-1.5 py-0.5 transition-colors',
                           !config().selection.ligature
-                            ? 'font-semibold text-ink'
+                            ? 'bg-bg font-semibold text-ink'
                             : 'text-subtle',
                         ]}
                         style={{
@@ -1277,13 +1262,13 @@ export function ChooseView(): JSX.Element {
                         {'=> -> !== ==='}
                       </span>
                       <span aria-hidden="true" class="text-xs text-subtle">
-                        /
+                        →
                       </span>
                       <span
                         class={[
-                          'transition-colors',
+                          'rounded-xs px-1.5 py-0.5 transition-colors',
                           config().selection.ligature
-                            ? 'font-semibold text-accent-ink'
+                            ? 'bg-accent-soft font-semibold text-accent-ink'
                             : 'text-subtle',
                         ]}
                         style={{
@@ -1304,14 +1289,23 @@ export function ChooseView(): JSX.Element {
               </div>
             </Stepper.Content>
 
-            {/* Step 2: Width */}
+            {/* Step 3: Width */}
             <Stepper.Content value="width" data-dir={direction()} class="choose-step-panel outline-none">
-              <div class="space-y-6">
-                <div class="space-y-2">
+              <div class="space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                   <h2 class="section-title mt-0">{t('choose.widthQuestion')}</h2>
-                  <p class="text-sm font-light leading-relaxed text-muted">
-                    {t('choose.widthHelp')}
-                  </p>
+                  <Show when={config().selection.width !== 'default'}>
+                    <Tooltip>
+                      <TooltipTrigger
+                        type="button"
+                        class="inline-flex cursor-help items-center gap-1 rounded-full border border-accent/40 bg-accent-soft px-2.5 py-0.5 font-mono text-xs text-accent-ink"
+                      >
+                        <span>{t('choose.compactWidthShortBadge')}</span>
+                        <span class="i-lucide-info text-xs" />
+                      </TooltipTrigger>
+                      <TooltipContent>{t('choose.compactWidthLimitsNote')}</TooltipContent>
+                    </Tooltip>
+                  </Show>
                 </div>
 
                 <div
@@ -1372,7 +1366,7 @@ export function ChooseView(): JSX.Element {
                           </div>
                           <div
                             class="w-full overflow-hidden whitespace-nowrap font-mono text-sm leading-relaxed text-ink"
-                            style={{ 'font-family': widthFontFamily(item.id) }}
+                            style={{ '--ff': widthFontFamily(item.id) }}
                           >
                             {WIDTH_SAMPLE_LINE}
                           </div>
@@ -1381,24 +1375,13 @@ export function ChooseView(): JSX.Element {
                     }}
                   </For>
                 </div>
-
-                <Show when={config().selection.width !== 'default'}>
-                  <p class="m-0 rounded-md border border-accent/35 bg-accent/6 px-4 py-3 font-mono text-xs leading-relaxed text-ink">
-                    {t('choose.compactWidthLimitsNote')}
-                  </p>
-                </Show>
               </div>
             </Stepper.Content>
 
-            {/* Step 3: Languages */}
+            {/* Step 4: Languages */}
             <Stepper.Content value="language" data-dir={direction()} class="choose-step-panel outline-none">
-              <div class="space-y-6">
-                <div class="space-y-2">
-                  <h2 class="section-title mt-0">{t('choose.langQuestion')}</h2>
-                  <p class="text-sm font-light leading-relaxed text-muted">
-                    {t('choose.langHelp')}
-                  </p>
-                </div>
+              <div class="space-y-5">
+                <h2 class="section-title mt-0">{t('choose.langQuestion')}</h2>
 
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <For each={LANGUAGE_ITEMS}>
@@ -1430,7 +1413,7 @@ export function ChooseView(): JSX.Element {
                           </div>
                           <span
                             class="font-mono text-sm text-muted"
-                            style={{ 'font-family': font() }}
+                            style={{ '--ff': font() }}
                           >
                             {item.sample}
                           </span>
@@ -1439,61 +1422,61 @@ export function ChooseView(): JSX.Element {
                     }}
                   </For>
                 </div>
-
-                <Show when={config().selection.cjk !== 'none'}>
-                  <p class="rounded-md border border-sage/40 bg-sage/6 px-4 py-3 font-mono text-xs text-ink">
-                    {config().selection.width === 'default'
-                      ? t('choose.cjkNoteDefaultWidth')
-                      : t('choose.cjkNoteCompactWidth')}
-                  </p>
-                </Show>
               </div>
             </Stepper.Content>
 
-            {/* Step 4: Icons */}
+            {/* Step 5: Icons */}
             <Stepper.Content value="icons" data-dir={direction()} class="choose-step-panel outline-none">
-              <div class="space-y-6">
-                <div class="space-y-2">
+              <div class="space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                   <h2 class="section-title mt-0">{t('choose.iconsQuestion')}</h2>
-                  <p class="text-sm font-light leading-relaxed text-muted">
-                    {t('choose.iconsHelp')}
-                  </p>
+                  <Show when={config().selection.cjk !== 'none' && config().selection.nerdFont !== 'none'}>
+                    <span class="rounded-full bg-accent-alt-soft px-2.5 py-0.5 font-mono text-xs font-medium text-accent-alt">
+                      {t('choose.cjkIncludesNfNote')}
+                    </span>
+                  </Show>
                 </div>
 
-                <Show when={config().selection.cjk !== 'none' && config().selection.nerdFont !== 'none'}>
-                  <div class="rounded-md border border-sage/45 bg-sage/7 px-4 py-3 font-mono text-xs text-ink">
-                    {t('choose.cjkIncludesNfNote')}
-                  </div>
-                </Show>
-
-                <Show when={config().selection.cjk !== 'none' && config().selection.nerdFont === 'none'}>
-                  <div class="rounded-md border border-accent/40 bg-accent/7 px-4 py-3 font-mono text-xs text-ink">
-                    {t('choose.cjkNoNfNote')}
-                  </div>
-                </Show>
-
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    aria-pressed={config().selection.nerdFont === 'none' ? 'true' : 'false'}
-                    onClick={() => updateSelection({ nerdFont: 'none' })}
-                    class={[
-                      'flex cursor-pointer flex-col gap-3 rounded-md border p-5 text-left transition-colors',
-                      config().selection.nerdFont === 'none'
-                        ? 'border-accent bg-accent/8'
-                        : 'border-border bg-surface hover:border-border-strong',
-                    ]}
-                  >
-                    <span class="font-mono text-base font-bold text-ink">
-                      {t('choose.iconsOffTitle')}
-                    </span>
-                    <div class="rounded-sm bg-bg/80 px-3 py-2.5 font-mono text-xs text-ink">
-                      maple-font / main / index.ts
-                    </div>
-                    <p class="font-mono text-xs font-light text-muted">
-                      {t('choose.iconsOffDesc')}
-                    </p>
-                  </button>
+                  <div class="relative">
+                    <button
+                      type="button"
+                      aria-pressed={config().selection.nerdFont === 'none' ? 'true' : 'false'}
+                      onClick={() => updateSelection({ nerdFont: 'none' })}
+                      class={[
+                        'flex h-full w-full cursor-pointer flex-col gap-3 rounded-md border p-5 text-left transition-colors',
+                        config().selection.nerdFont === 'none'
+                          ? 'border-accent bg-accent/8'
+                          : config().selection.cjk !== 'none'
+                            ? 'border-dashed border-border-strong bg-surface/65 hover:border-ink/35'
+                            : 'border-border bg-surface hover:border-border-strong',
+                      ]}
+                    >
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="font-mono text-base font-bold text-ink">
+                          {t('choose.iconsOffTitle')}
+                        </span>
+                        <Show when={config().selection.cjk !== 'none'}>
+                          <Tooltip>
+                            <TooltipTrigger
+                              type="button"
+                              aria-label={t('choose.cjkNoNfNote')}
+                              class="rounded-full bg-accent-soft px-2 py-0.5 font-mono text-xs font-medium text-accent-ink"
+                            >
+                              {t('nav.playground')}
+                            </TooltipTrigger>
+                            <TooltipContent>{t('choose.cjkNoNfNote')}</TooltipContent>
+                          </Tooltip>
+                        </Show>
+                      </div>
+                      <div class="overflow-x-auto whitespace-nowrap rounded-sm bg-bg/80 px-3 py-2.5 font-mono text-xs text-ink">
+                        maple-font / main / index.ts
+                      </div>
+                      <p class="font-mono text-xs font-light text-muted">
+                        {t('choose.iconsOffDesc')}
+                      </p>
+                    </button>
+                  </div>
 
                   <button
                     type="button"
@@ -1517,8 +1500,8 @@ export function ChooseView(): JSX.Element {
                       {t('choose.iconsOnTitle')}
                     </span>
                     <div
-                      class="rounded-sm bg-bg/80 px-3 py-2.5 font-mono text-xs text-ink"
-                      style={{ 'font-family': '"Maple Preview NF", "Maple Mono VF", monospace' }}
+                      class="overflow-x-auto whitespace-nowrap rounded-sm bg-bg/80 px-3 py-2.5 font-mono text-xs text-ink"
+                      style={{ '--ff': '"Maple Preview NF", "Maple Mono VF", monospace' }}
                     >
                       {'\uf07b maple-font  \uea68 main  \ueae9 index.ts'}
                     </div>
@@ -1534,52 +1517,60 @@ export function ChooseView(): JSX.Element {
                     config().selection.nerdFont !== 'none'
                   }
                 >
-                  <div class="space-y-2.5">
-                    <div class="flex flex-wrap gap-2">
-                      <For
-                        each={
-                          [
-                            { id: 'default' as const, label: `NF (${t('choose.defaultStyle')})` },
-                            { id: 'mono' as const, label: 'NF Mono' },
-                            { id: 'propo' as const, label: 'NF Propo' },
-                          ] as const
-                        }
-                      >
-                        {(v) => {
-                          const disabled = () =>
-                            !isNerdFontAllowed(
-                              v.id,
-                              config().selection.cjk,
-                              config().selection.width,
-                            )
-                          return (
-                            <button
-                              type="button"
-                              disabled={disabled()}
-                              aria-pressed={config().selection.nerdFont === v.id ? 'true' : 'false'}
-                              onClick={() => {
-                                if (!disabled()) updateSelection({ nerdFont: v.id })
-                              }}
-                              class={[
-                                'rounded-full border px-3 py-1.5 font-mono text-xs transition-colors',
-                                disabled()
-                                  ? 'cursor-not-allowed border-dashed border-border bg-surface/45 text-subtle opacity-55'
-                                  : config().selection.nerdFont === v.id
-                                    ? 'cursor-pointer border-accent bg-accent-soft font-semibold text-accent-ink'
-                                    : 'cursor-pointer border-border bg-surface text-muted hover:text-ink',
-                              ]}
-                            >
-                              {v.label}
-                            </button>
+                  <div class="flex flex-wrap gap-2">
+                    <For
+                      each={
+                        [
+                          { id: 'default' as const, label: `NF (${t('choose.defaultStyle')})` },
+                          { id: 'mono' as const, label: 'NF Mono' },
+                          { id: 'propo' as const, label: 'NF Propo' },
+                        ] as const
+                      }
+                    >
+                      {(v) => {
+                        const disabled = () =>
+                          !isNerdFontAllowed(
+                            v.id,
+                            config().selection.cjk,
+                            config().selection.width,
                           )
-                        }}
-                      </For>
-                    </div>
-                    <Show when={config().selection.width !== 'default'}>
-                      <p class="m-0 font-mono text-xs text-muted">
-                        {t('choose.compactWidthNoNfVariantNote')}
-                      </p>
-                    </Show>
+                        const pillBtn = (
+                          <button
+                            type="button"
+                            disabled={disabled()}
+                            aria-pressed={config().selection.nerdFont === v.id ? 'true' : 'false'}
+                            onClick={() => {
+                              if (!disabled()) updateSelection({ nerdFont: v.id })
+                            }}
+                            class={[
+                              'rounded-full border px-3 py-1.5 font-mono text-xs transition-colors',
+                              disabled()
+                                ? 'cursor-not-allowed border-dashed border-border bg-surface/45 text-subtle opacity-55'
+                                : config().selection.nerdFont === v.id
+                                  ? 'cursor-pointer border-accent bg-accent-soft font-semibold text-accent-ink'
+                                  : 'cursor-pointer border-border bg-surface text-muted hover:text-ink',
+                            ]}
+                          >
+                            {v.label}
+                          </button>
+                        )
+                        return (
+                          <Show when={disabled()} fallback={pillBtn}>
+                            <Tooltip>
+                              <div class="relative inline-block">
+                                {pillBtn}
+                                <TooltipTrigger
+                                  type="button"
+                                  aria-label={t('choose.compactWidthNoNfVariantNote')}
+                                  class="absolute inset-0 cursor-help rounded-full bg-transparent"
+                                />
+                              </div>
+                              <TooltipContent>{t('choose.compactWidthNoNfVariantNote')}</TooltipContent>
+                            </Tooltip>
+                          </Show>
+                        )
+                      }}
+                    </For>
                   </div>
                 </Show>
               </div>
@@ -1601,15 +1592,22 @@ export function ChooseView(): JSX.Element {
                             'rounded-full px-2 py-0.5 font-mono text-xs font-semibold uppercase',
                             plan().prebuilt.channel === 'beta'
                               ? 'bg-accent-soft text-accent-ink'
-                              : 'bg-sage-soft text-sage',
+                              : 'bg-accent-alt-soft text-accent-alt',
                           ]}
                         >
                           {plan().prebuilt.channel === 'beta' ? t('choose.beta') : t('choose.stable')}
                         </span>
                       </div>
-                      <p class="m-0 truncate font-mono text-xs tabular-nums text-subtle">
-                        {downloadable() ? `${plan().prebuilt.archiveName} · ` : ''}{plan().prebuilt.releaseTag}
-                        {downloadable() && sizeLabel() ? ` · ${sizeLabel()}` : ''}
+                      <p class="m-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-xs tabular-nums text-subtle">
+                        <Show when={downloadable()}>
+                          <span class="break-all">{plan().prebuilt.archiveName}</span>
+                          <span aria-hidden="true">·</span>
+                        </Show>
+                        <span>{plan().prebuilt.releaseTag}</span>
+                        <Show when={downloadable() && sizeLabel()}>
+                          <span aria-hidden="true">·</span>
+                          <span>{sizeLabel()}</span>
+                        </Show>
                       </p>
                     </div>
 
@@ -1695,9 +1693,20 @@ export function ChooseView(): JSX.Element {
                         <span class="font-mono text-xs font-semibold text-ink">
                           {t('choose.advancedFormatTitle')}
                         </span>
-                        <span class="font-mono text-xs text-subtle">
-                          {t('choose.staticOptionDesc')}
-                        </span>
+                        <Tooltip>
+                          <TooltipTrigger
+                            type="button"
+                            aria-label={t('choose.formatConstraintHint')}
+                            class="inline-flex cursor-help items-center gap-1 font-mono text-xs text-subtle hover:text-ink"
+                          >
+                            <span class="i-lucide-help-circle text-sm" />
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            {config().selection.width !== 'default'
+                              ? t('choose.compactWidthLimitsNote')
+                              : t('choose.formatConstraintHint')}
+                          </TooltipContent>
+                        </Tooltip>
                       </div>
                       <div class="flex flex-wrap gap-2">
                         <For
@@ -1765,11 +1774,6 @@ export function ChooseView(): JSX.Element {
                           }}
                         </For>
                       </div>
-                      <p class="m-0 font-mono text-xs leading-normal text-subtle">
-                        {config().selection.width !== 'default'
-                          ? t('choose.compactWidthLimitsNote')
-                          : t('choose.formatConstraintHint')}
-                      </p>
                     </div>
 
                     {/* Secondary Playground CTA row */}
@@ -1778,7 +1782,7 @@ export function ChooseView(): JSX.Element {
                         <p class="m-0 font-mono text-xs text-muted">
                           {t('choose.playgroundRowDesc')}
                         </p>
-                        <a href={playgroundHref()} class="pill-sage h-8 shrink-0 justify-center px-3.5 text-xs">
+                        <a href={playgroundHref()} class="pill-accent-alt h-8 shrink-0 justify-center px-3.5 text-xs">
                           <span class="i-lucide-sliders-horizontal text-sm" />
                           <span>{t('choose.openInPlayground')}</span>
                         </a>
@@ -1786,37 +1790,39 @@ export function ChooseView(): JSX.Element {
                     </Show>
                   </TabsPanel>
 
-                  <TabsPanel value="package" class="space-y-3 [[hidden]]:hidden">
+                  <TabsPanel value="package" class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 [[hidden]]:hidden">
                     <For each={recipes()}>
                       {(recipe) => (
-                        <div class="flex flex-col justify-between gap-3 rounded-md border border-border bg-surface p-4 sm:flex-row sm:items-center">
-                          <div class="min-w-0 space-y-1">
-                            <div class="flex items-center gap-2 font-mono text-xs">
-                              <span class="font-semibold text-ink">{recipe.label}</span>
-                              <span class="text-subtle">{recipe.platform}</span>
+                        <div class="flex flex-col justify-between gap-2.5 rounded-md border border-border bg-surface p-3.5">
+                          <div class="min-w-0 space-y-1.5">
+                            <div class="flex items-center justify-between gap-2 font-mono text-xs">
+                              <span class="flex items-baseline gap-2">
+                                <span class="font-semibold text-ink">{recipe.label}</span>
+                                <span class="text-subtle">{recipe.platform}</span>
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => copyText(recipe.id, recipe.command)}
+                                class="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border-strong bg-surface-elevated px-2.5 font-mono text-xs text-ink"
+                              >
+                                <span
+                                  class={
+                                    copiedKey() === recipe.id
+                                      ? 'i-lucide-check text-xs text-accent-alt'
+                                      : 'i-lucide-copy text-xs'
+                                  }
+                                />
+                                <span>
+                                  {copiedKey() === recipe.id
+                                    ? t('install.copiedBtn')
+                                    : t('install.copyBtn')}
+                                </span>
+                              </button>
                             </div>
                             <pre class="m-0 overflow-x-auto font-mono text-xs text-ink">
                               <code>{recipe.command}</code>
                             </pre>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => copyText(recipe.id, recipe.command)}
-                            class="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 self-start rounded-full border border-border-strong bg-surface-elevated px-3 font-mono text-xs text-ink sm:self-center"
-                          >
-                            <span
-                              class={
-                                copiedKey() === recipe.id
-                                  ? 'i-lucide-check text-sm text-sage'
-                                  : 'i-lucide-copy text-sm'
-                              }
-                            />
-                            <span>
-                              {copiedKey() === recipe.id
-                                ? t('install.copiedBtn')
-                                : t('install.copyBtn')}
-                            </span>
-                          </button>
                         </div>
                       )}
                     </For>

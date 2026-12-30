@@ -5,9 +5,103 @@ import { NORMAL_PRESET_FEATURES } from '../data/features'
 import { NORMAL_PRESET_LINES } from '../data/showcase'
 import { buildChoosePath, buildPlaygroundPath, useI18n } from '../i18n'
 import { withBase } from '../lib/base-path'
-import { SectionHeader } from './ui'
+import { SectionHeader, Tooltip, TooltipContent, TooltipTrigger } from './ui'
 
 const NORMAL_SETTINGS = `"calt" 1, ${NORMAL_PRESET_FEATURES.map((id) => `"${id}" 1`).join(', ')}`
+
+interface PresetFeatureItem {
+  id: string
+  sample: string
+  italic?: boolean
+  needsCalt?: boolean
+}
+
+interface PresetFeatureGroup {
+  labelKey: 'preset.groupShared' | 'preset.groupRegular' | 'preset.groupItalic'
+  items: readonly PresetFeatureItem[]
+}
+
+const PRESET_FEATURE_GROUPS: readonly PresetFeatureGroup[] = [
+  {
+    labelKey: 'preset.groupShared',
+    items: [
+      { id: 'zero', sample: '0' },
+      { id: 'cv01', sample: '@&Q', needsCalt: true },
+      { id: 'cv61', sample: ',;', needsCalt: true },
+      { id: 'cv62', sample: '?', needsCalt: true },
+      { id: 'cv65', sample: '&', needsCalt: true },
+      { id: 'cv67', sample: '|', needsCalt: true },
+    ],
+  },
+  {
+    labelKey: 'preset.groupRegular',
+    items: [
+      { id: 'cv02', sample: 'a' },
+      { id: 'cv04', sample: 'l' },
+      { id: 'cv05', sample: 'g' },
+      { id: 'cv08', sample: 'r' },
+      { id: 'cv10', sample: 'Zz' },
+      { id: 'cv11', sample: 'f' },
+    ],
+  },
+  {
+    labelKey: 'preset.groupItalic',
+    items: [
+      { id: 'cv31', sample: 'a', italic: true },
+      { id: 'cv33', sample: 'ij', italic: true },
+      { id: 'cv34', sample: 'k', italic: true },
+      { id: 'cv35', sample: 'l', italic: true },
+      { id: 'cv38', sample: 'g', italic: true },
+      { id: 'cv47', sample: 'f', italic: true },
+    ],
+  },
+]
+
+function renderFeatureSetting(item: PresetFeatureItem, enabled: 0 | 1): string {
+  return item.needsCalt
+    ? `"calt" 1, "${item.id}" ${enabled}`
+    : `"${item.id}" ${enabled}`
+}
+
+function renderAiInlineText(
+  template: string,
+  guideLabel: string,
+  guideHref: string,
+  copyLabel: string,
+  onCopy: () => void,
+): JSX.Element {
+  const parts = template.split(/(\{guide\}|\{copy\})/)
+  return (
+    <For each={parts}>
+      {(part) => {
+        if (part === '{guide}') {
+          return (
+            <a
+              href={guideHref}
+              target="_blank"
+              rel="noreferrer"
+              class="text-ink underline decoration-border-strong underline-offset-4 transition-colors hover:(text-accent-ink decoration-accent)"
+            >
+              {guideLabel}
+            </a>
+          )
+        }
+        if (part === '{copy}') {
+          return (
+            <button
+              type="button"
+              onClick={onCopy}
+              class="cursor-pointer font-mono text-xs text-accent-ink underline decoration-accent/50 underline-offset-4 transition-colors hover:decoration-accent"
+            >
+              {copyLabel}
+            </button>
+          )
+        }
+        return <>{part}</>
+      }}
+    </For>
+  )
+}
 
 function PresetDiffCode(props: { variant: 'default' | 'normal'; featureSettings: string }): JSX.Element {
   const highlightClass = () =>
@@ -68,66 +162,82 @@ export function NormalPresetSection(): JSX.Element {
           <SectionHeader
             eyebrow={t('preset.eyebrow')}
             title={t('preset.title')}
-            copy={t('preset.copy')}
           />
 
-          {/* Highlight prebuilt Maple Mono Normal availability */}
-          <div class="inview-1 mt-6 rounded-md border border-sage/45 bg-diff-normal-bg px-4 py-3 font-mono text-xs leading-relaxed text-diff-normal-ink">
-            {t('preset.prebuiltNote')}
+          <p class="inview-1 mt-4 font-mono text-xs leading-relaxed text-muted">
+            {renderAiInlineText(
+              t('preset.aiInlinePrompt'),
+              t('preset.aiInlineGuide'),
+              withBase('/custom.md'),
+              copiedPrompt() ? t('preset.copiedPrompt') : t('preset.aiInlineCopy'),
+              handleCopyPrompt,
+            )}
+          </p>
+
+          <div class="inview-1 mt-5 flex flex-wrap items-center gap-3">
+            <a
+              href={`${buildChoosePath(locale())}?st=normal`}
+              class="pill-secondary h-9 px-4 text-xs"
+            >
+              <span class="i-lucide-download text-sm" />
+              <span>{t('preset.getNormal')}</span>
+            </a>
+            <a
+              href={`${buildPlaygroundPath(locale())}?st=normal`}
+              class="pill-accent-alt h-9 px-4 text-xs"
+            >
+              <span>{t('preset.openPlayground')}</span>
+              <span class="i-lucide-arrow-right text-sm" />
+            </a>
           </div>
 
-          <div class="inview-2 mt-6 space-y-4">
-            <div class="space-y-3 rounded-md border border-border bg-surface/75 p-4">
-              <div class="space-y-1">
-                <p class="font-mono text-xs font-semibold text-ink">
-                  {t('preset.aiGuideTitle')}
-                </p>
-                <p class="font-mono text-xs font-light leading-relaxed text-muted">
-                  {t('preset.aiGuideDesc')}
-                </p>
-              </div>
-              <div class="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={handleCopyPrompt}
-                  class="pill-secondary h-8 cursor-pointer px-3.5 text-xs"
-                >
-                  <span
-                    class={
-                      copiedPrompt()
-                        ? 'i-lucide-check text-sm text-sage'
-                        : 'i-lucide-copy text-sm'
-                    }
-                  />
-                  <span>{copiedPrompt() ? t('preset.copiedPrompt') : t('preset.copyPrompt')}</span>
-                </button>
-                <a
-                  href={withBase('/custom.md')}
-                  target="_blank"
-                  rel="noreferrer"
-                  class="font-mono text-xs text-subtle underline decoration-border-strong underline-offset-4 transition-colors hover:(text-ink decoration-accent)"
-                >
-                  {t('preset.aiGuideLink')}
-                </a>
-              </div>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-3">
-              <a
-                href={`${buildChoosePath(locale())}?st=normal`}
-                class="pill-primary h-9 px-4 text-xs"
-              >
-                <span class="i-lucide-download text-sm" />
-                <span>{t('preset.getNormal')}</span>
-              </a>
-              <a
-                href={`${buildPlaygroundPath(locale())}?st=normal`}
-                class="pill-sage h-9 px-4 text-xs"
-              >
-                <span>{t('preset.openPlayground')}</span>
-                <span class="i-lucide-arrow-right text-sm" />
-              </a>
-            </div>
+          <div class="inview-2 mt-8 space-y-8 border-t border-border pt-6">
+            <For each={PRESET_FEATURE_GROUPS}>
+              {(group) => (
+                <div class="space-y-3">
+                  <h3 class="m-0 font-mono text-xs font-medium uppercase tracking-wider text-subtle">
+                    {t(group.labelKey)}
+                  </h3>
+                  <div class="grid grid-cols-2 gap-x-5 gap-y-3.5 sm:grid-cols-3">
+                    <For each={group.items}>
+                      {(item) => (
+                        <Tooltip>
+                          <TooltipTrigger
+                            type="button"
+                            aria-label={`${item.id}: ${t(`featureLabels.${item.id}`)}`}
+                            class="flex cursor-help flex-col items-start gap-1 text-left"
+                          >
+                            <span class="font-mono text-xs text-subtle">{item.id}</span>
+                            <span
+                              aria-hidden="true"
+                              class="flex items-baseline gap-2.5 font-mono text-xl font-medium leading-none"
+                            >
+                              <span
+                                class={['text-ink', { italic: Boolean(item.italic) }]}
+                                style={{ 'font-feature-settings': renderFeatureSetting(item, 0) }}
+                              >
+                                {item.sample}
+                              </span>
+                              <span
+                                class={['text-accent-alt', { italic: Boolean(item.italic) }]}
+                                style={{ 'font-feature-settings': renderFeatureSetting(item, 1) }}
+                              >
+                                {item.sample}
+                              </span>
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <span class="font-bold">{item.id}</span>
+                            {' · '}
+                            {t(`featureLabels.${item.id}`)}
+                          </TooltipContent>
+                        </Tooltip>
+                      )}
+                    </For>
+                  </div>
+                </div>
+              )}
+            </For>
           </div>
         </div>
 

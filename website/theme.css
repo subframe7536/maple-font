@@ -27,9 +27,9 @@
   --accent-ink: rgb(176 60 28);
   --accent-soft: rgb(var(--accent-rgb) / 0.12);
   --accent-line: rgb(var(--accent-rgb) / 0.42);
-  --sage-rgb: 79 111 82;
-  --sage: rgb(var(--sage-rgb));
-  --sage-soft: rgb(var(--sage-rgb) / 0.11);
+  --accent-alt-rgb: 79 111 82;
+  --accent-alt: rgb(var(--accent-alt-rgb));
+  --accent-alt-soft: rgb(var(--accent-alt-rgb) / 0.11);
   --danger-rgb: 185 48 38;
   --danger: rgb(var(--danger-rgb));
   --danger-soft: rgb(var(--danger-rgb) / 0.1);
@@ -54,7 +54,7 @@
   /* Preset diff highlight */
   --diff-default-bg: rgb(var(--accent-rgb) / 0.16);
   --diff-default-ink: rgb(185 68 34);
-  --diff-normal-bg: rgb(var(--sage-rgb) / 0.16);
+  --diff-normal-bg: rgb(var(--accent-alt-rgb) / 0.16);
   --diff-normal-ink: rgb(53 89 57);
 
   /* Unified segmented / tab indicator */
@@ -114,9 +114,9 @@
   --accent-ink: rgb(243 161 136);
   --accent-soft: rgb(var(--accent-rgb) / 0.18);
   --accent-line: rgb(var(--accent-rgb) / 0.48);
-  --sage-rgb: 143 166 142;
-  --sage: rgb(var(--sage-rgb));
-  --sage-soft: rgb(var(--sage-rgb) / 0.16);
+  --accent-alt-rgb: 143 166 142;
+  --accent-alt: rgb(var(--accent-alt-rgb));
+  --accent-alt-soft: rgb(var(--accent-alt-rgb) / 0.16);
   --danger-rgb: 224 96 85;
   --danger: rgb(var(--danger-rgb));
   --danger-soft: rgb(var(--danger-rgb) / 0.16);
@@ -141,7 +141,7 @@
   /* Preset diff highlight */
   --diff-default-bg: rgb(var(--accent-rgb) / 0.24);
   --diff-default-ink: rgb(243 161 136);
-  --diff-normal-bg: rgb(var(--sage-rgb) / 0.22);
+  --diff-normal-bg: rgb(var(--accent-alt-rgb) / 0.22);
   --diff-normal-ink: rgb(182 209 181);
 
   /* Unified segmented / tab indicator */
@@ -196,40 +196,50 @@ html[lang='ko'] {
 
 /* Activate shared + locale Maple Mono CJK chains only on English pages (showcase only)
    or after the user confirms loading the locale CJK subset, avoiding mixed-font text. */
-html[lang='en'],
-html[data-cjk-loaded] {
-  --font-cjk-chain: 'Maple Mono CJK CN', 'Maple Mono CJK Subset', 'Maple Mono CJK TC',
+html[lang='en'] {
+  --font-cjk-chain: 'Maple Mono CJK CN', 'Maple Mono CJK TC',
     'Maple Mono CJK JP', 'Maple Mono CJK KR';
-  --font-cjk-nr-chain: 'Maple Mono CJK CN NR', 'Maple Mono CJK Subset NR', 'Maple Mono CJK TC NR',
+  --font-cjk-nr-chain: 'Maple Mono CJK CN NR', 'Maple Mono CJK TC NR',
     'Maple Mono CJK JP NR', 'Maple Mono CJK KR NR';
-  --font-cjk-sl-chain: 'Maple Mono CJK CN SL', 'Maple Mono CJK Subset SL', 'Maple Mono CJK TC SL',
+  --font-cjk-sl-chain: 'Maple Mono CJK CN SL', 'Maple Mono CJK TC SL',
+    'Maple Mono CJK JP SL', 'Maple Mono CJK KR SL';
+}
+
+/* Put the active locale subset (which carries both normal and true italic faces)
+   ahead of normal-only shared subsets so italic runs never mix faux-oblique and true italic. */
+html[data-cjk-loaded] {
+  --font-cjk-chain: 'Maple Mono CJK Subset', 'Maple Mono CJK CN', 'Maple Mono CJK TC',
+    'Maple Mono CJK JP', 'Maple Mono CJK KR';
+  --font-cjk-nr-chain: 'Maple Mono CJK Subset NR', 'Maple Mono CJK CN NR', 'Maple Mono CJK TC NR',
+    'Maple Mono CJK JP NR', 'Maple Mono CJK KR NR';
+  --font-cjk-sl-chain: 'Maple Mono CJK Subset SL', 'Maple Mono CJK CN SL', 'Maple Mono CJK TC SL',
     'Maple Mono CJK JP SL', 'Maple Mono CJK KR SL';
 }
 
 html[data-cjk-loaded][lang='zh-TW'] {
-  --font-cjk-chain: 'Maple Mono CJK TC', 'Maple Mono CJK Subset', 'Maple Mono CJK CN',
+  --font-cjk-chain: 'Maple Mono CJK Subset', 'Maple Mono CJK TC', 'Maple Mono CJK CN',
     'Maple Mono CJK JP', 'Maple Mono CJK KR';
-  --font-cjk-nr-chain: 'Maple Mono CJK TC NR', 'Maple Mono CJK Subset NR', 'Maple Mono CJK CN NR',
+  --font-cjk-nr-chain: 'Maple Mono CJK Subset NR', 'Maple Mono CJK TC NR', 'Maple Mono CJK CN NR',
     'Maple Mono CJK JP NR', 'Maple Mono CJK KR NR';
-  --font-cjk-sl-chain: 'Maple Mono CJK TC SL', 'Maple Mono CJK Subset SL', 'Maple Mono CJK CN SL',
+  --font-cjk-sl-chain: 'Maple Mono CJK Subset SL', 'Maple Mono CJK TC SL', 'Maple Mono CJK CN SL',
     'Maple Mono CJK JP SL', 'Maple Mono CJK KR SL';
 }
 
 html[data-cjk-loaded][lang='ja'] {
-  --font-cjk-chain: 'Maple Mono CJK JP', 'Maple Mono CJK Subset', 'Maple Mono CJK CN',
+  --font-cjk-chain: 'Maple Mono CJK Subset', 'Maple Mono CJK JP', 'Maple Mono CJK CN',
     'Maple Mono CJK TC', 'Maple Mono CJK KR';
-  --font-cjk-nr-chain: 'Maple Mono CJK JP NR', 'Maple Mono CJK Subset NR', 'Maple Mono CJK CN NR',
+  --font-cjk-nr-chain: 'Maple Mono CJK Subset NR', 'Maple Mono CJK JP NR', 'Maple Mono CJK CN NR',
     'Maple Mono CJK TC NR', 'Maple Mono CJK KR NR';
-  --font-cjk-sl-chain: 'Maple Mono CJK JP SL', 'Maple Mono CJK Subset SL', 'Maple Mono CJK CN SL',
+  --font-cjk-sl-chain: 'Maple Mono CJK Subset SL', 'Maple Mono CJK JP SL', 'Maple Mono CJK CN SL',
     'Maple Mono CJK TC SL', 'Maple Mono CJK KR SL';
 }
 
 html[data-cjk-loaded][lang='ko'] {
-  --font-cjk-chain: 'Maple Mono CJK KR', 'Maple Mono CJK Subset', 'Maple Mono CJK CN',
+  --font-cjk-chain: 'Maple Mono CJK Subset', 'Maple Mono CJK KR', 'Maple Mono CJK CN',
     'Maple Mono CJK TC', 'Maple Mono CJK JP';
-  --font-cjk-nr-chain: 'Maple Mono CJK KR NR', 'Maple Mono CJK Subset NR', 'Maple Mono CJK CN NR',
+  --font-cjk-nr-chain: 'Maple Mono CJK Subset NR', 'Maple Mono CJK KR NR', 'Maple Mono CJK CN NR',
     'Maple Mono CJK TC NR', 'Maple Mono CJK JP NR';
-  --font-cjk-sl-chain: 'Maple Mono CJK KR SL', 'Maple Mono CJK Subset SL', 'Maple Mono CJK CN SL',
+  --font-cjk-sl-chain: 'Maple Mono CJK Subset SL', 'Maple Mono CJK KR SL', 'Maple Mono CJK CN SL',
     'Maple Mono CJK TC SL', 'Maple Mono CJK JP SL';
 }
 
@@ -237,7 +247,7 @@ html {
   background-color: var(--bg);
   color: var(--ink);
   scroll-behavior: smooth;
-  font-family: var(--font-sans);
+  font-family: var(--font-sans) !important;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -246,7 +256,7 @@ body {
   min-height: 100vh;
   background-color: var(--bg);
   color: var(--ink);
-  font-family: var(--font-sans);
+  font-family: var(--font-sans) !important;
   transition:
     background-color 220ms ease,
     color 220ms ease;
@@ -264,22 +274,40 @@ body {
   }
 }
 
-button,
-input,
-optgroup,
-select,
-textarea {
-  font-family: var(--font-sans);
+button:not([style*='--ff']):not(.maple-load-error),
+input:not([style*='--ff']),
+optgroup:not([style*='--ff']),
+select:not([style*='--ff']),
+textarea:not([style*='--ff']) {
+  font-family: var(--font-sans) !important;
 }
 
-code,
-kbd,
-samp,
-pre {
-  font-family: var(--font-mono);
+code:not([style*='--ff']),
+kbd:not([style*='--ff']),
+samp:not([style*='--ff']),
+pre:not([style*='--ff']) {
+  font-family: var(--font-mono) !important;
   /* Preserve OpenType feature/variation overrides set on parent wrappers under presetWind3. */
   font-feature-settings: inherit;
   font-variation-settings: inherit;
+}
+
+.font-mono:not([style*='--ff']),
+.font-sans:not([style*='--ff']) {
+  font-family: var(--font-mono) !important;
+}
+
+.font-mono-nr:not([style*='--ff']) {
+  font-family: var(--font-mono-nr) !important;
+}
+
+.font-mono-sl:not([style*='--ff']) {
+  font-family: var(--font-mono-sl) !important;
+}
+
+/* Inline dynamic font overrides (Compare, NF, CJK, NR/SL, locale buttons) protected with !important. */
+[style*='--ff'] {
+  font-family: var(--ff) !important;
 }
 
 .hero-scrim {
@@ -497,6 +525,35 @@ html.theme-transitioning .specimen-card {
 
 ::view-transition-new(root) {
   z-index: 9999;
+}
+
+.section-eyebrow {
+  position: relative;
+}
+
+.section-eyebrow::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -1.3em;
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 9999px;
+  transform: translateY(-50%);
+  background-color: var(--eyebrow-dot-color, var(--accent));
+}
+
+.section-eyebrow[data-dot-tone='accent-alt'] {
+  --eyebrow-dot-color: var(--accent-alt);
+}
+
+/* Optical left-edge alignment for Latin eyebrows above wide CJK headings */
+:is(html[lang='zh-CN'], html[lang='zh-TW'], html[lang='ja'], html[lang='ko']) .section-eyebrow {
+  margin-left: 0.4em;
+}
+
+:is(html[lang='zh-CN'], html[lang='zh-TW'], html[lang='ja'], html[lang='ko']) .playground-title {
+  margin-left: -0.4em;
 }
 
 /* Prevent Japanese headings from breaking mid-word (e.g. 体/験, イン/ストール) */

@@ -58,13 +58,13 @@ ${body}
 function toneClass(tone?: ArrowToken['tone']): string {
   if (tone === 'muted') return ' m'
   if (tone === 'accent') return ' a'
-  if (tone === 'sage') return ' s'
+  if (tone === 'accent-alt') return ' s'
   return ''
 }
 
 function renderHeaderHtml(): string {
   const ligatures = HEADER_LIGATURES.map((tok) => {
-    const cls = tok.tone === 'accent' ? ' class="hi"' : tok.tone === 'sage' ? ' class="sg"' : ''
+    const cls = tok.tone === 'accent' ? ' class="hi"' : tok.tone === 'accent-alt' ? ' class="sg"' : ''
     return `      <span${cls}>${escapeHtml(tok.text)}</span>`
   }).join('\n')
 
@@ -167,7 +167,7 @@ function renderHeaderHtml(): string {
     }
 
     .ligatures .hi { color: var(--accent); }
-    .ligatures .sg { color: var(--sage); }
+    .ligatures .sg { color: var(--accent-alt); }
 
     .features {
       display: flex;
@@ -244,7 +244,7 @@ function renderCjkHtml(): string {
       color: var(--muted);
     }
 
-    .eyebrow .dot { background: var(--sage); }
+    .eyebrow .dot { background: var(--accent-alt); }
     .ratio { font-size: 16px; color: var(--subtle); }
 
     .card {
@@ -326,7 +326,7 @@ function renderArrowsHtml(): string {
       color: var(--muted);
     }
 
-    .eyebrow .dot { background: var(--sage); }
+    .eyebrow .dot { background: var(--accent-alt); }
     .hint { font-size: 16px; color: var(--subtle); }
 
     .card {
@@ -348,7 +348,7 @@ function renderArrowsHtml(): string {
     .tok { white-space: nowrap; color: var(--ink); }
     .m { color: var(--muted); }
     .a { color: var(--accent); }
-    .s { color: var(--sage); }`,
+    .s { color: var(--accent-alt); }`,
     `  <div class="canvas">
     <div class="frame"></div>
 
@@ -528,7 +528,7 @@ function renderWidthsHtml(): string {
     }
 
     .default { --line-color: rgba(143, 166, 142, 0.75); }
-    .default .name { color: var(--sage); }
+    .default .name { color: var(--accent-alt); }
     .default .sample { font-family: 'Maple Mono VF', monospace; }
 
     .narrow { --line-color: rgba(130, 178, 217, 0.75); }

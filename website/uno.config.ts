@@ -55,7 +55,7 @@ export default defineConfig({
     }),
     presetInView(),
     presetIcons({
-      scale: 1.1,
+      scale: 1,
       collections: {
         lucide: () => lucideIcons,
       },
@@ -91,9 +91,9 @@ export default defineConfig({
         soft: 'var(--accent-soft)',
         line: 'var(--accent-line)',
       },
-      sage: {
-        DEFAULT: 'rgb(var(--sage-rgb) / <alpha-value>)',
-        soft: 'var(--sage-soft)',
+      'accent-alt': {
+        DEFAULT: 'rgb(var(--accent-alt-rgb) / <alpha-value>)',
+        soft: 'var(--accent-alt-soft)',
       },
       danger: {
         DEFAULT: 'rgb(var(--danger-rgb) / <alpha-value>)',
@@ -202,13 +202,13 @@ export default defineConfig({
         'font-mono text-xs font-medium tracking-widest uppercase text-muted flex items-center gap-2',
       'section-title':
         'mt-3 font-mono text-[clamp(1.65rem,2.8vw,2.2rem)] font-bold leading-tight tracking-tight text-ink [text-wrap:balance]',
-      'section-copy': 'mt-4 max-w-[44ch] text-base leading-relaxed text-muted',
+      'section-copy': 'mt-3 max-w-[60ch] text-base leading-relaxed text-muted',
       'editorial-rule': 'border-t border-border',
-      'editorial-section': 'editorial-rule py-16 sm:py-24 lg:py-28',
+      'editorial-section': 'editorial-rule py-14 sm:py-18 lg:py-20',
       'pill-primary':
         'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-cta-border bg-cta-bg px-5 font-mono text-sm font-semibold text-cta-ink transition-colors hover:opacity-90 focus-visible:(outline-2 outline-accent outline-offset-2)',
-      'pill-sage':
-        'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-sage/45 bg-sage-soft px-5 font-mono text-sm font-medium text-diff-normal-ink transition-colors hover:(border-sage/75 bg-sage/18) focus-visible:(outline-2 outline-sage outline-offset-2)',
+      'pill-accent-alt':
+        'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-accent-alt/45 bg-accent-alt-soft px-5 font-mono text-sm font-medium text-diff-normal-ink transition-colors hover:(border-accent-alt/75 bg-accent-alt/18) focus-visible:(outline-2 outline-accent-alt outline-offset-2)',
       'pill-secondary':
         'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-border-strong bg-bg/80 px-5 font-mono text-sm font-medium text-ink backdrop-blur-[2px] transition-colors hover:(bg-surface border-ink/30) focus-visible:(outline-2 outline-accent outline-offset-2)',
       'specimen-card':

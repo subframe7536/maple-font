@@ -83,7 +83,7 @@ export function AppConfigCard(props: AppConfigCardProps): JSX.Element {
           <span
             class={
               copiedKey() === 'family'
-                ? 'i-lucide-check text-sm text-sage'
+                ? 'i-lucide-check text-sm text-accent-alt'
                 : 'i-lucide-copy text-sm'
             }
           />
@@ -97,10 +97,10 @@ export function AppConfigCard(props: AppConfigCardProps): JSX.Element {
         onValueChange={(val) => setActiveApp(val as AppConfigTarget)}
         class="space-y-3"
       >
-        <div class="overflow-x-auto pb-0.5">
-          <PillTabsList>
+        <div class="max-w-full overflow-x-auto pb-0.5">
+          <PillTabsList class="flex-wrap">
             <For each={snippets()}>
-              {(snippet) => <PillTab value={snippet.id}>{snippet.label}</PillTab>}
+              {(snippet) => <PillTab value={snippet.id} class="px-2.5">{snippet.label}</PillTab>}
             </For>
           </PillTabsList>
         </div>
@@ -121,7 +121,7 @@ export function AppConfigCard(props: AppConfigCardProps): JSX.Element {
                     <span
                       class={
                         copiedKey() === snippet.id
-                          ? 'i-lucide-check text-xs text-sage'
+                          ? 'i-lucide-check text-xs text-accent-alt'
                           : 'i-lucide-copy text-xs'
                       }
                     />
@@ -158,7 +158,7 @@ export function AppConfigCard(props: AppConfigCardProps): JSX.Element {
             <span
               class={
                 copiedKey() === 'verify'
-                  ? 'i-lucide-check text-xs text-sage'
+                  ? 'i-lucide-check text-xs text-accent-alt'
                   : 'i-lucide-copy text-xs'
               }
             />
@@ -168,11 +168,11 @@ export function AppConfigCard(props: AppConfigCardProps): JSX.Element {
         <pre
           class="m-0 overflow-x-auto p-4 font-mono text-sm leading-relaxed text-ink"
           style={{
-            'font-family': verifyFontFamily(),
+            '--ff': verifyFontFamily(),
             'font-feature-settings': props.config.selection.ligature ? '"calt" 1' : '"calt" 0',
           }}
         >
-          <code style={{ 'font-family': verifyFontFamily() }}>{verifyText()}</code>
+          <code style={{ '--ff': verifyFontFamily() }}>{verifyText()}</code>
         </pre>
       </div>
     </div>
