@@ -112,9 +112,43 @@ CN_CV9X_LATIN_SRC = VF_SRC_DIR / "MapleMono[wght]-VF.woff2"
 CN_CV9X_OUT = "MapleMono-CN-cv9x-preview.woff2"
 CN_CV9X_CODEPOINTS: list[int] = sorted(
     (
+        # cv95 sample glyphs (matching PLAYGROUND_TEXT_PRESETS.features)
+        0x2160,  # Roman numeral one
+        0x2161,  # Ⅱ
         0x216B,  # Ⅻ
+        0x2170,  # small Roman numeral one
+        0x2171,  # ⅱ
+        0x217B,  # ⅻ
+        0x24EA,  # ⓪
         0x2460,  # ①
+        0x2473,  # ⑳
+        0x2474,  # ⑴
+        0x2475,  # ⑵
+        0x2487,  # ⒇
+        0x2488,  # ⒈
+        0x2489,  # ⒉
+        0x249B,  # ⒛
+        0x249C,  # ⒜
+        0x249D,  # ⒝
+        0x24B5,  # ⒵
+        0x24B6,  # Ⓐ
+        0x24B7,  # Ⓑ
+        0x24CF,  # Ⓩ
         0x24D0,  # ⓐ
+        0x24D1,  # ⓑ
+        0x24E9,  # ⓩ
+        0x24FF,  # ⓿
+        0x24EB,  # ⓫
+        0x24F4,  # ⓴
+        0x24F5,  # ⓵
+        0x24F6,  # ⓶
+        0x24FE,  # ⓾
+        0x278A,  # ➊
+        0x278B,  # ➋
+        0x2793,  # ➓
+        0x3248,  # ㉈
+        0x3249,  # ㉉
+        0x324F,  # ㉏
         0x201C,  # “
         0x201D,  # ”
         0x2018,  # left single quotation mark

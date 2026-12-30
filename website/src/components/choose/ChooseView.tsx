@@ -85,6 +85,60 @@ function StepNavigator(props: StepNavigatorProps): JSX.Element {
   )
 }
 
+const SPONSOR_LINKS = [
+  {
+    id: 'coffee',
+    href: 'https://www.buymeacoffee.com/subframe753',
+    icon: 'i-lucide-coffee',
+    label: 'Buy Me a Coffee',
+  },
+  {
+    id: 'wise',
+    href: 'https://wise.com/pay/me/hwcn8yv',
+    icon: 'i-lucide-send',
+    label: 'Wise',
+  },
+  {
+    id: 'afdian',
+    href: 'https://afdian.com/a/subframe7536',
+    icon: 'i-lucide-zap',
+    label: null,
+  },
+] as const
+
+function SponsorCard(): JSX.Element {
+  const { t } = useI18n()
+  return (
+    <div class="specimen-card space-y-3 border-border bg-surface/75 p-4.5 sm:p-5">
+      <div class="space-y-1">
+        <p class="m-0 flex items-center gap-2 font-mono text-sm font-semibold text-ink">
+          <span aria-hidden="true" class="i-lucide-heart shrink-0 text-sm text-accent-ink" />
+          <span>{t('choose.sponsorTitle')}</span>
+        </p>
+        <p class="m-0 font-mono text-xs font-light leading-relaxed text-muted">
+          {t('choose.sponsorDesc')}
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <For each={SPONSOR_LINKS}>
+          {(item) => (
+            <a
+              href={item.href}
+              target="_blank"
+              rel="noreferrer"
+              class="pill-secondary h-8 px-3.5 text-xs"
+            >
+              <span aria-hidden="true" class={[item.icon, 'text-sm text-accent-ink']} />
+              <span>{item.label ?? t('choose.sponsorAfdian')}</span>
+              <span aria-hidden="true" class="i-lucide-arrow-up-right text-xs text-subtle" />
+            </a>
+          )}
+        </For>
+      </div>
+    </div>
+  )
+}
+
 export function ChooseView(): JSX.Element {
   const { locale, t } = useI18n()
   const location = useLocation()
@@ -633,6 +687,8 @@ export function ChooseView(): JSX.Element {
                     <span class="i-lucide-arrow-up-right text-sm" />
                   </a>
                 </div>
+
+                <SponsorCard />
               </div>
             </Stepper.Content>
 
@@ -1467,6 +1523,8 @@ export function ChooseView(): JSX.Element {
                     </div>
                   </TabsPanel>
                 </TabsRoot>
+
+                <SponsorCard />
               </div>
             </Stepper.Content>
 

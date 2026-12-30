@@ -3,8 +3,7 @@ import type { JSX } from '@solidjs/web'
 
 import { useFontStatus } from '../hooks/use-font-ready.tsx'
 import type { Theme } from '../hooks/use-theme.tsx'
-import { buildChoosePath, buildPlaygroundPath, useI18n } from '../i18n'
-import { REPO_RELEASES_URL } from '../lib/release-matrix'
+import { buildPlaygroundPath, useI18n } from '../i18n'
 import { InteractiveGlyphBg } from './InteractiveGlyphBg'
 import { TypewriterText, TYPEWRITER_SPEED } from './TypewriterText'
 
@@ -55,7 +54,7 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
           <h1
             data-hero-wordmark
             class={[
-              'relative inline-block pr-4 whitespace-nowrap font-mono text-[clamp(2.4rem,10.5vw,7.8rem)] font-bold leading-[1.32] text-ink',
+              'relative inline-block pr-4 whitespace-nowrap font-mono text-[clamp(2.65rem,11.8vw,9.2rem)] font-bold leading-[1.32] text-ink',
               fontPhase() === 'done' ? 'opacity-100' : 'opacity-0',
             ]}
           >
@@ -143,22 +142,13 @@ export function HeroSection(props: HeroSectionProps): JSX.Element {
           style={{ '--reveal-delay': '180ms' }}
           class="hero-reveal mt-9 flex flex-wrap items-center justify-start gap-3.5"
         >
-          <a href={buildChoosePath(locale())} class="pill-primary">
-            <span class="i-lucide-download text-sm" />
-            <span>{t('nav.getFont')}</span>
+          <a href="#in-action" class="pill-primary">
+            <span>{t('hero.learnMore')}</span>
+            <span class="i-lucide-arrow-down text-sm" />
           </a>
           <a href={buildPlaygroundPath(locale())} class="pill-accent-alt">
-            <span>{t('hero.playground')}</span>
+            <span>{t('hero.tryItNow')}</span>
             <span class="i-lucide-arrow-right text-sm" />
-          </a>
-          <a
-            href={REPO_RELEASES_URL}
-            target="_blank"
-            rel="noreferrer"
-            class="inline-flex items-center gap-1 px-1.5 py-2 font-mono text-xs text-muted underline decoration-border-strong underline-offset-4 transition-colors hover:(text-ink decoration-accent)"
-          >
-            <span>{t('hero.releasesLink')}</span>
-            <span class="i-lucide-arrow-up-right text-sm" />
           </a>
         </div>
         </div>
