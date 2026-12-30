@@ -1,10 +1,16 @@
 import ast
 import json
+import plistlib
 import unittest
 from pathlib import Path
 from typing import ClassVar
 
 from scripts.feature import regular
+from scripts.feature.apply.source import (
+    PreparedFeatureSource,
+    _compile_feature_source,
+    prepare_feature_source,
+)
 from scripts.feature.ast.nodes import Line
 from scripts.feature.calt import get_calt
 from scripts.feature.catalog import (
@@ -13,6 +19,8 @@ from scripts.feature.catalog import (
     get_total_feat_dict,
 )
 from scripts.feature.compiler import generate_fea_string
+from scripts.font_ops.fonttools import TTFont
+from scripts.tests.helpers import resolve, scratch
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -55,6 +63,110 @@ class FeatureSourcesTest(unittest.TestCase):
                 "normal_enabled": list(NORMAL_ENABLED_FEATURES),
                 "features": get_total_feat_dict(),
             },
+        )
+
+
+def _regular_glyph_names() -> tuple[str, ...]:
+    contents = ROOT / "sources/MapleMono-Regular.ufo/glyphs/contents.plist"
+    return tuple(plistlib.loads(contents.read_bytes()))
+
+
+def _prepare(*args: str) -> tuple[tuple[str, ...], PreparedFeatureSource]:
+    names = _regular_glyph_names()
+    with scratch() as issue_dir:
+        prepared = prepare_feature_source(
+            resolve(*args),
+            glyph_names=names,
+            issue_fea_dir=issue_dir,
+            is_italic=False,
+            is_cn=False,
+            fea_path="",
+        )
+    return names, prepared
+
+
+def _producer_lookups(font: TTFont, glyph: str) -> list[int]:
+    """Indices of the single substitution lookups that output ``glyph``."""
+    return [
+        index
+        for index, lookup in enumerate(font["GSUB"].table.LookupList.Lookup)
+        if any(
+            glyph in getattr(subtable, "mapping", {}).values()
+            for subtable in lookup.SubTable
+        )
+    ]
+
+
+class FrozenFeatureOrderTest(unittest.TestCase):
+    def test_frozen_ss11_runs_after_the_calt_ligature_lookups(self) -> None:
+        names, prepared = _prepare("--feat", "ss11")
+        font = _compile_feature_source(prepared.source, names)
+        self.addCleanup(font.close)
+        calt = next(
+            record.Feature.LookupListIndex
+            for record in font["GSUB"].table.FeatureList.FeatureRecord
+            if record.FeatureTag == "calt"
+        )
+        for ligature, frozen in (
+            ("bar_equal.liga", "bar_equal.liga.ss11"),
+            ("equal_slash_equal.liga", "slash_equal.liga.ss11"),
+        ):
+            # The frozen copy built inside calt has the highest lookup index.
+            last = max(_producer_lookups(font, frozen))
+            self.assertLess(max(_producer_lookups(font, ligature)), last, frozen)
+            self.assertLess(last, max(calt), frozen)
+
+    def test_frozen_ss11_skips_glyphs_replaced_by_frozen_cv67(self) -> None:
+        names, prepared = _prepare("--feat", "cv67,ss11")
+        font = _compile_feature_source(prepared.source, names)
+        self.addCleanup(font.close)
+        # Only the hoisted lookup of the ss11 feature block is left.
+        self.assertEqual(len(_producer_lookups(font, "bar_equal.liga.ss11")), 1)
+
+    def test_frozen_ss11_matches_glyphs_baked_by_frozen_cv62(self) -> None:
+        _, prepared = _prepare("--feat", "cv62,ss11")
+        start = prepared.source.index("lookup question_equal.liga.cv62.ss11.calt0 {")
+        end = prepared.source.index("} question_equal.liga.cv62.ss11.calt0;", start)
+        lookup = prepared.source[start:end]
+        # question carries the cv62 outline, so the rule must match question.
+        self.assertIn("sub question' equal by SPC;", lookup)
+        self.assertNotIn("question.cv62", lookup)
+
+
+class FrozenSubstitutionPrecedenceTest(unittest.TestCase):
+    def assert_targets(self, features: str, expected: dict[str, str]) -> None:
+        _, prepared = _prepare("--feat", features)
+        chosen: dict[str, list[str]] = {}
+        for substitution in prepared.substitutions:
+            chosen.setdefault(substitution.source, []).append(substitution.target)
+        for source, target in expected.items():
+            self.assertEqual(chosen[source], [target], source)
+
+    def test_cv65_replaces_the_cv01_glyph_it_chains_from(self) -> None:
+        self.assert_targets("cv01,cv65", {"ampersand": "ampersand.cv65"})
+
+    def test_cv63_wins_over_cv64(self) -> None:
+        self.assert_targets(
+            "cv63,cv64",
+            {
+                "less_equal.liga": "less_equal.liga.cv63",
+                "greater_equal.liga": "greater_equal.liga.cv64",
+            },
+        )
+
+    def test_cv64_wins_over_ss02(self) -> None:
+        self.assert_targets(
+            "ss02,cv64",
+            {
+                "less_equal.liga": "less_equal.liga.cv64",
+                "greater_equal.liga": "greater_equal.liga.cv64",
+            },
+        )
+
+    def test_cv68_wins_over_ss01(self) -> None:
+        self.assert_targets(
+            "ss01,cv68",
+            {"equal_equal_equal.liga": "equal_equal_equal.liga.cv68"},
         )
 
 

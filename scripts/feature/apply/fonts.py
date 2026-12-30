@@ -137,12 +137,20 @@ def apply_ufo_substitutions(
         font = descriptor.font
         if font is None:
             raise ValueError(f"Designspace source master has no UFO font: {descriptor}")
+        # A target may itself be a baked source. Copy the unbaked outline so
+        # the result does not depend on the substitution order.
+        sources = {substitution.source for substitution in substitutions}
+        snapshots = {
+            substitution.target: deepcopy(font[substitution.target])
+            for substitution in substitutions
+            if substitution.target in sources and substitution.target in font
+        }
         for substitution in substitutions:
             if substitution.source not in font or substitution.target not in font:
                 continue
             _copy_ufo_outline(
                 font[substitution.source],
-                font[substitution.target],
+                snapshots.get(substitution.target, font[substitution.target]),
             )
 
 
@@ -188,6 +196,11 @@ def apply_ttfont_substitutions(
     glyphs = font.table("glyf").glyphs
     metrics = font.table("hmtx").metrics
     variations = font["gvar"].variations if "gvar" in font else None
+    # A target may itself be a baked source. Copy the unbaked data so the
+    # result does not depend on the substitution order.
+    original_glyphs = dict(glyphs)
+    original_metrics = dict(metrics)
+    original_variations = dict(variations) if variations is not None else None
     for substitution in substitutions:
         if substitution.tag not in outline_tags:
             continue
@@ -198,11 +211,11 @@ def apply_ttfont_substitutions(
             or substitution.target not in metrics
         ):
             continue
-        glyphs[substitution.source] = deepcopy(glyphs[substitution.target])
-        metrics[substitution.source] = metrics[substitution.target]
-        if variations is not None:
+        glyphs[substitution.source] = deepcopy(original_glyphs[substitution.target])
+        metrics[substitution.source] = original_metrics[substitution.target]
+        if variations is not None and original_variations is not None:
             variations[substitution.source] = deepcopy(
-                variations.get(substitution.target, [])
+                original_variations.get(substitution.target, [])
             )
 
 
