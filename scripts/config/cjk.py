@@ -20,8 +20,8 @@ from scripts.config.base import (
 )
 from scripts.config.normalize import (
     BUILTIN_CJK_LOCALES,
-    parse_scale_factor,
     require_bool,
+    require_scale_factor,
 )
 
 
@@ -49,8 +49,8 @@ def apply_legacy_cn_config(
                 require_bool(legacy_cn[key], f"cn.{key}"),
             )
     if "scale_factor" in legacy_cn:
-        selection.common_options.scale_factor = parse_scale_factor(
-            legacy_cn["scale_factor"]
+        selection.common_options.scale_factor = require_scale_factor(
+            legacy_cn["scale_factor"], "cn.scale_factor"
         )
 
 
@@ -113,13 +113,17 @@ def resolve_cjk_common_options(
         if key in raw_cjk:
             setattr(options, key, require_bool(raw_cjk[key], f"cjk.{key}"))
     if "scale_factor" in raw_cjk:
-        options.scale_factor = parse_scale_factor(raw_cjk["scale_factor"])
+        options.scale_factor = require_scale_factor(
+            raw_cjk["scale_factor"], "cjk.scale_factor"
+        )
     if "scale_punctuation_factor" in raw_cjk:
         raw_punctuation_scale = raw_cjk["scale_punctuation_factor"]
         options.scale_punctuation_factor = (
             None
             if raw_punctuation_scale is None
-            else parse_scale_factor(raw_punctuation_scale)
+            else require_scale_factor(
+                raw_punctuation_scale, "cjk.scale_punctuation_factor"
+            )
         )
     return options
 

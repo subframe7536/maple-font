@@ -10,8 +10,10 @@ from fontTools.feaLib import ast as fea_ast
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.feaLib.parser import Parser
 
-from scripts.config.normalize import normalize_feature_freeze
-from scripts.feature.catalog import get_freeze_moving_rules
+from scripts.feature.catalog import (
+    LIGATURE_FEATURES,
+    get_freeze_moving_rules,
+)
 from scripts.feature.compiler import generate_fea_string
 from scripts.font_ops.fonttools import TTFont
 from scripts.utils.logging import logger
@@ -99,9 +101,7 @@ def _parse_feature_source(
     return Parser(StringIO(feature_source), glyphNames=glyph_names).parse()
 
 
-def _remap_feature_glyphs(
-    feature_file: fea_ast.FeatureFile, aliases: Mapping[str, str]
-) -> None:
+def _remap_feature_glyphs(node: object, aliases: Mapping[str, str]) -> None:
     """Resolve source glyph names without changing lookup names or labels."""
     seen: set[int] = set()
 
@@ -127,7 +127,7 @@ def _remap_feature_glyphs(
             for value in vars(node).values():
                 visit(value)
 
-    visit(feature_file)
+    visit(node)
 
 
 def _feature_blocks(
@@ -148,11 +148,47 @@ def _non_rule_statements(statements: list[Any]) -> list[Any]:
     ]
 
 
-def _moving_statements(statements: list[Any]) -> list[Any]:
+def _mentions_glyph(node: object, names: frozenset[str]) -> bool:
+    if isinstance(node, (list, tuple)):
+        return any(_mentions_glyph(item, names) for item in node)
+    return isinstance(node, fea_ast.GlyphName) and node.glyph in names
+
+
+def _matches_baked_glyph(statement: Any, baked: frozenset[str]) -> bool:
+    """Whether a rule matches a glyph that a frozen substitution already replaced."""
+    return any(
+        _mentions_glyph(getattr(statement, field, None), baked)
+        for field in ("prefix", "glyphs", "glyph", "suffix", "chainContexts")
+    )
+
+
+def _moving_statements(
+    statements: list[Any],
+    suffix: str,
+    substitutions: tuple[FeatureSubstitution, ...],
+) -> list[Any]:
+    # Frozen single substitutions copy the target outline into the source
+    # glyph, so at runtime the moved rules see the target where the frozen font
+    # has the source. Rules matching the source never run at runtime, and rules
+    # matching the target must match the source instead.
+    baked = frozenset(substitution.source for substitution in substitutions)
+    aliases: dict[str, str] = {}
+    for substitution in substitutions:
+        aliases.setdefault(substitution.target, substitution.source)
     result: list[Any] = []
     for statement in statements:
         if isinstance(statement, fea_ast.LookupBlock):
-            result.append(fea_ast.LookupReferenceStatement(statement))
+            # A hoisted lookup would be built before every lookup nested in
+            # calt. A uniquely named copy is built inside calt, after the
+            # lookups that create the ligature glyphs it matches.
+            copy = deepcopy(statement)
+            copy.name = f"{statement.name}{suffix}"
+            copy.statements = [
+                rule
+                for rule in copy.statements
+                if not _matches_baked_glyph(rule, baked)
+            ]
+            result.append(copy)
         elif isinstance(
             statement,
             (
@@ -165,8 +201,9 @@ def _moving_statements(statements: list[Any]) -> list[Any]:
                 fea_ast.ReverseChainSingleSubstStatement,
                 fea_ast.SingleSubstStatement,
             ),
-        ):
+        ) and not _matches_baked_glyph(statement, baked):
             result.append(deepcopy(statement))
+    _remap_feature_glyphs(result, aliases)
     return result
 
 
@@ -219,6 +256,7 @@ def _rewrite_frozen_feature(
     blocks: dict[str, list[fea_ast.FeatureBlock]],
     calt_blocks: list[fea_ast.FeatureBlock],
     freeze_config: dict[str, str],
+    substitutions: tuple[FeatureSubstitution, ...],
     *,
     enable_calt: bool,
 ) -> list[Any]:
@@ -237,8 +275,14 @@ def _rewrite_frozen_feature(
                     )
                 )
                 block.statements = _non_rule_statements(block.statements)
-        elif status == "1" and enable_calt and tag in moving_rules:
-            additions: list[Any] = []
+        elif (
+            status == "1"
+            and (enable_calt or tag in LIGATURE_FEATURES)
+            and tag in moving_rules
+        ):
+            moving: list[Any] = [
+                statement for block in matching_blocks for statement in block.statements
+            ]
             for block in matching_blocks:
                 rewritten: list[Any] = []
                 for statement in block.statements:
@@ -250,15 +294,17 @@ def _rewrite_frozen_feature(
                     else:
                         rewritten.append(statement)
                 block.statements = rewritten
-                additions.extend(_moving_statements(rewritten))
-            for calt_block in calt_blocks:
-                calt_block.statements.extend(deepcopy(additions))
+            for index, calt_block in enumerate(calt_blocks):
+                calt_block.statements.extend(
+                    _moving_statements(moving, f".calt{index}", substitutions)
+                )
     return definitions
 
 
 def _rewrite_feature_tree(
     feature_file: fea_ast.FeatureFile,
     freeze_config: dict[str, str],
+    substitutions: tuple[FeatureSubstitution, ...],
 ) -> None:
     blocks = _feature_blocks(feature_file)
     calt_blocks = [
@@ -278,6 +324,7 @@ def _rewrite_feature_tree(
             blocks,
             calt_blocks,
             freeze_config,
+            substitutions,
             enable_calt=enable_calt,
         ),
     )
@@ -308,7 +355,7 @@ def _single_substitutions(
         if record.FeatureTag != "calt"
     }
     moving_rules = frozenset(get_freeze_moving_rules())
-    result: list[FeatureSubstitution] = []
+    mappings: list[tuple[int, str, Mapping[str, str]]] = []
     for tag, status in freeze_config.items():
         if status != "1" or tag in moving_rules:
             continue
@@ -329,10 +376,18 @@ def _single_substitutions(
                 mapping = getattr(subtable, "mapping", None)
                 if not mapping:
                     continue
-                result.extend(
-                    FeatureSubstitution(tag, source, target)
-                    for source, target in mapping.items()
-                )
+                mappings.append((lookup_index, tag, mapping))
+    # At runtime lookups run in index order, and a glyph that an earlier lookup
+    # replaced is the input of later lookups. Resolve the final glyph per source.
+    mappings.sort(key=lambda item: item[0])
+    sources = dict.fromkeys(source for _, _, mapping in mappings for source in mapping)
+    result: list[FeatureSubstitution] = []
+    for source in sources:
+        glyph, tag = source, ""
+        for _, lookup_tag, mapping in mappings:
+            if glyph in mapping:
+                glyph, tag = mapping[glyph], lookup_tag
+        result.append(FeatureSubstitution(tag, source, glyph))
     return tuple(result)
 
 
@@ -356,10 +411,7 @@ def prepare_feature_source(
     if not source:
         return PreparedFeatureSource("", ())
 
-    freeze_config = normalize_feature_freeze(
-        config.feature_freeze,
-        config.enable_ligature,
-    )
+    freeze_config = config.effective_feature_freeze()
     try:
         aliases = {}
         if glyph_aliases:
@@ -388,7 +440,7 @@ def prepare_feature_source(
                 feature_font.close()
         else:
             substitutions = ()
-        _rewrite_feature_tree(feature_file, freeze_config)
+        _rewrite_feature_tree(feature_file, freeze_config, substitutions)
         return PreparedFeatureSource(feature_file.asFea(), substitutions)
     except Exception as error:
         issue_path = _write_feature_issue(

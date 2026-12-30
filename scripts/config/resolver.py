@@ -17,6 +17,7 @@ from scripts.config.normalize import (
     parse_line_height,
     require_bool,
     require_string_list,
+    validate_feature_names,
 )
 from scripts.utils.logging import logger
 from scripts.utils.version import (
@@ -172,6 +173,7 @@ class BuildConfigResolver:
                         f"feature_freeze.{feature} must be one of: "
                         "ignore, disable, enable"
                     )
+            validate_feature_names(raw_feature_freeze, "feature_freeze")
             config.feature_freeze.update(raw_feature_freeze)
 
     def _apply_behavior_json_config(

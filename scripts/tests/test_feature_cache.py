@@ -28,7 +28,7 @@ def _make_config(*, normal: bool = False) -> ResolvedConfig:
         "ResolvedConfig",
         SimpleNamespace(
             apply_fea_file=False,
-            feature=SimpleNamespace(normal=normal),
+            feature=SimpleNamespace(normal=normal, normal_implied=[]),
             infinite_arrow=True,
             remove_tag_liga=False,
             enable_ligature=True,

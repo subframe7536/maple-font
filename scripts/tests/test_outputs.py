@@ -149,16 +149,16 @@ class FilesTest(unittest.TestCase):
         )
 
     def test_nerd_font_and_cjk_names_carry_their_labels(self) -> None:
-        outputs = outputs_for("--nf", "--cjk", "jp", "--format", "ttf", "--debug")
+        outputs = outputs_for(
+            "--nf", "--cjk", "jp", "--format", "ttf", "--least-styles"
+        )
         self.assertEqual(
             outputs.get("nf").files(Path("x"))[0].name,
-            "MapleMonoDebug-NF-Regular.ttf",
+            "MapleMono-NF-Regular.ttf",
         )
         cjk = outputs.get("nf-jp-static")
         self.assertEqual(cjk.dirname(), "NF-JP")
-        self.assertEqual(
-            cjk.files(Path("x"))[0].name, "MapleMonoDebug-NF-JP-Regular.ttf"
-        )
+        self.assertEqual(cjk.files(Path("x"))[0].name, "MapleMono-NF-JP-Regular.ttf")
 
     def test_keys_change_with_the_config_that_matters(self) -> None:
         plain = outputs_for("--format", "ttf")

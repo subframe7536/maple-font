@@ -57,7 +57,12 @@ def run_command[T](
     with debug_logging(options.debug):
         try:
             configure_logging()
-            cfg = BuildConfigResolver(version_tag=version).resolve(options)
+            try:
+                cfg = BuildConfigResolver(version_tag=version).resolve(options)
+            except ValueError as error:
+                # Invalid options or config.json: report them without a traceback.
+                logger.error("Invalid configuration: %s", error)
+                raise SystemExit(2) from error
             if options.dry:
                 print_config(cfg)
                 return None

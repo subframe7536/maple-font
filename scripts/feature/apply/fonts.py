@@ -5,7 +5,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
-from fontTools.pens.pointPen import AbstractPointPen, PointToSegmentPen
+from fontTools.pens.pointPen import (
+    AbstractPointPen,
+    DecomposingPointPen,
+    PointToSegmentPen,
+)
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import newTable
 
@@ -86,6 +90,74 @@ class _InlineSelfRefPointPen(AbstractPointPen):
             )
 
 
+class _DecomposeSourcesPointPen(DecomposingPointPen):
+    """Draw a glyph, inlining only the components that reference ``sources``."""
+
+    def __init__(
+        self,
+        glyph_set: Any,
+        output_pen: AbstractPointPen,
+        sources: frozenset[str],
+    ) -> None:
+        super().__init__(glyph_set)
+        self._output_pen = output_pen
+        self._sources = sources
+
+    def beginPath(self, identifier: str | None = None, **kwargs: Any) -> None:
+        self._output_pen.beginPath(identifier, **kwargs)
+
+    def endPath(self) -> None:
+        self._output_pen.endPath()
+
+    def addPoint(
+        self,
+        pt: tuple[float, float],
+        segmentType: str | None = None,
+        smooth: bool = False,
+        name: str | None = None,
+        identifier: str | None = None,
+        **kwargs: Any,
+    ) -> None:
+        self._output_pen.addPoint(pt, segmentType, smooth, name, identifier, **kwargs)
+
+    def addComponent(
+        self,
+        baseGlyphName: str,
+        transformation: Any,
+        identifier: Any = None,
+        **kwargs: Any,
+    ) -> None:
+        if baseGlyphName in self._sources:
+            super().addComponent(baseGlyphName, transformation, identifier, **kwargs)
+        else:
+            self._output_pen.addComponent(
+                baseGlyphName, transformation, identifier, **kwargs
+            )
+
+
+def _decompose_ligature_components(font: Any, sources: frozenset[str]) -> None:
+    """Keep unencoded ligature glyphs from following baked outlines.
+
+    Ligature glyphs such as ``asciitilde_equal.liga.ss09`` can be composites of
+    a baked source like ``equal_equal.liga``. At runtime only the substituted
+    glyph changes, so the components are decomposed before the outline is baked.
+    Encoded glyphs (accented letters) keep following their base on purpose.
+    """
+    for glyph in font:
+        if (
+            glyph.unicodes
+            or ".liga" not in str(glyph.name)
+            or not any(c.baseGlyph in sources for c in glyph.components)
+        ):
+            continue
+        snapshot = deepcopy(glyph)
+        glyph.clearContours()
+        glyph.clearComponents()
+        snapshot.drawPoints(
+            _DecomposeSourcesPointPen(font, glyph.getPointPen(), sources)
+        )
+
+
 def _copy_ufo_outline(source: Glyph, target: Glyph) -> None:
     source_name = source.name
 
@@ -137,12 +209,21 @@ def apply_ufo_substitutions(
         font = descriptor.font
         if font is None:
             raise ValueError(f"Designspace source master has no UFO font: {descriptor}")
+        # A target may itself be a baked source. Copy the unbaked outline so
+        # the result does not depend on the substitution order.
+        sources = {substitution.source for substitution in substitutions}
+        _decompose_ligature_components(font, frozenset(sources))
+        snapshots = {
+            substitution.target: deepcopy(font[substitution.target])
+            for substitution in substitutions
+            if substitution.target in sources and substitution.target in font
+        }
         for substitution in substitutions:
             if substitution.source not in font or substitution.target not in font:
                 continue
             _copy_ufo_outline(
                 font[substitution.source],
-                font[substitution.target],
+                snapshots.get(substitution.target, font[substitution.target]),
             )
 
 
@@ -188,6 +269,11 @@ def apply_ttfont_substitutions(
     glyphs = font.table("glyf").glyphs
     metrics = font.table("hmtx").metrics
     variations = font["gvar"].variations if "gvar" in font else None
+    # A target may itself be a baked source. Copy the unbaked data so the
+    # result does not depend on the substitution order.
+    original_glyphs = dict(glyphs)
+    original_metrics = dict(metrics)
+    original_variations = dict(variations) if variations is not None else None
     for substitution in substitutions:
         if substitution.tag not in outline_tags:
             continue
@@ -198,11 +284,11 @@ def apply_ttfont_substitutions(
             or substitution.target not in metrics
         ):
             continue
-        glyphs[substitution.source] = deepcopy(glyphs[substitution.target])
-        metrics[substitution.source] = metrics[substitution.target]
-        if variations is not None:
+        glyphs[substitution.source] = deepcopy(original_glyphs[substitution.target])
+        metrics[substitution.source] = original_metrics[substitution.target]
+        if variations is not None and original_variations is not None:
             variations[substitution.source] = deepcopy(
-                variations.get(substitution.target, [])
+                original_variations.get(substitution.target, [])
             )
 
 
@@ -277,6 +363,7 @@ def _get_or_compile_feature_entry(
         config.remove_tag_liga,
         config.enable_ligature,
         freeze_key,
+        tuple(sorted(config.feature.normal_implied)),
         alias_key,
         max_name_id,
         high_names,
