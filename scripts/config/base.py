@@ -371,7 +371,11 @@ class ResolvedConfig:
 
     @property
     def freeze_config_str(self) -> str:
-        return format_freeze_config(self.effective_feature_freeze())
+        suffix = format_freeze_config(self.effective_feature_freeze())
+        # Disabling ss03 alone keeps the default tag lookups in calt.
+        if self.enable_ligature and self.remove_tag_liga and not self.apply_fea_file:
+            suffix += "NoTagLiga;"
+        return suffix
 
     def get_target_width(self) -> int:
         return WIDTH_MAP.get(self.width, WIDTH_MAP["default"])

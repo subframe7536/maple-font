@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from typing import ClassVar
+from unittest.mock import patch
 
 from fontTools.ttLib import newTable
 from ufoLib2 import Font
@@ -246,7 +247,9 @@ class LigatureFeatureRemovalTest(unittest.TestCase):
             full_name="Maple Mono Regular",
             postscript_name="MapleMono-Regular",
         )
-        return font["name"].getDebugName(3)
+        unique_id = font["name"].getDebugName(3)
+        assert unique_id is not None, "Expected a unique font identifier (name ID 3)"
+        return unique_id
 
     def _enabled_sets(self, *args: str) -> set[str]:
         suffix = self._unique_id(*args).split("FL830;", 1)[1]
@@ -285,6 +288,19 @@ class LigatureFeatureRemovalTest(unittest.TestCase):
             "+ss03;",
             resolve("--remove-tag-liga", "--feat", "ss03").freeze_config_str,
         )
+
+    def test_name_id_3_distinguishes_tag_removal_from_disabled_ss03(self) -> None:
+        with patch(
+            "scripts.config.resolver.BuildConfigResolver._read_json_config",
+            return_value={"feature_freeze": {"ss03": "disable"}},
+        ):
+            self.assertNotEqual(self._unique_id(), self._unique_id("--remove-tag-liga"))
+            for flag in ("--no-liga", "--apply-fea-file"):
+                with self.subTest(flag=flag):
+                    self.assertEqual(
+                        self._unique_id(flag),
+                        self._unique_id(flag, "--remove-tag-liga"),
+                    )
 
     def test_default_normal_name_keeps_its_enabled_sets(self) -> None:
         self.assertEqual(
