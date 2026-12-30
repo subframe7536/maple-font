@@ -151,7 +151,7 @@ impl PatchConfig {
                 }
                 FreezeStatus::Ignore => {
                     if tag == "calt" {
-                        // Match `scripts/in_browser.py`: calt only appears as `-calt;` when disabled.
+                        // calt only appears as `-calt;` when disabled.
                     }
                 }
             }

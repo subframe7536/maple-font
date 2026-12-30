@@ -61,9 +61,8 @@ fixable = ["ALL"]
 "fontTools.varLib.instancer.instantiateVariableFont" = { msg = "Use scripts.font_ops.fonttools.instantiate_variable_font instead." }
 
 [tool.ruff.lint.per-file-ignores]
-# The wrapper owns the one raw FontTools import; the browser script is generated standalone.
+# The wrapper owns the one raw FontTools import.
 "scripts/font_ops/fonttools.py" = ["TID251"]
-"scripts/in_browser.py" = ["T20", "TID251"]
 "scripts/pipeline/command.py" = ["T20"]
 "scripts/task/publish.py" = ["T20"]
 "scripts/task/release.py" = ["T20"]
