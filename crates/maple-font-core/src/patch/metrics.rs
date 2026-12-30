@@ -5,13 +5,18 @@ use crate::PatchError;
 
 /// Mirror `scripts/font_ops/metrics.py::calculate_line_height_metrics`.
 pub fn calculate_line_height_metrics(factor: f64, metric: (f64, f64)) -> (i16, i16) {
+    let (ascent, descent) = scaled_metrics(factor, metric);
+    (ascent as i16, descent as i16)
+}
+
+fn scaled_metrics(factor: f64, metric: (f64, f64)) -> (f64, f64) {
     let (ascender, descender) = metric;
     let total_height = ascender - descender;
     let ascender_ratio = ascender / total_height;
     let target_total_height = (factor * total_height).round_ties_even();
     let target_ascender = (target_total_height * ascender_ratio).round_ties_even();
     let target_descender = target_ascender - target_total_height;
-    (target_ascender as i16, target_descender as i16)
+    (target_ascender, target_descender)
 }
 
 /// Mirror `scripts/font_ops/metrics.py::adjust_line_height`.
@@ -38,7 +43,14 @@ pub fn adjust_line_height(
         ));
     }
 
-    let (new_ascender, new_descender) = calculate_line_height_metrics(factor, metric);
+    let (ascent, descent) = scaled_metrics(factor, metric);
+    let range = f64::from(i16::MIN)..=f64::from(i16::MAX);
+    if ascent <= descent || !range.contains(&ascent) || !range.contains(&descent) {
+        return Err(PatchError::InvalidConfig(
+            "line_height produces zero height or out-of-range vertical metrics".into(),
+        ));
+    }
+    let (new_ascender, new_descender) = (ascent as i16, descent as i16);
 
     if let Some(hhea) = font.get::<Hhea>()? {
         hhea.ascent = new_ascender;

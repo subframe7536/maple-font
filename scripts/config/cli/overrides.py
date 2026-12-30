@@ -15,6 +15,7 @@ from scripts.config.normalize import (
     BUILTIN_CJK_LOCALES,
     BuiltinCJKLocaleId,
     normalize_cjk_locale_list,
+    parse_line_height,
 )
 from scripts.feature.catalog import NORMAL_ENABLED_FEATURES
 from scripts.utils.logging import logger
@@ -97,7 +98,7 @@ def apply_feature_cli(config: ResolvedConfig, args: argparse.Namespace) -> None:
     if args.width is not None:
         config.feature.width = args.width
     if args.line_height is not None:
-        config.feature.line_height = float(args.line_height)
+        config.feature.line_height = parse_line_height(args.line_height)
 
 
 def apply_nerd_font_cli(config: ResolvedConfig, args: argparse.Namespace) -> None:

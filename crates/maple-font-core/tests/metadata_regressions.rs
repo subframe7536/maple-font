@@ -47,6 +47,22 @@ fn rename_keeps_unicode_display_names_and_matching_ascii_postscript_identifiers(
 }
 
 #[test]
+fn reject_line_heights_that_round_to_zero_or_overflow() {
+    for line_height in [0.000001, 100000.0] {
+        let cfg = PatchConfig {
+            line_height,
+            ..Default::default()
+        };
+        assert!(
+            patch_font(VF, &cfg)
+                .unwrap_err()
+                .to_string()
+                .contains("line_height")
+        );
+    }
+}
+
+#[test]
 fn variable_postscript_prefix_and_instance_names_are_portable() {
     let mut font = Font::read(VF, Default::default()).unwrap();
     let name = font.require::<Name>().unwrap();

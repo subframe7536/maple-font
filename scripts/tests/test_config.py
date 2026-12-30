@@ -5,11 +5,26 @@ from pathlib import Path
 
 from scripts.config.cli.args import parse_args
 from scripts.config.resolver import BuildConfigResolver
+from scripts.font_ops.metrics import calculate_line_height_metrics
 from scripts.tests.helpers import resolve, scratch
 from scripts.utils.version import version_tag
 
 
 class ConfigTest(unittest.TestCase):
+    def test_invalid_line_height(self) -> None:
+        with scratch() as tmp:
+            resolver = BuildConfigResolver(tmp, version_tag=version_tag())
+            for value in ("0", "-1", "NaN", "Infinity"):
+                with self.subTest(value=value):
+                    with self.assertRaisesRegex(ValueError, "line_height"):
+                        resolve("--line-height", value)
+                    Path(tmp, "config.json").write_text('{"line_height":' + value + "}")
+                    with self.assertRaisesRegex(ValueError, "line_height"):
+                        resolver.resolve_project_config()
+        for factor in (0.000001, 100, 1e308):
+            with self.assertRaisesRegex(ValueError, "line_height"):
+                calculate_line_height_metrics(factor, (1020, -300))
+
     def test_defaults_come_from_config_json(self) -> None:
         cfg = resolve()
         self.assertEqual(cfg.family_name, "Maple Mono")

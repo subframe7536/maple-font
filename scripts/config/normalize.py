@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 from typing import Any, Literal
 
 from scripts.font_ops.names import INSTANCE_WEIGHT_MAPPING
@@ -157,6 +158,17 @@ def format_freeze_config(config: dict[str, str]) -> str:
 
 def default_weight_mapping() -> dict[str, int]:
     return dict(INSTANCE_WEIGHT_MAPPING)
+
+
+def parse_line_height(value: Any) -> float:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        or value <= 0
+    ):
+        raise ValueError("line_height must be a positive finite number")
+    return float(value)
 
 
 def parse_scale_factor(value: Any) -> tuple[float, float]:

@@ -14,6 +14,7 @@ from scripts.config.normalize import (
     WIDTH_MAP,
     normalize_build_formats,
     parse_codepoint_alias,
+    parse_line_height,
     require_bool,
     require_string_list,
 )
@@ -150,7 +151,7 @@ class BuildConfigResolver:
                 "infinite_arrow",
             )
         if "line_height" in data:
-            config.feature.line_height = float(data["line_height"])
+            config.feature.line_height = parse_line_height(data["line_height"])
         if "width" in data:
             width = str(data["width"])
             if width not in WIDTH_MAP:
