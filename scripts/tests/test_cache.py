@@ -505,6 +505,22 @@ class CacheTest(unittest.TestCase):
         self.assertIn("otf", remaining_keys)
         self.assertEqual(OutputPlanner(normal_cfg, BuildCache(normal_cfg)).stale(), [])
 
+    def test_family_renamed_only_by_case_keeps_fonts(self) -> None:
+        old_font = touch(Path("fonts/TTF/MAPLEMONO-Regular.ttf"), self.future, b"old")
+
+        def fake_build(_cfg, stale, layout) -> None:
+            for output in stale:
+                for path in output.files(layout[output.name]):
+                    touch(path, self.future, b"new")
+
+        with patch.object(
+            build_pipeline, "compile_and_postprocess", side_effect=fake_build
+        ):
+            files = build_pipeline.run_build(resolve("--format", "ttf"))["TTF"]
+
+        names = [path.name for path in old_font.parent.iterdir()]
+        self.assertCountEqual(names, [path.name for path in files])
+
     def test_googlefonts_does_not_prune_other_family_fonts(self) -> None:
         other_font = touch(
             Path("fonts/Variable/CustomMono[wght].ttf"), self.future, b"custom"

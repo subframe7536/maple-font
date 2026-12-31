@@ -15,12 +15,12 @@ def run_build(cfg):
     layout = outputs.layout(stale)  # where each of them lives in this run
 
     invalidate_overwritten_outputs(cache, stale, wanted)
+    prune_unowned_output_files(wanted, layout)
     try:
         compile_and_postprocess(cfg, stale, layout)
     finally:
         clear_temporary_build_files()
 
-    prune_unowned_output_files(wanted, layout)
     save_build_state(cfg, cache, outputs, wanted)
 
     if cfg.archive:

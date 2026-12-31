@@ -32,6 +32,14 @@ class ConfigTest(unittest.TestCase):
         self.assertFalse(cfg.nerd_font.enable)
         self.assertEqual(cfg.get_selected_cjk_entries(), [])
 
+    def test_custom_family_name_keeps_inner_capitals(self) -> None:
+        with scratch() as tmp:
+            Path(tmp, "config.json").write_text('{"family_name": "my JetBrains NF"}')
+            resolver = BuildConfigResolver(tmp, version_tag=version_tag())
+            cfg = resolver.resolve(parse_args([]))
+        self.assertEqual(cfg.family_name, "My JetBrains NF")
+        self.assertEqual(cfg.family_name_compact, "MyJetBrainsNF")
+
     def test_cli_overrides_json(self) -> None:
         cfg = resolve("--format", "woff2,ttf", "--line-height", "1.2", "--nf")
         self.assertEqual(cfg.formats, ["woff2", "ttf"])

@@ -236,7 +236,7 @@ class BuildConfigResolver:
         base_name = config.identity.base_family_name
         if not base_name.strip() or any(c in base_name for c in "/\\:"):
             raise ValueError(f"Invalid font family name for filenames: {base_name!r}")
-        name_parts = [word.capitalize() for word in base_name.split(" ")]
+        name_parts = [word[:1].capitalize() + word[1:] for word in base_name.split(" ")]
         if config.feature.normal:
             name_parts.append("Normal")
         if not config.feature.liga:

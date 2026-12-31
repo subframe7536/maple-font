@@ -46,6 +46,9 @@ def run_build(cfg: ResolvedConfig) -> dict[str, list[Path]]:
     layout = outputs.layout(stale)
 
     invalidate_overwritten_outputs(cache, stale, wanted)
+    # Prune first: a case-insensitive filesystem keeps an overwritten file's old name.
+    if not cfg.googlefonts:
+        prune_unowned_output_files(wanted, layout)
     build_layout = (
         {output.name: GOOGLEFONTS_STAGING / output.dirname() for output in stale}
         if cfg.googlefonts
@@ -59,8 +62,6 @@ def run_build(cfg: ResolvedConfig) -> dict[str, list[Path]]:
             _install_googlefonts_outputs(stale, build_layout, layout)
     finally:
         clear_temporary_build_files()
-    if not cfg.googlefonts:
-        prune_unowned_output_files(wanted, layout)
     save_build_state(cfg, cache, outputs, wanted)
 
     if cfg.archive:
