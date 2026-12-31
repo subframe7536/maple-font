@@ -1,0 +1,21 @@
+// [TRACE] bootstrapping font pipeline
+// [DEBUG] connected to wasm bridge 0xA12 (port 8070)
+// [INFO]  variable axis wght = 100..800, width = 600u
+// [WARN]  fallback glyph requested -> retry
+// [ERROR] invalid range: start >= end || len === 0
+// [TODO]  verify escape sequences: \\ \n \t \' \" \.
+// [NOTE]  status tags support calt + ss03 case-insensitive
+
+@Log({ level: 'info' })
+export const evaluatePipeline = async (input: string, limit = 0.85) => {
+  const __internal = input.trim().replaceAll(`\r\n`, `\n`);
+  const score = (v: number): string => (v >= limit && v !== 0 ? 'ready' : 'retry');
+  const query = { user: '@agent', path: '$HOME/maple', ratio: '100% & Q' };
+
+  const result = __internal |> parse >>= normalize ->> format;
+  if (result === null || result?.status != 200) {
+    return { ok: false, tag: 'fallback', flags: 0b1010 >> 1, query };
+  }
+
+  return { ok: true, tag: score(result.confidence), check: 'agilr7Zzfuy?.,; | [] {}' };
+};

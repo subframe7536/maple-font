@@ -1,7 +1,8 @@
 import type { JSX } from '@solidjs/web'
 import { Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 
-import { FEATURE_PREVIEW_TABS, PLAYGROUND_LOCALIZED_SAMPLES } from '../data/samples'
+import { PLAYGROUND_LOCALIZED_SAMPLES } from '../data/playground'
+import { FEATURE_PREVIEW_TABS } from '../data/samples'
 import { buildPlaygroundPath, useI18n } from '../i18n'
 import { TYPEWRITER_SPEED, TypewriterText } from './TypewriterText'
 import {
@@ -170,7 +171,7 @@ export function FeaturesSection(props: FeaturesSectionProps = {}): JSX.Element {
   const activeCode = createMemo(() => {
     if (activeTab() === 'custom') return customCode()
     if (activeTab() === 'markdown' && locale() !== 'en') {
-      return PLAYGROUND_LOCALIZED_SAMPLES[locale()] ?? FEATURE_PREVIEW_TABS.find((tab) => tab.id === 'markdown')?.code ?? ''
+      return PLAYGROUND_LOCALIZED_SAMPLES[locale()]
     }
     return FEATURE_PREVIEW_TABS.find((tab) => tab.id === activeTab())?.code ?? ''
   })

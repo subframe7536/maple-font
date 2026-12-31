@@ -8,7 +8,7 @@ import {
   type FontWidth,
   widthFontFamily,
 } from '../../data/features'
-import type { PlaygroundTextPresetId } from '../../data/samples'
+import type { PlaygroundTextPresetId } from '../../data/playground'
 import { useI18n } from '../../i18n'
 import type { NerdFontVariant } from '../../lib/release-matrix'
 import {
