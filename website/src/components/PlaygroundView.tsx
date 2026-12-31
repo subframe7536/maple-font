@@ -11,7 +11,7 @@ import {
   toFontFeatureSettings,
 } from '../data/features'
 import {
-  PLAYGROUND_LOCALIZED_SAMPLES,
+  loadPlaygroundMarkdown,
   PLAYGROUND_TEXT_PRESETS,
   type PlaygroundTextPresetId,
 } from '../data/playground'
@@ -122,7 +122,14 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
   )
 
   const [textPreset, setTextPreset] = createSignal<PlaygroundTextPresetId>('markdown')
-  const [code, setCode] = createSignal<string>(() => PLAYGROUND_LOCALIZED_SAMPLES[locale()])
+  const [editedCode, setEditedCode] = createSignal<string | undefined>(undefined)
+  const code = createMemo(() => {
+    const edited = editedCode()
+    if (edited !== undefined) return edited
+    const preset = textPreset()
+    if (preset === 'markdown') return loadPlaygroundMarkdown(locale())
+    return preset === 'custom' ? '' : PLAYGROUND_TEXT_PRESETS[preset]
+  })
   const [exportOpen, setExportOpen] = createSignal(false)
   const [isDesktop, setIsDesktop] = createSignal(true)
   const { copiedKey, copy: copyText } = createCopyFeedback(1800)
@@ -192,13 +199,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
 
   const handleSelectPreset = (next: PlaygroundTextPresetId) => {
     setTextPreset(next)
-    if (next === 'custom') {
-      setCode('')
-    } else if (next === 'markdown') {
-      setCode(PLAYGROUND_LOCALIZED_SAMPLES[locale()])
-    } else {
-      setCode(PLAYGROUND_TEXT_PRESETS[next])
-    }
+    setEditedCode(undefined)
   }
 
   const featureSettings = createMemo(() => toFontFeatureSettings(enabledFeatures()))
@@ -601,7 +602,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
               italic={italic()}
               setItalic={setItalic}
               code={code()}
-              setCode={setCode}
+              setCode={setEditedCode}
               textPreset={textPreset()}
               onSelectPreset={handleSelectPreset}
               onShare={handleShare}
@@ -634,7 +635,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
               italic={italic()}
               setItalic={setItalic}
               code={code()}
-              setCode={setCode}
+              setCode={setEditedCode}
               textPreset={textPreset()}
               onSelectPreset={handleSelectPreset}
               onShare={handleShare}
