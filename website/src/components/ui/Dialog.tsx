@@ -9,6 +9,7 @@ export const DialogClose = BraceDialog.Close
 
 export interface DialogContentProps {
   title: string
+  hideTitle?: boolean
   badge?: string
   description?: string
   children?: JSX.Element
@@ -37,36 +38,48 @@ export function DialogContent(props: DialogContentProps): JSX.Element {
           ]}
           style={props.style}
         >
-          <div
-            class={[
-              'mb-3 flex shrink-0 justify-between gap-3 sm:mb-5 sm:gap-4',
-              props.description ? 'items-start' : 'items-center',
-            ]}
-          >
-            <div class="min-w-0 space-y-1.5">
-              <div class="flex flex-wrap items-center gap-2.5">
-                <BraceDialog.Title class="m-0 font-mono text-base font-semibold tracking-tight text-ink">
-                  {props.title}
-                </BraceDialog.Title>
-                {props.badge && (
-                  <span class="rounded-xs bg-accent-soft px-2 py-0.5 font-mono text-xs font-medium text-accent-ink">
-                    {props.badge}
-                  </span>
+          {props.hideTitle ? (
+            <>
+              <BraceDialog.Title class="sr-only">{props.title}</BraceDialog.Title>
+              <BraceDialog.Close
+                aria-label={t('nav.close')}
+                class="absolute top-4 right-4 z-10 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-subtle outline-none transition-colors hover:(bg-surface text-ink) focus-visible:(outline-2 outline-accent outline-offset-2) sm:top-5 sm:right-5"
+              >
+                <span class="i-lucide-x block text-base" />
+              </BraceDialog.Close>
+            </>
+          ) : (
+            <div
+              class={[
+                'mb-3 flex shrink-0 justify-between gap-3 sm:mb-5 sm:gap-4',
+                props.description ? 'items-start' : 'items-center',
+              ]}
+            >
+              <div class="min-w-0 space-y-1.5">
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <BraceDialog.Title class="m-0 font-mono text-base font-semibold tracking-tight text-ink">
+                    {props.title}
+                  </BraceDialog.Title>
+                  {props.badge && (
+                    <span class="rounded-xs bg-accent-soft px-2 py-0.5 font-mono text-xs font-medium text-accent-ink">
+                      {props.badge}
+                    </span>
+                  )}
+                </div>
+                {props.description && (
+                  <BraceDialog.Description class="m-0 font-mono text-xs font-light leading-relaxed text-muted">
+                    {props.description}
+                  </BraceDialog.Description>
                 )}
               </div>
-              {props.description && (
-                <BraceDialog.Description class="m-0 font-mono text-xs font-light leading-relaxed text-muted">
-                  {props.description}
-                </BraceDialog.Description>
-              )}
+              <BraceDialog.Close
+                aria-label={t('nav.close')}
+                class="-my-1 -mr-1 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-subtle outline-none transition-colors hover:(bg-surface text-ink) focus-visible:(outline-2 outline-accent outline-offset-2)"
+              >
+                <span class="i-lucide-x block text-base" />
+              </BraceDialog.Close>
             </div>
-            <BraceDialog.Close
-              aria-label={t('nav.close')}
-              class="-my-1 -mr-1 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-subtle outline-none transition-colors hover:(bg-surface text-ink) focus-visible:(outline-2 outline-accent outline-offset-2)"
-            >
-              <span class="i-lucide-x block text-base" />
-            </BraceDialog.Close>
-          </div>
+          )}
           {props.children}
         </BraceDialog.Popup>
       </BraceDialog.Viewport>

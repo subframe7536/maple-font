@@ -42,7 +42,12 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
     const cfgQs = fontConfigQuery(location.search)
     return cfgQs ? `${base}?${cfgQs}&step=get` : buildDownloadPath(locale())
   })
-  const playgroundPath = () => buildPlaygroundPath(locale())
+  const playgroundPath = createMemo(() => {
+    const base = buildPlaygroundPath(locale())
+    if (props.isPlayground) return base
+    const cfgQs = fontConfigQuery(location.search)
+    return cfgQs ? `${base}?${cfgQs}` : base
+  })
   const onSubpage = () => Boolean(props.isPlayground || props.isSubpage)
 
   const navLinkClass =

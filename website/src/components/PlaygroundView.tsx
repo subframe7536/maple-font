@@ -20,13 +20,17 @@ import { resolveAcquisitionPlan } from '../lib/acquisition'
 import { createCopyFeedback } from '../lib/clipboard'
 import {
   buildEffectiveFeatureSet,
+  DIALOG_QUERY_KEY,
   fontConfigQuery,
   parseFontConfigFromParams,
   serializeFontConfigToParams,
   type UnifiedFontConfig,
 } from '../lib/font-config'
+import { DEFAULT_CORS_MIRRORS, hasCachedArchive } from '../lib/font-downloader'
 import {
   DEFAULT_WEIGHT_MAPPING,
+  type FontBuildArtifact,
+  FontBuildError,
   type FontBuildOptions,
   type FontBuildProgress,
   type FontProcessor,
@@ -37,12 +41,16 @@ import {
   DEFAULT_RELEASE_TAG,
   type ExportFontFormat,
   type NerdFontVariant,
-  normalizeArchiveSelection,
-  normalizeBuildSelection,
+  resolveEffectiveSelectionWithPreference,
   resolveReleaseArchive,
+  type SelectionPreference,
 } from '../lib/release-matrix'
 import { createWasmFontProcessor, triggerArtifactDownload } from '../lib/wasm-font-processor'
-import { ExportDialogContent } from './ExportDialogContent'
+import {
+  ExportDialogContent,
+  type ExportDialogError,
+  type ExportDialogTab,
+} from './ExportDialogContent'
 import { type FeatureFilter, FeaturesPanelContent } from './playground/FeaturesPanel'
 import { PlaygroundEditorCard } from './playground/PlaygroundEditorCard'
 import { TypographyControlsContent } from './playground/TypographyControls'
@@ -108,6 +116,11 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
   const [hinted, setHinted] = createSignal(() => urlConfig().build.hinted)
   const [cjk, setCjk] = createSignal<CjkLocale>(() => urlConfig().selection.cjk)
   const [nerdFont, setNerdFont] = createSignal<NerdFontVariant>(() => urlConfig().selection.nerdFont)
+  const [preference, setPreference] = createSignal<SelectionPreference>(() => ({
+    format: urlConfig().build.format,
+    hinted: urlConfig().build.hinted,
+    nerdFont: urlConfig().selection.nerdFont,
+  }))
   const [familyName, setFamilyName] = createSignal(() => urlConfig().build.familyName)
   const [standardZero, setStandardZero] = createSignal(false)
   const [legacyThinWeight, setLegacyThinWeight] = createSignal(false)
@@ -115,8 +128,9 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     ...DEFAULT_WEIGHT_MAPPING,
   })
   const [releaseTag, setReleaseTag] = createSignal(DEFAULT_RELEASE_TAG)
-  const [customMirror, setCustomMirror] = createSignal('')
+  const [customMirror, setCustomMirror] = createSignal(DEFAULT_CORS_MIRRORS[0] ?? '')
   const [localFile, setLocalFile] = createSignal<File | null>(null)
+  const [isCached, setIsCached] = createSignal(false)
   const [enabledFeatures, setEnabledFeatures] = createSignal<Set<string>>(() =>
     buildEffectiveFeatureSet(urlConfig()),
   )
@@ -131,19 +145,21 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     return preset === 'custom' ? '' : PLAYGROUND_TEXT_PRESETS[preset]
   })
   const [exportOpen, setExportOpen] = createSignal(false)
+  const [exportInitialTab, setExportInitialTab] = createSignal<ExportDialogTab>('download')
   const [isDesktop, setIsDesktop] = createSignal(true)
   const { copiedKey, copy: copyText } = createCopyFeedback(1800)
   const [building, setBuilding] = createSignal(false)
   const [buildProgress, setBuildProgress] = createSignal<FontBuildProgress | null>(null)
-  const [buildError, setBuildError] = createSignal<string | null>(null)
+  const [buildError, setBuildError] = createSignal<ExportDialogError | null>(null)
   const [buildWarnings, setBuildWarnings] = createSignal<readonly string[]>([])
-  const [doneSummary, setDoneSummary] = createSignal<string | null>(null)
+  const [lastArtifact, setLastArtifact] = createSignal<FontBuildArtifact | null>(null)
   const [featureQuery, setFeatureQuery] = createSignal('')
   const [featureFilter, setFeatureFilter] = createSignal<FeatureFilter>('common')
   const [italicNotice, setItalicNotice] = createSignal<string | null>(null)
 
   let noticeTimer: number | undefined
   let activeAbort: AbortController | null = null
+  let buildRunId = 0
 
   const applySelection = (partial: {
     width?: FontWidth
@@ -152,17 +168,30 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     cjk?: CjkLocale
     nerdFont?: NerdFontVariant
   }) => {
-    // Keep ordinary selector changes on the release defaults; preserve an explicitly
-    // requested source-only profile (e.g. CJK without icons) through subsequent edits.
-    const raw = {
-      width: partial.width ?? width(),
-      format: partial.format ?? format(),
-      hinted: partial.hinted ?? hinted(),
-      cjk: partial.cjk ?? cjk(),
-      nerdFont: partial.nerdFont ?? nerdFont(),
+    const prevPref = preference()
+    const nextPref: SelectionPreference = {
+      format: partial.format ?? prevPref.format,
+      hinted: partial.hinted ?? prevPref.hinted,
+      nerdFont: partial.nerdFont ?? prevPref.nerdFont,
     }
+    if (
+      partial.format !== undefined ||
+      partial.hinted !== undefined ||
+      partial.nerdFont !== undefined
+    ) {
+      setPreference(nextPref)
+    }
+
     const explicitSource = partial.nerdFont === 'none' || acquisitionPlan().mode === 'cli-build'
-    const normalized = explicitSource ? normalizeBuildSelection(raw) : normalizeArchiveSelection(raw)
+    const normalized = resolveEffectiveSelectionWithPreference(
+      nextPref,
+      {
+        width: partial.width ?? width(),
+        cjk: partial.cjk ?? cjk(),
+        nerdFont: partial.nerdFont ?? nerdFont(),
+      },
+      explicitSource,
+    )
     setWidth(normalized.width)
     setFormat(normalized.format)
     setHinted(normalized.hinted)
@@ -178,11 +207,29 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     noticeTimer = window.setTimeout(() => setItalicNotice(null), 2600)
   }
 
-  onSettled(() => () => {
-    if (noticeTimer !== undefined) {
-      window.clearTimeout(noticeTimer)
+  onSettled(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search)
+      const dialog = params.get(DIALOG_QUERY_KEY)
+      if (dialog === 'build' || dialog === 'config' || dialog === 'cli') {
+        setExportInitialTab(dialog === 'build' ? 'download' : dialog)
+        setExportOpen(true)
+        params.delete(DIALOG_QUERY_KEY)
+        const nextSearch = params.toString()
+        navigate(`${location.pathname}${nextSearch ? `?${nextSearch}` : ''}${location.hash}`, {
+          replace: true,
+          scroll: false,
+        })
+      }
     }
-    activeAbort?.abort()
+    return () => {
+      if (noticeTimer !== undefined) {
+        window.clearTimeout(noticeTimer)
+      }
+      buildRunId += 1
+      activeAbort?.abort()
+      processor.dispose?.()
+    }
   })
 
   // Track desktop breakpoint so only one editor textarea is mounted at a time.
@@ -326,17 +373,21 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
       buildProgress() !== null ||
       buildError() !== null ||
       buildWarnings().length > 0 ||
-      doneSummary() !== null ||
+      lastArtifact() !== null ||
       Boolean(hydrated() && location.search),
   )
 
   const resetAll = () => {
     if (!canReset()) return
+    buildRunId += 1
+    activeAbort?.abort()
+    setBuilding(false)
     setWeight(400)
     setFontSize(16)
     setLineHeight(1.7)
     setFontLineHeight(1.0)
     setItalic(false)
+    setPreference({ format: 'variable', hinted: false, nerdFont: 'default' })
     applySelection({
       width: 'default',
       format: 'variable',
@@ -355,7 +406,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     setBuildProgress(null)
     setBuildError(null)
     setBuildWarnings([])
-    setDoneSummary(null)
+    setLastArtifact(null)
     if (location.search) {
       navigate(location.pathname, { replace: true })
     }
@@ -419,6 +470,66 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
   const configJson = createMemo(() => toBuildConfigJson(buildOptions()))
   const cliCommand = createMemo(() => toBuildCliCommand(buildOptions()))
 
+  const buildOptionsKey = createMemo(() => {
+    const opts = buildOptions()
+    return JSON.stringify({
+      familyName: opts.familyName,
+      normalPreset: opts.normalPreset,
+      width: opts.width,
+      ligature: opts.ligature,
+      freezeFeatures: opts.freezeFeatures,
+      lineHeight: opts.lineHeight,
+      format: opts.format,
+      hinted: opts.hinted,
+      cjk: opts.cjk,
+      nerdFont: opts.nerdFont,
+      standardZero: opts.standardZero,
+      legacyThinWeightClass: opts.legacyThinWeightClass,
+      weightMapping: opts.weightMapping,
+      releaseTag: opts.releaseTag,
+      customMirror: opts.customMirror,
+      localFile: opts.localFile ? `${opts.localFile.name}:${opts.localFile.size}:${opts.localFile.lastModified}` : null,
+    })
+  })
+
+  // Clear stale build error/progress/artifact whenever build-affecting options change.
+  let previousBuildKey = ''
+  createEffect(
+    () => buildOptionsKey(),
+    (key) => {
+      if (!previousBuildKey) {
+        previousBuildKey = key
+        return
+      }
+      if (key === previousBuildKey) return
+      previousBuildKey = key
+      if (!building()) {
+        setBuildError(null)
+        setBuildProgress(null)
+        setBuildWarnings([])
+        setLastArtifact(null)
+      }
+    },
+  )
+
+  // Check whether the currently resolved remote archive is already cached locally.
+  createEffect(
+    () => (hydrated() && exportOpen() && !localFile() ? resolvedArchive().githubUrl : null),
+    (url) => {
+      if (!url) {
+        setIsCached(false)
+        return
+      }
+      let cancelled = false
+      void hasCachedArchive(url).then((hit) => {
+        if (!cancelled) setIsCached(hit)
+      })
+      return () => {
+        cancelled = true
+      }
+    },
+  )
+
   const handleWeightChange = (key: string, value: number) => {
     setWeightMapping((prev) => ({ ...prev, [key]: value }))
   }
@@ -428,48 +539,71 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
       return
     }
     activeAbort?.abort()
+    const runId = ++buildRunId
     const controller = new AbortController()
     activeAbort = controller
+    const opts = buildOptions()
     setBuilding(true)
     setBuildError(null)
     setBuildWarnings([])
-    setDoneSummary(null)
+    setLastArtifact(null)
     setBuildProgress({
-      stage: 'loading',
-      percent: 2,
-      message: t('playground.buildingBtn'),
+      stage: 'checking',
+      percent: null,
+      message: '',
     })
     try {
       const artifact = await processor.build(
-        buildOptions(),
-        (prog) => setBuildProgress(prog),
+        opts,
+        (prog) => {
+          if (runId !== buildRunId) return
+          setBuildProgress(prog)
+        },
         controller.signal,
       )
+      if (runId !== buildRunId) return
       setBuildWarnings(artifact.warnings)
-      setDoneSummary(
-        t('playground.doneSummary')
-          .replace('{file}', artifact.filename)
-          .replace('{n}', String(artifact.patchedFiles)),
-      )
+      setLastArtifact(artifact)
+      setIsCached(true)
       triggerArtifactDownload(artifact)
     } catch (error) {
+      if (runId !== buildRunId) return
       if (error instanceof DOMException && error.name === 'AbortError') {
         setBuildProgress(null)
         return
       }
-      const message = error instanceof Error ? error.message : t('playground.processorPending')
-      setBuildError(message)
-      setBuildProgress({ stage: 'error', percent: 100, message })
+      const nextErr: ExportDialogError =
+        error instanceof FontBuildError
+          ? { kind: error.kind, technicalDetails: error.technicalDetails }
+          : {
+              kind: 'patch',
+              technicalDetails: error instanceof Error ? error.message : String(error),
+            }
+      setBuildError(nextErr)
+      setBuildProgress(null)
     } finally {
-      if (activeAbort === controller) {
-        activeAbort = null
+      if (runId === buildRunId) {
+        if (activeAbort === controller) {
+          activeAbort = null
+        }
+        setBuilding(false)
       }
-      setBuilding(false)
+    }
+  }
+
+  const handleRedownload = () => {
+    const artifact = lastArtifact()
+    if (artifact) {
+      triggerArtifactDownload(artifact)
     }
   }
 
   const cancelBuild = () => {
+    buildRunId += 1
     activeAbort?.abort()
+    activeAbort = null
+    setBuilding(false)
+    setBuildProgress(null)
   }
 
   return (
@@ -535,9 +669,11 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
       <DialogRoot open={exportOpen()} onOpenChange={setExportOpen}>
         <DialogContent
           title={t('playground.exportTitle')}
+          hideTitle
           size="export"
         >
           <ExportDialogContent
+            initialTab={exportInitialTab()}
             width={width()}
             format={format()}
             onFormatChange={(nextFormat) => applySelection({ format: nextFormat })}
@@ -564,6 +700,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
             setCustomMirror={setCustomMirror}
             localFile={localFile()}
             setLocalFile={setLocalFile}
+            isCached={isCached()}
             resolvedArchive={resolvedArchive()}
             unifiedConfig={unifiedConfig()}
             acquisitionPlan={acquisitionPlan()}
@@ -576,8 +713,9 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
             progress={buildProgress()}
             buildError={buildError()}
             warnings={buildWarnings()}
-            doneSummary={doneSummary()}
+            lastArtifact={lastArtifact()}
             onBuild={triggerBuild}
+            onRedownload={handleRedownload}
             onCancel={cancelBuild}
           />
         </DialogContent>

@@ -15,9 +15,9 @@ import { resolveAcquisitionPlan } from '../../lib/acquisition'
 import { createCopyFeedback } from '../../lib/clipboard'
 import {
   buildEffectiveFeatureSet,
-  buildHrefWithConfig,
-  getRecommendedConfig,
+  buildPlaygroundHrefWithConfig,
   fontConfigQuery,
+  getRecommendedConfig,
   parseFontConfigFromParams,
   saveSessionConfig,
   serializeFontConfigToParams,
@@ -29,8 +29,9 @@ import {
   isFormatAllowed,
   isHintedAllowed,
   isNerdFontAllowed,
-  normalizeArchiveSelection,
+  resolveEffectiveSelectionWithPreference,
   resolveExactFamilyName,
+  type SelectionPreference,
 } from '../../lib/release-matrix'
 import { DialogContent, DialogRoot, Switch, Tooltip, TooltipContent, TooltipTrigger } from '../ui'
 import { ChooseLivePreview } from './ChooseLivePreview'
@@ -128,6 +129,11 @@ export function ChooseView(): JSX.Element {
   const [config, setConfig] = createSignal<UnifiedFontConfig>(() =>
     query() ? parseFontConfigFromParams(new URLSearchParams(query()), getRecommendedConfig('en')) : getRecommendedConfig(locale()),
   )
+  const [preference, setPreference] = createSignal<SelectionPreference>(() => ({
+    format: config().build.format,
+    hinted: config().build.hinted,
+    nerdFont: config().selection.nerdFont,
+  }))
   const [previewMode, setPreviewMode] = createSignal<PreviewMode>('code')
   const [previewLockedByUser, setPreviewLockedByUser] = createSignal(false)
   const [previewFontSize, setPreviewFontSize] = createSignal(() => config().preview.fontSize)
@@ -257,7 +263,9 @@ export function ChooseView(): JSX.Element {
       cjk: config().selection.cjk,
     }),
   )
-  const playgroundHref = createMemo(() => buildHrefWithConfig(buildPlaygroundPath(locale()), config()))
+  const playgroundHref = createMemo(() =>
+    buildPlaygroundHrefWithConfig(buildPlaygroundPath(locale()), config(), 'build'),
+  )
 
   const previewFontFamily = createMemo(() => {
     const cfg = config()
@@ -273,38 +281,57 @@ export function ChooseView(): JSX.Element {
   })
 
   const updateSelection = (partial: Partial<UnifiedFontConfig['selection']>) => {
+    const prevPref = preference()
+    const nextPref: SelectionPreference =
+      partial.nerdFont !== undefined ? { ...prevPref, nerdFont: partial.nerdFont } : prevPref
+    if (partial.nerdFont !== undefined) {
+      setPreference(nextPref)
+    }
+
     editConfig((prev) => {
       const nextSel = { ...prev.selection, ...partial }
       if (partial.cjk !== undefined && partial.cjk !== 'none') {
         nextSel.nerdFont = 'default'
       }
       if (partial.cjk === 'none' && prev.selection.cjk !== 'none' && partial.nerdFont === undefined) {
-        nextSel.nerdFont = 'none'
+        nextSel.nerdFont = prevPref.nerdFont === 'none' ? 'none' : prevPref.nerdFont
       }
       const preserveNoNfWithCjk = nextSel.cjk !== 'none' && nextSel.nerdFont === 'none'
-      const normalized = normalizeArchiveSelection({
-        width: nextSel.width,
-        format: prev.build.format,
-        hinted: prev.build.hinted,
-        cjk: nextSel.cjk,
-        nerdFont: preserveNoNfWithCjk ? 'default' : nextSel.nerdFont,
-      })
+      const effective = resolveEffectiveSelectionWithPreference(
+        nextPref,
+        {
+          width: nextSel.width,
+          cjk: nextSel.cjk,
+          nerdFont: preserveNoNfWithCjk ? 'default' : nextSel.nerdFont,
+        },
+        false,
+      )
       return {
         ...prev,
         selection: {
           ...nextSel,
-          nerdFont: preserveNoNfWithCjk ? 'none' : normalized.nerdFont,
+          nerdFont: preserveNoNfWithCjk ? 'none' : effective.nerdFont,
         },
         build: {
           ...prev.build,
-          format: normalized.format,
-          hinted: normalized.hinted,
+          format: effective.format,
+          hinted: effective.hinted,
         },
       }
     })
   }
 
   const updateBuild = (partial: Partial<UnifiedFontConfig['build']>) => {
+    const prevPref = preference()
+    const nextPref: SelectionPreference = {
+      format: partial.format ?? prevPref.format,
+      hinted: partial.hinted ?? prevPref.hinted,
+      nerdFont: prevPref.nerdFont,
+    }
+    if (partial.format !== undefined || partial.hinted !== undefined) {
+      setPreference(nextPref)
+    }
+
     editConfig((prev) => {
       const nextBuild = { ...prev.build, ...partial }
       // OTF and WOFF2 are only published for Latin-only, icon-free archives; selecting them
@@ -314,20 +341,26 @@ export function ChooseView(): JSX.Element {
           ? { ...prev.selection, cjk: 'none' as const, nerdFont: 'none' as const }
           : prev.selection
       const preserveNoNfWithCjk = nextSel.cjk !== 'none' && nextSel.nerdFont === 'none'
-      const normalized = normalizeArchiveSelection({
-        width: nextSel.width,
-        format: nextBuild.format,
-        hinted: nextBuild.hinted,
-        cjk: nextSel.cjk,
-        nerdFont: preserveNoNfWithCjk ? 'default' : nextSel.nerdFont,
-      })
+      const effective = resolveEffectiveSelectionWithPreference(
+        {
+          format: nextBuild.format,
+          hinted: nextBuild.hinted,
+          nerdFont: preserveNoNfWithCjk ? 'default' : nextSel.nerdFont,
+        },
+        {
+          width: nextSel.width,
+          cjk: nextSel.cjk,
+          nerdFont: preserveNoNfWithCjk ? 'default' : nextSel.nerdFont,
+        },
+        false,
+      )
       return {
         ...prev,
         selection: nextSel,
         build: {
           ...nextBuild,
-          format: normalized.format,
-          hinted: normalized.hinted,
+          format: effective.format,
+          hinted: effective.hinted,
         },
       }
     })
@@ -342,7 +375,13 @@ export function ChooseView(): JSX.Element {
   }
 
   const resetConfig = () => {
-    setConfig(getRecommendedConfig(locale()))
+    const rec = getRecommendedConfig(locale())
+    setConfig(rec)
+    setPreference({
+      format: rec.build.format,
+      hinted: rec.build.hinted,
+      nerdFont: rec.selection.nerdFont,
+    })
     if (location.search) rememberChoice(null, 'format')
     setPreviewLockedByUser(false)
     setDirection('none')
@@ -1143,8 +1182,15 @@ export function ChooseView(): JSX.Element {
                   </Show>
 
                   <Show when={downloadable() && plan().remainingFeatures.length > 0}>
-                    <div class="rounded-md border border-accent/35 bg-accent/7 px-3.5 py-2.5 font-mono text-xs text-ink">
-                      {t('choose.extraFeaturesNote').replace('{list}', plan().remainingFeatures.join(', '))}
+                    <div class="flex flex-wrap items-center justify-between gap-2.5 rounded-md border border-accent/35 bg-accent/7 px-3.5 py-2.5 font-mono text-xs text-ink">
+                      <span>{t('choose.extraFeaturesNote').replace('{list}', plan().remainingFeatures.join(', '))}</span>
+                      <a
+                        href={playgroundHref()}
+                        class="inline-flex shrink-0 items-center gap-1 font-semibold text-accent-ink underline decoration-accent/50 underline-offset-4 hover:decoration-accent"
+                      >
+                        <span>{t('choose.openInPlayground')}</span>
+                        <span class="i-lucide-arrow-right text-xs" />
+                      </a>
                     </div>
                   </Show>
                 </div>

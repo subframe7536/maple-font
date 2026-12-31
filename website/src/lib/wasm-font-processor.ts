@@ -1,7 +1,9 @@
-import { downloadReleaseArchive } from './font-downloader'
+import { downloadReleaseArchive, FontDownloadError, isZipBytes } from './font-downloader'
 import {
   buildOutputArchiveFilename,
   type FontBuildArtifact,
+  FontBuildError,
+  type FontBuildErrorKind,
   type FontBuildOptions,
   type FontBuildProgress,
   type FontProcessor,
@@ -15,7 +17,10 @@ type WorkerResponse =
       id: number
       type: 'progress'
       stage: 'loading' | 'patching' | 'packaging'
-      percent: number
+      percent: number | null
+      currentFile?: string
+      fileIndex?: number
+      fileCount?: number
       message: string
     }
   | {
@@ -30,20 +35,11 @@ type WorkerResponse =
   | {
       id: number
       type: 'error'
+      kind?: FontBuildErrorKind
       message: string
     }
 
 let nextRequestId = 1
-
-function formatBytes(bytes: number): string {
-  if (bytes >= 1024 * 1024) {
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-  }
-  if (bytes >= 1024) {
-    return `${Math.round(bytes / 1024)} KB`
-  }
-  return `${bytes} B`
-}
 
 function isFontFile(filename: string): boolean {
   return /\.(ttf|otf|woff2)$/i.test(filename)
@@ -138,38 +134,67 @@ export function createWasmFontProcessor(): FontProcessor {
 
       if (options.localFile) {
         onProgress?.({
-          stage: 'loading',
-          percent: 10,
-          message: `Reading local file ${options.localFile.name}…`,
+          stage: 'checking',
+          percent: null,
+          currentFile: options.localFile.name,
+          message: options.localFile.name,
         })
         inputBytes = new Uint8Array(await options.localFile.arrayBuffer())
         inputFilename = options.localFile.name
         inputKind = isFontFile(inputFilename) ? 'font' : 'zip'
+        if (inputKind === 'zip' && !isZipBytes(inputBytes)) {
+          throw new FontBuildError(
+            'invalid-file',
+            `Selected file "${inputFilename}" is not a valid ZIP archive or supported font file (.ttf, .otf, .woff2).`,
+          )
+        }
         sourceLabel = `local:${inputFilename}`
       } else {
         onProgress?.({
-          stage: 'downloading',
-          percent: 5,
-          message: `Downloading ${resolved.archiveName}…`,
+          stage: 'checking',
+          percent: null,
+          message: resolved.archiveName,
         })
-        const downloaded = await downloadReleaseArchive(resolved.githubUrl, {
-          customMirror: options.customMirror,
-          signal,
-          onProgress: (p) => {
-            const pct = p.total ? Math.min(42, Math.max(5, Math.round((p.loaded / p.total) * 42))) : 20
-            const detail = p.total
-              ? `${formatBytes(p.loaded)} / ${formatBytes(p.total)}`
-              : formatBytes(p.loaded)
-            onProgress?.({
-              stage: 'downloading',
-              percent: pct,
-              message:
-                p.mirrorLabel === 'cache'
-                  ? `Using cached ${resolved.archiveName} (${detail})`
-                  : `Downloading ${resolved.archiveName} via ${p.mirrorLabel} (${detail})`,
-            })
-          },
-        })
+        let downloaded: { bytes: Uint8Array; fromCache: boolean; mirrorLabel: string }
+        try {
+          downloaded = await downloadReleaseArchive(resolved.githubUrl, {
+            customMirror: options.customMirror,
+            signal,
+            onMirrorChange: (mirrorLabel, mirrorIndex, mirrorCount) => {
+              onProgress?.({
+                stage: 'downloading',
+                percent: null,
+                mirrorLabel,
+                mirrorIndex,
+                mirrorCount,
+                fromCache: false,
+                message: mirrorLabel,
+              })
+            },
+            onProgress: (p) => {
+              const pct = p.total ? Math.min(100, Math.max(0, Math.round((p.loaded / p.total) * 100))) : null
+              onProgress?.({
+                stage: 'downloading',
+                percent: pct,
+                loadedBytes: p.loaded,
+                totalBytes: p.total,
+                mirrorLabel: p.mirrorLabel,
+                fromCache: p.mirrorLabel === 'cache',
+                message: p.mirrorLabel,
+              })
+            },
+          })
+        } catch (error) {
+          if (error instanceof DOMException && error.name === 'AbortError') {
+            throw error
+          }
+          if (error instanceof FontDownloadError) {
+            const kind: FontBuildErrorKind =
+              error.kind === 'cancelled' ? 'network' : error.kind
+            throw new FontBuildError(kind, error.technicalDetails)
+          }
+          throw new FontBuildError('network', error instanceof Error ? error.message : String(error))
+        }
         inputBytes = downloaded.bytes.slice()
         sourceLabel = downloaded.fromCache
           ? `${resolved.archiveName} (cached)`
@@ -206,19 +231,24 @@ export function createWasmFontProcessor(): FontProcessor {
             onProgress?.({
               stage: msg.stage,
               percent: msg.percent,
+              currentFile: msg.currentFile,
+              fileIndex: msg.fileIndex,
+              fileCount: msg.fileCount,
               message: msg.message,
             })
             return
           }
           cleanup()
           if (msg.type === 'error') {
-            reject(new Error(msg.message))
+            reject(new FontBuildError(msg.kind ?? 'patch', msg.message))
             return
           }
           onProgress?.({
             stage: 'done',
             percent: 100,
-            message: `Ready: ${msg.filename} (${msg.patchedFiles} font${msg.patchedFiles === 1 ? '' : 's'})`,
+            currentFile: msg.filename,
+            fileCount: msg.patchedFiles,
+            message: msg.filename,
           })
           resolve({
             filename: msg.filename,
@@ -232,7 +262,7 @@ export function createWasmFontProcessor(): FontProcessor {
 
         const onError = (event: ErrorEvent) => {
           cleanup()
-          reject(new Error(event.message || 'Font patch worker failed unexpectedly.'))
+          reject(new FontBuildError('patch', event.message || 'Font patch worker failed unexpectedly.'))
         }
 
         activeWorker.addEventListener('message', onMessage)
@@ -255,6 +285,13 @@ export function createWasmFontProcessor(): FontProcessor {
           [inputBytes.buffer],
         )
       })
+    },
+
+    dispose() {
+      if (worker) {
+        worker.terminate()
+        worker = null
+      }
     },
   }
 }

@@ -18,12 +18,26 @@ interface PatchArchiveRequest {
   includeItalic: boolean
 }
 
+type WorkerErrorKind = 'invalid-zip' | 'invalid-file' | 'patch' | 'package'
+
+class WorkerCodedError extends Error {
+  readonly kind: WorkerErrorKind
+
+  constructor(kind: WorkerErrorKind, message: string) {
+    super(message)
+    this.kind = kind
+  }
+}
+
 type WorkerMessage =
   | {
       id: number
       type: 'progress'
       stage: 'loading' | 'patching' | 'packaging'
-      percent: number
+      percent: number | null
+      currentFile?: string
+      fileIndex?: number
+      fileCount?: number
       message: string
     }
   | {
@@ -38,6 +52,7 @@ type WorkerMessage =
   | {
       id: number
       type: 'error'
+      kind: WorkerErrorKind
       message: string
     }
 
@@ -254,17 +269,29 @@ async function handleRequest(req: PatchArchiveRequest): Promise<void> {
   post({
     id: req.id,
     type: 'progress',
-    stage: 'patching',
-    percent: 42,
-    message: 'Extracting release archive…',
+    stage: 'loading',
+    percent: null,
+    currentFile: req.filename,
+    message: req.filename,
   })
-  const entries = unzipSync(req.bytes)
+  let entries: Record<string, Uint8Array>
+  try {
+    entries = unzipSync(req.bytes)
+  } catch (error) {
+    throw new WorkerCodedError(
+      'invalid-zip',
+      error instanceof Error ? error.message : 'Failed to extract ZIP archive.',
+    )
+  }
   const names = Object.keys(entries)
   const fontNames = names.filter(
     (name) => FONT_EXT_RE.test(name) && !shouldSkipItalic(name, req.includeItalic),
   )
   if (fontNames.length === 0) {
-    throw new Error('No patchable font files (.ttf, .otf, .woff2) found inside the archive.')
+    throw new WorkerCodedError(
+      'invalid-file',
+      'No patchable font files (.ttf, .otf, .woff2) found inside the archive.',
+    )
   }
 
   const needsWoff2 = fontNames.some((name) => /\.woff2$/i.test(name))
@@ -302,13 +329,16 @@ async function handleRequest(req: PatchArchiveRequest): Promise<void> {
     const rawFont = entries[entryName]
     if (!rawFont) continue
 
-    const progress = 58 + Math.round(((i + 0.5) / fontNames.length) * 32)
+    const progress = Math.round((i / fontNames.length) * 100)
     post({
       id: req.id,
       type: 'progress',
       stage: 'patching',
       percent: progress,
-      message: `Patching ${entryName} (${i + 1}/${fontNames.length})…`,
+      currentFile: entryName,
+      fileIndex: i + 1,
+      fileCount: fontNames.length,
+      message: entryName,
     })
 
     const { bytes: outBytes, warnings } = runPatchFont(
@@ -328,10 +358,19 @@ async function handleRequest(req: PatchArchiveRequest): Promise<void> {
     id: req.id,
     type: 'progress',
     stage: 'packaging',
-    percent: 94,
-    message: `Packaging ${req.outputArchiveName}…`,
+    percent: null,
+    currentFile: req.outputArchiveName,
+    message: req.outputArchiveName,
   })
-  const zipBytes = zipSync(outputEntries, { level: 6 })
+  let zipBytes: Uint8Array
+  try {
+    zipBytes = zipSync(outputEntries, { level: 6 })
+  } catch (error) {
+    throw new WorkerCodedError(
+      'package',
+      error instanceof Error ? error.message : 'Failed to package ZIP archive.',
+    )
+  }
   post(
     {
       id: req.id,
@@ -352,6 +391,7 @@ self.addEventListener('message', (event: MessageEvent<PatchArchiveRequest>) => {
     post({
       id: req.id,
       type: 'error',
+      kind: error instanceof WorkerCodedError ? error.kind : 'patch',
       message: error instanceof Error ? error.message : String(error),
     })
   })

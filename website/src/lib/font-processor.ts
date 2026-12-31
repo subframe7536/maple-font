@@ -66,9 +66,39 @@ export interface FontBuildOptions {
   localFile?: File | null
 }
 
+export type FontBuildErrorKind =
+  | 'network'
+  | 'http'
+  | 'invalid-zip'
+  | 'invalid-file'
+  | 'patch'
+  | 'package'
+
+export class FontBuildError extends Error {
+  readonly kind: FontBuildErrorKind
+  readonly technicalDetails: string
+
+  constructor(kind: FontBuildErrorKind, technicalDetails: string) {
+    super(technicalDetails)
+    this.name = 'FontBuildError'
+    this.kind = kind
+    this.technicalDetails = technicalDetails
+  }
+}
+
 export interface FontBuildProgress {
-  stage: 'idle' | 'downloading' | 'loading' | 'patching' | 'packaging' | 'done' | 'error'
-  percent: number
+  stage: 'idle' | 'checking' | 'downloading' | 'loading' | 'patching' | 'packaging' | 'done' | 'error'
+  /** 0..100 when total size or step count is known; null for indeterminate progress. */
+  percent: number | null
+  loadedBytes?: number
+  totalBytes?: number | null
+  mirrorLabel?: string
+  mirrorIndex?: number
+  mirrorCount?: number
+  fromCache?: boolean
+  currentFile?: string
+  fileIndex?: number
+  fileCount?: number
   message: string
 }
 
@@ -97,6 +127,7 @@ export interface FontProcessor {
     onProgress?: (progress: FontBuildProgress) => void,
     signal?: AbortSignal,
   ): Promise<FontBuildArtifact>
+  dispose?: () => void
 }
 
 export class FontProcessorNotImplementedError extends Error {
@@ -249,7 +280,7 @@ export function toBuildCliCommand(options: FontBuildOptions): string {
     cjk: options.cjk,
     nerdFont: options.nerdFont,
   })
-  const args = ['uv run build.py', '--format', requestedSourceFormat(normalized)]
+  const args = ['python build.py', '--format', requestedSourceFormat(normalized)]
   if (options.normalPreset) args.push('--normal')
   if (normalized.width !== 'default') {
     args.push('--width', normalized.width)

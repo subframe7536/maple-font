@@ -287,8 +287,24 @@ export function parseFontConfigFromParams(
   }
 }
 
+export const DIALOG_QUERY_KEY = 'dialog'
+export type PlaygroundDialogTarget = 'build' | 'config' | 'cli'
+
 export function buildHrefWithConfig(basePath: string, config: PartialFontConfig): string {
   const qs = serializeFontConfigToParams(config).toString()
+  return qs ? `${basePath}?${qs}` : basePath
+}
+
+export function buildPlaygroundHrefWithConfig(
+  basePath: string,
+  config: PartialFontConfig,
+  dialog?: PlaygroundDialogTarget,
+): string {
+  const params = serializeFontConfigToParams(config)
+  if (dialog) {
+    params.set(DIALOG_QUERY_KEY, dialog)
+  }
+  const qs = params.toString()
   return qs ? `${basePath}?${qs}` : basePath
 }
 

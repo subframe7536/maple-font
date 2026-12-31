@@ -271,6 +271,63 @@ export function normalizeArchiveSelection(input: ArchiveSelection): ArchiveSelec
   return { width, format, hinted, cjk, nerdFont }
 }
 
+export interface SelectionPreference {
+  format: ExportFontFormat
+  hinted: boolean
+  nerdFont: NerdFontVariant
+}
+
+export function resolveEffectiveSelectionWithPreference(
+  preferred: SelectionPreference,
+  context: {
+    width: FontWidth
+    cjk: CjkLocale
+    nerdFont?: NerdFontVariant
+  },
+  explicitSource = false,
+): ArchiveSelection {
+  const raw: ArchiveSelection = {
+    width: context.width,
+    cjk: context.cjk,
+    nerdFont: context.nerdFont ?? preferred.nerdFont,
+    format: preferred.format,
+    hinted: preferred.hinted,
+  }
+  return explicitSource ? normalizeBuildSelection(raw) : normalizeArchiveSelection(raw)
+}
+
+export function getFormatDisabledReasonKey(
+  format: ExportFontFormat,
+  cjk: CjkLocale,
+  nerdFont: NerdFontVariant,
+  width: FontWidth,
+): 'compactWidthNoVariableNote' | 'formatLatinOnlyNote' | 'compactWidthLimitsNote' | null {
+  if (isFormatAllowed(format, cjk, nerdFont, width)) {
+    return null
+  }
+  if (format === 'variable') {
+    return 'compactWidthNoVariableNote'
+  }
+  if (format === 'otf' || format === 'woff2') {
+    return 'formatLatinOnlyNote'
+  }
+  return 'compactWidthLimitsNote'
+}
+
+export function getNerdFontDisabledReasonKey(
+  variant: NerdFontVariant,
+  cjk: CjkLocale,
+  width: FontWidth,
+): 'cjkIncludesNfNote' | 'compactWidthNoNfVariantNote' | null {
+  if (isNerdFontAllowed(variant, cjk, width)) {
+    return null
+  }
+  if (cjk !== 'none') {
+    return 'cjkIncludesNfNote'
+  }
+  return 'compactWidthNoNfVariantNote'
+}
+
 export function buildReleaseDownloadUrl(
   archiveName: string,
   tag: string = DEFAULT_RELEASE_TAG,
