@@ -51,7 +51,29 @@ export default defineConfig({
         enable: 'build-only',
         routes: LOCALE_ROUTES,
         crawlLinks: false,
-        serverEntry: 'scripts/prerender-server.ts',
+        integrations: [
+          {
+            name: 'trailing-slash-index',
+            // GitHub Pages serves /route from route.html, but /route/ needs route/index.html.
+            teardown(context) {
+              for (const page of context.pages) {
+                if (
+                  !page.emitted ||
+                  !page.filename.endsWith('.html') ||
+                  page.filename === 'index.html' ||
+                  page.filename.endsWith('/index.html') ||
+                  page.filename === '404.html'
+                ) {
+                  continue
+                }
+                context.emitFile({
+                  filename: `${page.filename.slice(0, -'.html'.length)}/index.html`,
+                  contents: page.html,
+                })
+              }
+            },
+          },
+        ],
       },
     }),
   ],

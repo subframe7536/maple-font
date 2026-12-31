@@ -36,7 +36,7 @@ Maple Mono is an open-source monospace font project. Keep changes small, determi
   - `crates/maple-font-wasm/`: Raw C ABI WebAssembly wrapper (no `wasm-bindgen`) with pure-Rust `woff` (WOFF2) support for the browser `/playground` (excludes `cjk`).
   - `crates/maple-font-py/`: PyO3 (`abi3-py313`) extension (`maple_font_native`, with `cjk`) published as rolling wheels to the fixed `build-font-wheel` Release tag.
   - `crates/README.md`: Rust workspace layout, features, and local checks.
-- `website/`: SolidJS landing page and WASM `/playground` deployed to GitHub Pages (`--base=/maple-font/`) via `.github/workflows/pages.yml`.
+- `website/`: SolidJS landing page and WASM `/playground` deployed to GitHub Pages via `.github/workflows/pages.yml`.
 - `scripts/pipeline/README.md`: How outputs are chosen, skipped and built, and how the cache decides.
 - `scripts/README.md`: Global build-system architecture and ownership map.
 - `scripts/maintenance.md`: Maintainer workflow for source updates, CJK bases, native wheels, website deployment, validation, and releases.
@@ -71,7 +71,7 @@ Website checks (under `website/`, when editing `website/` or `crates/maple-font-
 
 ```sh
 pnpm run typecheck
-pnpm exec vite build --base=/maple-font/
+pnpm exec vite build
 ```
 
 Useful build commands:
@@ -93,7 +93,7 @@ The downloaded `FontPatcher/` tool are intentionally excluded from root Python R
 - **Build configuration or pipeline changes:** Start with `uv run build.py --dry`. Use `--debug`, `--format ttf`, and `--least-styles` before attempting a full build.
 - **CJK changes:** Avoid full CJK builds unless required; they may download large source archives and take a long time.
 - **Rust / native accelerator changes (`crates/`):** Run `cargo fmt --check`, `cargo check --workspace`, `cargo test -p maple-font-core --features woff,cjk`, and `cargo check -p maple-font-wasm --target wasm32-unknown-unknown`. When touching CFF/CFF2 patching, verify `TopDict.fd_select.gid_array` and `ots-sanitize` on the fixtures in `crates/maple-font-core/tests/fixtures/`.
-- **Website / WASM changes (`website/`):** Run `pnpm run build:wasm` (when `crates/maple-font-wasm` or `crates/maple-font-core` changes), `pnpm run typecheck`, and verify both default `/` and subpath `pnpm exec vite build --base=/maple-font/` produce full prerendered HTML (handled via `website/scripts/prerender-server.ts`).
+- **Website / WASM changes (`website/`):** Run `pnpm run build:wasm` (when `crates/maple-font-wasm` or `crates/maple-font-core` changes), `pnpm run typecheck`, and verify `pnpm exec vite build` produces full prerendered HTML (including trailing-slash `*/index.html` copies and `.nojekyll`).
 
 ## Safe Auto-fix Workflow
 

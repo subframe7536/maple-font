@@ -54,15 +54,6 @@ function listDocumentationAssets() {
     }))
 }
 
-function normalizeBase(raw: string) {
-  const value = (raw ?? '/').trim()
-  if (!value || value === '/') {
-    return '/'
-  }
-  const withLeading = value.startsWith('/') ? value : `/${value}`
-  return withLeading.endsWith('/') ? withLeading : `${withLeading}/`
-}
-
 function localizedPath(slug: string, page: string) {
   if (!slug) {
     return page
@@ -101,22 +92,20 @@ function buildSitemapXml({ siteUrl, pages, locales }: SitemapOptions) {
 }
 
 export function copyRepoStaticAssets(sitemapOptions?: SitemapOptions): Plugin {
-  let base = '/'
   let outDir = ''
   const sitemapXml = sitemapOptions ? buildSitemapXml(sitemapOptions) : null
   const getAssets = () => [...REPO_STATIC_ASSETS, ...listDocumentationAssets()]
 
   const registerMiddleware = (server: ViteDevServer | PreviewServer) => {
-    const prefix = base === '/' ? '' : base.slice(0, -1)
     server.middlewares.use((req, res, next) => {
       const pathname = (req.url ?? '').split('?')[0]
-      if (sitemapXml && pathname === `${prefix}/sitemap.xml`) {
+      if (sitemapXml && pathname === '/sitemap.xml') {
         res.setHeader('Content-Type', 'application/xml; charset=utf-8')
         res.end(sitemapXml)
         return
       }
       for (const asset of getAssets()) {
-        if (pathname === `${prefix}${asset.urlPath}` && existsSync(asset.source)) {
+        if (pathname === asset.urlPath && existsSync(asset.source)) {
           res.setHeader('Content-Type', asset.contentType)
           createReadStream(asset.source).pipe(res)
           return
@@ -129,7 +118,6 @@ export function copyRepoStaticAssets(sitemapOptions?: SitemapOptions): Plugin {
   return {
     name: 'maple-copy-repo-static-assets',
     configResolved(config) {
-      base = normalizeBase(config.base)
       outDir = resolve(config.root, config.build.outDir)
     },
     configureServer: registerMiddleware,
@@ -149,6 +137,7 @@ export function copyRepoStaticAssets(sitemapOptions?: SitemapOptions): Plugin {
       if (sitemapXml) {
         writeFileSync(resolve(outDir, 'sitemap.xml'), sitemapXml, 'utf-8')
       }
+      writeFileSync(resolve(outDir, '.nojekyll'), '')
     },
   }
 }

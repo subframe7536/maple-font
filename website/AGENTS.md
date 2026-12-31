@@ -14,10 +14,9 @@ Use Node.js 24 as in CI. Node runs the TypeScript scripts directly, so use erasa
 - `pnpm run fetch:releases` — Fetch release asset metadata (`tag`, `channel`, exact `.zip` sizes) from the GitHub API into `src/data/release-assets.json` (used in CI; skips gracefully when offline).
 - `node scripts/render.ts header.html` — Render one showcase image after building fonts. Omit the filename to render all targets. Set `CHROME_PATH` if Chrome or Chromium is not detected.
 - `pnpm run typecheck` — `tsrs --noEmit --fast`.
-- `pnpm run build` — Run `build:fonts` (`prebuild`) and build root `/` SSG output.
-- `pnpm exec vite build --base=/maple-font/` — Build GitHub Pages subpath SSG output (must stay clean alongside `/`).
+- `pnpm run build` — Run `build:fonts` (`prebuild`) and build SSG output (with trailing-slash `*/index.html` copies and `.nojekyll` for GitHub Pages).
 
-Before finishing any `website/` change, run `pnpm run typecheck` and verify `pnpm exec vite build --base=/maple-font/` prerenders all 19 routes cleanly. Also run `pnpm run build:fonts` whenever rendered CJK or Nerd Font characters change, and run Ruff checks if editing `scripts/build_fonts.py`.
+Before finishing any `website/` change, run `pnpm run typecheck` and verify `pnpm exec vite build` prerenders all 25 routes cleanly. Also run `pnpm run build:fonts` whenever rendered CJK or Nerd Font characters change, and run Ruff checks if editing `scripts/build_fonts.py`.
 
 ## Directory Map
 
@@ -27,8 +26,7 @@ website/
 │   ├── build_fonts.py             # Scans source chars -> preview WOFF2 subsets & cjk-*.css
 │   ├── build-wasm.ts              # Compiles maple-font-wasm into src/wasm/
 │   ├── fetch-release-assets.ts    # CI GitHub API sync -> src/data/release-assets.json
-│   ├── prerender-server.ts        # SSG prerender entry
-│   ├── repo-assets.ts             # Vite plugin for static assets and sitemap.xml
+│   ├── repo-assets.ts             # Vite plugin for static assets, .nojekyll, and sitemap.xml
 │   ├── render.ts                  # Renders showcase images into repository resources/
 │   └── image-gen/                 # Generated HTML and shared.css for the renderer
 ├── src/

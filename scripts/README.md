@@ -40,7 +40,7 @@ For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For exa
 | OpenType features      | `feature/`                                                         | Generate and apply rules; checked-in `.fea` files and `metadata.json` live under `sources/features/`.                                                            |
 | Task adapters          | `task/` (`matrix.py`, etc.)                                        | Keep repository maintenance workflows (`nf`, `fea`, `designspace`, `release`, `cjk`, `publish`) and the release matrix separate from builds. |
 | Infrastructure         | `utils/` (`native.py`, etc.)                                       | Provide filesystem, process, archive, download, logging, error, version, and on-demand `build-font-wheel` native accelerator loading (`MAPLE_NO_NATIVE=1` disables). |
-| Rust & website         | `../crates/`, `../website/`                                        | Shared `fontoxide` patching/CJK workspace (`crates/README.md`) and SolidJS + WASM `/playground` site built with `--base=/maple-font/`. |
+| Rust & website         | `../crates/`, `../website/`                                        | Shared `fontoxide` patching/CJK workspace (`crates/README.md`) and SolidJS + WASM `/playground` site deployed to GitHub Pages. |
 
 ## Build lifecycle
 
