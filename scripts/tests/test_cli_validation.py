@@ -105,6 +105,39 @@ class FeatureNameTest(unittest.TestCase):
         cfg = resolve_with_config({"feature_freeze": {"ss01": "enable"}})
         self.assertEqual(cfg.feature_freeze["ss01"], "enable")
 
+    def test_disable_feat_overrides_normal_feat_and_config_json(self) -> None:
+        cfg = resolve_with_config(
+            {"feature_freeze": {"ss01": "enable"}},
+            "--normal",
+            "--feat",
+            "zero,cv01",
+            "--disable-feat",
+            "cv01,cv35,ss01",
+        )
+        self.assertEqual(cfg.family_name, "Maple Mono Normal")
+        self.assertEqual(cfg.feature.disable_feat, ["cv01", "cv35", "ss01"])
+        self.assertEqual(cfg.feature_freeze["cv01"], "disable")
+        self.assertEqual(cfg.feature_freeze["cv35"], "disable")
+        self.assertEqual(cfg.feature_freeze["ss01"], "disable")
+        self.assertEqual(cfg.feature_freeze["zero"], "enable")
+        self.assertEqual(cfg.feature_freeze["cv02"], "enable")
+        self.assertNotIn("cv01", cfg.feature.normal_implied)
+        self.assertNotIn("cv35", cfg.feature.normal_implied)
+
+    def test_disable_feat_rejects_wrong_case_and_unknown_names(self) -> None:
+        with self.assertRaisesRegex(
+            ValueError, r"Unknown feature 'CV01' in --disable-feat.*'cv01'"
+        ):
+            resolve("--disable-feat", "CV01")
+        for name in ("foo", "calt"):
+            with (
+                self.subTest(name=name),
+                self.assertRaisesRegex(
+                    ValueError, rf"Unknown feature '{name}' in --disable-feat"
+                ),
+            ):
+                resolve("--disable-feat", f"cv01,{name}")
+
 
 class NegativeFlagTest(unittest.TestCase):
     def test_negative_flags_override_config_json(self) -> None:
@@ -218,6 +251,7 @@ class ValidationErrorTest(unittest.TestCase):
             ["--qa", "--format", "ttf"],
             ["--debug", "--format", "otf"],
             ["--feat", "ZERO"],
+            ["--disable-feat", "ZERO"],
         ):
             with self.subTest(args=args):
                 output = self.assert_friendly_error(*args)

@@ -346,6 +346,20 @@ class LigatureFeatureRemovalTest(unittest.TestCase):
         self.assertIn(".calt0", prepared.source)
         self.assertIn("tag_todo.liga", prepared.source)
 
+    def test_normal_with_disable_feat_keeps_family_name_and_excludes_disabled(
+        self,
+    ) -> None:
+        cfg = resolve("--normal", "--disable-feat", "cv01,cv02")
+        self.assertEqual(cfg.family_name, "Maple Mono Normal")
+        names, prepared = _prepare("--normal", "--disable-feat", "cv01,cv02")
+        substituted_tags = {sub.tag for sub in prepared.substitutions}
+        self.assertNotIn("cv01", substituted_tags)
+        self.assertNotIn("cv02", substituted_tags)
+        self.assertIn("cv61", substituted_tags)
+        tags = _feature_tags(prepared.source, names)
+        self.assertNotIn("cv01", tags)
+        self.assertNotIn("cv02", tags)
+
 
 class ItalicCaltRemovalTest(unittest.TestCase):
     def test_italic_calt_removal_keeps_ff_and_tt(self) -> None:

@@ -112,6 +112,17 @@ def apply_feature_cli(config: ResolvedConfig, args: argparse.Namespace) -> None:
                 config.feature_freeze[feature] = "enable"
             if feature in config.feature.normal_implied:
                 config.feature.normal_implied.remove(feature)
+    if args.disable_feat:
+        normalized_disable = [
+            item.strip() for item in args.disable_feat if item.strip()
+        ]
+        validate_feature_names(normalized_disable, "--disable-feat")
+        config.feature.disable_feat = normalized_disable
+        for feature in normalized_disable:
+            if feature in config.feature_freeze:
+                config.feature_freeze[feature] = "disable"
+            if feature in config.feature.normal_implied:
+                config.feature.normal_implied.remove(feature)
     if args.hinted is not None:
         config.feature.hinted = bool(args.hinted)
     if args.liga is not None:

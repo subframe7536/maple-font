@@ -96,6 +96,11 @@ def _add_feature_arguments(parser: argparse.ArgumentParser) -> None:
         help="Enable and freeze the listed features, split by `,` (e.g. `--feat zero,cv01,ss07,ss08`); names are lowercase feature tags; contextual rules are enabled through `calt`",
     )
     feature_group.add_argument(
+        "--disable-feat",
+        type=lambda x: x.strip().split(","),
+        help="Disable the listed features, split by `,` (e.g. `--disable-feat cv01,cv35`); overrides `--normal`, `--feat`, and `config.json`",
+    )
+    feature_group.add_argument(
         "--apply-fea-file",
         default=None,
         action="store_true",

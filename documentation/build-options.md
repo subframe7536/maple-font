@@ -30,7 +30,7 @@ Maple Mono provides many fine-grained OpenType features. To reduce configuration
 2. `disable`: Remove these features from `cvXX` / `ssXX` / `zero`, so they remain inactive even if enabled manually.
 3. `ignore`: Keep the default behavior unchanged.
 
-On the command line, `--feat` enables and freezes the listed features, split by `,` (e.g. `--feat zero,cv01,ss07,ss08`).
+On the command line, `--feat` enables and freezes the listed features, split by `,` (e.g. `--feat zero,cv01,ss07,ss08`), and `--disable-feat` disables the listed features (e.g. `--disable-feat cv01,cv35`), overriding `--normal`, `--feat`, and `config.json`.
 
 The [Playground](https://font.subf.dev/en/playground) "Custom Build" button can also freeze OpenType features in the browser.
 
