@@ -310,6 +310,14 @@ def scan_shared_codepoints() -> dict[str, list[int]]:
     buckets: dict[str, set[int]] = {"cn": set(), "tc": set(), "jp": set(), "kr": set()}
     consumed_files: set[Path] = set()
 
+    # Canvas chooses a specific regional family, so collect its glyphs explicitly
+    # instead of relying on the line-based classifier.
+    hero_glyphs_path = WEBSITE_DIR / "src" / "data" / "hero-cjk-glyphs.json"
+    hero_glyphs = json.loads(hero_glyphs_path.read_text(encoding="utf-8"))
+    for region, glyphs in hero_glyphs.items():
+        buckets[LOCALE_CODE_TO_REGION[region]].update(collect_codepoints(glyphs))
+    consumed_files.add(hero_glyphs_path.resolve())
+
     # 1. Exact regional rows in CjkSection (samples.ts)
     samples_path = WEBSITE_DIR / "src" / "data" / "samples.ts"
     if samples_path.exists():
