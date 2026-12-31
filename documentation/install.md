@@ -2,9 +2,6 @@
 
 Download the font archives from [Releases](https://github.com/subframe7536/maple-font/releases/latest), extract the files you need, and install them with your operating system's font manager. See [Naming and Choosing Fonts](./choose.md) to decide which archive to download.
 
-> [!NOTE]
-> Maple Mono V8 is still in development, so package manager versions may not be up to date: they currently ship the v7.9 packages. If you want the latest V8 build, download it from [Releases](https://github.com/subframe7536/maple-font/releases) or [build it yourself](./build.md). For the v7.9 release, see [Releases v7.9](https://github.com/subframe7536/maple-font/releases/tag/v7.9) and the [`v7` branch](https://github.com/subframe7536/maple-font/tree/v7).
-
 The package names below are those published for v7.9.
 
 ## Package Managers
