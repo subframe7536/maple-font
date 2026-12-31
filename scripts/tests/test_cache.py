@@ -16,7 +16,7 @@ from scripts.pipeline.compiler import _compile_key
 from scripts.pipeline.format.ttf import Ttf
 from scripts.pipeline.selection import OutputPlanner
 from scripts.tests.helpers import resolve, scratch
-from scripts.utils.files import is_fresh, newest_mtime
+from scripts.utils.files import atomic_output, is_fresh, newest_mtime
 
 
 def touch(path: Path, ns: int, content: bytes = b"x") -> Path:
@@ -511,7 +511,8 @@ class CacheTest(unittest.TestCase):
         def fake_build(_cfg, stale, layout) -> None:
             for output in stale:
                 for path in output.files(layout[output.name]):
-                    touch(path, self.future, b"new")
+                    with atomic_output(path) as temporary:
+                        temporary.write_bytes(b"new")
 
         with patch.object(
             build_pipeline, "compile_and_postprocess", side_effect=fake_build
@@ -520,6 +521,22 @@ class CacheTest(unittest.TestCase):
 
         names = [path.name for path in old_font.parent.iterdir()]
         self.assertCountEqual(names, [path.name for path in files])
+        self.assertEqual({path.read_bytes() for path in files}, {b"new"})
+
+    def test_failed_renamed_build_keeps_previous_fonts(self) -> None:
+        old_font = touch(Path("fonts/TTF/OldMono-Regular.ttf"), self.future, b"old")
+
+        with (
+            patch.object(
+                build_pipeline,
+                "compile_and_postprocess",
+                side_effect=RuntimeError("simulated compile failure"),
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            build_pipeline.run_build(resolve("--format", "ttf"))
+
+        self.assertEqual(old_font.read_bytes(), b"old")
 
     def test_googlefonts_does_not_prune_other_family_fonts(self) -> None:
         other_font = touch(

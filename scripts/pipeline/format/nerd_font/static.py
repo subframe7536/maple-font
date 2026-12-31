@@ -93,6 +93,7 @@ def build_nf(
             is_skip_subfamily=skip_subfamily,
             preferred_family_name=f"{font_config.family_name} {symbol}",
             preferred_style_name=preferred_style,
+            nerd_font=True,
         )
         if font_config.line_height != 1:
             adjust_line_height(font, font_config.line_height, read_vertical_metric())

@@ -64,6 +64,7 @@ class CJKVariableMergeJob:
     output_dir: str
     is_italic: bool
     locale_suffix: str
+    is_nf: bool
     merge_nerd_font: bool
     is_proportional: bool
 
@@ -272,6 +273,7 @@ def _merge_cjk_variable_font_job(job: CJKVariableMergeJob) -> Path:
             job.locale_suffix,
             nerd_font,
             nerd_font_path=nerd_font_path,
+            is_nf=job.is_nf,
             is_proportional=job.is_proportional,
         )
     finally:
@@ -305,6 +307,7 @@ def _profile_jobs(
             output_dir=str(layout[out.name]),
             is_italic=is_italic,
             locale_suffix=out.locale,
+            is_nf=out.nf,
             merge_nerd_font=out.nf and not reuse_nf_variable,
             is_proportional=out.is_nf_propo,
         )
@@ -325,6 +328,7 @@ def _merge_cjk_variable_font(
     nerd_font,
     *,
     nerd_font_path: Path | None = None,
+    is_nf: bool,
     is_proportional: bool,
 ) -> Path:
     if not base_path.exists():
@@ -371,7 +375,7 @@ def _merge_cjk_variable_font(
             merged_font, font_config, is_proportional=is_proportional
         )
         postscript_prefix = _update_cjk_variable_names(
-            merged_font, entry, font_config, locale_suffix, is_italic
+            merged_font, entry, font_config, locale_suffix, is_italic, is_nf
         )
         suffix = "-Italic" if is_italic else ""
         output_path = output_dir / f"{postscript_prefix}{suffix}[wght].ttf"
@@ -441,6 +445,7 @@ def _update_cjk_variable_names(
     font_config: ResolvedConfig,
     locale_suffix: str,
     is_italic: bool,
+    is_nf: bool,
 ) -> str:
     nf_variant = font_config.get_nf_variant()
     nf_prefix = f"{nf_variant.directory_name}-"
@@ -464,6 +469,7 @@ def _update_cjk_variable_names(
         is_skip_subfamily=True,
         narrow=False,
         variable=True,
+        nerd_font=is_nf,
     )
     normalize_googlefonts_variable_names(merged_font, italic=is_italic)
     apply_cjk_meta_table(merged_font, *resolve_cjk_meta_params(entry))

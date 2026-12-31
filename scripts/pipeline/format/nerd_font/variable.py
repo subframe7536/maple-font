@@ -93,6 +93,7 @@ def build_nf_variable_job(job: NerdFontVariableBuildJob) -> Path:
             postscript_name=f"{postscript_prefix}-{style_name}",
             is_skip_subfamily=True,
             variable=True,
+            nerd_font=True,
         )
         normalize_googlefonts_variable_names(font, italic=job.is_italic)
         if job.font_config.get_nf_suffix() == "Propo":

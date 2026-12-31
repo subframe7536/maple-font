@@ -36,6 +36,7 @@ class FontNamingSpec:
     preferred_style_name: str | None = None
     narrow: bool = False
     variable: bool = False
+    nerd_font: bool = False
 
 
 class _NerdFontConfig(Protocol):
@@ -116,6 +117,7 @@ def update_font_names(
     preferred_style_name: str | None = None,
     narrow: bool = False,
     variable: bool = False,
+    nerd_font: bool = False,
 ):
     if spec is None:
         if (
@@ -137,6 +139,7 @@ def update_font_names(
             preferred_style_name=preferred_style_name,
             narrow=narrow,
             variable=variable,
+            nerd_font=nerd_font,
         )
 
     variable_postscript_prefix = spec.postscript_name.removesuffix(
@@ -162,7 +165,7 @@ def update_font_names(
     suffix = ""
     if spec.variable:
         suffix += "Variable;"
-    if "-NF" in spec.postscript_name:
+    if spec.nerd_font:
         suffix += f"NF{font_config.nerd_font.version};"
     if spec.narrow:
         suffix += "Narrow;"

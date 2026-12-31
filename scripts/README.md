@@ -46,8 +46,8 @@ For a maintenance task, start at [`task/__init__.py`](task/__init__.py). For exa
 
 1. **Resolve inputs.** `config.json` and CLI flags become `ResolvedConfig`, and normalization happens here rather than inside builders. `--googlefonts` ignores local font settings and builds only the checked-in `sources/config.yaml` recipe. `--dry` prints the config and exits.
 2. **Choose outputs.** `OutputPlanner.wanted()` lists what the config asks for. Anything that is already up to date is skipped; anything missing pulls in the outputs it is made from.
-3. **Compile and postprocess.** Stale files are first pruned from the requested directories. Variable, TTF and OTF come from one gftools run, then each is named and tidied. AutoHint, WOFF2 and Nerd Font follow in dependency order, then CJK per locale.
-4. **Finish.** Remove `fonts/.cache/temp/`, write `fonts/build-config.json` and `fonts/build-cache.json`, then archive (`--archive`) and run Fontspector (`--qa`).
+3. **Compile and postprocess.** Variable, TTF and OTF come from one gftools run, then each is named and tidied. AutoHint, WOFF2 and Nerd Font follow in dependency order, then CJK per locale.
+4. **Finish.** Remove `fonts/.cache/temp/`, prune stale files from the requested directories, write `fonts/build-config.json` and `fonts/build-cache.json`, then archive (`--archive`) and run Fontspector (`--qa`).
 
 ## Output layout
 

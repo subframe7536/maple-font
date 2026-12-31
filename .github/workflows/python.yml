@@ -73,7 +73,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: uv sync --locked --no-dev
-      - name: Build all three formats with custom source settings
+      - name: Build all formats with custom source settings
         run: |
           uv run --no-sync python - <<'CONFIG'
           import json
@@ -84,7 +84,7 @@ jobs:
           config["weight_mapping"].update(regular=350, bold=650)
           path.write_text(json.dumps(config))
           CONFIG
-          uv run --no-sync build.py --width slim --line-height 1.12 --least-styles --format variable,ttf,otf
+          uv run --no-sync build.py --width slim --line-height 1.12 --least-styles --format variable,ttf,otf,woff2
       - name: Verify style pruning, width and named instances
         run: |
           uv run --no-sync python - <<'VERIFY'
@@ -101,4 +101,24 @@ jobs:
           for fmt in ("ttf", "otf"):
               paths = (root / fmt.upper()).glob(f"*.{fmt}")
               assert {p.stem.rsplit("-", 1)[1] for p in paths} == {"Regular", "Italic", "Bold", "BoldItalic"}
+          VERIFY
+      - name: Rebuild with a family name that differs only by case
+        run: |
+          uv run --no-sync python - <<'CONFIG'
+          import json
+          from pathlib import Path
+
+          path = Path("config.json")
+          config = json.loads(path.read_text())
+          config["family_name"] = "MAPLE Mono"
+          path.write_text(json.dumps(config))
+          CONFIG
+          uv run --no-sync build.py --width slim --line-height 1.12 --least-styles --format variable,ttf,otf,woff2
+          uv run --no-sync python - <<'VERIFY'
+          from pathlib import Path
+
+          for name, count in {"Variable": 2, "TTF": 4, "OTF": 4, "Woff2": 4}.items():
+              files = sorted(path.name for path in (Path("fonts") / name).iterdir())
+              assert len(files) == count, (name, files)
+              assert all(file.startswith("MAPLEMono") for file in files), (name, files)
           VERIFY

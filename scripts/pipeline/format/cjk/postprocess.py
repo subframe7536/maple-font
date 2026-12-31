@@ -98,6 +98,7 @@ def apply_cjk_names(
     locale_suffix: str,
     style_compact: str,
     narrow: bool,
+    is_nf: bool,
 ) -> str:
     style_with_prefix_space, style_in_2, style_in_17, is_skip_subfamily, _ = (
         parse_style_name(style_name_compact=style_compact)
@@ -116,6 +117,7 @@ def apply_cjk_names(
         preferred_family_name=family_name,
         preferred_style_name=style_in_17,
         narrow=narrow,
+        nerd_font=is_nf,
     )
     return postscript_name
 
@@ -393,6 +395,7 @@ def postprocess_cjk_extended_static_font(
     style_compact: str,
     locale_suffix: str | None = None,
     *,
+    is_nf: bool,
     is_nf_propo: bool,
     skip_cjk_transform: bool = False,
 ) -> str:
@@ -411,6 +414,7 @@ def postprocess_cjk_extended_static_font(
         locale_suffix or entry.locale_name,
         style_compact,
         entry.common_options.narrow,
+        is_nf,
     )
     sync_ribbi_style_metadata(
         font,

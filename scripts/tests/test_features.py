@@ -235,7 +235,11 @@ class LigatureFeatureRemovalTest(unittest.TestCase):
         )
 
     @staticmethod
-    def _unique_id(*args: str, postscript_name: str = "MapleMono-Regular") -> str:
+    def _unique_id(
+        *args: str,
+        postscript_name: str = "MapleMono-Regular",
+        nerd_font: bool = False,
+    ) -> str:
         font = TTFont()
         font["name"] = newTable("name")
         font["name"].names = []
@@ -246,6 +250,7 @@ class LigatureFeatureRemovalTest(unittest.TestCase):
             style_name="Regular",
             full_name="Maple Mono Regular",
             postscript_name=postscript_name,
+            nerd_font=nerd_font,
         )
         unique_id = font["name"].getDebugName(3)
         assert unique_id is not None, "Expected a unique font identifier (name ID 3)"
@@ -260,8 +265,9 @@ class LigatureFeatureRemovalTest(unittest.TestCase):
         }
 
     def test_name_id_3_marks_only_nerd_font_outputs(self) -> None:
-        plain = self._unique_id(postscript_name="MyMonoNF-Regular")
-        nerd_font = self._unique_id(postscript_name="MyMono-NF-Regular")
+        name = "JetBrains-NFT-Regular"
+        plain = self._unique_id(postscript_name=name)
+        nerd_font = self._unique_id(postscript_name=name, nerd_font=True)
         self.assertNotIn(";NF", plain)
         self.assertIn(";NF", nerd_font)
 
