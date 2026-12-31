@@ -81,6 +81,21 @@ export function SponsorCard(): JSX.Element {
   )
 }
 
+function EditionHeading(props: { title: string; detail: string | null }): JSX.Element {
+  return (
+    <div class="flex items-baseline justify-between gap-2 font-mono">
+      <h2 class="m-0 text-base font-bold tracking-tight text-ink sm:text-lg xl:text-xl">
+        {props.title}
+      </h2>
+      <Show when={props.detail}>
+        <span class="shrink-0 whitespace-nowrap text-sm font-medium tabular-nums text-muted">
+          {props.detail}
+        </span>
+      </Show>
+    </div>
+  )
+}
+
 interface ChecklistItem {
   label: string
   included: boolean
@@ -132,11 +147,6 @@ export function DownloadView(): JSX.Element {
     }
     const fullPlan = resolveAcquisitionPlan(fullConfig)
     const latinPlan = resolveAcquisitionPlan(latinConfig)
-    let fullReason = t('choose.recReasonNf')
-    if (base.selection.cjk === 'cn') fullReason = t('choose.recReasonCn')
-    else if (base.selection.cjk === 'tc') fullReason = t('choose.recReasonTc')
-    else if (base.selection.cjk === 'jp') fullReason = t('choose.recReasonJp')
-    else if (base.selection.cjk === 'kr') fullReason = t('choose.recReasonKr')
     const hasCjk = base.selection.cjk !== 'none'
 
     return [
@@ -152,7 +162,6 @@ export function DownloadView(): JSX.Element {
           nerdFont: 'none',
           cjk: 'none',
         }),
-        reason: t('choose.recReasonLatin'),
         config: latinConfig,
         plan: latinPlan,
         sizeLabel: latinPlan.prebuilt.sizeBytes ? formatFileSize(latinPlan.prebuilt.sizeBytes) : null,
@@ -160,8 +169,10 @@ export function DownloadView(): JSX.Element {
           { label: t('choose.featLatin'), included: true },
           { label: t('choose.featLigatureItalic'), included: true },
           { label: t('choose.featStaticTtf'), included: true },
-          { label: t('choose.featNoNerdFont'), included: false },
-          ...(hasCjk ? [{ label: t('choose.featNoCjk'), included: false }] : []),
+          {
+            label: hasCjk ? t('choose.featLatinOnly') : t('choose.featNoNerdFont'),
+            included: false,
+          },
         ] satisfies ChecklistItem[],
       },
       {
@@ -176,7 +187,6 @@ export function DownloadView(): JSX.Element {
           nerdFont: 'default',
           cjk: base.selection.cjk,
         }),
-        reason: fullReason,
         config: fullConfig,
         plan: fullPlan,
         sizeLabel: fullPlan.prebuilt.sizeBytes ? formatFileSize(fullPlan.prebuilt.sizeBytes) : null,
@@ -250,14 +260,14 @@ export function DownloadView(): JSX.Element {
             {(card) => (
               <div
                 class={[
-                  'specimen-card flex flex-col justify-between gap-6 p-6',
+                  'specimen-card flex flex-col justify-between gap-6 p-5 sm:p-6',
                   card.primary
                     ? 'border-accent/60 bg-surface-elevated ring-1 ring-accent/25'
                     : 'border-border bg-surface/90',
                 ]}
               >
                 <div class="space-y-4">
-                  <div class="space-y-2">
+                  <div class="space-y-2 border-b border-border pb-4">
                     <div class="flex flex-wrap items-center gap-2">
                       <span
                         class={[
@@ -269,27 +279,16 @@ export function DownloadView(): JSX.Element {
                       >
                         {card.badge}
                       </span>
+                      <span class="font-mono text-xs tabular-nums text-subtle">
+                        {card.plan.prebuilt.releaseTag}
+                      </span>
                       <Show when={card.plan.prebuilt.channel === 'beta'}>
                         <span class="rounded-full border border-accent/35 bg-bg px-2 py-0.5 font-mono text-xs font-medium text-accent-ink">
                           {t('choose.beta')}
                         </span>
                       </Show>
                     </div>
-                    <h2 class="m-0 font-mono text-xl font-bold tracking-tight text-ink">
-                      {card.family}
-                    </h2>
-                    <p class="m-0 font-mono text-xs font-light leading-relaxed text-muted">
-                      {card.reason}
-                    </p>
-                  </div>
-
-                  <div class="border-y border-border py-3 font-mono">
-                    <div class="text-lg font-bold tabular-nums text-ink">
-                      {card.sizeLabel ?? card.plan.prebuilt.releaseTag}
-                    </div>
-                    <div class="mt-0.5 truncate text-xs tabular-nums text-subtle">
-                      {card.plan.prebuilt.archiveName} · {card.plan.prebuilt.releaseTag}
-                    </div>
+                    <EditionHeading title={card.family} detail={card.sizeLabel} />
                   </div>
 
                   <FeatureChecklist items={card.features} />
@@ -297,6 +296,7 @@ export function DownloadView(): JSX.Element {
 
                 <a
                   href={card.plan.prebuilt.githubUrl}
+                  title={card.plan.prebuilt.archiveName}
                   target="_blank"
                   rel="noreferrer"
                   onClick={() => openQuickGuide(card.id)}
@@ -313,27 +313,13 @@ export function DownloadView(): JSX.Element {
           </For>
 
           {/* Column 3: Custom wizard entry (/choose) */}
-          <div class="specimen-card flex flex-col justify-between gap-6 border-border bg-surface/90 p-6">
+          <div class="specimen-card flex flex-col justify-between gap-6 border-border bg-surface/90 p-5 sm:p-6">
             <div class="space-y-4">
-              <div class="space-y-2">
+              <div class="space-y-2 border-b border-border pb-4">
                 <span class="inline-block rounded-full border border-border-strong bg-bg px-2.5 py-0.5 font-mono text-xs font-semibold uppercase tracking-wider text-muted">
                   {t('choose.colCustomBadge')}
                 </span>
-                <h2 class="m-0 font-mono text-xl font-bold tracking-tight text-ink">
-                  {t('choose.colCustomTitle')}
-                </h2>
-                <p class="m-0 font-mono text-xs font-light leading-relaxed text-muted">
-                  {t('choose.colCustomDesc')}
-                </p>
-              </div>
-
-              <div class="border-y border-border py-3 font-mono">
-                <div class="text-lg font-bold tabular-nums text-ink">
-                  {t('choose.colCustomSteps')}
-                </div>
-                <div class="mt-0.5 truncate text-xs text-subtle">
-                  {t('choose.stepFormat')} · {t('choose.stepStyle')} · {t('choose.stepWidth')} · {t('choose.stepLanguage')} · {t('choose.stepIcons')}
-                </div>
+                <EditionHeading title={t('choose.colCustomTitle')} detail={t('choose.colCustomSteps')} />
               </div>
 
               <FeatureChecklist items={customFeatures()} />
