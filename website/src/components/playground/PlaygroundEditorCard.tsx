@@ -124,6 +124,7 @@ export function PlaygroundEditorCard(props: PlaygroundEditorCardProps): JSX.Elem
             setLineHeight={props.setLineHeight}
             width={props.width}
             setWidth={props.setWidth}
+            cjk={props.cjk}
             italic={props.italic}
             setItalic={props.setItalic}
           />

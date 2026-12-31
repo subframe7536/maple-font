@@ -217,12 +217,13 @@ export function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
             <button
               type="button"
               aria-expanded={categoriesOpen() ? 'true' : 'false'}
+              aria-label={categoryLabel()}
+              title={categoryLabel()}
               onClick={() => setCategoriesOpen((v) => !v)}
-              class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border px-2.5 py-1 font-mono text-xs text-muted transition-colors hover:(border-border-strong text-ink)"
+              class="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:(bg-surface-elevated text-ink)"
             >
-              <span>{categoryLabel()}</span>
               <span
-                class={['i-lucide-chevron-down text-xs transition-transform', { 'rotate-180': categoriesOpen() }]}
+                class={['i-lucide-chevron-down text-base transition-transform', { 'rotate-180': categoriesOpen() }]}
               />
             </button>
           </div>
@@ -277,7 +278,7 @@ export function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                               aria-pressed={active() ? 'true' : 'false'}
                               onClick={() => props.onToggleFeature(feat)}
                               class={[
-                                'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-md border p-2 text-left transition-colors',
+                                'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-md border p-2 text-left',
                                 active()
                                   ? 'border-border/80 bg-accent-soft text-ink'
                                   : 'border-border/80 bg-bg/55 text-muted hover:(border-border-strong bg-surface-elevated text-ink)',
@@ -304,7 +305,7 @@ export function FeaturesPanelContent(props: FeaturesPanelProps): JSX.Element {
                               <div
                                 aria-hidden="true"
                                 class={[
-                                  'flex h-12 w-full items-center justify-center overflow-hidden rounded-sm border border-dashed px-1.5 transition-colors',
+                                  'flex h-12 w-full items-center justify-center overflow-hidden rounded-sm border border-dashed px-1.5',
                                   sizing.gapClass,
                                   active()
                                     ? 'border-border-strong bg-bg/75'

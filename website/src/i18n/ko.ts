@@ -290,6 +290,8 @@ export const dict: RawDictionary = {
     lineHeight: '행간',
     italic: '스타일',
     width: '너비',
+    cjkPreviewHint:
+      '현재 한국어 미리보기는 페이지에 포함된 문자만 지원하며, 나머지 문자는 시스템 글꼴로 대체됩니다.',
     featuresTitle: 'OpenType 기능',
     catCommon: '자주 사용',
     catCore: '핵심',

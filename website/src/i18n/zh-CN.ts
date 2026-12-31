@@ -290,6 +290,7 @@ export const dict: RawDictionary = {
     lineHeight: '行高',
     italic: '样式',
     width: '字宽',
+    cjkPreviewHint: '目前中文预览仅包含页面已有的文字，其他字符会回退到系统字体。',
     featuresTitle: 'OpenType 特性',
     catCommon: '常用',
     catCore: '核心',

@@ -290,6 +290,8 @@ export const dict: RawDictionary = {
     lineHeight: '行間',
     italic: 'スタイル',
     width: '字幅',
+    cjkPreviewHint:
+      '現在、日本語のプレビューはサイト内に含まれる文字のみ対応しており、それ以外の文字はシステムフォントにフォールバックします。',
     featuresTitle: 'OpenType 機能',
     catCommon: 'よく使う',
     catCore: 'コア',

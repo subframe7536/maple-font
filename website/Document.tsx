@@ -23,7 +23,7 @@ export default function Document(props: { children?: JSX.Element }): JSX.Element
         <meta name="robots" content="index, follow" />
         <meta name="theme-color" content="#f7f5f0" media="(prefers-color-scheme: light)" />
         <meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)" />
-        <link rel="icon" href={withBase('/favicon.svg')} type="image/svg+xml" />
+        <link rel="icon" href={withBase('/favicon.svg?v=8.0')} type="image/svg+xml" />
         <link rel="license" href={withBase('/OFL.txt')} />
         <link rel="alternate" type="text/plain" href={withBase('/llms.txt')} title="LLM Guide" />
         <For each={HREFLANG_LINKS}>

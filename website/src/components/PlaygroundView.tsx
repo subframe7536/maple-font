@@ -490,29 +490,29 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
             </h1>
           </div>
 
-          <div class="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-x-2.5 gap-y-1 pr-1 font-mono text-xs leading-none tabular-nums text-subtle lg:hidden">
+          <div class="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-x-2.5 gap-y-1 pr-1 font-mono text-xs leading-none tabular-nums text-subtle sm:(gap-x-4 text-sm) lg:hidden">
             <span
-              class="inline-flex items-center gap-1 whitespace-nowrap"
+              class="inline-flex items-center gap-1 whitespace-nowrap sm:gap-1.5"
               title={`${t('specimen.weight')}: ${weight()}`}
               aria-label={`${t('specimen.weight')}: ${weight()}`}
             >
-              <span aria-hidden="true" class="i-lucide-bold text-xs text-accent-ink/80" />
+              <span aria-hidden="true" class="i-lucide-bold text-xs text-accent-ink/80 sm:text-sm" />
               <span class="font-semibold text-accent-ink">{weight()}</span>
             </span>
             <span
-              class="inline-flex items-center gap-1 whitespace-nowrap"
+              class="inline-flex items-center gap-1 whitespace-nowrap sm:gap-1.5"
               title={`${t('playground.size')}: ${fontSize()}px`}
               aria-label={`${t('playground.size')}: ${fontSize()}px`}
             >
-              <span aria-hidden="true" class="i-lucide-a-large-small text-xs text-accent-alt/85" />
+              <span aria-hidden="true" class="i-lucide-a-large-small text-xs text-accent-alt/85 sm:text-sm" />
               <span class="font-semibold text-accent-alt">{fontSize()}px</span>
             </span>
             <span
-              class="inline-flex items-center gap-1 whitespace-nowrap"
+              class="inline-flex items-center gap-1 whitespace-nowrap sm:gap-1.5"
               title={`${t('playground.lineHeight')}: ${lineHeight().toFixed(1)}`}
               aria-label={`${t('playground.lineHeight')}: ${lineHeight().toFixed(1)}`}
             >
-              <span aria-hidden="true" class="i-lucide-line-height text-xs text-syn-func/85" />
+              <span aria-hidden="true" class="i-lucide-line-height text-xs text-syn-func/85 sm:text-sm" />
               <span class="font-semibold text-syn-func">{lineHeight().toFixed(1)}</span>
             </span>
             <Show when={italic()}>
@@ -521,7 +521,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
                 title={t('specimen.italic')}
                 aria-label={t('specimen.italic')}
               >
-                <span aria-hidden="true" class="i-lucide-italic text-xs" />
+                <span aria-hidden="true" class="i-lucide-italic text-xs sm:text-sm" />
               </span>
             </Show>
           </div>
@@ -655,7 +655,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
 
           <Resizable.Handle
             aria-label="Resize editor and OpenType features panels"
-            class="group relative mx-1 flex w-2.5 shrink-0 cursor-ew-resize items-center justify-center rounded-full outline-none focus-visible:(ring-2 ring-accent)"
+            class="group relative mx-1 flex w-2.5 shrink-0 cursor-ew-resize items-center justify-center rounded-full outline-none transition-colors duration-150 hover:bg-accent-soft data-[active]:bg-accent-soft data-[dragging]:bg-accent-soft focus-visible:(ring-2 ring-accent)"
           >
             <span
               aria-hidden="true"
@@ -704,6 +704,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
               setLineHeight={setLineHeight}
               width={width()}
               setWidth={(nextWidth) => applySelection({ width: nextWidth })}
+              cjk={cjk()}
               italic={italic()}
               setItalic={setItalic}
             />

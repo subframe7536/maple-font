@@ -230,6 +230,8 @@ export const dict = {
     lineHeight: 'Line height',
     italic: 'Style',
     width: 'Width',
+    cjkPreviewHint:
+      'CJK preview currently includes only characters already used on this site; other characters will fall back to system fonts.',
     featuresTitle: 'OpenType Features',
     catCommon: 'Common',
     catCore: 'Core',
