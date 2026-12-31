@@ -42,6 +42,8 @@ on:
     types: [completed]
     branches:
       - "variable"
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -53,12 +55,14 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') &&
+      (github.event_name != 'release' || (!github.event.release.prerelease && startsWith(github.event.release.tag_name, 'v')))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.event_name == 'release' && 'variable' || github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:

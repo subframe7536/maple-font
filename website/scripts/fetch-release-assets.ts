@@ -61,36 +61,13 @@ async function fetchJson<T>(url: string): Promise<T> {
 }
 
 async function resolveRelease(): Promise<Release> {
-  const existing = readExisting()
-  const targetTag = REQUESTED_TAG || existing?.tag || ''
-
-  if (targetTag) {
-    try {
-      return await fetchJson<Release>(
-        `https://api.github.com/repos/${REPO}/releases/tags/${encodeURIComponent(targetTag)}`,
-      )
-    } catch (error) {
-      console.warn(`[release-assets] Tag lookup for ${targetTag} failed: ${String(error)}`)
-    }
+  // The checked-in snapshot is an offline fallback, never a version pin.
+  const endpoint = REQUESTED_TAG ? `tags/${encodeURIComponent(REQUESTED_TAG)}` : 'latest'
+  const release = await fetchJson<Release>(`https://api.github.com/repos/${REPO}/releases/${endpoint}`)
+  if (release.draft || !/^v\d/.test(release.tag_name) || !Array.isArray(release.assets)) {
+    throw new Error('Expected a published font release with assets')
   }
-
-  const releases = await fetchJson<Release[]>(`https://api.github.com/repos/${REPO}/releases?per_page=15`)
-  if (!Array.isArray(releases)) {
-    throw new Error('Unexpected response shape from GitHub releases list')
-  }
-  const candidate = releases.find(
-    (rel) =>
-      rel &&
-      !rel.draft &&
-      typeof rel.tag_name === 'string' &&
-      /^v\d/.test(rel.tag_name) &&
-      Array.isArray(rel.assets) &&
-      rel.assets.length > 0,
-  )
-  if (!candidate) {
-    throw new Error('No published font release with assets found')
-  }
-  return candidate
+  return release
 }
 
 async function main() {

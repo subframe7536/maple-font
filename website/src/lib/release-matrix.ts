@@ -19,8 +19,7 @@ export const RELEASE_ASSETS = releaseAssetsSnapshot as ReleaseAssetsManifest
 
 export const DEFAULT_RELEASE_TAG =
   (import.meta.env.VITE_MAPLE_RELEASE_TAG as string | undefined)?.trim() ||
-  RELEASE_ASSETS.tag ||
-  'v8.0-beta.4'
+  RELEASE_ASSETS.tag
 
 export const REPO_RELEASES_URL = 'https://github.com/subframe7536/maple-font/releases'
 
