@@ -106,8 +106,8 @@ export function CjkSection(): JSX.Element {
         {/* Real mixed-layout comparison scenes (all 4 CJK regions combined in one box) */}
         <SampleCard class="inview-2">
           <SampleCardHeader>
-            {/* Optical alignment: align first tab text with the card text rail */}
-            <div class="no-scrollbar -ml-[6px] min-w-0 max-w-full overflow-x-auto sm:-ml-[15px]">
+            {/* Desktop optical alignment: align first tab text with the card text rail */}
+            <div class="no-scrollbar min-w-0 max-w-full overflow-x-auto sm:-ml-[15px]">
               <TabsRoot
                 value={scene()}
                 onValueChange={(v) => setScene(v as CjkSceneId)}

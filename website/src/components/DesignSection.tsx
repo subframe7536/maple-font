@@ -278,8 +278,8 @@ export function DesignSection(): JSX.Element {
             {/* Right: tabbed dense glyph specimen grid (Latin default) */}
             <TabsRoot defaultValue="latin" class="specimen-card flex flex-col overflow-hidden">
               <SampleCardHeader>
-                {/* Optical alignment: align first tab text with the card text rail */}
-                <div class="no-scrollbar -ml-[6px] min-w-0 flex-1 overflow-x-auto sm:-ml-[15px]">
+                {/* Desktop optical alignment: align first tab text with the card text rail */}
+                <div class="no-scrollbar min-w-0 flex-1 overflow-x-auto sm:-ml-[15px]">
                   <PillTabsList>
                     <For each={GLYPH_GROUPS}>
                       {(group) => <PillTab value={group.id}>{group.label}</PillTab>}

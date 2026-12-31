@@ -201,7 +201,6 @@ export default defineConfig({
       'card-px': 'px-[var(--card-px)]',
       'card-py': 'py-5 sm:py-6',
       'text-rail': 'pl-[var(--text-inset)]',
-      'text-rail-r': 'pr-[var(--text-inset)]',
       'text-rail-x': 'px-[var(--text-inset)]',
       'section-eyebrow':
         'font-mono text-xs font-medium tracking-widest uppercase text-muted flex items-center',

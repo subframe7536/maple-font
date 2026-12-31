@@ -222,18 +222,19 @@ export function FeaturesSection(props: FeaturesSectionProps = {}): JSX.Element {
 
   const innerContent = () => (
       <div class="space-y-8">
-        <div class="flex flex-wrap items-end justify-between gap-4 sm:gap-6">
+        <div class="text-rail-x flex flex-wrap items-end justify-between gap-4 sm:gap-6">
           <Show
             when={props.embedded}
             fallback={
               <SectionHeader
+                inset={false}
                 eyebrow={t('features.eyebrow')}
                 title={t('features.title')}
                 dotTone="accent-alt"
               />
             }
           >
-            <h3 class="text-rail m-0 font-mono text-base font-bold tracking-tight text-ink sm:text-lg">
+            <h3 class="m-0 font-mono text-base font-bold tracking-tight text-ink sm:text-lg">
               <TypewriterText
                 text={t('features.title')}
                 speed={TYPEWRITER_SPEED.title}
@@ -242,7 +243,7 @@ export function FeaturesSection(props: FeaturesSectionProps = {}): JSX.Element {
             </h3>
           </Show>
 
-          <div class="inview-1 text-rail-r">
+          <div class="inview-1">
             <a href={buildPlaygroundPath(locale())} class="pill-accent-alt h-9 px-4 text-xs">
               <span>{t('features.openPlayground')}</span>
               <span class="i-lucide-arrow-right text-sm" />
@@ -252,8 +253,8 @@ export function FeaturesSection(props: FeaturesSectionProps = {}): JSX.Element {
 
         <SampleCard class="inview-2 w-full">
           <SampleCardHeader>
-              {/* Optical alignment: pull select trigger left (1px border + 12px px = 13px) so label aligns with the text rail */}
-              <div class="-ml-[6px] flex min-w-0 flex-1 items-center gap-2 sm:(-ml-[13px] flex-none)">
+              {/* Desktop optical alignment: pull select trigger left (1px border + 12px px = 13px) so label aligns with the text rail */}
+              <div class="flex min-w-0 flex-1 items-center gap-2 sm:(-ml-[13px] flex-none)">
                 <Select
                   size="sm"
                   options={allOptions()}
@@ -303,7 +304,7 @@ export function FeaturesSection(props: FeaturesSectionProps = {}): JSX.Element {
 
           <Show when={optionsOpen()}>
             <SampleCardControls class="justify-between gap-x-5 gap-y-3">
-              <div class="-ml-[6px] flex flex-wrap items-center gap-x-5 gap-y-2.5 sm:-ml-[13px]">
+              <div class="flex flex-wrap items-center gap-x-5 gap-y-2.5 sm:-ml-[13px]">
                 <Select
                   size="sm"
                   class="min-w-0 w-44"

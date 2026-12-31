@@ -159,13 +159,14 @@ export function InActionSection(): JSX.Element {
   return (
     <section id="in-action" class="editorial-section">
       <div class="section-shell space-y-8">
-        <div class="flex flex-wrap items-end justify-between gap-4 sm:gap-6">
+        <div class="text-rail-x flex flex-wrap items-end justify-between gap-4 sm:gap-6">
           <SectionHeader
+            inset={false}
             eyebrow={t('inAction.eyebrow')}
             title={t('inAction.title')}
           />
 
-          <div class="inview-1 text-rail-r flex flex-wrap items-center gap-3">
+          <div class="inview-1 flex flex-wrap items-center gap-3">
             <a href={playgroundHref()} class="pill-accent-alt h-9 px-4 text-xs">
               <span>{t('inAction.openPlayground')}</span>
               <span class="i-lucide-arrow-right text-sm" />
@@ -184,8 +185,8 @@ export function InActionSection(): JSX.Element {
         >
           {/* Row 1: Scene tabs + preview surface theme toggle */}
           <SampleCardHeader class="flex-nowrap gap-2 sm:gap-3">
-            {/* Optical alignment: pull pill track left (3px border/pad + 12px tab px = 15px) so label text aligns with the text rail */}
-            <div class="no-scrollbar -ml-[6px] min-w-0 flex-1 overflow-x-auto sm:-ml-[15px]">
+            {/* Desktop optical alignment: pull pill track left (3px border/pad + 12px tab px = 15px) so label text aligns with the text rail */}
+            <div class="no-scrollbar min-w-0 flex-1 overflow-x-auto sm:-ml-[15px]">
               <PillTabsList>
                 <PillTab value="agent">{t('inAction.sceneAgent')}</PillTab>
                 <PillTab value="editor">{t('inAction.sceneEditor')}</PillTab>

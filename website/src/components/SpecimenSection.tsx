@@ -83,13 +83,14 @@ export function SpecimenSection(): JSX.Element {
   return (
     <section id="variable" class="editorial-section">
       <div class="section-shell space-y-8">
-        <div class="flex flex-wrap items-end justify-between gap-4 sm:gap-6">
+        <div class="text-rail-x flex flex-wrap items-end justify-between gap-4 sm:gap-6">
           <SectionHeader
+            inset={false}
             eyebrow={t('specimen.eyebrow')}
             title={t('specimen.title')}
           />
 
-          <div class="inview-1 text-rail-r flex flex-wrap items-center gap-3">
+          <div class="inview-1 flex flex-wrap items-center gap-3">
             <a href={playgroundHref()} class="pill-accent-alt h-9 px-4 text-xs">
               <span>{t('inAction.openPlayground')}</span>
               <span class="i-lucide-arrow-right text-sm" />

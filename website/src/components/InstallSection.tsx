@@ -100,8 +100,8 @@ export function InstallSection(): JSX.Element {
 
         <TabsRoot defaultValue="homebrew" class="inview-2 specimen-card overflow-hidden">
           <SampleCardHeader>
-            {/* Optical alignment: align first tab text with the card text rail */}
-            <div class="no-scrollbar -ml-[6px] min-w-0 max-w-full overflow-x-auto sm:-ml-[15px]">
+            {/* Desktop optical alignment: align first tab text with the card text rail */}
+            <div class="no-scrollbar min-w-0 max-w-full overflow-x-auto sm:-ml-[15px]">
               <PillTabsList>
                 <For each={recipes()}>
                   {(tab) => <PillTab value={tab.id}>{tab.label}</PillTab>}
