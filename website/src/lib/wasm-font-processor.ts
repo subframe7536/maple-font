@@ -88,7 +88,10 @@ export function createWasmFontProcessor(): FontProcessor {
 
   const getWorker = (): Worker => {
     if (!worker) {
-      worker = new Worker(new URL('./font-patch.worker.ts', import.meta.url))
+      // Vite serves dev workers as ES modules even when production uses IIFE format.
+      worker = import.meta.env.DEV
+        ? new Worker(new URL('./font-patch.worker.ts', import.meta.url), { type: 'module' })
+        : new Worker(new URL('./font-patch.worker.ts', import.meta.url))
     }
     return worker
   }
