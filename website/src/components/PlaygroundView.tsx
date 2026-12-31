@@ -11,11 +11,10 @@ import {
   toFontFeatureSettings,
 } from '../data/features'
 import {
-  PLAYGROUND_LOCALIZED_SAMPLES,
-  PLAYGROUND_SAMPLES,
+  loadPlaygroundMarkdown,
   PLAYGROUND_TEXT_PRESETS,
   type PlaygroundTextPresetId,
-} from '../data/samples'
+} from '../data/playground'
 import { useI18n } from '../i18n'
 import { resolveAcquisitionPlan } from '../lib/acquisition'
 import { createCopyFeedback } from '../lib/clipboard'
@@ -52,9 +51,6 @@ import {
   DialogRoot,
   DialogTrigger,
 } from './ui'
-
-const DEFAULT_PLAYGROUND_CODE =
-  PLAYGROUND_SAMPLES.find((s) => s.id === 'custom')?.code ?? PLAYGROUND_SAMPLES[0]?.code ?? ''
 
 interface PlaygroundViewProps {
   processor?: FontProcessor
@@ -94,9 +90,6 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     setHydrated(true)
   })
 
-  const defaultSampleForLocale = (loc: string) =>
-    PLAYGROUND_LOCALIZED_SAMPLES[loc] ?? PLAYGROUND_LOCALIZED_SAMPLES.en ?? DEFAULT_PLAYGROUND_CODE
-
   // Reactive URL hydration: wait for client hydration to settle so SSG-prerendered
   // HTML matches cleanly, then explicit URL params take precedence over defaults across
   // SPA navigation, full-URL load, reload, and browser Back/Forward.
@@ -129,7 +122,14 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
   )
 
   const [textPreset, setTextPreset] = createSignal<PlaygroundTextPresetId>('markdown')
-  const [code, setCode] = createSignal<string>(() => defaultSampleForLocale(locale()))
+  const [editedCode, setEditedCode] = createSignal<string | undefined>(undefined)
+  const code = createMemo(() => {
+    const edited = editedCode()
+    if (edited !== undefined) return edited
+    const preset = textPreset()
+    if (preset === 'markdown') return loadPlaygroundMarkdown(locale())
+    return preset === 'custom' ? '' : PLAYGROUND_TEXT_PRESETS[preset]
+  })
   const [exportOpen, setExportOpen] = createSignal(false)
   const [isDesktop, setIsDesktop] = createSignal(true)
   const { copiedKey, copy: copyText } = createCopyFeedback(1800)
@@ -199,13 +199,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
 
   const handleSelectPreset = (next: PlaygroundTextPresetId) => {
     setTextPreset(next)
-    if (next === 'custom') {
-      setCode('')
-    } else if (next === 'markdown') {
-      setCode(defaultSampleForLocale(locale()))
-    } else {
-      setCode(PLAYGROUND_TEXT_PRESETS[next])
-    }
+    setEditedCode(undefined)
   }
 
   const featureSettings = createMemo(() => toFontFeatureSettings(enabledFeatures()))
@@ -608,7 +602,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
               italic={italic()}
               setItalic={setItalic}
               code={code()}
-              setCode={setCode}
+              setCode={setEditedCode}
               textPreset={textPreset()}
               onSelectPreset={handleSelectPreset}
               onShare={handleShare}
@@ -641,7 +635,7 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
               italic={italic()}
               setItalic={setItalic}
               code={code()}
-              setCode={setCode}
+              setCode={setEditedCode}
               textPreset={textPreset()}
               onSelectPreset={handleSelectPreset}
               onShare={handleShare}

@@ -1,0 +1,19 @@
+// Calculus, Algebra & Analysis
+f(x) = ∫₀^∞ e^(−t²) dt = √π / 2 ≈ 0.886226925
+E = mc²   a² + b² = c²   e^(iπ) + 1 = 0
+∑(i=1..n) i = n(n + 1) / 2   ∏(k=1..n) k = n!
+Δx → 0 : ∂f/∂x = lim (f(x + h) − f(x)) / h
+
+// Logic & Set Theory
+∀ε > 0, ∃δ > 0 : |x − x₀| < δ ⇒ |f(x) − L| < ε
+A ⊆ B ⇔ (∀x ∈ A → x ∈ B) ∧ (A ∪ ∅ = A) ∧ (A ∩ B ≠ ∅)
+(p ∧ q) ∨ ¬r ⇔ ¬(¬p ∨ ¬q) ∨ ¬r   ∴ x ≅ y ∼ z
+⟨u, v⟩ = ∑ uᵢ·vᵢ   ‖v‖ = √⟨v, v⟩   ⌊x⌋ ≤ x ≤ ⌈x⌉
+
+// Greek & Symbols
+α β γ δ ε ζ η θ λ μ π ρ σ τ φ ω  Δ Λ Π Σ Φ Ω
+± ∓ × ÷ · ° ′ ″ ‴ ∞ ∝ ⊕ ⊗ ∠ ⊥ ∥ ½ ¼ ¾  ⁰¹²³⁴⁵⁶⁷⁸⁹  ₀₁₂₃₄₅₆₇₈₉
+
+// Code Operators & Comparisons (toggle calt / cv63 / cv64 / ss01 / ss02 / ss09 / ss10)
+x <= y <= z   a >= b >= c   u == v   u === v   p != q   p !== r
+α ~= β   α =~ β   α !~ β   0xFF >> 2   0b1010 >>> 1   flags |= 0x0F
