@@ -47,6 +47,11 @@ on:
         required: false
         default: ''
         type: string
+      disable_feat:
+        description: 'Disable features, split by `,`, e.g. "cv01,cv35" (add "--disable-feat feat1,feat2" to build args)'
+        required: false
+        default: ''
+        type: string
       build_args:
         description: 'Other args for build.py (use --format to select outputs)'
         required: false
@@ -80,6 +85,7 @@ jobs:
           WIDTH: ${{ inputs.width }}
           NERD_FONT: ${{ inputs.nerd_font }}
           FEATURES: ${{ inputs.feat }}
+          DISABLE_FEATURES: ${{ inputs.disable_feat }}
           EXTRA_BUILD_ARGS: ${{ inputs.build_args }}
         run: |
           pip install -r requirements.txt
@@ -134,6 +140,9 @@ jobs:
           esac
           if [[ -n "$FEATURES" ]]; then
             build_args+=(--feat "$FEATURES")
+          fi
+          if [[ -n "$DISABLE_FEATURES" ]]; then
+            build_args+=(--disable-feat "$DISABLE_FEATURES")
           fi
           build_args+=("${extra_args[@]}")
 

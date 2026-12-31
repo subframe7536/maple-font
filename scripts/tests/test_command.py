@@ -87,6 +87,12 @@ class CommandTest(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual(result.stdout, expected)
 
+    def test_custom_workflow_wires_disable_feat_input(self) -> None:
+        workflow = Path(".github/workflows/custom.yml").read_text(encoding="utf-8")
+        self.assertIn("disable_feat:", workflow)
+        self.assertIn("DISABLE_FEATURES: ${{ inputs.disable_feat }}", workflow)
+        self.assertIn('build_args+=(--disable-feat "$DISABLE_FEATURES")', workflow)
+
 
 if __name__ == "__main__":
     unittest.main()

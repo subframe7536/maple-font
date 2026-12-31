@@ -6,13 +6,14 @@
 usage: build.py [-h] [-v] [-d] [--debug] [-n] [--standard-zero |
                 --no-standard-zero] [--legacy-thin-weight-class |
                 --no-legacy-thin-weight-class] [--feat FEAT]
-                [--apply-fea-file] [--hinted | --no-hinted] [--liga |
-                --no-liga] [--infinite-arrow | --no-infinite-arrow]
-                [--remove-tag-liga | --no-remove-tag-liga]
-                [--line-height LINE_HEIGHT] [--width {default,narrow,slim}]
-                [--format FORMATS] [--least-styles] [--no-cache] [--archive]
-                [--googlefonts] [--qa] [--nf | --no-nf] [--nf-mono |
-                --no-nf-mono] [--nf-propo | --no-nf-propo] [--nf-variable |
+                [--disable-feat DISABLE_FEAT] [--apply-fea-file] [--hinted |
+                --no-hinted] [--liga | --no-liga] [--infinite-arrow |
+                --no-infinite-arrow] [--remove-tag-liga |
+                --no-remove-tag-liga] [--line-height LINE_HEIGHT]
+                [--width {default,narrow,slim}] [--format FORMATS]
+                [--least-styles] [--no-cache] [--archive] [--googlefonts]
+                [--qa] [--nf | --no-nf] [--nf-mono | --no-nf-mono]
+                [--nf-propo | --no-nf-propo] [--nf-variable |
                 --no-nf-variable] [--font-patcher | --no-font-patcher]
                 [--cjk CJK] [--cjk-variable | --no-cjk-variable]
                 [--cjk-narrow | --no-cjk-narrow] [--cjk-lang CJK_LANG]
@@ -48,6 +49,10 @@ Feature Options:
                         (e.g. `--feat zero,cv01,ss07,ss08`); names are
                         lowercase feature tags; contextual rules are enabled
                         through `calt`
+  --disable-feat DISABLE_FEAT
+                        Disable the listed features, split by `,` (e.g.
+                        `--disable-feat cv01,cv35`); overrides `--normal`,
+                        `--feat`, and `config.json`
   --apply-fea-file      Apply matching
                         `sources/features/{regular,italic}{_cn,}.fea` to
                         static and variable fonts; the files are used as they

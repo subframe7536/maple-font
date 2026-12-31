@@ -56,6 +56,7 @@ class ConfigTest(unittest.TestCase):
             ["--normal"],
             ["--width", "slim"],
             ["--feat", "ss01"],
+            ["--disable-feat", "cv01"],
             ["--line-height", "1.3"],
             ["--cjk", "cn"],
         ):
