@@ -38,6 +38,7 @@ class CJKStaticMergeJob:
     output_dir: str
     font_config: ResolvedConfig
     locale_suffix: str
+    is_nf: bool
     is_nf_propo: bool
     autohint_params: dict[str, Any] | None = None
 
@@ -66,6 +67,7 @@ def merge_job(job: CJKStaticMergeJob) -> Path:
             job.font_config,
             job.style_compact,
             job.locale_suffix,
+            is_nf=job.is_nf,
             is_nf_propo=job.is_nf_propo,
             skip_cjk_transform=fused_transform,
         )
@@ -184,6 +186,7 @@ class CJKStatic(CJKOutput):
                     output_dir=str(output_dir),
                     font_config=profile_cfg,
                     locale_suffix=out.locale,
+                    is_nf=out.nf,
                     is_nf_propo=out.is_nf_propo,
                     autohint_params=autohint,
                 )

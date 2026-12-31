@@ -106,6 +106,22 @@ def replace_with_retry(source: Path, target: Path) -> None:
     source.replace(target)
 
 
+def _match_existing_name_case(path: Path) -> None:
+    """Rename an existing file whose name differs from ``path`` only by case.
+
+    Replacing a file on a case-insensitive filesystem can keep its old name.
+    """
+    if not path.is_file():
+        return
+    names = [entry.name for entry in path.parent.iterdir()]
+    if path.name in names:
+        return
+    for name in names:
+        if name.casefold() == path.name.casefold():
+            replace_with_retry(path.with_name(name), path)
+            return
+
+
 @contextmanager
 def staging_dir(path: Path) -> Generator[Path]:
     """Create an ordinary staging directory at ``path`` and remove it on exit."""
@@ -124,6 +140,7 @@ def atomic_output(path: Path) -> Generator[Path]:
     temporary = path.with_name(f".{path.name}.{getpid()}.{get_ident()}.tmp")
     try:
         yield temporary
+        _match_existing_name_case(path)
         replace_with_retry(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)

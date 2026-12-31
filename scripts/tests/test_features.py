@@ -235,7 +235,11 @@ class LigatureFeatureRemovalTest(unittest.TestCase):
         )
 
     @staticmethod
-    def _unique_id(*args: str) -> str:
+    def _unique_id(
+        *args: str,
+        postscript_name: str = "MapleMono-Regular",
+        nerd_font: bool = False,
+    ) -> str:
         font = TTFont()
         font["name"] = newTable("name")
         font["name"].names = []
@@ -245,7 +249,8 @@ class LigatureFeatureRemovalTest(unittest.TestCase):
             family_name="Maple Mono",
             style_name="Regular",
             full_name="Maple Mono Regular",
-            postscript_name="MapleMono-Regular",
+            postscript_name=postscript_name,
+            nerd_font=nerd_font,
         )
         unique_id = font["name"].getDebugName(3)
         assert unique_id is not None, "Expected a unique font identifier (name ID 3)"
@@ -258,6 +263,13 @@ class LigatureFeatureRemovalTest(unittest.TestCase):
             for item in suffix.split(";")
             if item.startswith("+") and item[1:] in self.LIGATURE_TAGS
         }
+
+    def test_name_id_3_marks_only_nerd_font_outputs(self) -> None:
+        name = "JetBrains-NFT-Regular"
+        plain = self._unique_id(postscript_name=name)
+        nerd_font = self._unique_id(postscript_name=name, nerd_font=True)
+        self.assertNotIn(";NF", plain)
+        self.assertIn(";NF", nerd_font)
 
     def test_name_id_3_follows_the_ligatures_that_are_kept(self) -> None:
         cases = {

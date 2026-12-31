@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 from scripts.font_ops.fonttools import load_font
+from scripts.utils.files import atomic_output
 from scripts.utils.logging import TaskName, log_task
 from scripts.utils.process import create_process_executor, run_jobs
 
@@ -35,7 +36,8 @@ def _convert_font_to_web(
     font = load_font(job.font_path)
     try:
         font.flavor = job.flavor
-        font.save(target_path, reorderTables=False)
+        with atomic_output(target_path) as temporary:
+            font.save(temporary, reorderTables=False)
     finally:
         font.close()
     log_task(TaskName(job.flavor)).info(
