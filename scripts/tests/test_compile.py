@@ -26,6 +26,7 @@ from scripts.pipeline.compiler.gftools import (
     _finalize_variable,
     _stage_designspace,
     _variable_metadata,
+    _workspace,
 )
 from scripts.pipeline.format.otf import Otf
 from scripts.pipeline.format.ttf import Ttf
@@ -70,6 +71,25 @@ def _sample_designspace(
         inst.location = {"Weight": loc}
         doc.addInstance(inst)
     return doc
+
+
+class CompileWorkspaceTest(unittest.TestCase):
+    def test_checkout_with_spaces_uses_isolated_workspaces(self) -> None:
+        with scratch() as tmp:
+            checkout = Path(tmp) / "maple font"
+            with (
+                patch("scripts.pipeline.compiler.gftools.TEMP_DIR", checkout / "temp"),
+                _workspace(checkout / "output", "build") as first,
+            ):
+                self.assertNotIn(" ", str(first))
+                marker = first / "marker"
+                marker.touch()
+                with _workspace(checkout / "output", "build") as second:
+                    self.assertNotEqual(first, second)
+                    self.assertTrue(marker.exists())
+                self.assertFalse(second.exists())
+                self.assertTrue(marker.exists())
+            self.assertFalse(first.exists())
 
 
 class CompileMetadataTest(unittest.TestCase):
