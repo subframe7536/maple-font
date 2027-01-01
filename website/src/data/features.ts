@@ -113,6 +113,8 @@ export const OPENTYPE_FEATURES: readonly OpenTypeFeatureDef[] = [
   { id: 'cv11', category: 'cv', since: 'v7.7', label: 'Alternative f with bottom bar', sample: 'fn float', compareSample: 'f' },
   { id: 'cv12', category: 'cv', since: 'v8.0', label: 'Alternative u without tail', sample: 'use unit', compareSample: 'u' },
   { id: 'cv13', category: 'cv', since: 'v8.0', label: 'Rounded y', sample: 'yield type', compareSample: 'y' },
+  { id: 'cv14', category: 'cv', since: 'v8.1', label: 'Alternative f with bottom tail', sample: 'fn float', compareSample: 'f' },
+  { id: 'cv15', category: 'cv', since: 'v8.1', label: 'Alternative k with center circle', sample: 'key kind', compareSample: 'k' },
   { id: 'cv61', category: 'cv', since: 'v7.1', label: 'Straight tail , and ;', sample: 'a, b; c,', compareSample: ',;' },
   { id: 'cv62', category: 'cv', since: 'v7.1', label: 'Larger opening ?', sample: 'a ?? b : c', compareSample: '?' },
   { id: 'cv63', category: 'cv', since: 'v7.1', label: 'Arrow style <=', sample: 'a <= b', compareSample: '<=' },

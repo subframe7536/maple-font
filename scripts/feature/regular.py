@@ -16,6 +16,8 @@ from scripts.feature.cv import (
     cv11,
     cv12,
     cv13,
+    cv14,
+    cv15,
     cv31,
     cv32,
     cv33,
@@ -64,12 +66,12 @@ cls_b = Clazz("B", ["B", "b"])
 cls_c = Clazz("C", ["C", "c"])
 cls_d = Clazz("D", ["D", "d"])
 cls_e = Clazz("E", ["E", "e"])
-cls_f = Clazz("F", ["F", "f", "f.cv11"])
+cls_f = Clazz("F", ["F", "f", "f.cv11", "f.cv14"])
 cls_g = Clazz("G", ["G", "g", "g.cv05"])
 cls_h = Clazz("H", ["H", "h"])
 cls_i = Clazz("I", ["I", "i", "i.cv03", "i.cv06"])
 cls_j = Clazz("J", ["J", "j", "J.cv07"])
-cls_k = Clazz("K", ["K", "k"])
+cls_k = Clazz("K", ["K", "k", "k.cv15"])
 cls_l = Clazz("L", ["L", "l", "l.cv04"])
 cls_m = Clazz("M", ["M", "m"])
 cls_n = Clazz("N", ["N", "n"])
@@ -147,6 +149,8 @@ def cv_list(
             cv11.cv11_feat_regular,
             cv12.cv12_feat_regular,
             cv13.cv13_feat_regular,
+            cv14.cv14_feat_regular,
+            cv15.cv15_feat_regular,
             clone_empty(cv31.cv31_feat_italic, italic_prefix),
             clone_empty(cv32.cv32_feat_italic, italic_prefix),
             clone_empty(cv33.cv33_feat_italic, italic_prefix),

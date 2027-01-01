@@ -1015,14 +1015,14 @@
       <string>upFrombarArrow</string>
       <string>rightFrombarArrow</string>
       <string>downFrombarArrow</string>
-      <string>arrowleftuptip</string>
-      <string>arrowuprighttip</string>
-      <string>arrowleftdowntip</string>
-      <string>arrowrightdowntip</string>
       <string>arrowlefttobar</string>
       <string>rightTabArrow</string>
       <string>leftHookArrow</string>
       <string>rightHookArrow</string>
+      <string>arrowleftdowntip</string>
+      <string>arrowuprighttip</string>
+      <string>arrowleftuptip</string>
+      <string>arrowrightdowntip</string>
       <string>upBarbRightharpoon</string>
       <string>rightarrowoverleftarrow</string>
       <string>leftarrowoverrightarrow</string>
@@ -4743,8 +4743,6 @@
       <string>uni22D3</string>
       <key>upArrow</key>
       <string>arrowup</string>
-      <key>upBarbRightharpoon</key>
-      <string>uni21BE</string>
       <key>upDownArrow</key>
       <string>arrowupdn</string>
       <key>upFrombarArrow</key>

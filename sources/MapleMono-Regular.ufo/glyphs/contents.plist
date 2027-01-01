@@ -2168,6 +2168,8 @@
     <string>f.glif</string>
     <key>f.cv11</key>
     <string>f.cv11.glif</string>
+    <key>f.cv14</key>
+    <string>f.cv14.glif</string>
     <key>firsttonechinese</key>
     <string>firsttonechinese.glif</string>
     <key>fisheye</key>
@@ -2686,6 +2688,8 @@
     <string>je-cy.glif</string>
     <key>k</key>
     <string>k.glif</string>
+    <key>k.cv15</key>
+    <string>k.cv15.glif</string>
     <key>ka-cy</key>
     <string>ka-cy.glif</string>
     <key>ka-cy.loclBGR</key>
@@ -2702,12 +2706,16 @@
     <string>kaverticalstrokecyr.glif</string>
     <key>kcommaaccent</key>
     <string>kcommaaccent.glif</string>
+    <key>kcommaaccent.cv15</key>
+    <string>kcommaaccent.cv15.glif</string>
     <key>kelvin</key>
     <string>kelvin.glif</string>
     <key>kgreenlandic</key>
     <string>kgreenlandic.glif</string>
     <key>kinferior</key>
     <string>kinferior.glif</string>
+    <key>kinferior.cv15</key>
+    <string>kinferior.cv15.glif</string>
     <key>kingblack</key>
     <string>kingblack.glif</string>
     <key>kingwhite</key>

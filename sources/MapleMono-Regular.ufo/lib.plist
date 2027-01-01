@@ -1992,6 +1992,10 @@
       <string>umacron-cy.cv13</string>
       <string>udieresis-cy.cv13</string>
       <string>uacutedbl-cy.cv13</string>
+      <string>f.cv14</string>
+      <string>k.cv15</string>
+      <string>kcommaaccent.cv15</string>
+      <string>kinferior.cv15</string>
       <string>comma.cv61</string>
       <string>semicolon.cv61</string>
       <string>semicolon_semicolon.liga.cv61</string>
@@ -4179,10 +4183,14 @@
       <string>uni049D</string>
       <key>kcommaaccent</key>
       <string>uni0137</string>
+      <key>kcommaaccent.cv15</key>
+      <string>uni0137.cv15</string>
       <key>kelvin</key>
       <string>uni212A</string>
       <key>kinferior</key>
       <string>uni2096</string>
+      <key>kinferior.cv15</key>
+      <string>uni2096.cv15</string>
       <key>kingblack</key>
       <string>uni265A</string>
       <key>kingwhite</key>

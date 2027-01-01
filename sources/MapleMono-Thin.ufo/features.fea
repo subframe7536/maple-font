@@ -10,12 +10,12 @@
 @C = [C c];
 @D = [D d];
 @E = [E e];
-@F = [F f f.cv11];
+@F = [F f f.cv11 f.cv14];
 @G = [G g g.cv05];
 @H = [H h];
 @I = [I i i.cv03 i.cv06];
 @J = [J j J.cv07];
-@K = [K k];
+@K = [K k k.cv15];
 @L = [L l l.cv04];
 @M = [M m];
 @N = [N n];
@@ -2321,6 +2321,33 @@ feature cv13 {
   sub Y.bg by Y.bg.cv13;
 
 } cv13;
+
+feature cv14 {
+
+  cvParameters {
+    FeatUILabelNameID {
+      name "CV14: Alternative f with bottom tail, no effect in italic style";
+    };
+  };
+
+  sub f by f.cv14;
+  sub f.cv11 by f.cv14;
+
+} cv14;
+
+feature cv15 {
+
+  cvParameters {
+    FeatUILabelNameID {
+      name "CV15: Alternative k with center circle, no effect in italic style";
+    };
+  };
+
+  sub k by k.cv15;
+  sub kcommaaccent by kcommaaccent.cv15;
+  sub kinferior by kinferior.cv15;
+
+} cv15;
 
 feature cv31 {
 

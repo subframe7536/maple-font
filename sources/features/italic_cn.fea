@@ -2352,6 +2352,32 @@ feature cv13 {
 
 } cv13;
 
+feature cv14 {
+
+  cvParameters {
+    FeatUILabelNameID {
+      name "CV14: [Regular Only] Alternative f with bottom tail, no effect in italic style";
+    };
+  };
+
+  # Placeholder
+  sub EMquad by space;
+
+} cv14;
+
+feature cv15 {
+
+  cvParameters {
+    FeatUILabelNameID {
+      name "CV15: [Regular Only] Alternative k with center circle, no effect in italic style";
+    };
+  };
+
+  # Placeholder
+  sub EMquad by space;
+
+} cv15;
+
 feature cv31 {
 
   cvParameters {

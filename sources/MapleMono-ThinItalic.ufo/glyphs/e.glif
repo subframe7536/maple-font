@@ -7,10 +7,10 @@
   <anchor x="275" y="0" name="ogonek"/>
   <outline>
     <contour>
-      <point x="433" y="95" type="curve"/>
-      <point x="442" y="81"/>
-      <point x="440" y="66"/>
-      <point x="425" y="53" type="curve" smooth="yes"/>
+      <point x="433" y="85" type="curve" smooth="yes"/>
+      <point x="442" y="71"/>
+      <point x="441" y="55"/>
+      <point x="425" y="43" type="curve" smooth="yes"/>
       <point x="368" y="2"/>
       <point x="313" y="-10"/>
       <point x="225" y="-10" type="curve" smooth="yes"/>
@@ -34,9 +34,9 @@
       <point x="230" y="40" type="curve" smooth="yes"/>
       <point x="306" y="40"/>
       <point x="348" y="49"/>
-      <point x="398" y="94" type="curve" smooth="yes"/>
-      <point x="413" y="108"/>
-      <point x="424" y="108"/>
+      <point x="398" y="84" type="curve" smooth="yes"/>
+      <point x="415" y="96"/>
+      <point x="424" y="98"/>
     </contour>
     <contour>
       <point x="117" y="298" type="curve"/>

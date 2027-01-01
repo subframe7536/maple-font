@@ -7,15 +7,9 @@
   <anchor x="355" y="0" name="ogonek"/>
   <outline>
     <contour>
-      <point x="461" y="173" type="curve" smooth="yes"/>
-      <point x="497" y="173"/>
-      <point x="518" y="138"/>
-      <point x="518" y="101" type="curve" smooth="yes"/>
-      <point x="518" y="80"/>
-      <point x="512" y="63"/>
-      <point x="486" y="41" type="curve" smooth="yes"/>
-      <point x="446" y="8"/>
-      <point x="390" y="-10"/>
+      <point x="440" y="8" type="curve" smooth="yes"/>
+      <point x="403" y="-5"/>
+      <point x="359" y="-10"/>
       <point x="305" y="-10" type="curve" smooth="yes"/>
       <point x="140" y="-10"/>
       <point x="62" y="117"/>
@@ -33,11 +27,14 @@
       <point x="216" y="150"/>
       <point x="265" y="125"/>
       <point x="313" y="125" type="curve" smooth="yes"/>
-      <point x="356" y="125"/>
-      <point x="402" y="143"/>
-      <point x="419" y="157" type="curve" smooth="yes"/>
-      <point x="432" y="167"/>
-      <point x="447" y="173"/>
+      <point x="335" y="125"/>
+      <point x="360" y="128"/>
+      <point x="384" y="133" type="curve" smooth="yes"/>
+      <point x="430" y="143"/>
+      <point x="456" y="132"/>
+      <point x="472" y="96" type="curve" smooth="yes"/>
+      <point x="491" y="54"/>
+      <point x="479" y="21"/>
     </contour>
     <contour>
       <point x="202" y="340" type="curve"/>

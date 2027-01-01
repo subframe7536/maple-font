@@ -2,7 +2,7 @@
 calt : => !== === == != <= >= -> <- <=> |> <| <|> // /* */ <!-- --> [TODO]
 zero : 0 00 0xA12 1024 8070 0123456789 ⁰ ₀
 
-=== Character Variants (cv01-cv13, cv61-cv69) ===
+=== Character Variants (cv01-cv15, cv61-cv69) ===
 cv01 : $ % & && &&& @ ~@ Q <=< >=> <!-- <#-- <!----> => <== ==> <=> <==> <=| |=> <-| |-> <- -> <-- --> <-< >-> <-> <=== ===> <--- --->
 cv02 : a  alpha data map
 cv03 : i  init item index
@@ -16,6 +16,8 @@ cv10 : Z z  zero zone size
 cv11 : f  fn float for
 cv12 : u  use unit null
 cv13 : Y y у ў  yield type sync
+cv14 : f  fn float for
+cv15 : k  key kind link
 cv61 : , ; ;; ;;; ;  a, b; c, d;;
 cv62 : ? ?? ??? ¿ ?: :? :?> ?. .? #?
 cv63 : <=  a <= b

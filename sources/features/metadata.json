@@ -36,6 +36,8 @@
     "cv11": "[v7.7] Alternative 'f' with bottom bar, no effect in italic style",
     "cv12": "[v8.0] Alternative 'u' without tail, no effect in italic style",
     "cv13": "[v8.0] Alternative 'y' in rounded style, no effect in italic style",
+    "cv14": "[v8.1] Alternative 'f' with bottom tail, no effect in italic style",
+    "cv15": "[v8.1] Alternative 'k' with center circle, no effect in italic style",
     "cv31": "[v7.0] Alternative italic 'a' with top arm",
     "cv32": "[v7.0] Alternative Italic 'f' without bottom tail",
     "cv33": "[v7.0] Alternative Italic 'i' and 'j' with left bottom bar and horizen top bar",

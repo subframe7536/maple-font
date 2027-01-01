@@ -3,21 +3,21 @@
   <advance width="600"/>
   <unicode hex="21B1"/>
   <outline>
-    <contour>
-      <point x="80.482" y="740" type="line"/>
-      <point x="-30.604" y="110" type="line"/>
-      <point x="451.396" y="110" type="line"/>
-      <point x="467.265" y="200" type="line"/>
-      <point x="80.265" y="200" type="line"/>
-      <point x="175.482" y="740" type="line"/>
-    </contour>
-    <contour>
-      <point x="240.188" y="330" type="line"/>
-      <point x="390.331" y="155" type="line"/>
-      <point x="178.473" y="-20" type="line"/>
-      <point x="232.66" y="-87" type="line"/>
-      <point x="517.331" y="155" type="line"/>
-      <point x="318.002" y="397" type="line"/>
-    </contour>
+    <component base="arrowleftdowntip" xScale="-1.0" yScale="-1.0" xOffset="558.0" yOffset="670.0"/>
   </outline>
+  <lib>
+    <dict>
+      <key>com.schriftgestaltung.Glyphs.ComponentInfo</key>
+      <array>
+        <dict>
+          <key>alignment</key>
+          <integer>-1</integer>
+          <key>index</key>
+          <integer>0</integer>
+          <key>name</key>
+          <string>arrowleftdowntip</string>
+        </dict>
+      </array>
+    </dict>
+  </lib>
 </glyph>

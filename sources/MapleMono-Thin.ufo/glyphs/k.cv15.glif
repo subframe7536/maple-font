@@ -1,0 +1,57 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<glyph name="k.cv15" format="2">
+  <advance width="600"/>
+  <anchor x="300" y="0" name="bottom"/>
+  <anchor x="300" y="730" name="top"/>
+  <outline>
+    <contour>
+      <point x="321" y="229" type="line"/>
+      <point x="518" y="24" type="line" smooth="yes"/>
+      <point x="540" y="2"/>
+      <point x="534" y="-10"/>
+      <point x="503" y="-10" type="curve" smooth="yes"/>
+      <point x="488" y="-10"/>
+      <point x="475" y="-4"/>
+      <point x="464" y="7" type="curve" smooth="yes"/>
+      <point x="262" y="216" type="line"/>
+    </contour>
+    <contour>
+      <point x="191" y="715" type="curve" smooth="yes"/>
+      <point x="191" y="15" type="line" smooth="yes"/>
+      <point x="191" y="-2"/>
+      <point x="183" y="-10"/>
+      <point x="166" y="-10" type="curve" smooth="yes"/>
+      <point x="149" y="-10"/>
+      <point x="141" y="-2"/>
+      <point x="141" y="15" type="curve" smooth="yes"/>
+      <point x="141" y="715" type="line" smooth="yes"/>
+      <point x="141" y="732"/>
+      <point x="149" y="740"/>
+      <point x="166" y="740" type="curve" smooth="yes"/>
+      <point x="183" y="740"/>
+      <point x="191" y="732"/>
+    </contour>
+    <contour>
+      <point x="180" y="203" type="curve"/>
+      <point x="180" y="250" type="line"/>
+      <point x="320" y="240"/>
+      <point x="453" y="269"/>
+      <point x="453" y="383" type="curve" smooth="yes"/>
+      <point x="453" y="435"/>
+      <point x="418" y="467"/>
+      <point x="355" y="467" type="curve" smooth="yes"/>
+      <point x="298" y="467"/>
+      <point x="238" y="434"/>
+      <point x="178" y="353" type="curve"/>
+      <point x="150" y="395" type="line"/>
+      <point x="203" y="475"/>
+      <point x="270" y="517"/>
+      <point x="359" y="517" type="curve" smooth="yes"/>
+      <point x="451" y="517"/>
+      <point x="503" y="464"/>
+      <point x="503" y="393" type="curve" smooth="yes"/>
+      <point x="503" y="230"/>
+      <point x="333" y="187"/>
+    </contour>
+  </outline>
+</glyph>

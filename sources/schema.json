@@ -316,6 +316,14 @@
           "description": "[v8.0] Alternative 'y' in rounded style, no effect in italic style",
           "$ref": "#/definitions/freeze_options"
         },
+        "cv14": {
+          "description": "[v8.1] Alternative 'f' with bottom tail, no effect in italic style",
+          "$ref": "#/definitions/freeze_options"
+        },
+        "cv15": {
+          "description": "[v8.1] Alternative 'k' with center circle, no effect in italic style",
+          "$ref": "#/definitions/freeze_options"
+        },
         "cv31": {
           "description": "[v7.0] Alternative italic 'a' with top arm",
           "$ref": "#/definitions/freeze_options"
