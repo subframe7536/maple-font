@@ -350,6 +350,39 @@ feature calt {
     sub germandbls' @Uppercase by germandbls.calt;
   } uppercase_sharp_s;
 
+  # ..<
+  lookup period_period_less.liga {
+    ignore sub period period' period less;
+    ignore sub period' period less less;
+    sub SPC SPC less' by period_period_less.liga;
+    sub SPC period' less by SPC;
+    sub period' period less by SPC;
+  } period_period_less.liga;
+
+  # .?
+  lookup period_question.liga {
+    ignore sub period period' @Question;
+    ignore sub period' @Question @Question;
+    sub SPC @Question' by period_question.liga;
+    sub period' @Question by SPC;
+  } period_question.liga;
+
+  # #?
+  lookup numbersign_question.liga {
+    ignore sub numbersign numbersign' @Question;
+    ignore sub numbersign' @Question @Question;
+    sub SPC @Question' by numbersign_question.liga;
+    sub numbersign' @Question by SPC;
+  } numbersign_question.liga;
+
+  # #=
+  lookup numbersign_equal.liga {
+    ignore sub numbersign numbersign' equal;
+    ignore sub numbersign' equal equal;
+    sub SPC equal' by numbersign_equal.liga;
+    sub numbersign' equal by SPC;
+  } numbersign_equal.liga;
+
   # ::
   lookup colon_colon.liga {
     ignore sub colon colon' colon;
@@ -394,6 +427,7 @@ feature calt {
 
   @IgnoreColon = [less colon greater equal];
   @IgnoreMarkup = [less slash greater];
+  @IgnoreColonArrow = [@IgnoreMarkup equal hyphen bar asciitilde asterisk plus];
   @IgnoreEqual = [less colon greater equal exclam bar slash];
 
   # :=
@@ -470,7 +504,8 @@ feature calt {
   # :>
   lookup colon_greater.liga {
     ignore sub @IgnoreColon colon' greater;
-    ignore sub colon' greater greater;
+    ignore sub colon' greater [greater equal];
+    ignore sub colon' greater hyphen [hyphen greater bar];
     sub SPC greater' by colon_greater.liga;
     sub colon' greater by SPC;
   } colon_greater.liga;
@@ -478,14 +513,15 @@ feature calt {
   # :<
   lookup colon_less.liga {
     ignore sub @IgnoreColon colon' less;
-    ignore sub colon' less @IgnoreMarkup;
+    ignore sub colon' less @IgnoreColonArrow;
+    ignore sub colon' less [exclam numbersign] hyphen hyphen;
     sub SPC less' by colon_less.liga;
     sub colon' less by SPC;
   } colon_less.liga;
 
   # >:
   lookup greater_colon.liga {
-    ignore sub @IgnoreMarkup greater' colon;
+    ignore sub @IgnoreColonArrow greater' colon;
     ignore sub greater' colon @IgnoreColon;
     sub SPC colon' by greater_colon.liga;
     sub greater' colon by SPC;
@@ -494,7 +530,8 @@ feature calt {
   # <:<
   lookup less_colon_less.liga {
     ignore sub less less' colon less;
-    ignore sub less' colon less @IgnoreMarkup;
+    ignore sub less' colon less @IgnoreColonArrow;
+    ignore sub less' colon less [exclam numbersign] hyphen hyphen;
     sub SPC SPC less' by less_colon_less.liga;
     sub SPC colon' less by SPC;
     sub less' colon less by SPC;
@@ -502,12 +539,21 @@ feature calt {
 
   # >:>
   lookup greater_colon_greater.liga {
-    ignore sub @IgnoreMarkup greater' colon greater;
-    ignore sub greater' colon greater greater;
+    ignore sub @IgnoreColonArrow greater' colon greater;
+    ignore sub greater' colon greater [greater equal];
+    ignore sub greater' colon greater hyphen [hyphen greater bar];
     sub SPC SPC greater' by greater_colon_greater.liga;
     sub SPC colon' greater by SPC;
     sub greater' colon greater by SPC;
   } greater_colon_greater.liga;
+
+  # |]
+  lookup bar_bracketright.liga {
+    ignore sub [bracketleft bar] bar' bracketright;
+    ignore sub bar' bracketright bracketright;
+    sub SPC bracketright' by bar_bracketright.liga;
+    sub bar' bracketright by SPC;
+  } bar_bracketright.liga;
 
   # __
   lookup underscore_underscore.liga {
@@ -516,6 +562,13 @@ feature calt {
     sub SPC underscore' by underscore_underscore.liga;
     sub underscore' underscore by SPC;
   } underscore_underscore.liga;
+
+  # ]#
+  lookup bracketright_numbersign.liga__BRACKET_BOUNDARY__ {
+    ignore sub bracketright bracketright' numbersign;
+    sub SPC numbersign' [parenleft braceleft bracketleft] by bracketright_numbersign.liga;
+    sub bracketright' numbersign [parenleft braceleft bracketleft] by SPC;
+  } bracketright_numbersign.liga__BRACKET_BOUNDARY__;
 
   # #{
   lookup numbersign_braceleft.liga {
@@ -541,14 +594,6 @@ feature calt {
     sub numbersign' parenleft by SPC;
   } numbersign_parenleft.liga;
 
-  # #?
-  lookup numbersign_question.liga {
-    ignore sub numbersign numbersign' @Question;
-    ignore sub numbersign' @Question @Question;
-    sub SPC @Question' by numbersign_question.liga;
-    sub numbersign' @Question by SPC;
-  } numbersign_question.liga;
-
   # #!
   lookup numbersign_exclam.liga {
     ignore sub numbersign numbersign' exclam;
@@ -564,14 +609,6 @@ feature calt {
     sub SPC colon' by numbersign_colon.liga;
     sub numbersign' colon by SPC;
   } numbersign_colon.liga;
-
-  # #=
-  lookup numbersign_equal.liga {
-    ignore sub numbersign numbersign' equal;
-    ignore sub numbersign' equal equal;
-    sub SPC equal' by numbersign_equal.liga;
-    sub numbersign' equal by SPC;
-  } numbersign_equal.liga;
 
   # #_
   lookup numbersign_underscore.liga {
@@ -755,14 +792,6 @@ feature calt {
     sub bracketleft' bar by SPC;
   } bracketleft_bar.liga;
 
-  # |]
-  lookup bar_bracketright.liga {
-    ignore sub [bracketleft bar] bar' bracketright;
-    ignore sub bar' bracketright bracketright;
-    sub SPC bracketright' by bar_bracketright.liga;
-    sub bar' bracketright by SPC;
-  } bar_bracketright.liga;
-
   # !!
   lookup exclam_exclam.liga {
     ignore sub exclam exclam' exclam;
@@ -834,7 +863,7 @@ feature calt {
 
   # /*
   lookup slash_asterisk.liga {
-    ignore sub [slash asterisk] slash' asterisk;
+    ignore sub [less slash asterisk] slash' asterisk;
     ignore sub slash' asterisk [slash asterisk period];
     sub SPC asterisk' by slash_asterisk.liga;
     sub slash' asterisk by SPC;
@@ -842,7 +871,7 @@ feature calt {
 
   # /**
   lookup slash_asterisk_asterisk.liga {
-    ignore sub [slash asterisk] slash' asterisk asterisk;
+    ignore sub [less slash asterisk] slash' asterisk asterisk;
     ignore sub slash' asterisk asterisk [slash asterisk period];
     sub SPC SPC asterisk' by slash_asterisk_asterisk.liga;
     sub SPC asterisk' asterisk by SPC;
@@ -908,30 +937,13 @@ feature calt {
     sub period' period period by SPC;
   } period_period_period.liga;
 
-  # .?
-  lookup period_question.liga {
-    ignore sub period period' @Question;
-    ignore sub period' @Question @Question;
-    sub SPC @Question' by period_question.liga;
-    sub period' @Question by SPC;
-  } period_question.liga;
-
   # ?.
   lookup question_period.liga {
     ignore sub @Question @Question' period;
-    ignore sub @Question' period [period equal @Question];
+    ignore sub @Question' period [period @Question];
     sub SPC period' by question_period.liga;
     sub @Question' period by SPC;
   } question_period.liga;
-
-  # ..<
-  lookup period_period_less.liga {
-    ignore sub period period' period less;
-    ignore sub period' period less [less slash greater];
-    sub SPC SPC less' by period_period_less.liga;
-    sub SPC period' less by SPC;
-    sub period' period less by SPC;
-  } period_period_less.liga;
 
   # .=
   lookup period_equal.liga {
@@ -992,14 +1004,6 @@ feature calt {
     sub asciitilde' asciitilde greater by SPC;
   } asciitilde_asciitilde_greater.liga;
 
-  # -~
-  lookup hyphen_asciitilde.liga {
-    ignore sub hyphen hyphen' asciitilde;
-    ignore sub hyphen' asciitilde asciitilde;
-    sub SPC asciitilde' by hyphen_asciitilde.liga;
-    sub hyphen' asciitilde by SPC;
-  } hyphen_asciitilde.liga;
-
   # ~-
   lookup asciitilde_hyphen.liga {
     ignore sub asciitilde asciitilde' hyphen;
@@ -1007,6 +1011,14 @@ feature calt {
     sub SPC hyphen' by asciitilde_hyphen.liga;
     sub asciitilde' hyphen by SPC;
   } asciitilde_hyphen.liga;
+
+  # -~
+  lookup hyphen_asciitilde.liga {
+    ignore sub hyphen hyphen' asciitilde;
+    ignore sub hyphen' asciitilde asciitilde;
+    sub SPC asciitilde' by hyphen_asciitilde.liga;
+    sub hyphen' asciitilde by SPC;
+  } hyphen_asciitilde.liga;
 
   # ~@
   lookup asciitilde_at.liga {
@@ -1112,6 +1124,38 @@ feature calt {
     sub less' asterisk greater by SPC;
   } less_asterisk_greater.liga;
 
+  # |||>
+  lookup bar_bar_bar_greater.liga__EQUAL_BOUNDARY__ {
+    ignore sub bar bar' bar bar greater;
+    sub SPC SPC SPC greater' equal by bar_bar_bar_greater.liga;
+    sub SPC SPC bar' greater equal by SPC;
+    sub SPC bar' bar greater equal by SPC;
+    sub bar' bar bar greater equal by SPC;
+  } bar_bar_bar_greater.liga__EQUAL_BOUNDARY__;
+
+  # ||>
+  lookup bar_bar_greater.liga__EQUAL_BOUNDARY__ {
+    ignore sub [hyphen less] bar' bar greater;
+    sub SPC SPC greater' equal by bar_bar_greater.liga;
+    sub SPC bar' greater equal by SPC;
+    sub bar' bar greater equal by SPC;
+  } bar_bar_greater.liga__EQUAL_BOUNDARY__;
+
+  # |>
+  lookup bar_greater.liga__EQUAL_BOUNDARY__ {
+    ignore sub [hyphen less bar] bar' greater;
+    sub SPC greater' equal by bar_greater.liga;
+    sub bar' greater equal by SPC;
+  } bar_greater.liga__EQUAL_BOUNDARY__;
+
+  # <|>
+  lookup less_bar_greater.liga__EQUAL_BOUNDARY__ {
+    ignore sub less less' bar greater;
+    sub SPC SPC greater' equal by less_bar_greater.liga;
+    sub SPC bar' greater equal by SPC;
+    sub less' bar greater equal by SPC;
+  } less_bar_greater.liga__EQUAL_BOUNDARY__;
+
   # <=>
   lookup less_equal_greater.liga {
     ignore sub [less equal] less' equal greater;
@@ -1162,7 +1206,7 @@ feature calt {
 
   # ==>
   lookup equal_equal_greater.liga {
-    ignore sub [bracketleft equal greater less bar] equal' equal greater;
+    ignore sub [bracketleft equal greater less bar exclam] equal' equal greater;
     ignore sub equal' equal greater [greater equal];
     ignore sub parenleft @Question less equal' equal greater;
     ignore sub parenleft @Question equal' equal greater;
@@ -1173,7 +1217,7 @@ feature calt {
 
   # =>
   lookup equal_greater.liga {
-    ignore sub [bracketleft equal greater bar] equal' greater;
+    ignore sub [bracketleft equal greater bar exclam] equal' greater;
     ignore sub equal' greater [equal greater];
     ignore sub parenleft @Question less equal' greater;
     ignore sub parenleft @Question equal' greater;

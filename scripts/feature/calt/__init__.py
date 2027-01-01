@@ -39,6 +39,7 @@ def get_calt(
         asciitilde.get_lookup(),
         cross.get_lookup(cls_hex_letter),
         markup_like.get_lookup(),
+        pipe.get_equal_boundary_lookup(),
         equal_arrow.get_lookup(cls_var, infinite_options),
         escape.get_lookup(),
         hyphen_arrow.get_lookup(cls_var, infinite_options),

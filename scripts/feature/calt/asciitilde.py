@@ -39,14 +39,14 @@ def get_lookup():
             ign_suffix=">",
         ),
         subst_liga(
-            "-~",
-            ign_prefix="-",
-            ign_suffix="~",
-        ),
-        subst_liga(
             "~-",
             ign_prefix="~",
             ign_suffix="-",
+        ),
+        subst_liga(
+            "-~",
+            ign_prefix="-",
+            ign_suffix="~",
         ),
         subst_liga(
             "~@",  # Cloujure
