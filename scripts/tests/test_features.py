@@ -7,8 +7,12 @@ from types import SimpleNamespace
 from typing import ClassVar
 from unittest.mock import patch
 
+from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import newTable
 from ufoLib2 import Font
+from vharfbuzz import Vharfbuzz
 
 from scripts.feature import regular
 from scripts.feature.apply.fonts import apply_ufo_substitutions
@@ -18,6 +22,7 @@ from scripts.feature.apply.source import (
     _compile_feature_source,
     prepare_feature_source,
 )
+from scripts.feature.ast.glyphs import gly, glyph_name
 from scripts.feature.ast.nodes import Line
 from scripts.feature.calt import get_calt
 from scripts.feature.calt.italic import get_lookup as get_italic_lookup
@@ -451,6 +456,153 @@ class AstLayeringTest(unittest.TestCase):
                 and node.module.startswith("scripts.feature.ast")
             }
             self.assertLessEqual(imported, allowed, name)
+
+
+def _make_shaping_fixture(path: Path, italic: bool, infinite: bool) -> Vharfbuzz:
+    # Compile the complete generated GSUB with the real UFO glyph inventory.
+    # Empty outlines keep this test independent of the font build pipeline.
+    style = "Italic" if italic else "Regular"
+    contents = ROOT / f"sources/MapleMono-{style}.ufo/glyphs/contents.plist"
+    names = [
+        ".notdef",
+        *(g for g in plistlib.loads(contents.read_bytes()) if g != ".notdef"),
+    ]
+    cmap = {
+        ord(c): glyph_name(c)
+        for c in map(chr, range(33, 127))
+        if glyph_name(c) in names
+    }
+    cmap[32] = "space"
+    builder = FontBuilder(1000, isTTF=True)
+    builder.setupGlyphOrder(names)
+    builder.setupCharacterMap(cmap)
+    builder.setupGlyf({g: TTGlyphPen(None).glyph() for g in names})
+    builder.setupHorizontalMetrics(dict.fromkeys(names, (600, 0)))
+    builder.setupHorizontalHeader(ascent=800, descent=-200)
+    builder.setupNameTable({"familyName": "MapleTest", "styleName": style})
+    builder.setupOS2()
+    builder.setupPost()
+    addOpenTypeFeaturesFromString(
+        builder.font, generate_fea_string(is_italic=italic, enable_infinite=infinite)
+    )
+    builder.save(path)
+    return Vharfbuzz(str(path))
+
+
+def _shape_glyphs(font: Vharfbuzz, text: str, *, calt: bool = True) -> tuple[str, ...]:
+    buf = font.shape(text, {"features": {"calt": calt}})
+    return tuple(font.serialize_buf(buf, glyphsonly=True).split("|"))
+
+
+def _liga_glyphs(text: str) -> tuple[str, ...]:
+    return ("SPC",) * (len(text) - 1) + (gly(text),)
+
+
+class ColonLigaturePrecedenceTest(unittest.TestCase):
+    def test_operator_boundaries(self) -> None:
+        right_arrows = [
+            "=>",
+            "->",
+            "|>",
+            "~>",
+            "*>",
+            "+>",
+            "<*>",
+            "<+>",
+            "<~>",
+            "<=>",
+            "<==>",
+            "<->",
+            "==>",
+            "-->",
+            "|=>",
+            "|->",
+            "||>",
+            "|||>",
+            "<|>",
+            "~~>",
+            ">=>",
+            ">->",
+        ]
+        left_operators = [
+            "<=",
+            ">=",
+            "<-",
+            "<=>",
+            "<->",
+            "<|",
+            "<*>",
+            "<+>",
+            "<~>",
+            ">=>",
+            ">->",
+            "<--",
+            "<==",
+            "<||",
+            "<|||",
+            "<~~",
+            "<!--",
+            "<#--",
+        ]
+        standalone = [
+            "<:",
+            ">:",
+            ":<",
+            ":>",
+            "<:<",
+            ">:>",
+            ":<:",
+            ":>:",
+            ":=",
+            "=:",
+            "::",
+            ":::",
+            "</>",
+            "..<",
+        ]
+        cases = {
+            **{arrow + ":": (*_liga_glyphs(arrow), "colon") for arrow in right_arrows},
+            **{
+                arrow + ":>": (*_liga_glyphs(arrow), "colon", "greater")
+                for arrow in right_arrows
+            },
+            **{
+                ":" + operator: ("colon", *_liga_glyphs(operator))
+                for operator in left_operators
+            },
+            **{operator: _liga_glyphs(operator) for operator in standalone},
+            "{:a=>:b}": (
+                "braceleft",
+                "colon",
+                "a",
+                *_liga_glyphs("=>"),
+                "colon",
+                "b",
+                "braceright",
+            ),
+            "<:<=": ("less", "colon", *_liga_glyphs("<=")),
+            "<:<-": ("less", "colon", *_liga_glyphs("<-")),
+            "=>::": (*_liga_glyphs("=>"), *_liga_glyphs("::")),
+            "..<:": (*_liga_glyphs("..<"), "colon"),
+            "..</": (*_liga_glyphs("..<"), "slash"),
+            "..<>": (*_liga_glyphs("..<"), "greater"),
+            "(?<=a)": tuple(map(glyph_name, "(?<=a)")),
+            "(?=a)": tuple(map(glyph_name, "(?=a)")),
+            "(?<!a)": tuple(map(glyph_name, "(?<!a)")),
+        }
+        for italic in (False, True):
+            for infinite in (False, True):
+                with scratch() as tmp:
+                    font = _make_shaping_fixture(
+                        Path(tmp) / "test.ttf", italic, infinite
+                    )
+                    for text, expected in cases.items():
+                        with self.subTest(italic=italic, infinite=infinite, text=text):
+                            self.assertEqual(_shape_glyphs(font, text), expected)
+                            self.assertEqual(
+                                _shape_glyphs(font, text, calt=False),
+                                tuple(map(glyph_name, text)),
+                            )
 
 
 if __name__ == "__main__":

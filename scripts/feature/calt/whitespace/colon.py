@@ -8,6 +8,9 @@ from scripts.feature.calt._infinite_utils import InfiniteOptions
 def get_lookup(options: InfiniteOptions):
     cls_ign_colon = Clazz("IgnoreColon", ["<", ":", ">", "="])
     cls_ign_markup = Clazz("IgnoreMarkup", ["<", "/", ">"])
+    # Protect arrow heads at the boundary of an earlier colon lookup.
+    arrow_strokes = ["=", "-", "|", "~", "*", "+"]
+    cls_ign_arrow = Clazz("IgnoreColonArrow", [cls_ign_markup, *arrow_strokes])
     # Characters that extend an equal-based operator, following Fira Code's
     # equal arrows: a static colon-equal ligature should not steal the shared
     # `=` from `!=`, `|=`, `<=`, `>=`, `=>`, `=/=` or `=!=`.
@@ -65,6 +68,7 @@ def get_lookup(options: InfiniteOptions):
         cls_states(
             cls_ign_colon,
             cls_ign_markup,
+            cls_ign_arrow,
             *options.ignore_when_disabled(cls_ign_equal),
         ),
         # Static colon-equal ligatures win over the infinite equal expansion,
@@ -121,30 +125,38 @@ def get_lookup(options: InfiniteOptions):
             "<:",
             ign_prefix="<",
             ign_suffix=cls_ign_colon,
+            extra_rules=[ign([".", "."], "<", ":")],
         ),
         subst_liga(
             ":>",
             ign_prefix=cls_ign_colon,
-            ign_suffix=">",
+            ign_suffix=cls(">", "="),
+            extra_rules=[ign(None, ":", [">", "-", cls("-", ">", "|")])],
         ),
         subst_liga(
             ":<",
             ign_prefix=cls_ign_colon,
-            ign_suffix=cls_ign_markup,
+            ign_suffix=cls_ign_arrow,
+            extra_rules=[ign(None, ":", ["<", cls("!", "#"), "-", "-"])],
         ),
         subst_liga(
             ">:",
-            ign_prefix=cls_ign_markup,
+            ign_prefix=cls_ign_arrow,
             ign_suffix=cls_ign_colon,
         ),
         subst_liga(
             "<:<",  # scala / haskell
             ign_prefix="<",
-            ign_suffix=cls_ign_markup,
+            ign_suffix=cls_ign_arrow,
+            extra_rules=[
+                ign([".", "."], "<", [":", "<"]),
+                ign(None, "<", [":", "<", cls("!", "#"), "-", "-"]),
+            ],
         ),
         subst_liga(
             ">:>",  # scala / haskell
-            ign_prefix=cls_ign_markup,
-            ign_suffix=">",
+            ign_prefix=cls_ign_arrow,
+            ign_suffix=cls(">", "="),
+            extra_rules=[ign(None, ">", [":", ">", "-", cls("-", ">", "|")])],
         ),
     ]

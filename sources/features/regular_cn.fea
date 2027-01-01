@@ -468,6 +468,7 @@ feature calt {
 
   @IgnoreColon = [less colon greater equal];
   @IgnoreMarkup = [less slash greater];
+  @IgnoreColonArrow = [@IgnoreMarkup equal hyphen bar asciitilde asterisk plus];
   @IgnoreEqual = [less colon greater equal exclam bar slash];
 
   # :=
@@ -537,6 +538,7 @@ feature calt {
   lookup less_colon.liga {
     ignore sub less less' colon;
     ignore sub less' colon @IgnoreColon;
+    ignore sub period period less' colon;
     sub SPC colon' by less_colon.liga;
     sub less' colon by SPC;
   } less_colon.liga;
@@ -544,7 +546,8 @@ feature calt {
   # :>
   lookup colon_greater.liga {
     ignore sub @IgnoreColon colon' greater;
-    ignore sub colon' greater greater;
+    ignore sub colon' greater [greater equal];
+    ignore sub colon' greater hyphen [hyphen greater bar];
     sub SPC greater' by colon_greater.liga;
     sub colon' greater by SPC;
   } colon_greater.liga;
@@ -552,14 +555,15 @@ feature calt {
   # :<
   lookup colon_less.liga {
     ignore sub @IgnoreColon colon' less;
-    ignore sub colon' less @IgnoreMarkup;
+    ignore sub colon' less @IgnoreColonArrow;
+    ignore sub colon' less [exclam numbersign] hyphen hyphen;
     sub SPC less' by colon_less.liga;
     sub colon' less by SPC;
   } colon_less.liga;
 
   # >:
   lookup greater_colon.liga {
-    ignore sub @IgnoreMarkup greater' colon;
+    ignore sub @IgnoreColonArrow greater' colon;
     ignore sub greater' colon @IgnoreColon;
     sub SPC colon' by greater_colon.liga;
     sub greater' colon by SPC;
@@ -568,7 +572,9 @@ feature calt {
   # <:<
   lookup less_colon_less.liga {
     ignore sub less less' colon less;
-    ignore sub less' colon less @IgnoreMarkup;
+    ignore sub less' colon less @IgnoreColonArrow;
+    ignore sub period period less' colon less;
+    ignore sub less' colon less [exclam numbersign] hyphen hyphen;
     sub SPC SPC less' by less_colon_less.liga;
     sub SPC colon' less by SPC;
     sub less' colon less by SPC;
@@ -576,8 +582,9 @@ feature calt {
 
   # >:>
   lookup greater_colon_greater.liga {
-    ignore sub @IgnoreMarkup greater' colon greater;
-    ignore sub greater' colon greater greater;
+    ignore sub @IgnoreColonArrow greater' colon greater;
+    ignore sub greater' colon greater [greater equal];
+    ignore sub greater' colon greater hyphen [hyphen greater bar];
     sub SPC SPC greater' by greater_colon_greater.liga;
     sub SPC colon' greater by SPC;
     sub greater' colon greater by SPC;
@@ -1001,7 +1008,7 @@ feature calt {
   # ..<
   lookup period_period_less.liga {
     ignore sub period period' period less;
-    ignore sub period' period less [less slash greater];
+    ignore sub period' period less less;
     sub SPC SPC less' by period_period_less.liga;
     sub SPC period' less by SPC;
     sub period' period less by SPC;

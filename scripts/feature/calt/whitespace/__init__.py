@@ -134,7 +134,7 @@ def get_base_lookup():
         subst_liga(
             "..<",  # Swift / Kotlin
             ign_prefix=".",
-            ign_suffix=cls("<", "/", ">"),
+            ign_suffix="<",
         ),
         subst_liga(
             ".=",  # Swift
