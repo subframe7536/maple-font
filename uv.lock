@@ -646,7 +646,7 @@ wheels = [
 
 [[package]]
 name = "maple-font"
-version = "8.0"
+version = "8.1"
 source = { virtual = "." }
 dependencies = [
     { name = "fonttools", extra = ["woff"] },
