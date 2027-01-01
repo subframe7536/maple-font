@@ -124,7 +124,7 @@ jobs:
           for locale in cn tc jp kr; do
             archive="/tmp/cjk-base-zips/${locale}-base-variable.zip"
             gh release download cjk-base \
-              --repo "$GITHUB_REPOSITORY" \
+              --repo subframe7536/maple-font \
               --pattern "${locale}-base-variable.zip" \
               --output "$archive" \
               --clobber
