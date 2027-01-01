@@ -4,6 +4,23 @@ from scripts.feature.ast.nodes import Lookup
 from scripts.feature.base.clazz import cls_question
 
 
+def get_prefix_lookup():
+    return [
+        subst_liga(
+            [gly("#"), cls_question.use()],
+            target=gly("#?"),
+            desc="#?",
+            ign_prefix="#",
+            ign_suffix=cls_question,
+        ),
+        subst_liga(
+            "#=",
+            ign_prefix="#",
+            ign_suffix="=",
+        ),
+    ]
+
+
 def get_lookup():
     start = gly_seq("#", "sta")
     mid = gly_seq("#", "mid")
@@ -13,6 +30,12 @@ def get_lookup():
             "__",
             ign_prefix=cls("_", "#"),
             ign_suffix="_",
+        ),
+        subst_liga(
+            "]#",
+            lookup_name=gly("]#", "__BRACKET_BOUNDARY__"),
+            ign_prefix="]",
+            surround=[(None, cls("(", "{", "["))],
         ),
         subst_liga(
             "#{",
@@ -30,13 +53,6 @@ def get_lookup():
             ign_suffix="(",
         ),
         subst_liga(
-            [gly("#"), cls_question.use()],
-            target=gly("#?"),
-            desc="#?",
-            ign_prefix="#",
-            ign_suffix=cls_question,
-        ),
-        subst_liga(
             "#!",
             ign_prefix="#",
             ign_suffix=cls("!", "="),
@@ -45,11 +61,6 @@ def get_lookup():
             "#:",
             ign_prefix="#",
             ign_suffix=cls(":", "="),
-        ),
-        subst_liga(
-            "#=",
-            ign_prefix="#",
-            ign_suffix="=",
         ),
         subst_liga(
             "#_",
