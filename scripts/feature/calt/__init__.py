@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from scripts.feature.ast.builders import EMPTY_FEAT_CONTENT
 from scripts.feature.ast.nodes import Clazz, Feature, FeatureContent
 from scripts.feature.calt import (
@@ -16,6 +18,9 @@ from scripts.feature.calt import (
 )
 from scripts.feature.calt._infinite_utils import InfiniteOptions
 
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
 _DEFAULT_INFINITE_OPTIONS = InfiniteOptions()
 
 
@@ -27,6 +32,7 @@ def get_calt(
     is_italic: bool = False,
     is_normal: bool = False,
     enable_tag: bool = True,
+    custom_tags: Sequence[tuple[str, str]] = (),
     remove_italic_calt: bool = False,
     infinite_options: InfiniteOptions = _DEFAULT_INFINITE_OPTIONS,
 ) -> Feature:
@@ -47,7 +53,7 @@ def get_calt(
     ]
 
     if enable_tag:
-        lookup.append(tag.get_lookup(cls_var))
+        lookup.append(tag.get_lookup(cls_var, custom_tags=custom_tags))
 
     if is_italic and not is_normal:
         # Removing the italic ligatures keeps the ff and tt strokes: they do not

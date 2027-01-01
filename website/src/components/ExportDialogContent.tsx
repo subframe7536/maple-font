@@ -11,6 +11,7 @@ import {
 } from '../lib/artifact-summary'
 import type { UnifiedFontConfig } from '../lib/font-config'
 import {
+  type CustomTagRule,
   DEFAULT_WEIGHT_MAPPING,
   type FontBuildArtifact,
   type FontBuildErrorKind,
@@ -34,6 +35,7 @@ import { ArtifactSummary } from './ArtifactSummary'
 import {
   PillTab,
   PillTabsList,
+  SegmentedControl,
   Select,
   type SelectOption,
   Slider,
@@ -78,6 +80,10 @@ export interface ExportDialogContentProps {
   setFontLineHeight: (value: number) => void
   standardZero: boolean
   setStandardZero: (value: boolean) => void
+  removeTagLiga: boolean
+  setRemoveTagLiga: (value: boolean) => void
+  customTags: CustomTagRule[]
+  setCustomTags: (value: CustomTagRule[]) => void
   legacyThinWeight: boolean
   setLegacyThinWeight: (value: boolean) => void
   weightMapping: Record<string, number>
@@ -108,15 +114,90 @@ export interface ExportDialogContentProps {
   onCancel: () => void
 }
 
+type TagCapShape = 'sharp' | 'round' | 'block'
+
+function capShape(ch: string | undefined): TagCapShape {
+  if (ch === '<' || ch === '>') return 'sharp'
+  if (ch === '(' || ch === ')') return 'round'
+  return 'block'
+}
+
+function CustomTagCap(props: { side: 'left' | 'right'; shape: TagCapShape; fillClass: string }): JSX.Element {
+  const path = () => {
+    if (props.shape === 'round') {
+      return props.side === 'left'
+        ? 'M8 0 A8 10 0 0 0 8 20 Z'
+        : 'M0 0 A8 10 0 0 1 0 20 Z'
+    }
+    if (props.shape === 'sharp') {
+      return props.side === 'left'
+        ? 'M0 10 L8 0 V20 Z'
+        : 'M8 10 L0 0 V20 Z'
+    }
+    return 'M0 0 H8 V20 H0 Z'
+  }
+  return (
+    <svg
+      width={props.shape === 'block' ? 4 : 8}
+      height={20}
+      viewBox="0 0 8 20"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      class={['block shrink-0', props.fillClass].join(' ')}
+    >
+      <path d={path()} fill="currentColor" />
+    </svg>
+  )
+}
+
+function CustomTagBadge(props: { target: string; muted?: boolean }): JSX.Element {
+  const start = () => props.target[0]
+  const end = () => props.target[props.target.length - 1]
+  const hasStartCap = () => Boolean(start() && /[<>()[\]]/.test(start()!))
+  const hasEndCap = () => Boolean(end() && /[<>()[\]]/.test(end()!) && props.target.length > 1)
+  const leftShape = () => (hasStartCap() ? capShape(start()) : 'block')
+  const rightShape = () => (hasEndCap() ? capShape(end()) : 'block')
+  const inner = () =>
+    props.target
+      .slice(hasStartCap() ? 1 : 0, hasEndCap() ? -1 : props.target.length)
+      .toUpperCase()
+  const fillClass = () => (props.muted ? 'text-ink/20' : 'text-ink')
+  const bodyClass = () => (props.muted ? 'bg-ink/20 text-ink/70' : 'bg-ink text-surface')
+  return (
+    <span class="inline-flex h-5 items-stretch select-none leading-none">
+      <CustomTagCap side="left" shape={leftShape()} fillClass={fillClass()} />
+      <span
+        class={[
+          'inline-flex h-5 items-center justify-center px-1 font-mono text-[11px] font-semibold tracking-[0.04em]',
+          bodyClass(),
+        ]}
+      >
+        {inner() || 'TAG'}
+      </span>
+      <CustomTagCap side="right" shape={rightShape()} fillClass={fillClass()} />
+    </span>
+  )
+}
+
+const CUSTOM_TAG_EXAMPLES: readonly CustomTagRule[] = [
+  { source: '_bug_', target: '[bug]' },
+  { source: '_noqa_', target: '(noqa)' },
+  { source: ':test:', target: '<test>' },
+]
+
+function customTagSignature(source: string): string {
+  return source.replace(/[a-z]/g, (c) => c.toUpperCase())
+}
+
 function TooltipLines(props: { text: string }): JSX.Element {
   const match = /^(.*?)([（(].*[）)])$/.exec(props.text.trim())
   if (!match) {
     return <>{props.text}</>
   }
   return (
-    <span class="flex flex-col gap-0.5 text-center">
-      <span class="block">{match[1]?.trim()}</span>
-      <span class="block opacity-75">{match[2]}</span>
+    <span class="inline-flex flex-col items-center gap-0.5 text-center">
+      <span class="block whitespace-nowrap">{match[1]?.trim()}</span>
+      <span class="block whitespace-nowrap opacity-75">{match[2]}</span>
     </span>
   )
 }
@@ -128,7 +209,86 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
   const [errorDetailOpen, setErrorDetailOpen] = createSignal(false)
   const [dragActive, setDragActive] = createSignal(false)
   const [wasmSupported, setWasmSupported] = createSignal(true)
+  const [tagSource, setTagSource] = createSignal('')
+  const [tagTarget, setTagTarget] = createSignal('')
+  const [showTagPreview, setShowTagPreview] = createSignal(true)
+  const [customTagModeOpen, setCustomTagModeOpen] = createSignal(false)
   let fileInputRef: HTMLInputElement | undefined
+
+  const tagMode = createMemo<'default' | 'custom' | 'none'>(() => {
+    if (props.removeTagLiga) return 'none'
+    if (customTagModeOpen() || props.customTags.length > 0) return 'custom'
+    return 'default'
+  })
+  const handleTagModeChange = (next: 'default' | 'custom' | 'none') => {
+    if (next === 'none') {
+      setCustomTagModeOpen(false)
+      props.setRemoveTagLiga(true)
+      return
+    }
+    props.setRemoveTagLiga(false)
+    setCustomTagModeOpen(next === 'custom')
+  }
+
+  const customTagError = createMemo(() => {
+    const s = tagSource().trim()
+    const tgt = tagTarget().trim()
+    if (!s && !tgt) return null
+    if (tgt && (tgt.length < 3 || !/^[<>()[\]]/.test(tgt) || !/[<>()[\]]$/.test(tgt))) {
+      return 'end' as const
+    }
+    if (tgt && !/^[A-Za-z]+$/.test(tgt.slice(1, -1))) return 'chars' as const
+    if (s && tgt && s.length !== tgt.length) return 'length' as const
+    if (s) {
+      const sig = customTagSignature(s)
+      if (props.customTags.some((r) => customTagSignature(r.source) === sig)) {
+        return 'duplicate' as const
+      }
+    }
+    return null
+  })
+  const canAddCustomTag = createMemo(() => {
+    const s = tagSource().trim()
+    const tgt = tagTarget().trim()
+    return s.length > 0 && tgt.length > 0 && customTagError() === null
+  })
+  const showPreviewBadge = createMemo(() => canAddCustomTag())
+  const sourceInvalid = createMemo(() => {
+    const err = customTagError()
+    return err === 'length' || err === 'duplicate'
+  })
+  const targetInvalid = createMemo(() => {
+    const err = customTagError()
+    return err === 'chars' || err === 'end' || err === 'length'
+  })
+  const customTagErrorText = createMemo(() => {
+    switch (customTagError()) {
+      case 'length':
+        return t('playground.customTagErrLength')
+      case 'chars':
+        return t('playground.customTagErrChars')
+      case 'end':
+        return t('playground.customTagErrEnd')
+      case 'duplicate':
+        return t('playground.customTagErrDuplicate')
+      default:
+        return ''
+    }
+  })
+  const addCustomTag = () => {
+    if (!canAddCustomTag()) return
+    const next = { source: tagSource().trim(), target: tagTarget().trim() }
+    props.setCustomTags([...props.customTags, next])
+    setTagSource('')
+    setTagTarget('')
+  }
+  const loadExampleTags = () => {
+    const existing = new Set(props.customTags.map((r) => customTagSignature(r.source)))
+    const additions = CUSTOM_TAG_EXAMPLES.filter((r) => !existing.has(customTagSignature(r.source)))
+    if (additions.length > 0) {
+      props.setCustomTags([...props.customTags, ...additions])
+    }
+  }
 
   onSettled(() => {
     if (typeof window !== 'undefined') {
@@ -472,7 +632,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                   {/* Right: Family name, font line-height, and compact toggle cards */}
                   <div class="flex flex-col justify-between gap-3">
                     <label class="flex flex-col gap-1">
-                      <span class="block px-3 font-mono text-xs text-muted">
+                      <span class="block px-3 font-mono text-xs font-medium text-muted">
                         {t('playground.familyName')}
                       </span>
                       <input
@@ -489,7 +649,7 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                         <Tooltip>
                           <TooltipTrigger
                             type="button"
-                            class="inline-flex cursor-help items-center gap-1 font-mono text-xs text-muted hover:text-ink"
+                            class="inline-flex cursor-help items-center gap-1 font-mono text-xs font-medium text-muted hover:text-ink"
                           >
                             <span>{t('playground.fontLineHeight')}</span>
                             <span class="i-lucide-help-circle text-xs" />
@@ -609,10 +769,165 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                   </div>
                 </div>
 
+                {/* Custom tag ligatures */}
+                <div class="flex flex-col gap-2">
+                  <div class="flex min-h-7 items-center justify-between gap-2">
+                    <div class="inline-flex items-center gap-2">
+                      <SegmentedControl
+                        ariaLabel={t('playground.customTag')}
+                        layout="auto"
+                        value={tagMode()}
+                        onValueChange={handleTagModeChange}
+                        options={[
+                          { value: 'default', label: t('playground.defaultTags'), class: 'text-[11px] px-2.5 py-1' },
+                          { value: 'none', label: t('playground.overrideRemoveTag'), class: 'text-[11px] px-2.5 py-1' },
+                          { value: 'custom', label: t('playground.customTag'), class: 'text-[11px] px-2.5 py-1' },
+                        ]}
+                      />
+                      <Tooltip>
+                        <TooltipTrigger
+                          type="button"
+                          aria-label={t('playground.customTag')}
+                          class="inline-flex size-4 cursor-help items-center justify-center rounded-full text-subtle transition-colors hover:text-ink"
+                        >
+                          <span class="i-lucide-help-circle text-[12px]" />
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          {tagMode() === 'none' ? t('playground.removeTagLiga') : t('playground.customTagHint')}
+                        </TooltipContent>
+                      </Tooltip>
+                    </div>
+                    <Show when={tagMode() === 'custom'}>
+                      <div class="inline-flex items-center gap-1.5">
+                        <Show when={showPreviewBadge()}>
+                          <CustomTagBadge target={tagTarget().trim()} />
+                        </Show>
+                        <Show when={props.customTags.length > 0}>
+                          <button
+                            type="button"
+                            aria-pressed={showTagPreview() ? 'true' : 'false'}
+                            aria-label="Toggle tag preview"
+                            onClick={() => setShowTagPreview(!showTagPreview())}
+                            class="inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:(bg-surface text-ink)"
+                          >
+                            <span class={showTagPreview() ? 'i-lucide-eye text-[13px]' : 'i-lucide-eye-off text-[13px]'} />
+                          </button>
+                        </Show>
+                        <button
+                          type="button"
+                          onClick={loadExampleTags}
+                          class="inline-flex h-6 cursor-pointer items-center rounded-full px-2 font-mono text-[11px] text-muted transition-colors hover:(bg-surface text-ink)"
+                        >
+                          {t('playground.customTagLoadExample')}
+                        </button>
+                      </div>
+                    </Show>
+                  </div>
+                  <Show when={tagMode() === 'custom'}>
+                    <div class="flex flex-col gap-2">
+                  <div class="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={tagSource()}
+                      onInput={(e) => setTagSource(e.currentTarget.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') addCustomTag()
+                      }}
+                      placeholder="_bug_"
+                      aria-label="Custom tag source"
+                      aria-invalid={sourceInvalid() ? 'true' : 'false'}
+                      class={[
+                        'min-w-0 flex-1 rounded-sm border bg-surface/60 px-2.5 py-1.5 font-mono text-xs text-ink outline-none transition-colors',
+                        sourceInvalid()
+                          ? 'border-danger/60 focus:border-danger'
+                          : 'border-border focus:border-accent-alt',
+                      ]}
+                    />
+                    <span class="shrink-0 font-mono text-xs text-subtle">→</span>
+                    <input
+                      type="text"
+                      value={tagTarget()}
+                      onInput={(e) => setTagTarget(e.currentTarget.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') addCustomTag()
+                      }}
+                      placeholder="[bug]"
+                      aria-label="Custom tag target"
+                      aria-invalid={targetInvalid() ? 'true' : 'false'}
+                      class={[
+                        'min-w-0 flex-1 rounded-sm border bg-surface/60 px-2.5 py-1.5 font-mono text-xs text-ink outline-none transition-colors',
+                        targetInvalid()
+                          ? 'border-danger/60 focus:border-danger'
+                          : 'border-border focus:border-accent-alt',
+                      ]}
+                    />
+                    <button
+                      type="button"
+                      disabled={!canAddCustomTag()}
+                      onClick={addCustomTag}
+                      class={[
+                        'shrink-0 rounded-sm border px-3 py-1.5 font-mono text-xs transition-colors',
+                        canAddCustomTag()
+                          ? 'cursor-pointer border-accent-alt/60 bg-accent-alt-soft text-ink hover:bg-accent-alt/20'
+                          : 'cursor-not-allowed border-border text-subtle opacity-50',
+                      ]}
+                    >
+                      {t('playground.customTagAdd')}
+                    </button>
+                  </div>
+                  <Show when={customTagError()}>
+                    <p role="alert" class="m-0 font-mono text-[11px] leading-snug text-danger-ink">
+                      {customTagErrorText()}
+                    </p>
+                  </Show>
+                  <Show when={props.customTags.length > 0}>
+                    <div class="flex flex-wrap gap-1.5 pt-0.5">
+                      <For each={props.customTags}>
+                        {(rule, index) => (
+                          <span class="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-surface/90 pl-2.5 pr-1.5 font-mono text-xs leading-none text-ink">
+                            <span class="text-muted">{rule.source}</span>
+                            <span class="text-[11px] text-subtle">→</span>
+                            <span class="inline-grid h-5 place-items-center">
+                              <span
+                                class={[
+                                  'col-start-1 row-start-1 inline-flex h-5 items-center',
+                                  showTagPreview() ? 'opacity-100' : 'invisible opacity-0',
+                                ]}
+                              >
+                                <CustomTagBadge target={rule.target} />
+                              </span>
+                              <span
+                                class={[
+                                  'col-start-1 row-start-1 inline-flex h-5 items-center text-ink',
+                                  showTagPreview() ? 'invisible opacity-0' : 'opacity-100',
+                                ]}
+                              >
+                                {rule.target}
+                              </span>
+                            </span>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${rule.source}`}
+                              onClick={() =>
+                                props.setCustomTags(props.customTags.filter((_, i) => i !== index()))
+                              }
+                              class="inline-flex size-4 cursor-pointer items-center justify-center rounded-full text-subtle transition-colors hover:(bg-ink/10 text-ink)"
+                            >
+                              <span class="i-lucide-x text-[11px]" />
+                            </button>
+                          </span>
+                        )}
+                      </For>
+                    </div>
+                  </Show>
+                    </div>
+                  </Show>
+                </div>
+
                 {/* Interactive slider grid for custom weight mapping */}
                 <div class="flex flex-col gap-2">
                   <div class="flex items-center justify-between px-3">
-                    <span class="font-mono text-xs text-muted">{t('playground.weightMapping')}</span>
+                    <span class="font-mono text-xs font-medium text-muted">{t('playground.weightMapping')}</span>
                     <button
                       type="button"
                       disabled={!hasCustomWeights()}
@@ -635,7 +950,10 @@ export function ExportDialogContent(props: ExportDialogContentProps): JSX.Elemen
                         const modified = () => val() !== DEFAULT_WEIGHT_MAPPING[item.key]
                         return (
                           <div class="flex items-center gap-2.5">
-                            <span class="w-20 shrink-0 font-mono text-xs text-muted">
+                            <span
+                              class="w-20 shrink-0 font-mono text-xs text-ink"
+                              style={{ 'font-weight': val() }}
+                            >
                               {item.label}
                             </span>
                             <Slider

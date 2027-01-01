@@ -54,6 +54,27 @@ See the [OpenType feature generation guide](../scripts/feature/README.md) for im
 
 All ligatures are preserved by default (`--liga`). Pass `--no-liga` to remove all the ligatures; release packages built this way use the `NL` suffix. Pass `--remove-tag-liga`, or set `"remove_tag_liga": true` in `config.json`, to remove plain text tag ligatures like `[TODO]`.
 
+### Custom Tag Ligatures
+
+You can define custom tag ligatures directly in [`config.json`](../config.json) using the `"custom_tag"` array of `{ "source", "target" }` objects:
+
+```json
+{
+  "custom_tag": [
+    { "source": "_bug_", "target": "[bug]" },
+    { "source": "_noqa_", "target": "(noqa)" },
+    { "source": ":test:", "target": "<test>" }
+  ]
+}
+```
+
+Rules and limitations:
+- `source` and `target` must be non-empty strings of equal length.
+- `target` must start and end with tag delimiter characters `<`, `>`, `(`, `)`, `[`, `]`, with at least one ASCII letter (`A-Z`, `a-z`) in between (no delimiters in the middle).
+- Duplicate generated lookup names are rejected (for example, `_todo_` and `_TODO_` conflict because letter matching is case-insensitive).
+- Custom tags are generated inside `calt` by [`scripts/feature/calt/tag.py`](../scripts/feature/calt/tag.py) (`tag_custom`), so they are ignored when `"remove_tag_liga": true` or when `--apply-fea-file` is passed.
+- A custom tag inherits text color, does not optimize spacing, and may break when letter spacing is greater than zero; see [#381](https://github.com/subframe7536/maple-font/issues/381#issuecomment-2808022878).
+
 ## Infinite Arrow Ligatures
 
 Inspired by Fira Code and Cascadia Code, Maple Mono supports infinite arrow ligatures.

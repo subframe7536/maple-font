@@ -42,6 +42,7 @@ def _can_reuse_sources(cfg: ResolvedConfig) -> bool:
         and not cfg.feature.normal
         and cfg.infinite_arrow
         and not cfg.remove_tag_liga
+        and not cfg.custom_tag
     )
 
 

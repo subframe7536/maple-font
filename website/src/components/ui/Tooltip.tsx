@@ -53,7 +53,7 @@ export function TooltipContent(props: TooltipContentProps): JSX.Element {
       >
         <BraceTooltip.Popup
           class={[
-            'relative max-w-[260px] rounded-xs bg-ink px-2.5 py-1.5 font-mono text-xs leading-snug text-bg shadow-pop outline-none origin-center [transition-property:opacity,transform] duration-140 ease-out data-[instant]:transition-none data-[starting-style]:(scale-[0.96] opacity-0) data-[side=top]:data-[starting-style]:translate-y-1 data-[side=bottom]:data-[starting-style]:-translate-y-1 data-[side=left]:data-[starting-style]:translate-x-1 data-[side=right]:data-[starting-style]:-translate-x-1 data-[ending-style]:(scale-[0.96] opacity-0) data-[side=top]:data-[ending-style]:translate-y-1 data-[side=bottom]:data-[ending-style]:-translate-y-1 data-[side=left]:data-[ending-style]:translate-x-1 data-[side=right]:data-[ending-style]:-translate-x-1',
+            'relative w-fit max-w-[260px] rounded-xs bg-ink px-2 py-1 font-mono text-[11px] leading-tight text-bg shadow-pop outline-none origin-center [transition-property:opacity,transform] duration-140 ease-out data-[instant]:transition-none data-[starting-style]:(scale-[0.96] opacity-0) data-[side=top]:data-[starting-style]:translate-y-1 data-[side=bottom]:data-[starting-style]:-translate-y-1 data-[side=left]:data-[starting-style]:translate-x-1 data-[side=right]:data-[starting-style]:-translate-x-1 data-[ending-style]:(scale-[0.96] opacity-0) data-[side=top]:data-[ending-style]:translate-y-1 data-[side=bottom]:data-[ending-style]:-translate-y-1 data-[side=left]:data-[ending-style]:translate-x-1 data-[side=right]:data-[ending-style]:-translate-x-1',
             props.class,
           ]}
         >

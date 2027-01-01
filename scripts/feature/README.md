@@ -115,7 +115,7 @@ todo = subst_liga(
 )
 ```
 
-Use `tag_custom` in the same module for multiple trigger/replacement pairs. A custom tag inherits text color, does not optimize spacing, and may break when letter spacing is greater than zero; see [#381](https://github.com/subframe7536/maple-font/issues/381#issuecomment-2808022878).
+Use `tag_custom` in the same module for multiple trigger/replacement pairs, or configure them in [`config.json`](../../config.json) via the `"custom_tag"` array of `{ "source", "target" }` objects (see [`documentation/build-options.md`](../../documentation/build-options.md#custom-tag-ligatures)). Custom tags are skipped when `remove_tag_liga` is enabled or `--apply-fea-file` is used. A custom tag inherits text color, does not optimize spacing, and may break when letter spacing is greater than zero; see [#381](https://github.com/subframe7536/maple-font/issues/381#issuecomment-2808022878).
 
 ## Generated files and synchronization
 

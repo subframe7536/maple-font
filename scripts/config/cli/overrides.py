@@ -181,6 +181,7 @@ def warn_ignored_generator_options(config: ResolvedConfig) -> None:
         option
         for active, option in (
             (config.remove_tag_liga, "--remove-tag-liga"),
+            (bool(config.custom_tag), "custom_tag"),
             (not config.feature.infinite_arrow, "--no-infinite-arrow"),
             (config.feature.normal, "the Italic calt removal of --normal"),
         )

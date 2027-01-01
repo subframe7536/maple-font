@@ -363,6 +363,23 @@ class LigatureFeatureRemovalTest(unittest.TestCase):
         self.assertIn(".calt0", prepared.source)
         self.assertIn("tag_todo.liga", prepared.source)
 
+    def test_custom_tag_generated_and_skipped_with_remove_tag_liga(self) -> None:
+        enabled = generate_fea_string(
+            is_italic=False,
+            enable_tag=True,
+            custom_tags=(("_bug_", "[bug]"),),
+        )
+        self.assertIn("lookup custom_tag_underscore_B_U_G_underscore", enabled)
+        self.assertIn("block_start.bg", enabled)
+        self.assertIn("block_end.bg", enabled)
+
+        disabled = generate_fea_string(
+            is_italic=False,
+            enable_tag=False,
+            custom_tags=(("_bug_", "[bug]"),),
+        )
+        self.assertNotIn("custom_tag_underscore_B_U_G_underscore", disabled)
+
     def test_normal_with_disable_feat_keeps_family_name_and_excludes_disabled(
         self,
     ) -> None:

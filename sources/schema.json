@@ -170,6 +170,30 @@
       },
       "default": {}
     },
+    "custom_tag": {
+      "type": "array",
+      "description": "Custom tag ligature rules generated inside calt (ignored when remove_tag_liga is true or --apply-fea-file is used). Each target must have the same length as source, start and end with < > ( ) [ ], and contain only ASCII letters in between.",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "target"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Original character sequence to match (e.g. \"_bug_\", \"_noqa_\", \":test:\")"
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Target tag pattern with same length as source, ending in one of < > ( ) [ ] (e.g. \"[bug]\", \"(noqa)\", \"<test>\")"
+          }
+        }
+      },
+      "default": []
+    },
     "use_hinted": {
       "type": "boolean",
       "description": "Whether to use hinted Latin TTF and Nerd Font static outputs as the base for static NF/CJK merges",

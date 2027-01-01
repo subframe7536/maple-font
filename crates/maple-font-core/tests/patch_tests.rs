@@ -978,3 +978,176 @@ fn freeze_preserves_glyph_ids_needed_by_later_live_gsub() {
         );
     }
 }
+
+fn make_calt_test_font_obj() -> Font {
+    use fontoxide_ttlib::ot::types::{Feature, FeatureRecord, Lookup, LookupList, SingleSubst};
+    use fontoxide_ttlib::tables::CmapSubtable;
+
+    let mut font = Font::read(fixture_bytes("cff_simple.otf"), ReadOptions::default()).unwrap();
+    let names = vec![
+        ".notdef",
+        "underscore",
+        "B",
+        "b",
+        "U",
+        "u",
+        "G",
+        "g",
+        "block_start.bg",
+        "block_end.bg",
+        "B.bg",
+        "U.bg",
+        "G.bg",
+        "equal_greater.liga",
+        "tag_todo.liga",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect::<Vec<_>>();
+    font.set_glyph_order(names);
+
+    let mut subtable = CmapSubtable::new(4);
+    subtable.platform_id = 3;
+    subtable.plat_enc_id = 1;
+    subtable.language = Some(0);
+    subtable.cmap_mut().insert('_' as u32, 1u32);
+    subtable.cmap_mut().insert('B' as u32, 2u32);
+    subtable.cmap_mut().insert('b' as u32, 3u32);
+    subtable.cmap_mut().insert('U' as u32, 4u32);
+    subtable.cmap_mut().insert('u' as u32, 5u32);
+    subtable.cmap_mut().insert('G' as u32, 6u32);
+    subtable.cmap_mut().insert('g' as u32, 7u32);
+    font.insert(Box::new(Cmap {
+        table_version: 0,
+        tables: vec![subtable],
+    }));
+
+    let mut eq_map = BTreeMap::new();
+    eq_map.insert(1u32, 13u32); // -> equal_greater.liga
+    let mut tag_map = BTreeMap::new();
+    tag_map.insert(2u32, 14u32); // -> tag_todo.liga
+
+    let mut gsub = Gsub::default();
+    gsub.table.lookup_list = Some(Box::new(LookupList {
+        lookup_count: Some(2),
+        lookup: vec![
+            Some(Box::new(Lookup {
+                lookup_type: 1,
+                sub_table_count: Some(1),
+                sub_table: vec![Some(Box::new(LookupSubTable::SingleSubst(SingleSubst {
+                    mapping: eq_map,
+                    dont_share: false,
+                })))],
+                ..Default::default()
+            })),
+            Some(Box::new(Lookup {
+                lookup_type: 1,
+                sub_table_count: Some(1),
+                sub_table: vec![Some(Box::new(LookupSubTable::SingleSubst(SingleSubst {
+                    mapping: tag_map,
+                    dont_share: false,
+                })))],
+                ..Default::default()
+            })),
+        ],
+    }));
+    gsub.table.feature_list = Some(Box::new(fontoxide_ttlib::ot::types::FeatureList {
+        feature_count: Some(1),
+        feature_record: vec![FeatureRecord {
+            feature_tag: Tag::new(b"calt"),
+            feature: Some(Box::new(Feature {
+                lookup_list_index: vec![0, 1],
+                lookup_count: Some(2),
+                ..Default::default()
+            })),
+        }],
+    }));
+    font.insert(Box::new(gsub));
+    font
+}
+
+#[test]
+fn calt_remove_tag_liga_and_custom_tag_interaction() {
+    let mut font = make_calt_test_font_obj();
+    let cfg = PatchConfig {
+        remove_tag_liga: true,
+        custom_tag: vec![maple_font_core::CustomTagRule {
+            source: "_bug_".into(),
+            target: "[bug]".into(),
+        }],
+        ..PatchConfig::default()
+    };
+    let mut warnings = Vec::new();
+    maple_font_core::patch::calt::remove_calt_ligatures(&mut font, &cfg, &mut warnings).unwrap();
+    maple_font_core::patch::calt::inject_custom_tags(&mut font, &cfg, &mut warnings).unwrap();
+    assert!(warnings.iter().any(|w| w.contains("Skipped custom_tag")));
+    let calt = font
+        .get::<Gsub>()
+        .unwrap()
+        .unwrap()
+        .table
+        .feature_list
+        .as_ref()
+        .unwrap()
+        .feature_record[0]
+        .feature
+        .as_ref()
+        .unwrap()
+        .lookup_list_index
+        .clone();
+    assert_eq!(calt, vec![0], "tag_todo.liga lookup 1 should be removed");
+}
+
+#[test]
+fn calt_custom_tag_injection_adds_chaining_lookups() {
+    let mut font = make_calt_test_font_obj();
+    let cfg = PatchConfig {
+        custom_tag: vec![maple_font_core::CustomTagRule {
+            source: "_bug_".into(),
+            target: "[bug]".into(),
+        }],
+        ..PatchConfig::default()
+    };
+    let mut warnings = Vec::new();
+    maple_font_core::patch::calt::inject_custom_tags(&mut font, &cfg, &mut warnings).unwrap();
+    assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
+    let gsub = font.get::<Gsub>().expect("get gsub").expect("has gsub");
+    let lookup_count = gsub
+        .table
+        .lookup_list
+        .as_ref()
+        .map(|l| l.lookup.len())
+        .unwrap_or(0);
+    assert_eq!(
+        lookup_count, 12,
+        "expected 2 existing + 5 SingleSubst + 5 ChainContextSubst lookups"
+    );
+    let calt = gsub.table.feature_list.as_ref().unwrap().feature_record[0]
+        .feature
+        .as_ref()
+        .unwrap()
+        .lookup_list_index
+        .clone();
+    assert_eq!(calt.len(), 7, "expected 2 existing + 5 outer chain lookups");
+}
+
+#[test]
+fn calt_custom_tag_skips_gracefully_without_calt() {
+    let bytes = nf_base_font_bytes();
+    let cfg = PatchConfig {
+        custom_tag: vec![maple_font_core::CustomTagRule {
+            source: "_bug_".into(),
+            target: "[bug]".into(),
+        }],
+        ..PatchConfig::default()
+    };
+    let result = patch_font(&bytes, &cfg).expect("patch nf base without calt");
+    assert!(
+        result
+            .warnings
+            .iter()
+            .any(|w| w.contains("calt feature is absent or empty")),
+        "warnings were: {:?}",
+        result.warnings
+    );
+}

@@ -361,6 +361,7 @@ def _get_or_compile_feature_entry(
         config.feature.normal,
         config.infinite_arrow,
         config.remove_tag_liga,
+        tuple((entry.source, entry.target) for entry in config.custom_tag),
         config.enable_ligature,
         freeze_key,
         tuple(sorted(config.feature.normal_implied)),

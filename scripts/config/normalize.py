@@ -4,6 +4,7 @@ import argparse
 import math
 from typing import TYPE_CHECKING, Any, Literal
 
+from scripts.feature.calt.tag import custom_tag_lookup_name, validate_custom_tag
 from scripts.font_ops.names import INSTANCE_WEIGHT_MAPPING
 
 if TYPE_CHECKING:
@@ -56,6 +57,37 @@ def parse_codepoint_alias(value: Any) -> dict[int, int]:
             raise ValueError(f"Codepoint alias cannot map to itself: {raw_alias}")
         mapping[alias] = source
     return mapping
+
+
+def parse_custom_tag(value: Any) -> list[tuple[str, str]]:
+    if not isinstance(value, list):
+        raise ValueError("custom_tag must be an array of {source, target} objects")
+    parsed: list[tuple[str, str]] = []
+    seen_lookups: dict[str, str] = {}
+    for index, entry in enumerate(value):
+        field = f"custom_tag[{index}]"
+        if not isinstance(entry, dict):
+            raise ValueError(f"{field} must be an object with 'source' and 'target'")
+        source = entry.get("source")
+        target = entry.get("target")
+        if not isinstance(source, str) or not source:
+            raise ValueError(f"{field}.source must be a non-empty string")
+        if not isinstance(target, str) or not target:
+            raise ValueError(f"{field}.target must be a non-empty string")
+        try:
+            validate_custom_tag(source, target)
+        except ValueError as error:
+            raise ValueError(f"{field}: {error}") from error
+        lookup_name = custom_tag_lookup_name(source)
+        if lookup_name in seen_lookups:
+            previous = seen_lookups[lookup_name]
+            raise ValueError(
+                f"{field}.source '{source}' conflicts with '{previous}' "
+                f"(duplicate lookup name '{lookup_name}')"
+            )
+        seen_lookups[lookup_name] = source
+        parsed.append((source, target))
+    return parsed
 
 
 def serialize_codepoint_alias(mapping: dict[int, int]) -> dict[str, str]:

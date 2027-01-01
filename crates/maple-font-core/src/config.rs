@@ -61,6 +61,12 @@ pub struct FeatureMetadata {
     pub features: BTreeMap<String, String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CustomTagRule {
+    pub source: String,
+    pub target: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PatchConfig {
@@ -79,6 +85,10 @@ pub struct PatchConfig {
     pub moving_rules: Vec<String>,
     /// Swap `zero` and `zero.zero` outlines/metrics before baking feature freezes.
     pub standard_zero: bool,
+    /// Remove built-in `tag_*.liga` lookups from `calt` (and skip `custom_tag`).
+    pub remove_tag_liga: bool,
+    /// Custom tag ligatures injected into `calt` (same `{source, target}` shape as `config.json`).
+    pub custom_tag: Vec<CustomTagRule>,
     /// Custom weight mapping overrides (e.g. `{ "regular": 350, "bold": 650 }`).
     /// Updates `OS/2.usWeightClass` on static fonts, and `OS/2`, `fvar`, `avar`,
     /// and `STAT` on variable fonts.
@@ -106,6 +116,8 @@ impl Default for PatchConfig {
             feature_freeze: BTreeMap::new(),
             moving_rules: default_moving_rules(),
             standard_zero: false,
+            remove_tag_liga: false,
+            custom_tag: Vec::new(),
             weight_mapping: BTreeMap::new(),
             legacy_thin_weight_class: false,
             codepoint_alias: BTreeMap::new(),

@@ -37,6 +37,7 @@ import { DialogContent, DialogRoot, Switch, Tooltip, TooltipContent, TooltipTrig
 import { ChooseLivePreview } from './ChooseLivePreview'
 import { ChooseReceiptCard } from './ChooseReceiptCard'
 import { SponsorCard } from './DownloadView'
+import { NF_VARIANT_ROWS, NfVariantDetails, NfVariantSpecimen } from '../NfVariantRows'
 import {
   type ChooseStepId,
   LANGUAGE_ITEMS,
@@ -136,6 +137,7 @@ export function ChooseView(): JSX.Element {
   }))
   const [previewMode, setPreviewMode] = createSignal<PreviewMode>('code')
   const [previewLockedByUser, setPreviewLockedByUser] = createSignal(false)
+  const [nfDetailsOpen, setNfDetailsOpen] = createSignal(false)
   const [previewFontSize, setPreviewFontSize] = createSignal(() => config().preview.fontSize)
   const [previewWeight, setPreviewWeight] = createSignal(() => config().preview.weight)
   const [compareDefault, setCompareDefault] = createSignal(false)
@@ -1074,60 +1076,83 @@ export function ChooseView(): JSX.Element {
                     config().selection.nerdFont !== 'none'
                   }
                 >
-                  <div class="flex flex-wrap gap-2">
-                    <For
-                      each={
-                        [
-                          { id: 'default' as const, label: `NF (${t('choose.defaultStyle')})` },
-                          { id: 'mono' as const, label: 'NF Mono' },
-                          { id: 'propo' as const, label: 'NF Propo' },
-                        ] as const
-                      }
-                    >
-                      {(v) => {
-                        const disabled = () =>
-                          !isNerdFontAllowed(
-                            v.id,
-                            config().selection.cjk,
-                            config().selection.width,
+                  <div class="flex flex-col gap-2.5">
+                    <div class="flex items-center justify-between gap-3 px-4">
+                      <span class="font-mono text-xs font-medium text-muted">
+                        {t('choose.iconsVariantTitle')}
+                      </span>
+                      <button
+                        type="button"
+                        aria-expanded={nfDetailsOpen() ? 'true' : 'false'}
+                        onClick={() => setNfDetailsOpen((v) => !v)}
+                        class="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-border bg-surface px-2.5 py-1 font-mono text-xs text-muted transition-colors hover:(border-border-strong text-ink) sm:(gap-1.5 px-3 py-1.5)"
+                      >
+                        <span>{nfDetailsOpen() ? t('icons.detailsHide') : t('icons.detailsToggle')}</span>
+                        <span
+                          class={['i-lucide-chevron-down text-sm transition-transform', { 'rotate-180': nfDetailsOpen() }]}
+                        />
+                      </button>
+                    </div>
+                    <div class="flex flex-col gap-2.5">
+                      <For each={NF_VARIANT_ROWS}>
+                        {(row) => {
+                          const disabled = () =>
+                            !isNerdFontAllowed(
+                              row.id,
+                              config().selection.cjk,
+                              config().selection.width,
+                            )
+                          const desc = () => {
+                            if (row.id === 'default') {
+                              return nfDetailsOpen() ? t('icons.nfDefaultDesc') : t('icons.nfDefaultShort')
+                            }
+                            if (row.id === 'mono') {
+                              return nfDetailsOpen() ? t('icons.nfMonoDesc') : t('icons.nfMonoShort')
+                            }
+                            return nfDetailsOpen() ? t('icons.nfPropoDesc') : t('icons.nfPropoShort')
+                          }
+                          const selected = () => config().selection.nerdFont === row.id
+                          const variantBtn = (
+                            <button
+                              type="button"
+                              disabled={disabled()}
+                              aria-pressed={selected() ? 'true' : 'false'}
+                              onClick={() => {
+                                if (!disabled()) updateSelection({ nerdFont: row.id })
+                              }}
+                              class={[
+                                'w-full space-y-4 rounded-md border p-4 text-left transition-colors',
+                                disabled()
+                                  ? 'cursor-not-allowed border-dashed border-border bg-surface/45 opacity-55'
+                                  : selected()
+                                    ? 'cursor-pointer border-accent-alt bg-accent-alt-soft'
+                                    : 'cursor-pointer border-border bg-surface hover:border-border-strong',
+                              ]}
+                            >
+                              <NfVariantSpecimen row={row} desc={desc()} />
+                              <Show when={nfDetailsOpen()}>
+                                <NfVariantDetails row={row} />
+                              </Show>
+                            </button>
                           )
-                        const pillBtn = (
-                          <button
-                            type="button"
-                            disabled={disabled()}
-                            aria-pressed={config().selection.nerdFont === v.id ? 'true' : 'false'}
-                            onClick={() => {
-                              if (!disabled()) updateSelection({ nerdFont: v.id })
-                            }}
-                            class={[
-                              'rounded-full border px-3 py-1.5 font-mono text-xs transition-colors',
-                              disabled()
-                                ? 'cursor-not-allowed border-dashed border-border bg-surface/45 text-subtle opacity-55'
-                                : config().selection.nerdFont === v.id
-                                  ? 'cursor-pointer border-accent-alt bg-accent-alt-soft font-semibold text-accent-alt'
-                                  : 'cursor-pointer border-border bg-surface text-muted hover:text-ink',
-                            ]}
-                          >
-                            {v.label}
-                          </button>
-                        )
-                        return (
-                          <Show when={disabled()} fallback={pillBtn}>
-                            <Tooltip>
-                              <div class="relative inline-block">
-                                {pillBtn}
-                                <TooltipTrigger
-                                  type="button"
-                                  aria-label={t('choose.compactWidthNoNfVariantNote')}
-                                  class="absolute inset-0 cursor-help rounded-full bg-transparent"
-                                />
-                              </div>
-                              <TooltipContent>{t('choose.compactWidthNoNfVariantNote')}</TooltipContent>
-                            </Tooltip>
-                          </Show>
-                        )
-                      }}
-                    </For>
+                          return (
+                            <Show when={disabled()} fallback={variantBtn}>
+                              <Tooltip>
+                                <div class="relative block w-full">
+                                  {variantBtn}
+                                  <TooltipTrigger
+                                    type="button"
+                                    aria-label={t('choose.compactWidthNoNfVariantNote')}
+                                    class="absolute inset-0 cursor-help rounded-md bg-transparent"
+                                  />
+                                </div>
+                                <TooltipContent>{t('choose.compactWidthNoNfVariantNote')}</TooltipContent>
+                              </Tooltip>
+                            </Show>
+                          )
+                        }}
+                      </For>
+                    </div>
                   </div>
                 </Show>
               </div>

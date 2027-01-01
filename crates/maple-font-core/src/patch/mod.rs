@@ -4,6 +4,7 @@ use fontoxide_ttlib::{Font, ReadOptions, TableType, WriteOptions};
 use crate::PatchError;
 use crate::config::{FontInfo, NameInfo, OutlineFormat, PatchConfig, PatchResult, VerticalMetrics};
 
+pub mod calt;
 pub mod cmap;
 pub mod feature;
 pub mod metadata;
@@ -93,6 +94,9 @@ pub fn patch_font(bytes: &[u8], config: &PatchConfig) -> Result<PatchResult, Pat
     if !config.feature_freeze.is_empty() {
         feature::freeze_features(&mut font, config, &mut warnings)?;
     }
+
+    calt::remove_calt_ligatures(&mut font, config, &mut warnings)?;
+    calt::inject_custom_tags(&mut font, config, &mut warnings)?;
 
     if config.line_height != 1.0 {
         let base_metric = match &config.base_vertical_metrics {

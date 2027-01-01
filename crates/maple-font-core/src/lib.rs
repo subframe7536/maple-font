@@ -8,8 +8,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use fontoxide_ttlib::set_clock;
 
 pub use config::{
-    FeatureFreezeMap, FeatureMetadata, FontInfo, FreezeStatus, NameInfo, OutlineFormat,
-    PatchConfig, PatchResult, VerticalMetrics,
+    CustomTagRule, FeatureFreezeMap, FeatureMetadata, FontInfo, FreezeStatus, NameInfo,
+    OutlineFormat, PatchConfig, PatchResult, VerticalMetrics,
 };
 pub use patch::{inspect_font, patch_font};
 

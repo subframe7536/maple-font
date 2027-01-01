@@ -28,6 +28,7 @@ import {
 } from '../lib/font-config'
 import { DEFAULT_CORS_MIRRORS, hasCachedArchive } from '../lib/font-downloader'
 import {
+  type CustomTagRule,
   DEFAULT_WEIGHT_MAPPING,
   type FontBuildArtifact,
   FontBuildError,
@@ -123,6 +124,8 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
   }))
   const [familyName, setFamilyName] = createSignal(() => urlConfig().build.familyName)
   const [standardZero, setStandardZero] = createSignal(false)
+  const [removeTagLiga, setRemoveTagLiga] = createSignal(false)
+  const [customTags, setCustomTags] = createSignal<CustomTagRule[]>([])
   const [legacyThinWeight, setLegacyThinWeight] = createSignal(false)
   const [weightMapping, setWeightMapping] = createSignal<Record<string, number>>({
     ...DEFAULT_WEIGHT_MAPPING,
@@ -323,7 +326,12 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
   const acquisitionPlan = createMemo(() =>
     resolveAcquisitionPlan(unifiedConfig(), releaseTag().trim() || DEFAULT_RELEASE_TAG, {
       hasAdvancedOverride:
-        standardZero() || legacyThinWeight() || hasCustomWeightMapping() || localFile() !== null,
+        standardZero() ||
+        removeTagLiga() ||
+        customTags().length > 0 ||
+        legacyThinWeight() ||
+        hasCustomWeightMapping() ||
+        localFile() !== null,
     }),
   )
 
@@ -364,6 +372,8 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
       nerdFont() !== PLAYGROUND_DEFAULT_CONFIG.selection.nerdFont ||
       familyName() !== PLAYGROUND_DEFAULT_CONFIG.build.familyName ||
       standardZero() ||
+      removeTagLiga() ||
+      customTags().length > 0 ||
       legacyThinWeight() ||
       hasCustomWeightMapping() ||
       localFile() !== null ||
@@ -397,6 +407,8 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
     })
     setFamilyName('Maple Mono')
     setStandardZero(false)
+    setRemoveTagLiga(false)
+    setCustomTags([])
     setLegacyThinWeight(false)
     setWeightMapping({ ...DEFAULT_WEIGHT_MAPPING })
     setLocalFile(null)
@@ -459,6 +471,8 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
       cjk: cjk(),
       nerdFont: nerdFont(),
       standardZero: standardZero(),
+      removeTagLiga: removeTagLiga(),
+      customTags: customTags(),
       legacyThinWeightClass: legacyThinWeight(),
       weightMapping: weightMapping(),
       releaseTag: releaseTag().trim() || DEFAULT_RELEASE_TAG,
@@ -484,6 +498,8 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
       cjk: opts.cjk,
       nerdFont: opts.nerdFont,
       standardZero: opts.standardZero,
+      removeTagLiga: opts.removeTagLiga,
+      customTags: opts.customTags,
       legacyThinWeightClass: opts.legacyThinWeightClass,
       weightMapping: opts.weightMapping,
       releaseTag: opts.releaseTag,
@@ -689,6 +705,10 @@ export function PlaygroundView(props: PlaygroundViewProps): JSX.Element {
             setFontLineHeight={setFontLineHeight}
             standardZero={standardZero()}
             setStandardZero={setStandardZero}
+            removeTagLiga={removeTagLiga()}
+            setRemoveTagLiga={setRemoveTagLiga}
+            customTags={customTags()}
+            setCustomTags={setCustomTags}
             legacyThinWeight={legacyThinWeight()}
             setLegacyThinWeight={setLegacyThinWeight}
             weightMapping={weightMapping()}

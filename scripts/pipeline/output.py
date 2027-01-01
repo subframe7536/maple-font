@@ -102,6 +102,7 @@ def base_key(cfg: ResolvedConfig) -> dict[str, Any]:
                 "width",
                 "ligature",
                 "remove_tag_liga",
+                "custom_tag",
                 "infinite_arrow",
                 "standard_zero",
                 "weight_mapping",

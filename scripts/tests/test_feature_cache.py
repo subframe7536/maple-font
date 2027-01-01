@@ -31,6 +31,7 @@ def _make_config(*, normal: bool = False) -> ResolvedConfig:
             feature=SimpleNamespace(normal=normal, normal_implied=[]),
             infinite_arrow=True,
             remove_tag_liga=False,
+            custom_tag=[],
             enable_ligature=True,
             feature_freeze={"cv35": "0", "cv46": "0", "calt": "1"},
         ),

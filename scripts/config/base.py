@@ -42,6 +42,15 @@ class BuildBehaviorConfig:
     use_cjk_both: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class CustomTagConfig:
+    source: str
+    target: str
+
+    def to_dict(self) -> dict[str, str]:
+        return {"source": self.source, "target": self.target}
+
+
 @dataclass(slots=True)
 class FeatureBuildConfig:
     normal: bool = False
@@ -55,6 +64,7 @@ class FeatureBuildConfig:
     liga: bool = True
     infinite_arrow: bool = True
     remove_tag_liga: bool = False
+    custom_tag: list[CustomTagConfig] = field(default_factory=list)
     line_height: float = 1.0
     width: str = "default"
 
@@ -305,6 +315,10 @@ class ResolvedConfig:
         return self.feature.remove_tag_liga
 
     @property
+    def custom_tag(self) -> list[CustomTagConfig]:
+        return self.feature.custom_tag
+
+    @property
     def line_height(self) -> float:
         return self.feature.line_height
 
@@ -491,6 +505,7 @@ class ResolvedConfig:
             "use_hinted": self.use_hinted,
             "ligature": self.enable_ligature,
             "remove_tag_liga": self.remove_tag_liga,
+            "custom_tag": [entry.to_dict() for entry in self.custom_tag],
             "infinite_arrow": self.infinite_arrow,
             "standard_zero": self.feature.standard_zero,
             "weight_mapping": dict(self.weight_mapping),
@@ -511,6 +526,7 @@ __all__ = [
     "CJKCommonBuildOptions",
     "CJKLocaleSelection",
     "CustomCJKEntryConfig",
+    "CustomTagConfig",
     "FeatureBuildConfig",
     "NerdFontBuildConfig",
     "ResolvedCJKBuildEntry",

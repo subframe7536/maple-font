@@ -350,3 +350,78 @@ class ApplyFeaFileWarningTest(unittest.TestCase):
     def test_no_warning_for_plain_apply_fea_file(self) -> None:
         with self.assertNoLogs(logger, "WARNING"):
             resolve("--apply-fea-file")
+
+
+class CustomTagConfigTest(unittest.TestCase):
+    def test_valid_custom_tag_list(self) -> None:
+        cfg = resolve_with_config(
+            {
+                "custom_tag": [
+                    {"source": "_bug_", "target": "[bug]"},
+                    {"source": "_noqa_", "target": "(noqa)"},
+                ]
+            }
+        )
+        self.assertEqual(
+            [(entry.source, entry.target) for entry in cfg.custom_tag],
+            [("_bug_", "[bug]"), ("_noqa_", "(noqa)")],
+        )
+        self.assertEqual(
+            cfg.to_build_record()["custom_tag"],
+            [
+                {"source": "_bug_", "target": "[bug]"},
+                {"source": "_noqa_", "target": "(noqa)"},
+            ],
+        )
+
+    def test_invalid_custom_tag_cases(self) -> None:
+        cases = [
+            ("not a list", {"_bug_": "[bug]"}, "array"),
+            ("entry not object", ["_bug_"], "object"),
+            ("empty source", [{"source": "", "target": "[]"}], "source"),
+            ("empty target", [{"source": "__", "target": ""}], "target"),
+            ("length mismatch", [{"source": "_bug_", "target": "[bu]"}], "length"),
+            (
+                "bad terminator",
+                [{"source": "_bug_", "target": "[bug_"}],
+                "First and last",
+            ),
+            (
+                "missing start delimiter",
+                [{"source": "asd", "target": "a]]"}],
+                "First and last",
+            ),
+            ("too short", [{"source": "__", "target": "[]"}], "at least 3"),
+            (
+                "bad target char",
+                [{"source": "_b1g_", "target": "[b1g]"}],
+                "Middle characters",
+            ),
+            (
+                "inner delimiter",
+                [{"source": "_b]g_", "target": "[b]g]"}],
+                "Middle characters",
+            ),
+            (
+                "duplicate lookup",
+                [
+                    {"source": "_todo_", "target": "[todo]"},
+                    {"source": "_TODO_", "target": "(todo)"},
+                ],
+                "duplicate lookup name",
+            ),
+        ]
+        for label, value, pattern in cases:
+            with (
+                self.subTest(label=label),
+                self.assertRaisesRegex(ValueError, pattern),
+            ):
+                resolve_with_config({"custom_tag": value})
+
+    def test_apply_fea_file_warns_for_custom_tag(self) -> None:
+        with self.assertLogs(logger, "WARNING") as logs:
+            resolve_with_config(
+                {"custom_tag": [{"source": "_bug_", "target": "[bug]"}]},
+                "--apply-fea-file",
+            )
+        self.assertIn("custom_tag", "\n".join(logs.output))

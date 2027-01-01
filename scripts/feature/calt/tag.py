@@ -1,9 +1,16 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from scripts.feature.ast.builders import cls_states, ign, subst, subst_liga
 from scripts.feature.ast.glyphs import cls, gly_seq
 from scripts.feature.ast.glyphs import gly as ast_gly
 from scripts.feature.ast.nodes import Clazz, Line, Lookup
 from scripts.feature.base.clazz import cls_comma, cls_space
 from scripts.utils.logging import logger
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 built_in_tag_text = [
     "trace",
@@ -143,23 +150,45 @@ __map = {
 }
 
 
-def _validate_custom_tag(source: str, target: str) -> None:
+def validate_custom_tag(source: str, target: str) -> None:
     if len(target) != len(source):
         raise ValueError(
-            f"length of `content` ({len(source)}) must be equal to length of "
+            f"length of `source` ({len(source)}) must be equal to length of "
             f"`target` ({len(target)})."
         )
-    if not target or target[-1] not in __map:
+    if len(target) < 3:
         raise ValueError(
-            f"Last letter of `target` must in {list(__map.keys())}, "
-            f"current is '{target[-1:]}'"
+            "length of `target` must be at least 3 (delimiter + ASCII letters + delimiter)."
         )
+    if target[0] not in __map or target[-1] not in __map:
+        raise ValueError(
+            f"First and last characters of `target` must be in {list(__map.keys())}, "
+            f"current is '{target[0]}' and '{target[-1]}'"
+        )
+    for target_glyph in target[1:-1]:
+        if not (target_glyph.isascii() and target_glyph.isalpha()):
+            raise ValueError(
+                f"Middle characters of `target` must be ASCII letters, "
+                f"current is '{target_glyph}'"
+            )
 
 
 def _custom_tag_source(source: str) -> list[str | Clazz]:
     return [
-        f"@{glyph.upper()}" if glyph.isalpha() else ast_gly(glyph) for glyph in source
+        f"@{glyph.upper()}" if glyph.isascii() and glyph.isalpha() else ast_gly(glyph)
+        for glyph in source
     ]
+
+
+def custom_tag_lookup_name(source: str) -> str:
+    source_list = _custom_tag_source(source)
+    desc = []
+    for item in source_list:
+        if isinstance(item, str):
+            desc.append(item.replace("@", ""))
+        elif isinstance(item, Clazz):
+            desc.append(f"_{item.name}_")
+    return f"custom_tag_{'_'.join(desc)}"
 
 
 def _custom_tag_target(target: str, bg_cls_dict: dict[str, Clazz]) -> list[str | Clazz]:
@@ -167,13 +196,13 @@ def _custom_tag_target(target: str, bg_cls_dict: dict[str, Clazz]) -> list[str |
     for target_glyph in target:
         if target_glyph in __map:
             target_list.append(f"{__map[target_glyph]}.bg")
-        elif target_glyph.isalpha():
+        elif target_glyph.isascii() and target_glyph.isalpha():
             upper = target_glyph.upper()
             target_list.append(bg_cls_dict.get(upper, f"{upper}.bg"))
         else:
             raise ValueError(
-                "All tag content must be in ASCII letters or "
-                f"{list(__map.keys())}, current is {target[1:-1]}"
+                "All tag content must be ASCII letters or "
+                f"{list(__map.keys())}, current is '{target_glyph}'"
             )
     return target_list
 
@@ -220,18 +249,10 @@ def tag_custom(
     """
     result = []
     for source, target in content_list:
-        _validate_custom_tag(source, target)
+        validate_custom_tag(source, target)
         source_list = _custom_tag_source(source)
         target_list = _custom_tag_target(target, bg_cls_dict)
-
-        desc = []
-        for item in source_list:
-            if isinstance(item, str):
-                desc.append(item.replace("@", ""))
-            elif isinstance(item, Clazz):
-                desc.append(f"_{item.name}_")
-
-        lookup_name = f"custom_tag_{'_'.join(desc)}"
+        lookup_name = custom_tag_lookup_name(source)
 
         result.append(
             Lookup(
@@ -263,7 +284,10 @@ def tag_suffix_colon(text_list: list[str]):
     return result
 
 
-def get_lookup(cls_var: Clazz):
+def get_lookup(
+    cls_var: Clazz,
+    custom_tags: Sequence[tuple[str, str]] = (),
+):
     # Dict to map letter and class.
     # Only letter that has uppercase variant will be added.
     # {"q": ast.Clazz("BgQ", ["Q", "Q.cv01"])}
@@ -293,11 +317,7 @@ def get_lookup(cls_var: Clazz):
         #                       Custom tags
         # ---------------------------------------------------------
         tag_custom(
-            [
-                # ("_bug_", "[bug]"),  # type `_bug_`, get `bug` tag in square style
-                # ("_noqa_", "(noqa)"),  # type `_noqa_`, get `noqa` tag in rounded style
-                # (":test:", "<test>"),  # type `:test:`, get `test` tag in sharp style
-            ],
+            list(custom_tags),
             bg_cls_dict,
         ),
         # =========================================================

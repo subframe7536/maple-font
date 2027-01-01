@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from scripts.config.base import (
+    CustomTagConfig,
     ResolvedConfig,
 )
 from scripts.config.cjk import resolve_cjk_selection
@@ -14,6 +15,7 @@ from scripts.config.normalize import (
     WIDTH_MAP,
     normalize_build_formats,
     parse_codepoint_alias,
+    parse_custom_tag,
     parse_line_height,
     require_bool,
     require_string_list,
@@ -163,6 +165,11 @@ class BuildConfigResolver:
             config.feature.remove_tag_liga = require_bool(
                 data["remove_tag_liga"], "remove_tag_liga"
             )
+        if "custom_tag" in data:
+            config.feature.custom_tag = [
+                CustomTagConfig(source=source, target=target)
+                for source, target in parse_custom_tag(data["custom_tag"])
+            ]
         if "feature_freeze" in data:
             raw_feature_freeze = data["feature_freeze"]
             if not isinstance(raw_feature_freeze, dict):

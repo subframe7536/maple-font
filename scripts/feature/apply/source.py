@@ -62,6 +62,9 @@ def _feature_source(
             is_calt=True,
             enable_infinite=config.infinite_arrow,
             enable_tag=not config.remove_tag_liga,
+            custom_tags=tuple(
+                (entry.source, entry.target) for entry in config.custom_tag
+            ),
             remove_italic_calt=config.feature_freeze["cv35"]
             .upper()
             .startswith("ENABLE")

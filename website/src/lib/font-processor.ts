@@ -29,6 +29,11 @@ export const DEFAULT_WEIGHT_MAPPING: Readonly<Record<string, number>> = {
   extrabold: 800,
 }
 
+export interface CustomTagRule {
+  source: string
+  target: string
+}
+
 export interface FontBuildOptions {
   /** Custom family name override. Defaults to `'Maple Mono'`. */
   familyName: string
@@ -54,6 +59,10 @@ export interface FontBuildOptions {
   nerdFont: NerdFontVariant
   /** Swap `zero` and `zero.zero` outlines/metrics before baking feature freezes. */
   standardZero: boolean
+  /** Remove built-in `tag_*.liga` lookups from `calt` (and skip `customTags`). */
+  removeTagLiga?: boolean
+  /** Custom tag ligature rules injected into `calt`. */
+  customTags?: readonly CustomTagRule[]
   /** Map Thin (100) / ExtraLight (200) to legacy `OS/2.usWeightClass` values (250 / 275). */
   legacyThinWeightClass: boolean
   /** Optional custom `weight_mapping` overrides (only differing entries need to be passed). */
@@ -206,6 +215,15 @@ export function toPatchConfigJson(options: FontBuildOptions): string {
     standard_zero: options.standardZero,
     legacy_thin_weight_class: options.legacyThinWeightClass,
   }
+  if (options.removeTagLiga) {
+    payload.remove_tag_liga = true
+  }
+  if (!options.removeTagLiga && options.customTags && options.customTags.length > 0) {
+    payload.custom_tag = options.customTags.map((rule) => ({
+      source: rule.source,
+      target: rule.target,
+    }))
+  }
   if (hasCustomWeightMapping(options.weightMapping)) {
     const overrides: Record<string, number> = {}
     for (const [key, value] of Object.entries(options.weightMapping)) {
@@ -248,6 +266,10 @@ export function toBuildConfigJson(options: FontBuildOptions): string {
     line_height: Number(options.lineHeight.toFixed(2)),
     width: normalized.width,
     ligature: options.ligature,
+    ...(options.removeTagLiga ? { remove_tag_liga: true } : {}),
+    ...(options.customTags && options.customTags.length > 0
+      ? { custom_tag: options.customTags.map((rule) => ({ source: rule.source, target: rule.target })) }
+      : {}),
     feature_freeze: options.normalPreset
       ? { ...Object.fromEntries(NORMAL_PRESET_FEATURES.map((tag) => [tag, 'enable'])), ...featureFreeze }
       : featureFreeze,
@@ -286,6 +308,7 @@ export function toBuildCliCommand(options: FontBuildOptions): string {
     args.push('--width', normalized.width)
   }
   if (!options.ligature) args.push('--no-liga')
+  if (options.removeTagLiga) args.push('--remove-tag-liga')
   if (options.standardZero) args.push('--standard-zero')
   if (options.legacyThinWeightClass) args.push('--legacy-thin-weight-class')
   if (options.freezeFeatures.length > 0) {
