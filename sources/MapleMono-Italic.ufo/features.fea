@@ -348,6 +348,15 @@ feature calt {
     sub germandbls' @Uppercase by germandbls.calt;
   } uppercase_sharp_s;
 
+  # ..<
+  lookup period_period_less.liga {
+    ignore sub period period' period less;
+    ignore sub period' period less less;
+    sub SPC SPC less' by period_period_less.liga;
+    sub SPC period' less by SPC;
+    sub period' period less by SPC;
+  } period_period_less.liga;
+
   # ::
   lookup colon_colon.liga {
     ignore sub colon colon' colon;
@@ -462,7 +471,6 @@ feature calt {
   lookup less_colon.liga {
     ignore sub less less' colon;
     ignore sub less' colon @IgnoreColon;
-    ignore sub period period less' colon;
     sub SPC colon' by less_colon.liga;
     sub less' colon by SPC;
   } less_colon.liga;
@@ -497,7 +505,6 @@ feature calt {
   lookup less_colon_less.liga {
     ignore sub less less' colon less;
     ignore sub less' colon less @IgnoreColonArrow;
-    ignore sub period period less' colon less;
     ignore sub less' colon less [exclam numbersign] hyphen hyphen;
     sub SPC SPC less' by less_colon_less.liga;
     sub SPC colon' less by SPC;
@@ -928,15 +935,6 @@ feature calt {
     sub SPC period' by question_period.liga;
     sub @Question' period by SPC;
   } question_period.liga;
-
-  # ..<
-  lookup period_period_less.liga {
-    ignore sub period period' period less;
-    ignore sub period' period less less;
-    sub SPC SPC less' by period_period_less.liga;
-    sub SPC period' less by SPC;
-    sub period' period less by SPC;
-  } period_period_less.liga;
 
   # .=
   lookup period_equal.liga {

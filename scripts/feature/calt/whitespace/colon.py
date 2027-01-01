@@ -125,7 +125,6 @@ def get_lookup(options: InfiniteOptions):
             "<:",
             ign_prefix="<",
             ign_suffix=cls_ign_colon,
-            extra_rules=[ign([".", "."], "<", ":")],
         ),
         subst_liga(
             ":>",
@@ -149,7 +148,6 @@ def get_lookup(options: InfiniteOptions):
             ign_prefix="<",
             ign_suffix=cls_ign_arrow,
             extra_rules=[
-                ign([".", "."], "<", [":", "<"]),
                 ign(None, "<", [":", "<", cls("!", "#"), "-", "-"]),
             ],
         ),

@@ -132,11 +132,6 @@ def get_base_lookup():
             ign_suffix=cls(".", "=", cls_question),
         ),
         subst_liga(
-            "..<",  # Swift / Kotlin
-            ign_prefix=".",
-            ign_suffix="<",
-        ),
-        subst_liga(
             ".=",  # Swift
             ign_prefix=".",
             ign_suffix=cls("=", ">"),
@@ -145,11 +140,13 @@ def get_base_lookup():
 
 
 def get_lookup(cls_var: Clazz, options: InfiniteOptions):
-    return (
-        upper.get_lookup()
-        + colon.get_lookup(options)
-        + numbersign_underscore.get_lookup()
-        + multiple_compare.get_lookup(cls_var)
-        + brace.get_lookup()
-        + get_base_lookup()
-    )
+    return [
+        *upper.get_lookup(),
+        # Swift/Kotlin range: match before colon operators consume its final "<".
+        subst_liga("..<", ign_prefix=".", ign_suffix="<"),
+        *colon.get_lookup(options),
+        *numbersign_underscore.get_lookup(),
+        *multiple_compare.get_lookup(cls_var),
+        *brace.get_lookup(),
+        *get_base_lookup(),
+    ]
